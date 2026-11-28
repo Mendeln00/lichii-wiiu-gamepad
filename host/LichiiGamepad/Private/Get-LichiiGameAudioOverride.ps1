@@ -1,4 +1,4 @@
-﻿# How to undo a per-game output device in Lichii; shared by the host check and the setter.
+﻿# How to undo a per-game output device in Lichii, for writes into qt-config.ini.
 $script:GameAudioOverrideFix = 'In Lichii Rechtsklick auf das Spiel > Eigenschaften > Audio: neben dem Ausgabegerät auf den Zurücksetzen-Knopf klicken ' +
     '(Tooltip "Use the global value"), dann OK. "auto" zu wählen reicht nicht. Lichii setzt den eigenen Wert beim nächsten Öffnen ' +
     'der Eigenschaften wieder, solange global ein Gerät eingestellt ist: dann vor OK erneut zurücksetzen oder mit Abbrechen schließen.'
@@ -12,7 +12,7 @@ function Get-LichiiGameAudioOverride {
         value only when "key\use_global" is false; a missing marker counts as true
         (frontend_common/config.cpp, ReadSettingGeneric).
     .PARAMETER GameConfigs
-        Title id -> parsed per-game config, as in Get-LichiiGamepadHostState's LichiiGameConfigs.
+        Title id -> parsed per-game config, as Read-LichiiGameConfig returns it.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]

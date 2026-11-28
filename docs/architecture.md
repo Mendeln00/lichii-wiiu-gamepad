@@ -52,6 +52,7 @@ Welche Taste des GamePads als welche Switch‑Taste ankommt, steht in [input-map
 | Bild | Apollo „Virtual Display“ pro Spielprofil, `dd_configuration_option = ensure_active` (**nicht** `ensure_primary`) und „isolated virtual display“ | Der Hauptbildschirm bleibt primär. Die Maus gerät nicht versehentlich auf die Spielanzeige. |
 | Ton | Lichii gibt auf ein eigenes Gerät aus, Apollo nimmt genau dieses Gerät auf | Host‑Ton (Musik, Calls) bleibt am PC. Nur der Spielton geht zum GamePad. |
 | Eingabe | DSU: Lichii fragt die Brücke direkt per UDP ab. Apollo nimmt keine Maus‑ und Tastatureingaben an (`mouse = disabled`, `keyboard = disabled`). | Keine globalen Eingaben auf dem Host. Gyro und Touch kommen nativ an. |
+| Mikrofon | `microphone_volume=0` in der GamePad‑Konfiguration | Laut Lichii‑Code bekommt ein Spiel am GamePad Stille statt des PC‑Mikrofons. Nicht ausprobiert. |
 | Einstellungen | Spielprofile starten `eden-cli.exe` mit der GamePad‑Konfiguration statt `lichii.exe` mit `qt-config.ini` | Spieler 1 und das Tongerät des normalen Lichii bleiben, wie sie sind. Spielstände teilen beide. |
 | Funk | Die Brücke betreibt ihr eigenes WLAN nur für das GamePad, über eigene Funk‑Hardware am USB | Das WLAN und das Netz des PCs bleiben unberührt. |
 

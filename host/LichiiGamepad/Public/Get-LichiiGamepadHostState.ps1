@@ -7,14 +7,18 @@
     .PARAMETER LichiiPath
         Path to lichii.exe. If omitted, the executables referenced by Apollo's game profiles are tried.
     .PARAMETER LichiiConfigPath
-        Path to Lichii's qt-config.ini. Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
+        Path to the GamePad config. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
+    .PARAMETER QtConfigPath
+        Path to Lichii's qt-config.ini, which the GamePad config is compared with.
+        Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
         [string]$LichiiPath,
-        [string]$LichiiConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini')
+        [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
+        [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini')
     )
 
     $configDir = Join-Path $ApolloPath 'config'
@@ -36,8 +40,13 @@
     $lichiiFound = @($lichiiCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) }).Count -gt 0
 
     $lichiiConfig = $null
-    if (Test-Path -LiteralPath $LichiiConfigPath) {
-        $lichiiConfig = ConvertFrom-LichiiConfig -Text (Get-Content -LiteralPath $LichiiConfigPath -Raw -Encoding UTF8)
+    if (Test-Path -LiteralPath $LichiiConfigPath -PathType Leaf) {
+        $lichiiConfig = ConvertFrom-LichiiConfig -Text ([string](Get-Content -LiteralPath $LichiiConfigPath -Raw -Encoding UTF8))
+    }
+
+    $qtConfig = $null
+    if (Test-Path -LiteralPath $QtConfigPath -PathType Leaf) {
+        $qtConfig = ConvertFrom-LichiiConfig -Text ([string](Get-Content -LiteralPath $QtConfigPath -Raw -Encoding UTF8))
     }
 
     $sudoVda = $false
@@ -76,8 +85,8 @@
         ApolloConfig          = $apolloConfig
         ApolloApps            = $apps
         LichiiConfig          = $lichiiConfig
+        QtConfig              = $qtConfig
         PlaybackDevices       = $playbackDevices
-        LichiiGameConfigs     = Read-LichiiGameConfig -LichiiConfigPath $LichiiConfigPath
         XboxPads              = $xboxPads
         GameBar               = Get-GameBarState
     }

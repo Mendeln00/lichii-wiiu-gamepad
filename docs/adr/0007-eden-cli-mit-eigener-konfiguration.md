@@ -17,6 +17,7 @@ eden-cli.exe --config "<GamePad-Konfiguration>" -f -g "<Spiel>"
 
 - **Ort:** `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini`. Die Datei gehört zu diesem PC (DSU‑Adresse, Tongerät), also nicht ins Roaming‑Profil. Sie liegt außerhalb von `%APPDATA%\lichii`.
 - **Inhalt:** Das Host‑Modul übernimmt alle Abschnitte aus `qt-config.ini` außer `[UI]` und `[Controls]`. Dazu kommen die eigenen Werte in `[Controls]` und `[Audio]`. `[Controls]` bleibt außen vor: Die Qt‑Oberfläche speichert Tastaturtasten als Qt‑Tastencodes, `eden-cli` liest sie als SDL‑Scancodes.
+- **Mikrofon** (ergänzt 2026‑11‑29, [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57)): Zu den eigenen Werten gehört `microphone_volume=0` in `[Controls]`. `[Audio]` bringt sonst das Standard‑Mikrofon des PCs mit (`input_device=auto`), und ein Spiel am GamePad nähme es auf. Laut Lichii‑Code bekommt das Spiel so Stille, ausprobiert ist das nicht. Belege: [Isolation: das Mikrofon des PCs](../../research/gamepad-mic-camera-nfc.md#isolation-das-mikrofon-des-pcs).
 - **Schreiben:** Alle Befehle, die heute in `qt-config.ini` schreiben, schreiben in die GamePad‑Konfiguration. `qt-config.ini` liest das Host‑Modul nur noch.
 - **Geteilt:** Spielstände und Nutzer (`nand`), `keys`, Firmware und Shader‑Cache nutzen beide gemeinsam. Die Pfade dafür stehen in `[Data Storage]` und kommen mit aus `qt-config.ini`.
 

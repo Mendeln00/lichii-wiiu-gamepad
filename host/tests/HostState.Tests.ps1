@@ -11,6 +11,7 @@ Describe 'Get-LichiiGamepadHostState' {
         $script:StateArgs = @{
             ApolloPath       = (Join-Path $TestDrive 'no-apollo')
             LichiiConfigPath = (Join-Path $TestDrive 'no-config.ini')
+            QtConfigPath     = (Join-Path $TestDrive 'no-qt-config.ini')
         }
     }
 
@@ -47,27 +48,33 @@ Describe 'Get-LichiiGamepadHostState' {
         , (Get-LichiiGamepadHostState @StateArgs).PlaybackDevices | Should -Not -BeOfType [object[]]
     }
 
-    Context 'per-game configs' {
+    Context 'Lichii configs' {
         BeforeEach {
             Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { }
-            $script:ConfigDir = Join-Path $TestDrive 'config'
-            New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null
-            Set-Content -LiteralPath (Join-Path $ConfigDir 'qt-config.ini') -Value "[Audio]`r`noutput_device\default=true`r`noutput_device=auto"
-            $StateArgs.LichiiConfigPath = Join-Path $ConfigDir 'qt-config.ini'
+            $script:OldAppData = $env:APPDATA
+            $script:OldLocalAppData = $env:LOCALAPPDATA
+            $env:APPDATA = Join-Path $TestDrive 'Roaming'
+            $env:LOCALAPPDATA = Join-Path $TestDrive 'Local'
+            New-Item -ItemType Directory -Path (Join-Path $env:APPDATA 'lichii\config'), (Join-Path $env:LOCALAPPDATA 'LichiiGamepad') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $env:APPDATA 'lichii\config\qt-config.ini') -Value "[Audio]`r`noutput_device=Speakers"
+            Set-Content -LiteralPath (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini') -Value "[Audio]`r`noutput_device=CABLE"
         }
 
-        It 'reads the per-game configs next to qt-config.ini, keyed by title id' {
-            New-Item -ItemType Directory -Path (Join-Path $ConfigDir 'custom') -Force | Out-Null
-            Set-Content -LiteralPath (Join-Path $ConfigDir 'custom\0100187003A36000.ini') `
-                -Value "[Audio]`r`noutput_device\use_global=false`r`noutput_device\default=false`r`noutput_device=CABLE Input (VB-Audio Virtual Cable)"
-            $games = (Get-LichiiGamepadHostState @StateArgs).LichiiGameConfigs
-            @($games.Keys) | Should -Be @('0100187003A36000')
-            $games['0100187003A36000']['Audio']['output_device'] | Should -Be 'CABLE Input (VB-Audio Virtual Cable)'
+        AfterEach {
+            $env:APPDATA = $OldAppData
+            $env:LOCALAPPDATA = $OldLocalAppData
         }
 
-        It 'has no per-game configs when Lichii has not written any yet' {
-            Remove-Item -LiteralPath (Join-Path $ConfigDir 'custom') -Recurse -Force -ErrorAction SilentlyContinue
-            (Get-LichiiGamepadHostState @StateArgs).LichiiGameConfigs.Count | Should -Be 0
+        It 'reads the GamePad config under LOCALAPPDATA and qt-config.ini under APPDATA by default' {
+            $state = Get-LichiiGamepadHostState -ApolloPath $StateArgs.ApolloPath
+            $state.LichiiConfig['Audio']['output_device'] | Should -Be 'CABLE'
+            $state.QtConfig['Audio']['output_device'] | Should -Be 'Speakers'
+        }
+
+        It 'leaves a missing config unknown' {
+            $state = Get-LichiiGamepadHostState @StateArgs
+            $state.LichiiConfig | Should -BeNullOrEmpty
+            $state.QtConfig | Should -BeNullOrEmpty
         }
     }
 }

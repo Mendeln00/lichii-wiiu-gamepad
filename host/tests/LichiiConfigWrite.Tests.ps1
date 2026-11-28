@@ -124,28 +124,39 @@ Describe 'Set-LichiiGamepadLichiiConfig' {
             Should -Throw -ExpectedMessage '*qt-config.ini*Lichii*starten*'
     }
 
+    It 'does not mute the microphone in qt-config.ini, which Lichii at the PC uses' {
+        Set-LichiiGamepadLichiiConfig -LichiiConfigPath $Ini -Confirm:$false
+        Get-Content -LiteralPath $Ini -Raw | Should -Not -Match 'microphone_volume'
+    }
+
     It 'leaves no DSU warnings in the host check (acceptance of #14)' {
         Mock Get-CimInstance -ModuleName LichiiGamepad { }
-        $stateArgs = @{ ApolloPath = (Join-Path $TestDrive 'no-apollo'); LichiiConfigPath = $Ini }
-        $before = Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -like 'lichii-dsu*'
-        @($before | Where-Object Status -ne 'Pass').Count | Should -BeGreaterThan 0
+        $gamepad = Join-Path $TestDrive 'dsu\lichii-gamepad.ini'
+        $stateArgs = @{ ApolloPath = (Join-Path $TestDrive 'no-apollo'); LichiiConfigPath = $gamepad; QtConfigPath = $Ini }
+        $before = Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -eq 'gamepad-config'
+        $before.Status | Should -Be 'Warn'
 
-        Set-LichiiGamepadLichiiConfig -LichiiConfigPath $Ini -Confirm:$false
+        Set-LichiiGamepadLichiiConfig -LichiiConfigPath $gamepad -QtConfigPath $Ini -Confirm:$false
 
-        $after = Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -like 'lichii-dsu*'
-        @($after).Count | Should -Be 2
+        $after = Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck |
+            Where-Object { $_.Id -like 'lichii-dsu*' -or $_.Id -like 'gamepad-config*' }
+        @($after).Count | Should -Be 4
         $after | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
     }
 
     It 'turns the audio warning into a pass with -AudioDevice (acceptance of #15, Lichii side)' {
         Mock Get-CimInstance -ModuleName LichiiGamepad { }
-        $stateArgs = @{ ApolloPath = (Join-Path $TestDrive 'no-apollo'); LichiiConfigPath = $Ini }
+        $gamepad = Join-Path $TestDrive 'audio\lichii-gamepad.ini'
+        $stateArgs = @{ ApolloPath = (Join-Path $TestDrive 'no-apollo'); LichiiConfigPath = $gamepad; QtConfigPath = $Ini }
+        Update-LichiiGamepadConfig -LichiiConfigPath $gamepad -QtConfigPath $Ini -Confirm:$false
         (Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -eq 'audio-isolated').Status |
             Should -Be 'Warn'
 
-        Set-LichiiGamepadLichiiConfig -LichiiConfigPath $Ini -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)' -Confirm:$false
+        Set-LichiiGamepadLichiiConfig -LichiiConfigPath $gamepad -QtConfigPath $Ini `
+            -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)' -Confirm:$false
 
-        (Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -eq 'audio-isolated').Status |
-            Should -Be 'Pass'
+        $checks = Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck
+        ($checks | Where-Object Id -eq 'audio-isolated').Status | Should -Be 'Pass'
+        ($checks | Where-Object Id -eq 'gamepad-config-current').Status | Should -Be 'Pass' -Because 'output_device is its own value'
     }
 }

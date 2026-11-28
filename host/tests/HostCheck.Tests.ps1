@@ -26,11 +26,15 @@
                     player_0_button_a = 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,button:8192'
                 }
                 Audio    = @{ 'output_device\default' = 'false'; output_device = 'CABLE Input (VB-Audio Virtual Cable)' }
+                Renderer = @{ 'resolution_setup\default' = 'false'; resolution_setup = '3' }
+            }
+            QtConfig              = @{
+                Controls = @{ 'player_0_button_a\default' = 'false'; player_0_button_a = 'engine:keyboard,code:67,toggle:0' }
+                Audio    = @{ 'output_device\default' = 'true'; output_device = 'auto' }
+                Renderer = @{ 'resolution_setup\default' = 'false'; resolution_setup = '3' }
+                UI       = @{ theme = 'dark' }
             }
             PlaybackDevices       = @('Lautsprecher (Realtek(R) Audio)', 'CABLE Input (VB-Audio Virtual Cable)')
-            LichiiGameConfigs     = @{
-                '0100ABF008968000' = @{ Audio = @{ 'output_device\use_global' = 'true' } }
-            }
             XboxPads              = @()
             GameBar               = [pscustomobject]@{ Packages = @('Microsoft.XboxGamingOverlay'); UseNexus = $null; OverlayCommand = $null }
         }
@@ -182,6 +186,76 @@ Describe 'Get-LichiiGamepadHostCheck' {
         }
     }
 
+    Context 'GamePad config' {
+        It 'warns once when it is missing, naming the command that creates it' {
+            $checks = Get-LichiiGamepadHostCheck -State (New-TestState @{ LichiiConfig = $null })
+            $check = $checks | Where-Object Id -eq 'gamepad-config'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -Match 'Set-LichiiGamepadLichiiConfig'
+            $check.Fix | Should -Not -Match 'starten und beenden'
+            $configIds = @('gamepad-config-current', 'lichii-dsu-enabled', 'lichii-dsu-server', 'lichii-input-profile', 'audio-isolated')
+            $checks | Where-Object { $_.Id -in $configIds } | Should -BeNullOrEmpty
+        }
+
+        It 'first asks to start Lichii once when qt-config.ini is missing too' {
+            (Get-Check (New-TestState @{ LichiiConfig = $null; QtConfig = $null }) 'gamepad-config').Fix |
+                Should -Match 'starten und beenden.*Set-LichiiGamepadLichiiConfig'
+        }
+
+        It 'checks the settings of a GamePad config without a [Controls] section' {
+            $state = New-TestState
+            $state.LichiiConfig.Remove('Controls')
+            (Get-Check $state 'gamepad-config').Status | Should -Be 'Pass'
+            (Get-Check $state 'lichii-dsu-enabled').Status | Should -Be 'Warn'
+        }
+
+        It 'ignores [UI], [Controls] and its own output device when comparing with qt-config.ini' {
+            (Get-Check (New-TestState) 'gamepad-config-current').Status | Should -Be 'Pass'
+        }
+
+        It 'warns when a section it took over differs from qt-config.ini, naming the section' {
+            $state = New-TestState
+            $state.QtConfig['Renderer']['resolution_setup'] = '4'
+            $check = Get-Check $state 'gamepad-config-current'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Renderer'
+            $check.Fix | Should -Match 'Update-LichiiGamepadConfig'
+        }
+
+        It 'warns when a setting or a whole section of qt-config.ini is missing in it' {
+            $state = New-TestState
+            $state.QtConfig['Renderer']['vsync_mode'] = '1'
+            $state.QtConfig['System'] = @{ language_index = '2' }
+            (Get-Check $state 'gamepad-config-current').Message | Should -Match 'Renderer, System'
+        }
+
+        It 'ignores settings that only the GamePad config has, as eden-cli adds them' {
+            $state = New-TestState
+            $state.LichiiConfig['Renderer']['added_by_eden_cli'] = '1'
+            $state.LichiiConfig['Added'] = @{ key = 'value' }
+            (Get-Check $state 'gamepad-config-current').Status | Should -Be 'Pass'
+        }
+
+        It 'treats the same value as unchanged when eden-cli marks it as the default' {
+            $state = New-TestState
+            $state.LichiiConfig['Renderer']['resolution_setup\default'] = 'true'
+            (Get-Check $state 'gamepad-config-current').Status | Should -Be 'Pass'
+        }
+
+        It 'ignores stored values while both files use the built-in default' {
+            $state = New-TestState
+            $state.QtConfig['Renderer'] = @{ 'resolution_setup\default' = 'true'; resolution_setup = '2' }
+            $state.LichiiConfig['Renderer'] = @{ 'resolution_setup\default' = 'true'; resolution_setup = '3' }
+            (Get-Check $state 'gamepad-config-current').Status | Should -Be 'Pass'
+        }
+
+        It 'warns that it cannot compare without qt-config.ini' {
+            $check = Get-Check (New-TestState @{ QtConfig = $null }) 'gamepad-config-current'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'nicht prüfen'
+        }
+    }
+
     Context 'isolation of game audio' {
         It 'warns when Lichii plays on the default device, mixed with the PC sound' {
             $state = New-TestState
@@ -211,33 +285,6 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check = Get-Check (New-TestState @{ PlaybackDevices = $null }) 'audio-isolated'
             $check.Status | Should -Be 'Warn'
             $check.Message | Should -Match 'nicht prüfen'
-        }
-
-        It 'warns when a game keeps its own output device, because Lichii then ignores the global one for it' {
-            $state = New-TestState
-            $state.LichiiGameConfigs['0100187003A36000'] = @{
-                Audio = @{ 'output_device\use_global' = 'false'; 'output_device\default' = 'false'; output_device = 'CABLE Input (VB-Audio Virtual Cable)' }
-            }
-            $check = Get-Check $state 'audio-game-override'
-            $check.Area | Should -Be 'Ton'
-            $check.Status | Should -Be 'Warn'
-            $check.Message | Should -Match '0100187003A36000'
-            $check.Message | Should -Match ([regex]::Escape('CABLE Input (VB-Audio Virtual Cable)'))
-            $check.Fix | Should -Match 'Eigenschaften'
-        }
-
-        It 'passes when every game follows the global output device, also without an Audio section' {
-            $state = New-TestState
-            $state.LichiiGameConfigs['0400A3A01EE4C000'] = @{ Renderer = @{ 'precache_shaders\use_global' = 'false' } }
-            (Get-Check $state 'audio-game-override').Status | Should -Be 'Pass'
-        }
-
-        It 'names auto when a game pins the built-in default device' {
-            $state = New-TestState
-            $state.LichiiGameConfigs['0100187003A36000'] = @{
-                Audio = @{ 'output_device\use_global' = 'false'; 'output_device\default' = 'true'; output_device = 'CABLE Input (VB-Audio Virtual Cable)' }
-            }
-            (Get-Check $state 'audio-game-override').Message | Should -Match '0100187003A36000: auto'
         }
     }
 
@@ -270,14 +317,6 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $state = New-TestState
             $state.LichiiConfig['Controls']['udp_input_servers'] = ''
             (Get-Check $state 'lichii-dsu-server').Status | Should -Be 'Warn'
-        }
-
-        It 'warns once when the Lichii config file is missing' {
-            $checks = Get-LichiiGamepadHostCheck -State (New-TestState @{ LichiiConfig = $null })
-            $lichiiChecks = @($checks | Where-Object Id -like 'lichii-dsu*')
-            $lichiiChecks.Count | Should -Be 1
-            $lichiiChecks[0].Status | Should -Be 'Warn'
-            $checks | Where-Object Id -eq 'lichii-input-profile' | Should -BeNullOrEmpty
         }
     }
 

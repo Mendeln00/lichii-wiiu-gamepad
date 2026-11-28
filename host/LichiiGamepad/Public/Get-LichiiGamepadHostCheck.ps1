@@ -103,32 +103,55 @@
             New-HostCheck -Id 'game-profile' -Area Basis -Status Pass -Message "$($lichiiApps.Count) Spielprofil(e) mit Spielanzeige gefunden."
         }
 
-        # --- Eingabe: DSU in Lichii ------------------------------------------
-        $controls = $null
-        if ($null -ne $State.LichiiConfig) { $controls = Get-ConfigValue -Table $State.LichiiConfig -Key 'Controls' }
-        if ($null -eq $controls) {
-            New-HostCheck -Id 'lichii-dsu' -Area Eingabe -Status Warn -Message 'Die Lichii-Konfiguration (qt-config.ini) wurde nicht gefunden.' `
-                -Fix 'Lichii einmal starten und beenden, damit %APPDATA%\lichii\config\qt-config.ini angelegt wird.'
+        # --- Basis: GamePad config (ADR 0007) ----------------------------------
+        # Everything below reads the settings eden-cli plays with on the GamePad, not Lichii's qt-config.ini.
+        if ($null -eq $State.LichiiConfig) {
+            $create = 'Set-LichiiGamepadLichiiConfig und danach Set-LichiiGamepadInputProfile ausführen.'
+            if ($null -eq $State.QtConfig) {
+                $create = "Lichii einmal starten und beenden, damit qt-config.ini entsteht, dann $create"
+            }
+            New-HostCheck -Id 'gamepad-config' -Area Basis -Status Warn `
+                -Message 'Die GamePad-Konfiguration fehlt. Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung.' -Fix $create
             return
         }
+        New-HostCheck -Id 'gamepad-config' -Area Basis -Status Pass -Message 'Die GamePad-Konfiguration ist angelegt.'
 
-        $dsuEnabled = (Get-LichiiSetting -Section $controls -Key 'enable_udp_controller' -Default 'false') -eq 'true'
-        if ($dsuEnabled) {
-            New-HostCheck -Id 'lichii-dsu-enabled' -Area Eingabe -Status Pass -Message 'UDP-Controller (DSU) sind in Lichii aktiv.'
+        if ($null -eq $State.QtConfig) {
+            New-HostCheck -Id 'gamepad-config-current' -Area Basis -Status Warn `
+                -Message 'Ob die GamePad-Konfiguration noch zu Lichii passt, ließ sich nicht prüfen: qt-config.ini fehlt.' `
+                -Fix 'Lichii einmal starten und beenden, oder den Pfad mit -QtConfigPath angeben.'
         }
         else {
-            New-HostCheck -Id 'lichii-dsu-enabled' -Area Eingabe -Status Warn -Message 'UDP-Controller (DSU) sind in Lichii aus. Gyro und Touch vom GamePad kommen nicht an.' `
-                -Fix 'Set-LichiiGamepadLichiiConfig ausführen (Lichii vorher beenden).'
+            $drift = @(Get-LichiiGamepadConfigDrift -QtConfig $State.QtConfig -GamepadConfig $State.LichiiConfig)
+            if ($drift.Count -gt 0) {
+                New-HostCheck -Id 'gamepad-config-current' -Area Basis -Status Warn `
+                    -Message "Diese Abschnitte der GamePad-Konfiguration weichen von qt-config.ini ab: $($drift -join ', '). Am GamePad gelten dort noch die alten Einstellungen." `
+                    -Fix 'Update-LichiiGamepadConfig ausführen (das Spiel am GamePad vorher beenden).'
+            }
+            else {
+                New-HostCheck -Id 'gamepad-config-current' -Area Basis -Status Pass -Message 'Die GamePad-Konfiguration entspricht qt-config.ini.'
+            }
+        }
+
+        # --- Eingabe: DSU in der GamePad config --------------------------------
+        $controls = Get-ConfigValue -Table $State.LichiiConfig -Key 'Controls' -Default @{}
+        $dsuEnabled = (Get-LichiiSetting -Section $controls -Key 'enable_udp_controller' -Default 'false') -eq 'true'
+        if ($dsuEnabled) {
+            New-HostCheck -Id 'lichii-dsu-enabled' -Area Eingabe -Status Pass -Message 'UDP-Controller (DSU) sind am GamePad aktiv.'
+        }
+        else {
+            New-HostCheck -Id 'lichii-dsu-enabled' -Area Eingabe -Status Warn -Message 'UDP-Controller (DSU) sind am GamePad aus. Gyro und Touch vom GamePad kommen nicht an.' `
+                -Fix 'Set-LichiiGamepadLichiiConfig ausführen (das Spiel am GamePad vorher beenden).'
         }
 
         $servers = Get-LichiiSetting -Section $controls -Key 'udp_input_servers' -Default '127.0.0.1:26760'
         # A bridge on this PC (Toffee) serves DSU on 127.0.0.1, so a local server is fine.
         $configured = @($servers -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
         if ($configured.Count -gt 0) {
-            New-HostCheck -Id 'lichii-dsu-server' -Area Eingabe -Status Pass -Message "Lichii fragt DSU bei $($configured -join ', ') ab."
+            New-HostCheck -Id 'lichii-dsu-server' -Area Eingabe -Status Pass -Message "Lichii fragt am GamePad DSU bei $($configured -join ', ') ab."
         }
         else {
-            New-HostCheck -Id 'lichii-dsu-server' -Area Eingabe -Status Warn -Message 'In Lichii ist kein DSU-Server eingetragen.' `
+            New-HostCheck -Id 'lichii-dsu-server' -Area Eingabe -Status Warn -Message 'Für das GamePad ist kein DSU-Server eingetragen.' `
                 -Fix 'Set-LichiiGamepadLichiiConfig ausführen (Toffee: 127.0.0.1:26760) oder mit -DsuServer die Adresse der Brücke angeben.'
         }
 
@@ -157,7 +180,7 @@
         else {
             New-HostCheck -Id 'lichii-input-profile' -Area Eingabe -Status Warn `
                 -Message 'Spieler 1 nutzt nicht das DSU-Pad der Brücke. Tasten und Sticks vom GamePad kommen dann nicht im Spiel an.' `
-                -Fix 'Set-LichiiGamepadInputProfile ausführen (Lichii vorher beenden).'
+                -Fix 'Set-LichiiGamepadInputProfile ausführen (das Spiel am GamePad vorher beenden).'
         }
 
         # --- Eingabe: HOME darf Windows nicht als Guide-Taste erreichen ------
@@ -206,8 +229,8 @@
         $device = Get-LichiiSetting -Section $audio -Key 'output_device' -Default 'auto'
         if ($device -in @('auto', '')) {
             New-HostCheck -Id 'audio-isolated' -Area Ton -Status Warn `
-                -Message 'Lichii spielt auf dem Windows-Standardgerät. Spielton und übriger PC-Ton lassen sich dann nicht trennen.' `
-                -Fix "Ein eigenes Wiedergabegerät einrichten (etwa VB-CABLE) und Set-LichiiGamepadLichiiConfig -AudioDevice '<Anzeigename>' ausführen (Lichii vorher beenden)."
+                -Message 'Am GamePad spielt Lichii auf dem Windows-Standardgerät. Spielton und übriger PC-Ton lassen sich dann nicht trennen.' `
+                -Fix "Ein eigenes Wiedergabegerät einrichten (etwa VB-CABLE) und Set-LichiiGamepadLichiiConfig -AudioDevice '<Anzeigename>' ausführen (das Spiel am GamePad vorher beenden)."
         }
         elseif ($null -eq $State.PlaybackDevices) {
             New-HostCheck -Id 'audio-isolated' -Area Ton -Status Warn `
@@ -222,21 +245,7 @@
                 -Fix "Set-LichiiGamepadLichiiConfig -AudioDevice mit einem dieser Namen ausführen: $($State.PlaybackDevices -join '; ')"
         }
         else {
-            New-HostCheck -Id 'audio-isolated' -Area Ton -Status Pass -Message "Lichii spielt auf ein eigenes Gerät: $device."
-        }
-
-        # Lichii's game properties dialog marks the output device as per-game while it loads, as soon as the
-        # global device is not "auto" (configure_audio.cpp: SetOutputDevicesFromDeviceID runs after the
-        # updating_devices guard). Saving the dialog then pins that device for the game.
-        $overrides = @(Get-LichiiGameAudioOverride -GameConfigs $State.LichiiGameConfigs)
-        if ($overrides.Count -gt 0) {
-            $list = ($overrides | ForEach-Object { "$($_.TitleId): $($_.Device)" }) -join '; '
-            New-HostCheck -Id 'audio-game-override' -Area Ton -Status Warn `
-                -Message "Diese Spiele legen ihr Tongerät selbst fest und folgen der globalen Einstellung nicht: $list" `
-                -Fix $script:GameAudioOverrideFix
-        }
-        else {
-            New-HostCheck -Id 'audio-game-override' -Area Ton -Status Pass -Message 'Alle Spiele folgen dem globalen Tongerät.'
+            New-HostCheck -Id 'audio-isolated' -Area Ton -Status Pass -Message "Am GamePad spielt Lichii auf ein eigenes Gerät: $device."
         }
     }
 }

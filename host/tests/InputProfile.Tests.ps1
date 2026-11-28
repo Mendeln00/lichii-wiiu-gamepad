@@ -238,11 +238,13 @@ Describe 'Set-LichiiGamepadInputProfile' {
 
     It 'turns the host check for player 1 into a pass (acceptance of #52)' {
         Mock Get-CimInstance -ModuleName LichiiGamepad { }
-        $stateArgs = @{ ApolloPath = (Join-Path $TestDrive 'no-apollo'); LichiiConfigPath = $Ini }
+        $gamepad = Join-Path $ConfigDir 'gamepad\lichii-gamepad.ini'
+        Set-LichiiGamepadLichiiConfig -LichiiConfigPath $gamepad -QtConfigPath $Ini -Confirm:$false
+        $stateArgs = @{ ApolloPath = (Join-Path $TestDrive 'no-apollo'); LichiiConfigPath = $gamepad; QtConfigPath = $Ini }
         (Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -eq 'lichii-input-profile').Status |
             Should -Be 'Warn'
 
-        Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+        Set-LichiiGamepadInputProfile -LichiiConfigPath $gamepad -QtConfigPath $Ini -Confirm:$false
 
         (Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -eq 'lichii-input-profile').Status |
             Should -Be 'Pass'

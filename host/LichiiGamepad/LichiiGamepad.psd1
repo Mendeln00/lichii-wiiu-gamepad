@@ -9,6 +9,7 @@
         'ConvertFrom-ApolloConfig'
         'ConvertFrom-ApolloAppList'
         'ConvertFrom-LichiiConfig'
+        'ConvertTo-LichiiGamepadConfig'
         'ConvertTo-LichiiInputProfile'
         'Get-LichiiGamepadHostCheck'
         'Get-LichiiGamepadHostState'
@@ -20,6 +21,7 @@
         'Set-LichiiGamepadInputProfile'
         'Set-LichiiGamepadLichiiConfig'
         'Test-LichiiGamepadHost'
+        'Update-LichiiGamepadConfig'
     )
     CmdletsToExport   = @()
     VariablesToExport = @()
