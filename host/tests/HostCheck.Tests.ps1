@@ -31,10 +31,16 @@
             LichiiGameConfigs     = @{
                 '0100ABF008968000' = @{ Audio = @{ 'output_device\use_global' = 'true' } }
             }
+            XboxPads              = @()
+            GameBar               = [pscustomobject]@{ Packages = @('Microsoft.XboxGamingOverlay'); UseNexus = $null; OverlayCommand = $null }
         }
         foreach ($key in $Override.Keys) { $state[$key] = $Override[$key] }
         [pscustomobject]$state
     }
+
+    # Parent service of a pad: ViGEmBus for a virtual one, the USB hub driver for a real one.
+    $script:VirtualPad = [pscustomobject]@{ InstanceId = 'USB\VID_045E&PID_028E\01'; ParentService = 'ViGEmBus' }
+    $script:RealPad = [pscustomobject]@{ InstanceId = 'USB\VID_045E&PID_028E\4A2F1B'; ParentService = 'USBHUB3' }
 
     function Get-Check {
         param($State, [string]$Id)
@@ -272,6 +278,95 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $lichiiChecks.Count | Should -Be 1
             $lichiiChecks[0].Status | Should -Be 'Warn'
             $checks | Where-Object Id -eq 'lichii-input-profile' | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'virtual Xbox controller next to DSU' {
+        It 'warns when a virtual Xbox 360 controller runs next to DSU, naming the option in Toffee' {
+            $check = Get-Check (New-TestState @{ XboxPads = @($VirtualPad) }) 'virtual-xbox-pad'
+            $check.Area | Should -Be 'Eingabe'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Guide-Taste'
+            $check.Fix | Should -Match 'Show the GamePad to Windows as an Xbox 360 controller'
+        }
+
+        It 'passes without a virtual controller' {
+            (Get-Check (New-TestState) 'virtual-xbox-pad').Status | Should -Be 'Pass'
+        }
+
+        It 'passes for a real Xbox 360 controller, which ViGEmBus did not create' {
+            (Get-Check (New-TestState @{ XboxPads = @($RealPad) }) 'virtual-xbox-pad').Status | Should -Be 'Pass'
+        }
+
+        It 'warns when the controllers could not be listed' {
+            $check = Get-Check (New-TestState @{ XboxPads = $null }) 'virtual-xbox-pad'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'nicht prüfen'
+        }
+
+        It 'is not checked while DSU is off, because the controller then is the input channel' {
+            $state = New-TestState @{ XboxPads = @($VirtualPad) }
+            $state.LichiiConfig['Controls']['enable_udp_controller'] = 'false'
+            Get-Check $state 'virtual-xbox-pad' | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'Guide button and Xbox Game Bar with the ViGEmBus fallback' {
+        BeforeAll {
+            function New-FallbackState {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+                param($Packages, $UseNexus, $OverlayCommand)
+                $state = New-TestState @{
+                    GameBar = [pscustomobject]@{ Packages = $Packages; UseNexus = $UseNexus; OverlayCommand = $OverlayCommand }
+                }
+                $state.LichiiConfig['Controls']['enable_udp_controller'] = 'false'
+                $state
+            }
+        }
+
+        It 'warns that the Game Bar opens: installed, UseNexusForGameBarEnabled <Name>' -ForEach @(
+            @{ Name = 'missing'; UseNexus = $null }, @{ Name = '1'; UseNexus = 1 }
+        ) {
+            $state = New-FallbackState -Packages @('Microsoft.XboxGamingOverlay') -UseNexus $UseNexus
+            $check = Get-Check $state 'gamebar-guide-button'
+            $check.Area | Should -Be 'Eingabe'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'öffnet die Xbox Game Bar'
+            $check.Fix | Should -Match 'ms-settings:gaming-gamebar'
+        }
+
+        It 'warns about the "new app" dialog: Game Bar not installed and its link not redirected' {
+            $check = Get-Check (New-FallbackState -Packages @()) 'gamebar-guide-button'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Neue App'
+            $check.Fix | Should -Match 'ms-gamingoverlay'
+            $check.Fix | Should -Match 'neu installieren'
+        }
+
+        It 'passes when the Guide button can open nothing: <Name>' -ForEach @(
+            @{ Name = 'turned off, Game Bar installed'; Packages = @('Microsoft.XboxGamingOverlay'); UseNexus = 0; Command = $null }
+            @{ Name = 'turned off, Game Bar removed'; Packages = @(); UseNexus = 0; Command = $null }
+            @{ Name = 'link redirected'; Packages = @(); UseNexus = $null; Command = 'C:\WINDOWS\System32\systray.exe' }
+            @{ Name = 'turned off, packages unknown'; Packages = $null; UseNexus = 0; Command = $null }
+        ) {
+            $state = New-FallbackState -Packages $Packages -UseNexus $UseNexus -OverlayCommand $Command
+            (Get-Check $state 'gamebar-guide-button').Status | Should -Be 'Pass'
+        }
+
+        It 'warns when the installed packages could not be listed' {
+            $check = Get-Check (New-FallbackState -Packages $null) 'gamebar-guide-button'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'nicht prüfen'
+        }
+
+        It 'is not checked while Lichii uses DSU, because HOME then never reaches Windows' {
+            Get-Check (New-TestState) 'gamebar-guide-button' | Should -BeNullOrEmpty
+        }
+
+        It 'is not checked without ViGEmBus, because there is no Guide button then' {
+            $state = New-FallbackState -Packages @('Microsoft.XboxGamingOverlay')
+            $state.ViGEmBusRunning = $false
+            Get-Check $state 'gamebar-guide-button' | Should -BeNullOrEmpty
         }
     }
 

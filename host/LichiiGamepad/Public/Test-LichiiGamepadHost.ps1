@@ -3,7 +3,8 @@
     .SYNOPSIS
         Checks whether this PC is ready to stream Lichii to the Wii U GamePad in isolation.
     .DESCRIPTION
-        Reads Apollo, SudoVDA, ViGEmBus and Lichii settings (read-only) and reports each check.
+        Reads Apollo, SudoVDA, ViGEmBus, Lichii, Xbox controller and Game Bar settings (read-only)
+        and reports each check.
         Use -Detailed to see the suggested fix for every warning or failure.
     .EXAMPLE
         Test-LichiiGamepadHost

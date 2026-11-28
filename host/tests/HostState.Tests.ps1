@@ -6,10 +6,32 @@ Describe 'Get-LichiiGamepadHostState' {
     BeforeEach {
         Mock Get-CimInstance -ModuleName LichiiGamepad { }
         Mock Get-Service -ModuleName LichiiGamepad { }
+        Mock Get-XboxPadDevice -ModuleName LichiiGamepad { }
+        Mock Get-GameBarState -ModuleName LichiiGamepad { }
         $script:StateArgs = @{
             ApolloPath       = (Join-Path $TestDrive 'no-apollo')
             LichiiConfigPath = (Join-Path $TestDrive 'no-config.ini')
         }
+    }
+
+    It 'lists the connected Xbox 360 controllers and the Game Bar settings' {
+        Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { }
+        Mock Get-XboxPadDevice -ModuleName LichiiGamepad {
+            [pscustomobject]@{ InstanceId = 'USB\VID_045E&PID_028E\01'; ParentService = 'ViGEmBus' }
+        }
+        Mock Get-GameBarState -ModuleName LichiiGamepad { [pscustomobject]@{ Packages = @(); UseNexus = 0; OverlayCommand = $null } }
+        $state = Get-LichiiGamepadHostState @StateArgs
+        , $state.XboxPads | Should -BeOfType [object[]]
+        $state.XboxPads.ParentService | Should -Be 'ViGEmBus'
+        $state.GameBar.UseNexus | Should -Be 0
+    }
+
+    It 'keeps an empty list apart from an unknown one, so no controller is not reported as "could not check"' {
+        Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { }
+        , (Get-LichiiGamepadHostState @StateArgs).XboxPads | Should -BeOfType [object[]]
+        Mock Get-XboxPadDevice -ModuleName LichiiGamepad { throw 'Access denied' }
+        (Get-LichiiGamepadHostState @StateArgs).XboxPads | Should -BeNullOrEmpty
+        , (Get-LichiiGamepadHostState @StateArgs).XboxPads | Should -Not -BeOfType [object[]]
     }
 
     It 'lists the active playback devices by the name Lichii compares' {

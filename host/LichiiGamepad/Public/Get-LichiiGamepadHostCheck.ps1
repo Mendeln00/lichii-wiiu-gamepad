@@ -112,7 +112,8 @@
             return
         }
 
-        if ((Get-LichiiSetting -Section $controls -Key 'enable_udp_controller' -Default 'false') -eq 'true') {
+        $dsuEnabled = (Get-LichiiSetting -Section $controls -Key 'enable_udp_controller' -Default 'false') -eq 'true'
+        if ($dsuEnabled) {
             New-HostCheck -Id 'lichii-dsu-enabled' -Area Eingabe -Status Pass -Message 'UDP-Controller (DSU) sind in Lichii aktiv.'
         }
         else {
@@ -157,6 +158,47 @@
             New-HostCheck -Id 'lichii-input-profile' -Area Eingabe -Status Warn `
                 -Message 'Spieler 1 nutzt nicht das DSU-Pad der Brücke. Tasten und Sticks vom GamePad kommen dann nicht im Spiel an.' `
                 -Fix 'Set-LichiiGamepadInputProfile ausführen (Lichii vorher beenden).'
+        }
+
+        # --- Eingabe: HOME darf Windows nicht als Guide-Taste erreichen ------
+        # With DSU, Lichii reads the GamePad itself and Windows never sees HOME. A virtual Xbox 360
+        # controller from ViGEmBus turns HOME into the Guide button, which Windows hands to the Game Bar.
+        if ($dsuEnabled) {
+            if ($null -eq $State.XboxPads) {
+                New-HostCheck -Id 'virtual-xbox-pad' -Area Eingabe -Status Warn `
+                    -Message 'Ob neben DSU ein virtueller Xbox-360-Controller läuft, ließ sich nicht prüfen.' `
+                    -Fix 'Im Geräte-Manager nachsehen. In Toffee bleibt die Option "Show the GamePad to Windows as an Xbox 360 controller" aus.'
+            }
+            elseif (@($State.XboxPads | Where-Object { $_.ParentService -eq 'ViGEmBus' }).Count -gt 0) {
+                New-HostCheck -Id 'virtual-xbox-pad' -Area Eingabe -Status Warn `
+                    -Message 'Neben DSU läuft ein virtueller Xbox-360-Controller (ViGEmBus). Alle Programme am PC sehen ihn, und HOME am GamePad ist bei ihm die Guide-Taste, die die Xbox Game Bar öffnen kann.' `
+                    -Fix 'In Toffee auf der Seite "Inputs" die Option "Show the GamePad to Windows as an Xbox 360 controller" ausschalten. Kommt der Controller von woanders, etwa aus einem laufenden Apollo-Stream, ihn dort trennen.'
+            }
+            else {
+                New-HostCheck -Id 'virtual-xbox-pad' -Area Eingabe -Status Pass -Message 'Neben DSU läuft kein virtueller Xbox-360-Controller.'
+            }
+        }
+        elseif ($State.ViGEmBusRunning) {
+            # Without DSU the input falls back to the virtual controller, so HOME arrives as Guide.
+            $bar = $State.GameBar
+            if ($null -ne $bar -and ($bar.UseNexus -eq 0 -or $bar.OverlayCommand)) {
+                New-HostCheck -Id 'gamebar-guide-button' -Area Eingabe -Status Pass -Message 'Die Guide-Taste eines virtuellen Xbox-Controllers öffnet keine Xbox Game Bar.'
+            }
+            elseif ($null -eq $bar -or $null -eq $bar.Packages) {
+                New-HostCheck -Id 'gamebar-guide-button' -Area Eingabe -Status Warn `
+                    -Message 'DSU ist aus. Ob die Guide-Taste eines virtuellen Xbox-Controllers etwas öffnet, ließ sich nicht prüfen.' `
+                    -Fix 'In den Windows-Einstellungen unter Spielen > Game Bar nachsehen (Start-Process ms-settings:gaming-gamebar). Mit DSU ist das nicht nötig.'
+            }
+            elseif ($bar.Packages -contains 'Microsoft.XboxGamingOverlay') {
+                New-HostCheck -Id 'gamebar-guide-button' -Area Eingabe -Status Warn `
+                    -Message 'DSU ist aus. Am virtuellen Xbox-Controller ist HOME die Guide-Taste, und die öffnet die Xbox Game Bar. Sie legt sich über den Bildschirm und nimmt den Fokus weg.' `
+                    -Fix 'In den Windows-Einstellungen unter Spielen > Game Bar das Öffnen mit der Controller-Taste ausschalten (Start-Process ms-settings:gaming-gamebar). Mit DSU ist das nicht nötig (Set-LichiiGamepadLichiiConfig).'
+            }
+            else {
+                New-HostCheck -Id 'gamebar-guide-button' -Area Eingabe -Status Warn `
+                    -Message 'DSU ist aus. Die Xbox Game Bar fehlt und nichts fängt ihren Link ab: HOME, am virtuellen Xbox-Controller die Guide-Taste, öffnet dann vermutlich den Dialog "Neue App zum Öffnen dieses Links".' `
+                    -Fix 'Die Game Bar aus dem Microsoft Store neu installieren und das Öffnen per Controller ausschalten, oder den Link ms-gamingoverlay umleiten (HKCU:\Software\Classes\ms-gamingoverlay\shell\open\command auf C:\Windows\System32\systray.exe). Mit DSU ist beides nicht nötig.'
+            }
         }
 
         # --- Ton: Spielton auf einem eigenen Gerät (ADR 0004) -----------------
