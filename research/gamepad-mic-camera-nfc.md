@@ -14,7 +14,7 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(belegt 
 
 Zwei Dinge betreffen uns schon jetzt (Schluss):
 
-- **Spiele am GamePad können heute das Standard‑Mikrofon des PCs aufnehmen.** `input_device` steht auf `auto`. Das passt nicht zur Isolation, siehe [Isolation](#isolation-das-mikrofon-des-pcs).
+- **Spiele am GamePad können heute das Standard‑Mikrofon des PCs aufnehmen.** `input_device` steht auf `auto`. Das passt nicht zur Isolation. Abstellen lässt es sich ohne zusätzliches Gerät mit `microphone_volume=0`, siehe [Isolation](#isolation-das-mikrofon-des-pcs).
 - **Für die Wahl der Brücke ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33))** zählt: Barista hat den Empfang von Mikrofon und Kamera schon, Toffee nicht.
 
 ## 1. Mikrofon
@@ -44,7 +44,9 @@ Zwei Dinge betreffen uns schon jetzt (Schluss):
 - Passt der Name zu keinem Gerät oder steht `auto` da, nimmt Lichii das Standard‑Aufnahmegerät, ohne Meldung (SDL: [sdl3_sink.cpp L46-L64][li-sdl]; cubeb: wie beim Ausgabegerät, [audio-isolation.md](audio-isolation.md#wenn-das-gerät-fehlt)). (belegt)
 - Stille liefert Lichii nur, wenn sich das gewählte Gerät nicht öffnen oder starten lässt ([device_session.cpp L167-L173][li-silent]). (belegt)
 - Die GamePad‑Konfiguration übernimmt `[Audio]` aus `qt-config.ini` ([ADR 0007](../docs/adr/0007-eden-cli-mit-eigener-konfiguration.md)). Öffnet ein Spiel am GamePad das Mikrofon, hört es also das Mikrofon am PC, etwa Headset oder Webcam. (Schluss)
-- Abhilfe: Das Host‑Modul setzt `input_device` in der GamePad‑Konfiguration auf das GamePad‑Mikrofon. Auch ohne Brücke ist das dann still. `Test-LichiiGamepadHost` muss prüfen, dass das Gerät existiert. (Schluss) Passt zu [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57), braucht aber erst ein freies Gerät.
+- Lichii multipliziert jeden aufgenommenen Ton mit `microphone_volume`, auf beiden Aufnahmewegen ([sink_stream.cpp L118-L133][li-gain], [input_processing.h L29-L53][li-convert], [nx2_sysmix.cpp L389][li-sysmix]). `eden-cli` liest den Wert aus `[Controls]` ([config.cpp L403-L406][li-config-controls]). Mit `0` kommt im Spiel Stille an. (belegt im Code, nicht ausprobiert)
+- **Abhilfe sofort, ohne Gerät:** Das Host‑Modul schreibt `microphone_volume=0` samt `\default=false` in die GamePad‑Konfiguration. Ohne eigenen Eintrag gilt 100 %, denn `[Controls]` übernimmt sie nicht. Lichii öffnet das Mikrofon dann weiterhin, gibt aber nichts davon ans Spiel. (Schluss) Passt zu [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57).
+- **Später, mit GamePad‑Mikrofon:** `input_device` auf ein eigenes Gerät setzen und `microphone_volume` zurück auf 100. `Test-LichiiGamepadHost` muss prüfen, dass das Gerät existiert, sonst greift wieder das Standard‑Mikrofon. (Schluss)
 
 ## 2. Kamera
 
@@ -92,10 +94,11 @@ Alles hier ist Schluss.
 
 | Reihenfolge | Was | Braucht | Aufwand |
 | --- | --- | --- | --- |
-| 1 | `input_device` in der GamePad‑Konfiguration setzen und prüfen | freies Aufnahmegerät, also erst [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) oder ein zweites Kabel | klein |
-| 2 | Mikrofon in der Brücke: einschalten, empfangen, in das Gerät schreiben | Wahl der Brücke ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)), GamePad | mittel |
-| 3 | NFC‑Versuch: Erkennen und Lesen per Befehl von der Brücke | laufende Brücke, GamePad, ein NFC‑Tag | mittel, Ausgang offen |
-| 4 | Upstream an Lichii: amiibo von außen laden | Erfolg in 3 | mittel |
+| 1 | `microphone_volume=0` in der GamePad‑Konfiguration | nichts, gehört zu [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57) | klein |
+| 2 | `input_device` auf ein eigenes Gerät setzen und prüfen | freies Aufnahmegerät, also erst [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) oder ein zweites Kabel | klein |
+| 3 | Mikrofon in der Brücke: einschalten, empfangen, in das Gerät schreiben | Wahl der Brücke ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)), GamePad | mittel |
+| 4 | NFC‑Versuch: Erkennen und Lesen per Befehl von der Brücke | laufende Brücke, GamePad, ein NFC‑Tag | mittel, Ausgang offen |
+| 5 | Upstream an Lichii: amiibo von außen laden | Erfolg in 4 | mittel |
 | – | Kamera | erst Kameraunterstützung in Lichii | zurückgestellt |
 
 Mikrofon und Kamera in Toffee wären PRs an Toffee (GPL-3.0-only, eigener Fork). Baristas Code mischen wir nicht ein ([direct-mode.md](direct-mode.md#3-projekte-und-lizenzen)). Die Strukturen aus wut dürfte man unter Beibehalt des Lizenzhinweises übernehmen.
@@ -145,6 +148,10 @@ Mikrofon und Kamera in Toffee wären PRs an Toffee (GPL-3.0-only, eigener Fork).
 [li-config-audio]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/frontend_common/config.cpp#L394-L397
 [li-config-all]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/frontend_common/config.cpp#L629
 [li-sdl]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/audio_core/sink/sdl3_sink.cpp#L46-L64
+[li-gain]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/audio_core/sink/sink_stream.cpp#L118-L133
+[li-convert]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/audio_core/sink/input_processing.h#L29-L53
+[li-sysmix]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/core/hle/service/audio/nx2_sysmix.cpp#L389
+[li-config-controls]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/frontend_common/config.cpp#L403-L406
 [li-silent]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/audio_core/device/device_session.cpp#L167-L173
 [li-camera]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/input_common/drivers/camera.cpp#L19-L66
 [li-boot]: https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/lichii/bootmanager.cpp#L601-L700
