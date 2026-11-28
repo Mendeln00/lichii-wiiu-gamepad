@@ -19,7 +19,7 @@ Zwei Dinge betreffen uns schon jetzt (Schluss):
 
 ## 1. Mikrofon
 
-### Vom GamePad zur Brücke
+### Ton vom GamePad zur Brücke
 
 - Das Mikrofon läuft über den Tonkanal `astrm` zurück zur Konsole ([sc-astrm.rst L11][drc-astrm]). (belegt)
 - Ein- und ausgeschaltet wird es mit dem UVC/UAC‑Befehl: `mic_enable`, `mic_mute`, Lautstärke, Abtastrate ([sc-cmd.rst L263-L299][drc-uvc]). (belegt)
@@ -48,7 +48,7 @@ Zwei Dinge betreffen uns schon jetzt (Schluss):
 
 ## 2. Kamera
 
-### Vom GamePad zur Brücke
+### Kamerabild vom GamePad zur Brücke
 
 - Frontkamera OmniVision OV7740, 640×480 ([camera.c L1-L2][wup-camera]). (belegt)
 - Das Bild läuft über den Bildkanal `vstrm` zurück ([sc-vstrm.rst L11][drc-vstrm]). (belegt)
@@ -56,7 +56,7 @@ Zwei Dinge betreffen uns schon jetzt (Schluss):
 - Zum Starten braucht es zwei Systembefehle und die Bildeinstellungen im UVC/UAC‑Befehl. Ohne diese Werte ist jedes Bild schwarz ([runtime_transport.cpp L242-L263][ba-camstart]). (belegt)
 - In Barista und Toffee gilt sonst dasselbe wie beim Mikrofon. Zusätzlich teilt sich das Kamerabild die Funkzeit mit dem Bild zum GamePad und müsste im Toffee‑Weg über USB zum PC. Ob beides reicht, ist offen. (Schluss)
 
-### In Lichii
+### Kamera in Lichii
 
 - Der einzige Abnehmer für ein Bild von außen ist die IR‑Bewegungskamera des rechten Joy‑Con: Lichii verkleinert ein Webcam‑Bild auf höchstens 320×240 und nimmt einen Farbkanal als Helligkeit ([camera.cpp L19-L66][li-camera], [bootmanager.cpp L601-L700][li-boot]). (belegt)
 - Diesen Webcam‑Weg gibt es nur mit der Build‑Option `LICHII_USE_QT_MULTIMEDIA`, Standard aus ([CMakeLists.txt L80][li-cmake]). Der Windows‑Release setzt sie nicht ([release-binaries.yml L404-L448][li-release]). (belegt) Beim installierten Lichii liegt keine `Qt6Multimedia.dll`, und `lichii.exe` enthält weder `QCamera` noch `QImageCapture`. (belegt am PC)
@@ -67,7 +67,7 @@ Zwei Dinge betreffen uns schon jetzt (Schluss):
 
 ## 3. NFC
 
-### Vom GamePad zur Brücke
+### NFC vom GamePad zur Brücke
 
 - Im Befehlskanal ist Service 5, Methode `0x10` der NFC‑Befehl, laut libdrc 531 Byte. Die Doku dazu nennt libdrc selbst „non-existing“ ([sc-cmd.rst L215-L243][drc-ictag]). Die Firmware des GamePads hat dafür einen eigenen NFC‑Stack ([overview.rst L135][drc-overview]). (belegt)
 - Der Eingabeblock hat vier Bits für den NFC‑Status ([sc-input.rst L41][gary-input], [L115][gary-nfcmask]). (belegt)
@@ -77,7 +77,7 @@ Zwei Dinge betreffen uns schon jetzt (Schluss):
 - Offen: Manche Strukturen in wut sind größer als 531 Byte (bis `0x411`). Ob libdrcs Zahl veraltet ist oder ob gestückelt wird, und welche Startfolge und Ergebniscodes gelten, ist unbekannt.
 - Wir haben kein Projekt gefunden, das NFC des GamePads vom PC aus nutzt. Barista hat es nicht ([README L88-L93][ba-readme]), der Emulator wup-emu auch nicht ([README L74][wup-emu]). (belegt) Der angekündigte USB‑Adapter „Chocolate“ soll laut einem [Issue eines Dritten](https://github.com/anultravioletaurora/FamiDrive/issues/127) auch NFC, Kamera und Mikrofon bieten. Er ist noch nicht ausgeliefert, Quellen gibt es nicht (Stand dort 2026-10-08). Laut Suchtreffer kommt NFC erst mit einem späteren Firmware‑Update. Die Herstellerseite ließ sich nicht abrufen. (nicht belegt)
 
-### In Lichii
+### amiibo in Lichii
 
 - Lichiis virtuelle amiibo nimmt Abbilder mit 532, 540 oder 572 Byte, dazu 1024 Byte (MIFARE), und nur, während das Spiel wartet ([virtual_amiibo.h L66-L69][li-amiibo-h], [virtual_amiibo.cpp L170-L205][li-amiibo-load]). (belegt) 572 Byte sind Daten plus Signatur, also das, was das GamePad laut wut liefert. (Schluss)
 - Ohne amiibo‑Schlüssel lädt Lichii eine Figur nur lesend ([device.cpp L169-L175][li-nfckeys]). (belegt) Schlüssel bleiben privat und kommen nie ins Repo.
