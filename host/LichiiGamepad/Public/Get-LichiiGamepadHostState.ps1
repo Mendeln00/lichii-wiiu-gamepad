@@ -60,6 +60,14 @@
     $service = Get-Service -Name 'ViGEmBus' -ErrorAction SilentlyContinue
     if ($null -ne $service) { $vigem = $service.Status -eq 'Running' }
 
+    $xboxPads = $null
+    try {
+        $xboxPads = @(Get-XboxPadDevice -ErrorAction Stop)
+    }
+    catch {
+        Write-Verbose "PnP query for controllers failed: $_"
+    }
+
     [pscustomobject][ordered]@{
         ApolloInstalled       = Test-Path -LiteralPath (Join-Path $ApolloPath 'sunshine.exe')
         SudoVdaPresent        = $sudoVda
@@ -70,5 +78,7 @@
         LichiiConfig          = $lichiiConfig
         PlaybackDevices       = $playbackDevices
         LichiiGameConfigs     = Read-LichiiGameConfig -LichiiConfigPath $LichiiConfigPath
+        XboxPads              = $xboxPads
+        GameBar               = Get-GameBarState
     }
 }
