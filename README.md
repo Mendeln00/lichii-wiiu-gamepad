@@ -36,9 +36,9 @@ Das GamePad liegt nur herum? Hier soll es Bild und Ton vom Switch‑Emulator [Li
 ### So funktioniert's
 
 ```mermaid
-flowchart LR
+flowchart TD
   L["🖥️ PC<br/>Lichii auf eigener Anzeige"]
-  B["📡 Brücke<br/>gibt sich als Wii U aus"]
+  B["📡 Brücke<br/>gibt sich als<br/>Wii U aus"]
   G["🎮 GamePad"]
   L -- "Bild + Ton" --> B
   B -- "WLAN 5 GHz" --> G
@@ -130,7 +130,7 @@ Got a GamePad gathering dust? The goal: it shows video and audio from the Switch
 ### How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
   L["🖥️ PC<br/>Lichii on its own display"]
   B["📡 Bridge<br/>poses as a Wii U"]
   G["🎮 GamePad"]
