@@ -8,7 +8,7 @@ So bereitest du den Windows‑PC (den **Host**) vor. Die Kurzfassung steht im [R
 
 | Seite | Was |
 | --- | --- |
-| PC | Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA, Lichii. Optional [ViGEmBus](https://github.com/nefarius/ViGEmBus) als Rückfall für die Eingabe |
+| PC | Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA, Lichii. [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
 | Brücke | Wird gerade per Spike entschieden: ein ESP32‑C5‑Board am USB‑Port ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) oder Linux mit USB‑WLAN‑Dongle (RTL8811AU). Details in [research/direct-mode.md](../research/direct-mode.md) und [ADR 0005](adr/0005-direktmodus-als-ziel.md) |
 | Wii U | Nicht nötig. Nur für den Plan B (Relay) |
 
@@ -35,9 +35,9 @@ Der Befehl legt für jedes Spiel im Spieleordner ein Spielprofil in Apollo an (a
 
 Hat eine `.nsp` kein Ticket, liest der Befehl ihre Titel‑ID mit dem `header_key` aus der `prod.keys` von Lichii. Er sucht sie unter `%APPDATA%\lichii\keys` und `user\keys` neben `lichii.exe`, sonst gibt man `-KeysPath` an. Ohne Schlüssel bekommt so eine Datei kein Profil, nur eine Warnung, denn sie könnte ein Update sein.
 
-> **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs, Screenshots oder als Teil des `keys`‑Ordners von Lichii. Der Befehl liest aus `prod.keys` nur die Zeile `header_key`, hält sie nur im Speicher und schreibt sie nirgends hin. `title.keys` liest er gar nicht. Ins Netz geht davon nichts. Die Cover‑Suche lädt nur Namenslisten nach den Anfangsbuchstaben des Spielnamens und dann den gefundenen Eintrag, der Dateiname verlässt den PC nicht.
+> **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs, Screenshots oder als Teil des `keys`‑Ordners von Lichii. Der Befehl liest aus `prod.keys` nur die Zeile `header_key`, hält sie nur im Speicher und schreibt sie nirgends hin. `title.keys` liest er gar nicht. Ins Netz geht davon nichts. Die Cover‑Suche lädt aus der GameDB nur Namenslisten nach den Anfangsbuchstaben des Spielnamens und dann bis zu fünf passende Einträge. Das Bild selbst kommt von `images.igdb.com`. Der Dateiname verlässt den PC nicht.
 
-Als Cover dient eine PNG‑Datei mit gleichem Namen neben dem Spiel, bei entpackten Spielen die erste PNG‑Datei im Ordner. Fehlt sie, sucht der Befehl wie „Find Cover“ in Apollo in der [GameDB](https://github.com/LizardByte/GameDB) nach dem Spiel für die Switch. Er lädt die Hülle hochkant mit dem Spielnamen darauf als PNG nach `config\covers` von Apollo. Wer das nicht will, gibt `-SkipCoverDownload` an.
+Als Cover dient eine PNG‑Datei mit gleichem Namen neben dem Spiel, bei entpackten Spielen die erste PNG‑Datei im Ordner. Fehlt sie, sucht der Befehl wie „Find Cover“ in Apollo in der [GameDB](https://github.com/LizardByte/GameDB) nach dem Spiel für die Switch. Er lädt das Cover im Hochformat, mit dem Spielnamen darauf, als PNG nach `config\covers` von Apollo. Wer das nicht will, gibt `-SkipCoverDownload` an.
 
 Spiele, die schon ein Profil haben, bleiben unberührt, auch wenn man das Profil umbenannt hat. `lichii.exe` nimmt der Befehl aus einem vorhandenen Profil, sonst gibt man `-LichiiPath` an. Der Neustart von Apollo beendet einen laufenden Stream:
 
@@ -47,7 +47,7 @@ New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -RestartService
 
 ## Einstellungen fürs GamePad
 
-Fürs GamePad hat Lichii eigene Einstellungen, die **GamePad‑Konfiguration** `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini` ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). Nur in sie schreibt das Host‑Modul. Lichiis `qt-config.ini` liest es bloß, dein Lichii am PC behält also seine Einstellungen, auch Spieler 1 und das Tongerät. Die GamePad‑Konfiguration übernimmt alle Abschnitte aus `qt-config.ini` außer `[UI]` und `[Controls]`. Außerdem stellt sie `microphone_volume` auf 0, sonst könnte ein Spiel am GamePad das Mikrofon des PCs aufnehmen. Laut Lichii‑Code bekommt das Spiel so Stille, ausprobiert ist das nicht.
+Fürs GamePad hat Lichii eigene Einstellungen, die **GamePad‑Konfiguration** `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini` ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). Von Lichiis Einstellungen schreibt das Host‑Modul nur in diese. Lichiis `qt-config.ini` liest es bloß, dein Lichii am PC behält also seine Einstellungen, auch Spieler 1 und das Tongerät. Zwei Ausnahmen: Das Eingabeprofil (unten) legt es in Lichiis Ordner ab, und wer `-LichiiConfigPath` ausdrücklich auf eine `qt-config.ini` richtet, bekommt diese beschrieben. Die GamePad‑Konfiguration übernimmt alle Abschnitte aus `qt-config.ini` außer `[UI]` und `[Controls]`. Außerdem stellt sie `microphone_volume` auf 0, sonst könnte ein Spiel am GamePad das Mikrofon des PCs aufnehmen. Laut Lichii‑Code bekommt das Spiel so Stille, ausprobiert ist das nicht.
 
 > **Noch nutzen die Spielprofile diese Datei nicht.** Sie starten `lichii.exe`, das weiter mit `qt-config.ini` läuft. Auf `eden-cli.exe` mit der GamePad‑Konfiguration stellt sie [#58](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) um.
 
@@ -79,7 +79,7 @@ Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)
 
 ### Änderungen aus Lichii übernehmen
 
-Ändert man später in Lichii Grafik, Sprache oder Add‑ons, holt `Update-LichiiGamepadConfig` die Abschnitte neu herein. DSU, Belegung und Tongerät des GamePads bleiben dabei. `Test-LichiiGamepadHost` warnt, wenn die GamePad‑Konfiguration von `qt-config.ini` abweicht:
+Ändert man später in Lichii Grafik, Sprache oder Add‑ons, holt `Update-LichiiGamepadConfig` die Abschnitte neu herein. DSU, Belegung und Tongerät des GamePads bleiben dabei erhalten. `Test-LichiiGamepadHost` warnt, wenn die GamePad‑Konfiguration von `qt-config.ini` abweicht:
 
 ```powershell
 Update-LichiiGamepadConfig

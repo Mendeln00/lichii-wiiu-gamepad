@@ -8,7 +8,7 @@ Geprüfte Stände: Apollo `master` [adc5c5a](https://github.com/ClassicOldSong/A
 
 ## Ergebnis
 
-- **Die Ton-Annahme in ADR 0004 stimmt nicht.** Apollo nimmt unter Windows immer per Loopback vom Standardgerät auf ([windows/audio.cpp L338-L354, L481](https://github.com/ClassicOldSong/Apollo/blob/adc5c5a0bd80831ce495434bb16aee2cd4175fb8/src/platform/windows/audio.cpp#L338-L354)). Ist `audio_sink` gesetzt und erlaubt der Client Ton auf dem Host, macht Apollo `audio_sink` beim Start der Sitzung zum Windows-Standardgerät, für alle Rollen ([audio.cpp L160-L196](https://github.com/ClassicOldSong/Apollo/blob/adc5c5a0bd80831ce495434bb16aee2cd4175fb8/src/audio.cpp#L160-L196), [windows/audio.cpp L853-L881](https://github.com/ClassicOldSong/Apollo/blob/adc5c5a0bd80831ce495434bb16aee2cd4175fb8/src/platform/windows/audio.cpp#L853-L881)). (belegt)
+- **Die Ton-Annahme in ADR 0004 stimmt nicht.** Apollo nimmt unter Windows immer per Loopback vom Standardgerät auf ([windows/audio.cpp L338-L354, L481](https://github.com/ClassicOldSong/Apollo/blob/adc5c5a0bd80831ce495434bb16aee2cd4175fb8/src/platform/windows/audio.cpp#L338-L354)). Ist `audio_sink` gesetzt und erlaubt der Client Ton auf dem Host, macht Apollo `audio_sink` beim Start der Sitzung zum Windows-Standardgerät, für alle Rollen ([audio.cpp L160-L196](https://github.com/ClassicOldSong/Apollo/blob/adc5c5a0bd80831ce495434bb16aee2cd4175fb8/src/audio.cpp#L160-L196), [windows/audio.cpp L853-L881](https://github.com/ClassicOldSong/Apollo/blob/adc5c5a0bd80831ce495434bb16aee2cd4175fb8/src/platform/windows/audio.cpp#L853-L881)). (belegt) ADR 0004 ist seit 2026-11-25 korrigiert.
 - **Mit Apollo allein geht die Isolation nicht.** Keine Kombination aus `audio_sink`, `virtual_sink` und dem Host-Ton-Flag des Clients nimmt nur ein Gerät auf, ohne das Standardgerät umzustellen. Entweder stellt Apollo um, oder es nimmt den ganzen Ton des Hosts auf. (Schluss aus dem Code, Tabelle in Abschnitt 1)
 - **Sunshine upstream kann es inzwischen.** Seit [PR #5408](https://github.com/LizardByte/Sunshine/pull/5408) nimmt Sunshine das eingestellte Gerät direkt auf. Seit [PR #5647](https://github.com/LizardByte/Sunshine/pull/5647) lässt `external_audio = enabled` das Standardgerät ganz in Ruhe ([configuration.md L942-L974](https://github.com/LizardByte/Sunshine/blob/b7a0b68613f9fce5fcb206a75e00f092a638b8b7/docs/configuration.md?plain=1#L942-L974)). Das steckt nur in Vorabversionen ab v2026.1122. Apollo hat Sunshine zuletzt am 2025-09-26 eingemischt ([Merge-Commit](https://github.com/ClassicOldSong/Apollo/commit/10fd290b813f545e26f403376eae3d98bc072ecb)). (belegt)
 - **Toffee nimmt nur das Standardgerät auf** (`eRender`, `eConsole`, Loopback) und bietet keine Geräteauswahl ([audio_capture.cpp L77-L90](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/audio/audio_capture.cpp#L77-L90), [framework.md L39](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/docs/framework.md?plain=1#L39)). (belegt) Für die Isolation braucht Toffee eine kleine Änderung. (Schluss)
@@ -22,7 +22,7 @@ Empfehlung (Schluss):
 1. **Lichii auf ein eigenes Gerät stellen.** Reine Konfiguration, gilt für beide Wege. Bis auf Weiteres ist das VB-CABLE „CABLE Input“. Der Treiber von FxSound taugt als Ersatz, wenn die Einrichtung das Standardgerät danach zurückstellt. Vorher FxSound um eine Zusage zum Mitliefern bitten (Abschnitt 4 e, Empfehlung).
 2. **Toffee-Weg**: Feature Request und PR an Toffee für eine Option `--audio-device`. Sie nimmt ein Wiedergabegerät nach ID oder Name per Loopback auf. Später optional Prozess-Loopback für das gestreamte Fenster.
 3. **Apollo-Weg**: PR an Apollo, der Sunshine #5408 und #5647 nachzieht. Bis dahin hat der Apollo-Weg keine Ton-Isolation. Den Namen des Schalters vorher abstimmen, denn der offene [PR #5935](https://github.com/LizardByte/Sunshine/pull/5935) will `external_audio` in `keep_default_sink` umbenennen.
-4. **ADR 0004 korrigieren.** Der Satz „Der Client fordert ‚Ton auf Host behalten‘ an, damit Apollo das Standardgerät nicht umstellt“ ist falsch.
+4. **ADR 0004 korrigieren.** Der Satz „Der Client fordert ‚Ton auf Host behalten‘ an, damit Apollo das Standardgerät nicht umstellt“ ist falsch. (Erledigt am 2026-11-25.)
 
 ## 1. Apollo
 
@@ -424,7 +424,7 @@ Geräte-Loopback mit [`tools/Measure-DeviceLoopback.ps1`](tools/Measure-DeviceLo
 
 **Ausgeschlossen**: eine USB-Soundkarte und der HDMI- oder DisplayPort-Ton eines Monitors, siehe Vorgaben oben.
 
-## 5. Schluss
+## 5. Fazit
 
 ### Toffee-Weg
 
@@ -454,6 +454,8 @@ Ohne Schritt 3 gibt es im Toffee-Weg keine Isolation. Toffee würde den Ton der 
 
 Der Ton-Satz sollte lauten: „Lichii spielt auf ein eigenes Gerät. Die Brücke nimmt genau dieses Gerät auf, ohne das Standardgerät zu ändern. Apollo kann das erst nach einem Upstream-PR, Toffee nach einer Option für das Gerät.“ (Schluss)
 
+Erledigt: [ADR 0004](../docs/adr/0004-isolation-durch-eigene-kanaele.md) sagt das inzwischen sinngemäß so.
+
 ### Prüfen am PC, ohne GamePad
 
 1. **Gerätenamen lesen**: VB-CABLE installieren, dann `tools\audio-info.exe` aus Apollo starten. ID und Namen von „CABLE Input“ notieren. Den Namen allein zeigt auch `Test-LichiiGamepadHost -Detailed`: Bei falschem Namen listet die Regel `audio-isolated` alle aktiven Wiedergabegeräte auf.
@@ -480,7 +482,7 @@ Vorbereiten:
 Messen, in einem normalen PowerShell-Fenster ohne Adminrechte:
 
 ```powershell
-cd 'D:\WiiU Gamepad Claude'
+cd '<Pfad zum Repo>'
 powershell -NoProfile -ExecutionPolicy Bypass -File research\tools\Measure-ProcessLoopback.ps1 -WavPath "$env:TEMP\lichii-loopback.wav"
 ```
 

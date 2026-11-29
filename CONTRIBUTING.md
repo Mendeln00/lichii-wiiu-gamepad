@@ -4,7 +4,7 @@ Schön, dass du helfen willst. Jede Hilfe zählt, auch ganz ohne Code.
 
 ## Vorab: 100 % KI‑Code
 
-Code und Doku in diesem Repo schreibt eine KI ([Claude Code](https://claude.com/claude-code)). Der Maintainer gibt die Richtung vor, prüft die Ergebnisse und testet auf echter Hardware. Deshalb trägt jeder Commit die Zeile `Co-Authored-By: Claude …`.
+Code und Doku in diesem Repo schreibt eine KI ([Claude Code](https://claude.com/claude-code)). Der Maintainer gibt die Richtung vor, prüft die Ergebnisse und testet auf echter Hardware. Deshalb trägt jeder Commit von Claude die Zeile `Co-Authored-By: Claude …`.
 
 Wenn du KI‑Code grundsätzlich ablehnst, ist dieses Projekt vermutlich nichts für dich, und das ist in Ordnung. Wenn du trotzdem hilfst, freuen wir uns.
 
@@ -14,8 +14,8 @@ Deine eigenen Beiträge darfst du von Hand oder mit KI schreiben. Wichtig ist nu
 
 | Was | Wo |
 | --- | --- |
-| **Hardware testen**: WLAN‑Dongle, GamePad, Rechner für den Direktmodus | Issue [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml). Wird am dringendsten gebraucht, auch Berichte über das, was **nicht** geht. |
-| **Wissen teilen**: GamePad‑Protokoll, Pairing, Treiber, Kernel | [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions) oder ein PR nach `research/` |
+| **Hardware testen**: ESP32‑C5‑Board oder WLAN‑Dongle, GamePad, Rechner für den Direktmodus | Issue [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml). Wird am dringendsten gebraucht, auch Berichte über das, was **nicht** geht. |
+| **Wissen teilen**: GamePad‑Protokoll, Kopplung, Treiber, Kernel | [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions) oder ein PR nach `research/` |
 | **Fragen stellen, Ideen besprechen** | [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions) |
 | **Fehler melden** | Issue [Fehler](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml) |
 | **Code oder Doku verbessern** | Pull Request, gern zu Issues mit [`help wanted`](https://github.com/Mendeln00/lichii-wiiu-gamepad/labels/help%20wanted) oder [`good first issue`](https://github.com/Mendeln00/lichii-wiiu-gamepad/labels/good%20first%20issue) |
@@ -54,7 +54,7 @@ Die Konventionen für Agents stehen in [CLAUDE.md](CLAUDE.md), die Begriffe in [
 | Label | Bedeutung |
 | --- | --- |
 | `good first issue`, `help wanted` | Guter Einstieg, Hilfe gesucht |
-| `ready-for-agent` | Vollständig beschrieben. Kann ein Agent oder du direkt umsetzen. |
+| `ready-for-agent` | Vollständig beschrieben. Direkt umsetzbar, von dir oder einem Agenten. |
 | `ready-for-human`, `hardware-test` | Braucht einen Menschen oder echte Hardware |
 | `hardware-report` | Bericht über getestete Hardware |
 | `needs-triage`, `needs-info` | Noch nicht eingeordnet, oder es fehlen Angaben |
@@ -74,9 +74,9 @@ Install-Module Pester, PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisher
 
 ## Rechtliches
 
-- Lade keine Spiele, Keys, Firmware oder Dumps hoch, auch nicht in Issues, Logs oder Screenshots. Das gilt besonders für `prod.keys` und `title.keys`: Sie stammen aus der eigenen Switch und sind privat. Ist doch etwas davon gepostet, lösch den Beitrag oder bitte die Maintainer, ihn samt Bearbeitungsverlauf zu entfernen. Bearbeiten allein reicht nicht, GitHub hebt alte Fassungen auf.
+- Lade keine Spiele, Keys, Firmware oder Dumps hoch, auch nicht in Issues, Logs oder Screenshots. Das gilt besonders für `prod.keys` und `title.keys`: Sie stammen aus der eigenen Switch und sind privat. Wurde doch etwas davon gepostet, lösch den Beitrag oder bitte die Maintainer, ihn samt Bearbeitungsverlauf zu entfernen. Bearbeiten allein reicht nicht, GitHub hebt alte Fassungen auf.
 - Mit deinem Beitrag stimmst du zu, dass er unter [GPL‑3.0‑or‑later](LICENSE) steht.
-- Fremden Code übernehmen wir nur, wenn seine Lizenz zu GPL‑3.0‑or‑later passt (z. B. MIT, BSD, Apache‑2.0, GPL‑2.0‑or‑later). Hat ein Projekt keine Lizenz, fragen wir zuerst die Autorin oder den Autor, ob sie eine ergänzen.
+- Fremden Code übernehmen wir nur, wenn seine Lizenz zu GPL‑3.0‑or‑later passt (z. B. MIT, BSD, Apache‑2.0, GPL‑2.0‑or‑later). Hat ein Projekt keine Lizenz, fragen wir zuerst nach, ob eine ergänzt wird.
 
 ## Umgang und Sicherheit
 

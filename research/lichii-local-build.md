@@ -72,7 +72,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_C_COMPILER=$env
 cmake --build build --parallel
 ```
 
-Auf diesem PC (8 Threads) dauert das Konfigurieren etwa 2 Minuten, der erste Build etwa 25 Minuten. Danach baut Ninja nur, was sich ändert. Das Leerzeichen im Pfad (`WiiU Gamepad Claude`) hat nicht gestört.
+Auf diesem PC (8 Threads) dauert das Konfigurieren etwa 2 Minuten, der erste Build etwa 25 Minuten. Danach baut Ninja nur, was sich ändert. Ein Leerzeichen im Pfad zum Repo hat nicht gestört.
 
 ## Tests
 

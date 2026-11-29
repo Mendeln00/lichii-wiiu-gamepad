@@ -80,7 +80,7 @@ Was feststeht:
 
 - DSU hat für HOME ein eigenes Byte (Byte 18, [DSU L143][dsu-buttons]). Lichii legt es auf Switch‑HOME ([udp_client.cpp L433][li-map]). (belegt)
 - Lichii unterscheidet einen kurzen Druck (unter 400 ms) und einen langen. Beides meldet es dem Home‑Menü, dem Overlay und dem Spiel ([button_poller.cpp L20-L34, L60-L115][li-poller], [window_system.cpp L210-L268][li-window]). (belegt)
-- In der Qt‑Oberfläche (`lichii.exe`) ist HOME auch Teil von Tastenkürzeln: HOME+− beendet Lichii, HOME+Plus hält an, HOME+B schaltet den Vollbildmodus, HOME+X den Docked‑Modus ([uisettings.cpp L34-L62][li-hotkeys]). (belegt) Im Code von `eden-cli` (`src/lichii_cmd`) gibt es keine Tastenkürzel. Fürs GamePad läuft `eden-cli` ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). (Schluss)
+- In der Qt‑Oberfläche (`lichii.exe`) ist HOME auch Teil von Tastenkürzeln: HOME+Minus beendet Lichii, HOME+Plus hält an, HOME+B schaltet den Vollbildmodus, HOME+X den Docked‑Modus ([uisettings.cpp L34-L62][li-hotkeys]). (belegt) Im Code von `eden-cli` (`src/lichii_cmd`) gibt es keine Tastenkürzel. Fürs GamePad soll `eden-cli` laufen ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md), offen in [#58](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58)). (Schluss)
 - HOME darf Windows nicht als Guide‑Taste erreichen, sonst öffnet sich womöglich die Xbox Game Bar ([#53](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/53)). Über DSU geschieht das nicht. Toffee legt HOME nur beim virtuellen Xbox‑360‑Controller auf Guide ([virtual_controller.cpp L49][tf-xbox]). Diese Option bleibt im Direktmodus aus ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). (belegt)
 
 **Festgelegt:**
