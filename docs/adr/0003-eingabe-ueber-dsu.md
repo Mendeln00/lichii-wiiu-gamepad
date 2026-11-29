@@ -17,3 +17,8 @@ Der Client bekommt einen eingebauten **DSU‑Server**. Lichii verbindet sich per
 - Gyro wird zur Switch‑Bewegungssteuerung, der GamePad‑Touch zum Switch‑Touchscreen. Für Touch gilt das erst nach einem Fix in Lichii (Stand 2026‑11‑28): Der Touchscreen fragt den DSU‑Client unter einer anderen Kennung ab, als der Client den Touch meldet ([zortos293/Lichii#2675](https://github.com/zortos293/Lichii/issues/2675), [#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)).
 - Lichii muss einmalig „UDP‑Controller“ aktivieren. Das übernimmt das Host‑Modul.
 - Touch‑Kalibrierung: Der DSU‑Client erwartet Rohwerte im Bereich `min_x..max_x`. Der Client sendet 854×480‑skalierte Werte, und das Host‑Modul setzt `touch_device` passend.
+
+## Nachtrag 2026‑11‑29
+
+- Im Direktmodus sendet die Brücke den Touch, nicht die Wii‑U‑App. Mit Toffee ist der Bereich 1919×941, nicht 854×480 ([input-mapping.md](../input-mapping.md)). Welchen Bereich ein Client im Plan B sendet, klärt [#12](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/12).
+- „(M1)“ oben ist eine alte Zählung. Heute heißt M1 „Host bereit“, und der virtuelle Xbox‑Controller ist nur noch der Rückfall im Plan B.

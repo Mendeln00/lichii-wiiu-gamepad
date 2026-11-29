@@ -49,6 +49,7 @@ jobs:
         with:
           globs: |
             *.md
+            bridge/**/*.md
             docs/**/*.md
             host/**/*.md
             wiiu/**/*.md

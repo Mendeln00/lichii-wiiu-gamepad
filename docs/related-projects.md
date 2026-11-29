@@ -18,6 +18,7 @@ Lizenzen laut Lizenzdatei, Stand 2026-11-25. Details und Belege stehen in [resea
 | [BetaZay/Barista](https://github.com/BetaZay/Barista) | GPL‑2.0 (Version offen) | Komplette Linux‑Brücke: Kopplung, Bild, Ton, Eingabe | Spike B. Als eigenes Programm nutzen, Code nicht einmischen. |
 | [wozt/rtw88_TSF](https://github.com/wozt/rtw88_TSF) | GPL‑2.0 OR BSD‑3‑Clause (Dateiköpfe) | RTL8821CU‑Treiber mit TSF, Anleitung mit Messwerten | Treiber und Protokoll‑Stolpersteine |
 | [libdrc](https://bitbucket.org/memahaxx/libdrc), Spiegel [opencma/libdrc](https://github.com/opencma/libdrc) | BSD‑2‑Clause | GamePad‑Protokoll mit Doku | Protokollwissen, Code übernehmbar |
+| [memahaxx auf Bitbucket](https://bitbucket.org/memahaxx/workspace/repositories/) | je Repo verschieden | Originale von libdrc, drc‑hostap, drc‑x264 und den Kernel‑Patches (drc‑mac80211), dazu Wireshark‑Plugins für das GamePad‑Protokoll und drc‑sim | Ursprung des Protokollwissens, Werkzeuge zum Untersuchen von Mitschnitten |
 | [drc-hostap](https://github.com/vanilla-wiiu/drc-hostap) | BSD‑3‑Clause | hostapd mit Nintendos WPS und WPA2 | Kopplung im Linux‑Weg |
 | [wozt/drc-x264](https://github.com/wozt/drc-x264) | GPL‑2.0‑or‑later | x264 mit Modus für das GamePad | Encoder im Linux‑Weg |
 | [DTRHnet/WiiU-GP-RE](https://github.com/DTRHnet/WiiU-GP-RE) | MIT | Analysen und Messungen zum Bildpfad | Wissen zu TSF und Encoder |
@@ -31,7 +32,7 @@ Lizenzen laut Lizenzdatei, Stand 2026-11-25. Details und Belege stehen in [resea
 | Projekt | Lizenz | Was es macht | Nutzen für uns |
 | --- | --- | --- | --- |
 | [GaryOderNichts/moonlight-wiiu](https://github.com/GaryOderNichts/moonlight-wiiu) | GPL‑3.0 | Moonlight‑Client für die Wii U | Basis des Clients im Plan B |
-| [Kneemund/RWUG-Client](https://github.com/Kneemund/RWUG-Client) | keine | Wii‑U‑App, die GamePad‑Daten per DSU sendet | Vorbild. Code erst, wenn der Autor eine Lizenz ergänzt. |
+| [Kneemund/RWUG-Client](https://github.com/Kneemund/RWUG-Client) | keine | Wii‑U‑App, die GamePad‑Daten per DSU sendet | Vorbild. Code erst, wenn eine Lizenz ergänzt wird. |
 | [rw-r-r-0644/RemotePad](https://github.com/rw-r-r-0644/RemotePad) | — | Wii‑U‑App, die Eingaben an den PC sendet (2017) | Historische Referenz |
 | [UsendMii](https://wiiubrew.org/wiki/UsendMii) / MiisendU | — | GamePad als PC‑Controller, mit Touch | Referenz für Touch‑Mapping |
 | [Matojeje/Wii-U-Websocket](https://github.com/Matojeje/Wii-U-Websocket) | Unlicense | Touch über den Wii‑U‑Browser als PC‑Maus | Rückfall ganz ohne Homebrew |

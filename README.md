@@ -81,7 +81,7 @@ Set-LichiiGamepadLichiiConfig
 Set-LichiiGamepadInputProfile
 ```
 
-Was etwas ändert, kennt `-WhatIf` zum Vorab‑Ansehen und sichert vorhandene Dateien. Alle Optionen stehen in der [Einrichtung am PC](docs/setup.md).
+Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien. Alle Optionen stehen in der [Einrichtung am PC](docs/setup.md).
 
 > [!CAUTION]
 > `prod.keys` und `title.keys` sind privat. Teile sie nie, auch nicht in Issues, Logs oder Screenshots. Was das Modul davon liest, steht in der [Einrichtung](docs/setup.md#spielprofile-anlegen).
@@ -118,14 +118,14 @@ Got a GamePad gathering dust? The goal: it shows video and audio from the Switch
 <!-- -->
 
 > [!IMPORTANT]
-> **100 % AI code.** [Claude Code](https://claude.com/claude-code) writes the code and docs. The maintainer sets the direction, reviews and tests on real hardware. If AI-generated code is not for you, no hard feelings.
+> **100% AI code.** [Claude Code](https://claude.com/claude-code) writes the code and docs. The maintainer sets the direction, reviews and tests on real hardware. If AI-generated code is not for you, no hard feelings.
 
 ### The idea
 
 - 🎮 **No Wii U needed.** The bridge pairs and drives the GamePad on its own.
 - 🖥️ **Your PC stays free.** Lichii runs isolated, with its own display, audio and input.
-- 🕹️ **Full controls.** Buttons, sticks, gyro and touch steer Lichii, and only Lichii.
-- 🧰 **Set up by command.** Check the PC, configure Apollo, create game profiles with cover art.
+- 🕹️ **Full controls.** Buttons, sticks, gyro and touch control Lichii, and only Lichii.
+- 🧰 **Command-line setup.** Check the PC, configure Apollo, create game profiles with cover art.
 
 ### How it works
 
@@ -156,7 +156,7 @@ Known snags: in games, touch doesn't reach the touchscreen yet ([fix submitted t
 
 ### Quick start
 
-Today this sets up the PC side. You need Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA, and Lichii that has run at least once. Open PowerShell as administrator:
+Today this sets up the PC side. You need Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA, and Lichii, launched at least once. Open PowerShell as administrator:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
@@ -191,6 +191,8 @@ What helps most right now is **real hardware**. No coding required.
 ### Docs
 
 The docs are written in German: [setup](docs/setup.md) · [architecture](docs/architecture.md) · [button mapping](docs/input-mapping.md) · [decisions](docs/adr/) · [research](research/) · [glossary](GLOSSARY.md) · [related projects](docs/related-projects.md)
+
+In the repo: `host/` PowerShell module for the PC · `bridge/` bridge · `wiiu/` plan B · `research/` research and spikes · `docs/` documentation
 
 ### License
 

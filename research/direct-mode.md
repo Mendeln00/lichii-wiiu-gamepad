@@ -225,7 +225,7 @@ Schluss:
 
 - **Raspberry Pi 5**: kein Hardware-Encoder für H.264, nur Software-Encoder mit höherer Latenz ([rpicam-vid.adoc L94](https://github.com/raspberrypi/documentation/blob/master/documentation/asciidoc/accessories/camera/rpicam-vid.adoc?plain=1#L94)). (belegt) Für das GamePad kodieren wir ohnehin in Software. (Schluss) Der eingebaute WLAN-Chip CYW43455 ist unbrauchbar, ein USB-Dongle ist Pflicht ([Vanilla-Wiki](https://github.com/vanilla-wiiu/vanilla/wiki/Wireless-Compatibility)). (belegt)
 - **Raspberry Pi 4**: Software-H.264 kam auf etwa 2 Bilder pro Sekunde ([libdrc-streaming L52-L53](https://github.com/ywh233/libdrc-streaming/blob/master/README.md?plain=1#L52-L53)). (belegt) Das war mit dem langsamen libdrc-Preset. Für uns zu knapp. (Schluss)
-- **x86-Mini-PC**: Barista gibt es fertig paketiert für Ubuntu 24.04, Fedora 44 und Arch auf x86_64 ([README L32-L33](https://github.com/BetaZay/Barista/blob/main/README.md?plain=1#L32-L33)). (belegt) Ein aktueller Mini-PC schafft Barista-Encoder (4,5 ms pro Bild auf Ryzen 5 7600) und das Dekodieren des Apollo-Streams locker. (Schluss)
+- **x86-Mini-PC**: Barista gibt es fertig paketiert für Ubuntu 24.04, Fedora 44 und Arch auf x86_64 ([README L32-L33](https://github.com/BetaZay/Barista/blob/main/README.md?plain=1#L32-L33)). (belegt) Ein aktueller Mini-PC schafft Baristas Encoder (4,5 ms pro Bild auf Ryzen 5 7600) und das Dekodieren des Apollo-Streams locker. (Schluss)
 - Auf echtem Linux ist ein Kernel-Patch oder ein Zusatzmodul per DKMS einfach. (Schluss)
 
 | Kriterium | WSL2 auf dem Host | x86-Mini-PC mit Linux | Raspberry Pi 5 |
