@@ -14,7 +14,7 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(belegt 
 
 Zwei Dinge betreffen uns schon jetzt (Schluss):
 
-- **Spiele am GamePad können heute das Standard‑Mikrofon des PCs aufnehmen.** `input_device` steht auf `auto`. Das passt nicht zur Isolation. Abstellen lässt es sich ohne zusätzliches Gerät mit `microphone_volume=0`, siehe [Isolation](#isolation-das-mikrofon-des-pcs).
+- **Spiele am GamePad können heute das Standard‑Mikrofon des PCs aufnehmen.** `input_device` steht auf `auto`. Das passt nicht zur Isolation. Abstellen lässt es sich ohne zusätzliches Gerät mit `microphone_volume=0`, siehe [Isolation](#isolation-das-mikrofon-des-pcs). Nachtrag 2026‑11‑29: Seit [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57) setzt die GamePad‑Konfiguration den Wert. Er wirkt erst, wenn die Spielprofile sie nutzen ([#58](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58)).
 - **Für die Wahl der Brücke ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33))** zählt: Barista hat den Empfang von Mikrofon und Kamera schon, Toffee nicht.
 
 ## 1. Mikrofon
@@ -27,7 +27,7 @@ Zwei Dinge betreffen uns schon jetzt (Schluss):
 
 ### Brücken‑Projekte
 
-- **Barista** schaltet das Mikrofon ein und liest den Ton aus ([runtime_transport.h L87-L94][ba-transport-h], [gamepad_media.cpp L135][ba-media-cpp]). Der Code kam mit [BetaZay/Barista#15](https://github.com/BetaZay/Barista/pull/15) und steckt in v0.1.74. Laut README ist beides noch nicht für Anwendungen freigegeben ([README L88-L93][ba-readme]). Unter den an echter Hardware geprüften Teilen nennt es Mikrofon und Kamera nicht. (belegt)
+- **Barista** schaltet das Mikrofon ein und liest den Ton aus ([runtime_transport.h L87-L94][ba-transport-h], [gamepad_media.cpp L135][ba-media-cpp]). Der Code kam mit [BetaZay/Barista#15](https://github.com/BetaZay/Barista/pull/15) und steckt in v0.1.74. Laut README sind Mikrofon und Kamera noch nicht für Anwendungen freigegeben ([README L88-L93][ba-readme]). Unter den an echter Hardware geprüften Teilen nennt es beide nicht. (belegt)
 - **Toffee** liest die Pakete des GamePads an den Ports für Bild und Ton nur weg ([video_stream.cpp L562-L580][tf-feedback]). Das USB‑Protokoll zum PC kennt keinen Datensatz für Ton und erlaubt höchstens 256 Byte Nutzlast ([bridge_record.h L5-L18][tf-record]). Im UVC/UAC‑Befehl übernimmt Toffee nur den Zustand, den das GamePad meldet ([control_packets.h L14-L23][tf-uvc]). Mikrofon und Kamera stehen in der Roadmap unter „Under consideration“, ohne Zusage ([roadmap.md L19][tf-roadmap]). (belegt)
 
 ### Von der Brücke zu Lichii
@@ -94,7 +94,7 @@ Alles hier ist Schluss.
 
 | Reihenfolge | Was | Braucht | Aufwand |
 | --- | --- | --- | --- |
-| 1 | `microphone_volume=0` in der GamePad‑Konfiguration | nichts, gehört zu [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57) | klein |
+| 1 | `microphone_volume=0` in der GamePad‑Konfiguration | umgesetzt in [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57), wirkt ab [#58](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) | klein |
 | 2 | `input_device` auf ein eigenes Gerät setzen und prüfen | freies Aufnahmegerät, also erst [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) oder ein zweites Kabel | klein |
 | 3 | Mikrofon in der Brücke: einschalten, empfangen, in das Gerät schreiben | Wahl der Brücke ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)), GamePad | mittel |
 | 4 | NFC‑Versuch: Erkennen und Lesen per Befehl von der Brücke | laufende Brücke, GamePad, ein NFC‑Tag | mittel, Ausgang offen |

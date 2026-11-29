@@ -1,6 +1,6 @@
 # Roadmap
 
-Ziel ist der **Direktmodus**: Das GamePad wird ohne Wii U gekoppelt und von der Brücke bedient ([ADR 0005](adr/0005-direktmodus-als-ziel.md)). Jeder Meilenstein liefert für sich etwas Prüfbares. Die Tickets liegen als GitHub‑Issues im jeweiligen Milestone.
+Ziel ist der **Direktmodus**: Das GamePad wird ohne Wii U gekoppelt und von der Brücke bedient ([ADR 0005](adr/0005-direktmodus-als-ziel.md)). Jeder Meilenstein liefert für sich etwas Prüfbares. Die Tickets liegen als GitHub‑Issues im jeweiligen Milestone. Die für M3 entstehen erst mit der Entscheidung über die Brücke ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)).
 
 | # | Meilenstein | Ergebnis | Hängt ab von |
 | --- | --- | --- | --- |
@@ -13,7 +13,7 @@ Ziel ist der **Direktmodus**: Das GamePad wird ohne Wii U gekoppelt und von der 
 | M6 | **Upstream** | Verbesserungen als PRs an Lichii und an die Projekte, die wir forken | M4 |
 | Plan B | **Wii U als Relay** | Ruht. Nur falls der Direktmodus scheitert: moonlight‑wiiu auf der Konsole, Fork mit DSU‑Server | — |
 
-M1 und M2 laufen parallel: M1 ist reine Software auf dem Host, M2 braucht Hardware (Dongle, GamePad).
+M1 und M2 laufen parallel: M1 ist reine Software auf dem Host, M2 braucht Hardware (ESP32‑C5 oder WLAN‑Dongle, GamePad).
 
 ## Prinzipien
 

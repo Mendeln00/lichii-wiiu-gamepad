@@ -17,3 +17,8 @@ Für Bild und Ton vom Host zur Konsole braucht es Capture, Hardware‑Encoding, 
 - Bild und Ton funktionieren schon mit dem unveränderten moonlight‑wiiu (Meilenstein M1).
 - Encoder‑Einstellungen (854×480 bzw. 1280×720, Bitrate) sind reine Konfiguration.
 - Wir hängen an Apollos Release‑Zyklus. Konfigurationsänderungen kapselt das Host‑Modul.
+
+## Nachtrag 2026‑11‑29
+
+- „Meilenstein M1“ oben ist eine alte Zählung. moonlight‑wiiu gehört heute zum Plan B ([roadmap.md](../roadmap.md)).
+- Dass Bild und Ton mit dem unveränderten moonlight‑wiiu funktionieren, ist hier noch nicht erprobt ([#7](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/7), [#8](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/8)).

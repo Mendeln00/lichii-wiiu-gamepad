@@ -1,5 +1,5 @@
 name: Hardware-Bericht
-description: Welcher WLAN-Dongle und welcher Rechner, und was hat geklappt? Auch Fehlschläge helfen.
+description: Welche Funk-Hardware und welcher Rechner, und was hat geklappt? Auch Fehlschläge helfen.
 labels: [hardware-report, needs-triage]
 body:
   - type: markdown
@@ -19,7 +19,7 @@ body:
     attributes:
       label: Chipsatz und Treiber
       description: Aus `lsusb` und `ethtool -i <interface>`
-      placeholder: z. B. RT5572 / rt2800usb
+      placeholder: z. B. RTL8811AU / rtw88_8821au
   - type: dropdown
     id: platform
     attributes:
@@ -42,7 +42,7 @@ body:
     attributes:
       label: Was hat geklappt?
       options:
-        - label: Pairing ohne Wii U
+        - label: Kopplung ohne Wii U
         - label: GamePad verbindet sich
         - label: Bild
         - label: Ton

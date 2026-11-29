@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         **Keine Keys anhängen.** `prod.keys` und `title.keys` stammen aus deiner eigenen Switch und sind privat. Auch keine Spiele, Dumps oder den `keys`-Ordner von Lichii, und keine Logs oder Screenshots, auf denen Schlüssel zu sehen sind.
-        Ist doch etwas davon gepostet: Lösch den Beitrag oder bitte die Maintainer, ihn samt Bearbeitungsverlauf zu entfernen. Bearbeiten allein reicht nicht, GitHub hebt alte Fassungen auf.
+        Wurde doch etwas davon gepostet: Lösch den Beitrag oder bitte die Maintainer, ihn samt Bearbeitungsverlauf zu entfernen. Bearbeiten allein reicht nicht, GitHub hebt alte Fassungen auf.
   - type: textarea
     id: what
     attributes:
