@@ -1,4 +1,4 @@
-# Rundgang für Start-DsuTestServer.ps1: jede Eingabe einmal, mit Pause dazwischen. Dauer etwa 70 s.
+# Rundgang für Start-DsuTestServer.ps1: jede Eingabe einmal, mit Pause dazwischen. Dauer etwa 60 s.
 # Eine Zeile pro Schritt: Dauer, dann was gehalten wird. Alles andere ist in Ruhe.
 # Hinter dem Schritt steht, was Lichii mit dem Eingabeprofil "WiiU GamePad" daraus macht
 # (Belegung von UDPClient::GetButtonMappingForDevice, Lichii fdc7cdaf).

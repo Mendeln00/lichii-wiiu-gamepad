@@ -5,7 +5,7 @@
     .DESCRIPTION
         Pure function. Returns an ordered hashtable with the keys of an input profile (config\input\<name>.ini,
         section [Controls], no player prefix) in Lichii's order. Prefixed with "player_0_" the same keys set
-        player 1 in qt-config.ini.
+        player 1 in [Controls] of the GamePad config.
         Without -ButtonMap every button follows Lichii's own mapping for a UDP controller
         (UDPClient::GetButtonMappingForDevice): the face buttons by position, so the right one (Circle) is A.
         Sticks and motion follow GetAnalogMappingForDevice and GetMotionMappingForDevice.

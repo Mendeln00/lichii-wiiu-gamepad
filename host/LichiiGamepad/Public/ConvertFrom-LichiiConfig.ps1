@@ -1,7 +1,7 @@
 ﻿function ConvertFrom-LichiiConfig {
     <#
     .SYNOPSIS
-        Parses Lichii's Qt INI file (qt-config.ini) into a hashtable of sections.
+        Parses a Lichii INI config (qt-config.ini or the GamePad config) into a hashtable of sections.
     .DESCRIPTION
         Returns @{ Section = @{ key = value } }. Qt's "key\default" markers are kept as their own keys.
         Values wrapped in double quotes are unquoted.

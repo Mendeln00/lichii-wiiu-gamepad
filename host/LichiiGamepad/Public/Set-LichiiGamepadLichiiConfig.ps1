@@ -19,7 +19,8 @@
         Path to Lichii's qt-config.ini, read when the GamePad config is still missing.
         Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
     .PARAMETER DsuServer
-        DSU server of the bridge as "host:port". Toffee listens on 127.0.0.1:26760 only.
+        DSU server of the bridge as "IPv4:port", several separated by commas. Lichii connects to IPv4
+        addresses only, so anything else is refused. Toffee listens on 127.0.0.1:26760 only.
     .PARAMETER TouchDevice
         Touch range the DSU server sends, as "min_x:..,min_y:..,max_x:..,max_y:..".
         Toffee scales touch to a DualShock 4 touch pad, 0-1919 by 0-941.
@@ -43,6 +44,9 @@
         [string]$TouchDevice = 'min_x:0,min_y:0,max_x:1919,max_y:941',
         [ValidateNotNullOrEmpty()][string]$AudioDevice
     )
+
+    # Throws for a server Lichii could not connect to, before anything is read or written.
+    foreach ($server in ($DsuServer -split ',')) { $null = ConvertTo-DsuPadIdentifier -DsuServer $server }
 
     $dsu = @{
         enable_udp_controller = 'true'

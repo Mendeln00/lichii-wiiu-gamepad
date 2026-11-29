@@ -23,7 +23,7 @@
 
     $words = @(ConvertTo-GameSearchToken -Name $Name)
     if ($words.Count -eq 0) { return }
-    # Apollo files every entry under the first two characters of its name.
+    # The GameDB files every entry under the first two characters of its name.
     $buckets = @($words | Select-Object -First 2 | ForEach-Object { $_.Substring(0, [Math]::Min(2, $_.Length)) }) + 'th' |
         Select-Object -Unique
 

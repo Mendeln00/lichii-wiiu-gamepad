@@ -31,14 +31,6 @@
                 -Fix 'Apollo neu installieren und dabei den Treiber "SudoVDA" auswählen.'
         }
 
-        if ($State.ViGEmBusRunning) {
-            New-HostCheck -Id 'vigembus-running' -Area Eingabe -Status Pass -Message 'ViGEmBus läuft (Rückfall-Eingabe über virtuellen Xbox-Controller).'
-        }
-        else {
-            New-HostCheck -Id 'vigembus-running' -Area Eingabe -Status Warn -Message 'ViGEmBus läuft nicht. Ohne DSU kommen dann keine GamePad-Tasten an.' `
-                -Fix 'ViGEmBus von https://github.com/nefarius/ViGEmBus/releases installieren und den PC neu starten.'
-        }
-
         if ($State.LichiiExecutableFound) {
             New-HostCheck -Id 'lichii-found' -Area Basis -Status Pass -Message 'lichii.exe wurde gefunden.'
         }
@@ -142,6 +134,17 @@
         else {
             New-HostCheck -Id 'lichii-dsu-enabled' -Area Eingabe -Status Warn -Message 'UDP-Controller (DSU) sind am GamePad aus. Gyro und Touch vom GamePad kommen nicht an.' `
                 -Fix 'Set-LichiiGamepadLichiiConfig ausführen (das Spiel am GamePad vorher beenden).'
+        }
+
+        # Only without DSU do the buttons need a virtual controller from ViGEmBus (plan B).
+        if (-not $dsuEnabled) {
+            if ($State.ViGEmBusRunning) {
+                New-HostCheck -Id 'vigembus-running' -Area Eingabe -Status Pass -Message 'ViGEmBus läuft (Rückfall-Eingabe über virtuellen Xbox-Controller).'
+            }
+            else {
+                New-HostCheck -Id 'vigembus-running' -Area Eingabe -Status Warn -Message 'ViGEmBus läuft nicht. Ohne DSU kommen dann keine GamePad-Tasten an.' `
+                    -Fix 'ViGEmBus von https://github.com/nefarius/ViGEmBus/releases installieren und den PC neu starten.'
+            }
         }
 
         $servers = Get-LichiiSetting -Section $controls -Key 'udp_input_servers' -Default '127.0.0.1:26760'

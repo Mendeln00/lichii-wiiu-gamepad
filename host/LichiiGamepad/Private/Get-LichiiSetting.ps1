@@ -1,7 +1,8 @@
 ﻿function Get-LichiiSetting {
     <#
     .SYNOPSIS
-        Returns the value Lichii actually uses for a key of one qt-config.ini section.
+        Returns the value Lichii actually uses for a key of one config section (qt-config.ini or the
+        GamePad config).
     .DESCRIPTION
         Lichii uses the stored value only when the Qt marker "key\default" is false.
         A missing marker counts as true, so Lichii then uses its built-in default
