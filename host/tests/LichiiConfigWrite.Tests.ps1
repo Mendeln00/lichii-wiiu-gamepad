@@ -124,6 +124,22 @@ Describe 'Set-LichiiGamepadLichiiConfig' {
             Should -Throw -ExpectedMessage '*qt-config.ini*Lichii*starten*'
     }
 
+    It 'refuses a DSU server Lichii cannot connect to, and writes nothing: <DsuServer>' -ForEach @(
+        @{ DsuServer = 'bruecke.local:26760' }, @{ DsuServer = '127.0.0.1' }
+        @{ DsuServer = '127.0.0.1:26760,bruecke.local:26760' }
+    ) {
+        $before = Get-Content -LiteralPath $Ini -Raw
+        { Set-LichiiGamepadLichiiConfig -LichiiConfigPath $Ini -DsuServer $DsuServer -Confirm:$false } |
+            Should -Throw -ExpectedMessage '*IPv4*'
+        Get-Content -LiteralPath $Ini -Raw | Should -BeExactly $before
+    }
+
+    It 'accepts several DSU servers separated by commas, as Lichii does' {
+        Set-LichiiGamepadLichiiConfig -LichiiConfigPath $Ini -DsuServer '127.0.0.1:26760,192.168.0.50:26760' -Confirm:$false
+        $controls = (ConvertFrom-LichiiConfig -Text (Get-Content -LiteralPath $Ini -Raw))['Controls']
+        $controls['udp_input_servers'] | Should -Be '127.0.0.1:26760,192.168.0.50:26760'
+    }
+
     It 'does not mute the microphone in qt-config.ini, which Lichii at the PC uses' {
         Set-LichiiGamepadLichiiConfig -LichiiConfigPath $Ini -Confirm:$false
         Get-Content -LiteralPath $Ini -Raw | Should -Not -Match 'microphone_volume'

@@ -36,7 +36,7 @@
     holding the key down keeps it as long as Windows repeats the key.
     Face buttons I J K L (Triangle, Square, Cross, Circle), D-pad arrow keys, left stick W A S D,
     right stick T F G H, L1 Q, R1 E, L2 Z, R2 C, L3 X, R3 V, Options Enter, Share Backspace,
-    Home Pos1, TouchButton B, gyro yaw N and M, touch P (centre).
+    Home with the Home key (Pos1 on German keyboards), TouchButton B, gyro yaw N and M, touch P (centre).
 .PARAMETER SelfTest
     Start the server on a free port, query it with a built-in DSU client the way Lichii does and check
     every answer: magic, version, length, CRC32, packet numbers, the scripted values and the timeout.

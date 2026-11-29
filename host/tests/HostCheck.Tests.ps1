@@ -71,8 +71,14 @@ Describe 'Get-LichiiGamepadHostCheck' {
         (Get-Check (New-TestState @{ SudoVdaPresent = $false }) 'sudovda-present').Status | Should -Be 'Fail'
     }
 
-    It 'warns when ViGEmBus is not running (fallback input only)' {
-        (Get-Check (New-TestState @{ ViGEmBusRunning = $false }) 'vigembus-running').Status | Should -Be 'Warn'
+    It 'warns when DSU is off and ViGEmBus is not running, because then no buttons arrive' {
+        $state = New-TestState @{ ViGEmBusRunning = $false }
+        $state.LichiiConfig['Controls']['enable_udp_controller'] = 'false'
+        (Get-Check $state 'vigembus-running').Status | Should -Be 'Warn'
+    }
+
+    It 'does not ask for ViGEmBus while Lichii uses DSU, which needs no virtual controller' {
+        Get-Check (New-TestState @{ ViGEmBusRunning = $false }) 'vigembus-running' | Should -BeNullOrEmpty
     }
 
     It 'fails when no Lichii executable was found' {

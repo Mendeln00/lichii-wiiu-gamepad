@@ -167,6 +167,18 @@ Describe 'New-LichiiGamepadGameProfile' {
         (Get-App 'Spiel B').PSObject.Properties.Name | Should -Not -Contain 'image-path'
     }
 
+    It 'says that every game already has a profile on a second run' {
+        Invoke-Profile | Out-Null
+        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
+        "$messages" | Should -BeLike '*schon ein Spielprofil*'
+    }
+
+    It 'says that it found no game, instead of claiming that every game has a profile' {
+        Get-ChildItem -LiteralPath $Games | Remove-Item -Recurse -Force
+        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
+        "$messages" | Should -BeLike '*kein Spiel gefunden*'
+    }
+
     Context '.nsp without a ticket' {
         BeforeEach {
             New-NspFile (Join-Path $Games 'Spiel D.nsp') @('dd.cnmt.nca') @{ 'dd.cnmt.nca' = (Get-CnmtHeader -ProgramId 0x0100000000020000) }

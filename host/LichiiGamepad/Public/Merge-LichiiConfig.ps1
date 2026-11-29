@@ -1,7 +1,8 @@
 ﻿function Merge-LichiiConfig {
     <#
     .SYNOPSIS
-        Applies settings to one section of Lichii's qt-config.ini text and returns the new text.
+        Applies settings to one section of a Lichii config text (qt-config.ini or the GamePad config)
+        and returns the new text.
     .DESCRIPTION
         Pure function. Sets "key=value" and the Qt marker "key\default=false" for every setting,
         so Lichii reads the value instead of its built-in default.

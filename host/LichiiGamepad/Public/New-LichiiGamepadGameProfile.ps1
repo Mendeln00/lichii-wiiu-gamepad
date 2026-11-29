@@ -76,7 +76,8 @@
         ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
     }
     $headerKey = Read-LichiiHeaderKey -Path $KeysPath
-    $new = @(Select-UnprofiledGame -Json $before -Game @(Find-LichiiGame -Path $GamePath -HeaderKey $headerKey))
+    $games = @(Find-LichiiGame -Path $GamePath -HeaderKey $headerKey)
+    $new = @(Select-UnprofiledGame -Json $before -Game $games)
 
     if (-not $SkipCoverDownload) {
         $coverDir = Join-Path (Split-Path -Path $appsFile -Parent) 'covers'
@@ -113,7 +114,10 @@
     $result = Merge-ApolloAppList -Json $before -Game $new -LichiiPath $LichiiPath
     $names = ($result.Added | ForEach-Object { $_.Name }) -join ', '
     $written = $false
-    if ($result.Added.Count -eq 0) {
+    if ($games.Count -eq 0) {
+        Write-Information -MessageData "Im Ordner wurde kein Spiel gefunden: $GamePath" -InformationAction Continue
+    }
+    elseif ($result.Added.Count -eq 0) {
         Write-Information -MessageData 'Alle Spiele im Ordner haben schon ein Spielprofil.' -InformationAction Continue
     }
     elseif ($PSCmdlet.ShouldProcess($appsFile, "Spielprofile anlegen (mit Backup): $names")) {
