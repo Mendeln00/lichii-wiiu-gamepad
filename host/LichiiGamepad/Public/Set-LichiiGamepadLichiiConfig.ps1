@@ -4,12 +4,20 @@
         Sets up Lichii for the GamePad: DSU input from the bridge (ADR 0003) and, on request,
         a playback device of its own for the game audio (ADR 0004).
     .DESCRIPTION
-        Sets enable_udp_controller, udp_input_servers and touch_device in the [Controls] section of
-        qt-config.ini and, with -AudioDevice, output_device in [Audio], each with its Qt marker
-        "\default=false". Writes a timestamped backup first.
-        Lichii must not be running: it rewrites qt-config.ini when it exits.
+        Writes into the GamePad config (ADR 0007) and creates it first from qt-config.ini when it is
+        missing. qt-config.ini is only read, so Lichii at the PC keeps its settings.
+        Sets enable_udp_controller, udp_input_servers and touch_device in the [Controls] section and, with
+        -AudioDevice, output_device in [Audio], each with its Qt marker "\default=false". Also sets
+        microphone_volume=0 in [Controls], so a game on the GamePad does not record the PC's microphone.
+        Writes a timestamped backup first.
+        eden-cli must not be running: it rewrites the GamePad config when it exits.
     .PARAMETER LichiiConfigPath
-        Path to Lichii's qt-config.ini. Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
+        Path to the GamePad config. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
+        A file named qt-config.ini is taken as Lichii's own config: it is written as before, without the
+        microphone setting, and Lichii must not be running.
+    .PARAMETER QtConfigPath
+        Path to Lichii's qt-config.ini, read when the GamePad config is still missing.
+        Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
     .PARAMETER DsuServer
         DSU server of the bridge as "host:port". Toffee listens on 127.0.0.1:26760 only.
     .PARAMETER TouchDevice
@@ -29,7 +37,8 @@
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     param(
-        [string]$LichiiConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
+        [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
+        [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
         [string]$DsuServer = '127.0.0.1:26760',
         [string]$TouchDevice = 'min_x:0,min_y:0,max_x:1919,max_y:941',
         [ValidateNotNullOrEmpty()][string]$AudioDevice
@@ -41,15 +50,8 @@
         touch_device          = $TouchDevice
     }
 
-    if (Get-Process -Name 'lichii' -ErrorAction SilentlyContinue) {
-        throw 'Lichii läuft gerade und würde qt-config.ini beim Beenden überschreiben. Lichii zuerst beenden, dann erneut ausführen.'
-    }
-
-    if (-not (Test-Path -LiteralPath $LichiiConfigPath)) {
-        throw "qt-config.ini wurde nicht gefunden: $LichiiConfigPath. Lichii einmal starten und beenden, damit die Datei entsteht. Sonst -LichiiConfigPath angeben."
-    }
-    # .NET file APIs resolve relative paths against the process directory, not the PowerShell location.
-    $configFile = (Resolve-Path -LiteralPath $LichiiConfigPath).ProviderPath
+    Assert-LichiiNotRunning -ConfigPath $LichiiConfigPath
+    $config = Read-LichiiTargetConfig -Path $LichiiConfigPath -QtConfigPath $QtConfigPath
 
     if ($AudioDevice -and $AudioDevice -ne 'auto') {
         # Lichii silently plays on the default device when no active device has exactly this name.
@@ -65,26 +67,31 @@
         }
     }
 
-    if ($AudioDevice) {
-        $overrides = @(Get-LichiiGameAudioOverride -GameConfigs (Read-LichiiGameConfig -LichiiConfigPath $configFile))
+    # Only Lichii's own window reads the per-game configs; eden-cli does not (ADR 0007).
+    if ($AudioDevice -and $config.IsQtConfig) {
+        $overrides = @(Get-LichiiGameAudioOverride -GameConfigs (Read-LichiiGameConfig -LichiiConfigPath $config.Path))
         if ($overrides.Count -gt 0) {
             $list = ($overrides | ForEach-Object { "$($_.TitleId): $($_.Device)" }) -join '; '
             Write-Warning "Diese Spiele legen ihr Tongerät selbst fest und folgen `"$AudioDevice`" nicht: $list. $script:GameAudioOverrideFix"
         }
     }
 
-    $before = [System.IO.File]::ReadAllText($configFile)
-    $after = Merge-LichiiConfig -Text $before -Section 'Controls' -Setting $dsu
+    $controls = $dsu
+    if (-not $config.IsQtConfig) { $controls += $script:GamepadControlSetting }
+    $after = Merge-LichiiConfig -Text $config.Text -Section 'Controls' -Setting $controls
     if ($AudioDevice) {
         $after = Merge-LichiiConfig -Text $after -Section 'Audio' -Setting @{ output_device = $AudioDevice }
     }
-    if ($after -ceq $before) {
+
+    $action = 'Einstellungen für das GamePad schreiben (mit Backup)'
+    if (-not $config.Exists) { $action = 'GamePad-Konfiguration anlegen und Einstellungen für das GamePad schreiben' }
+    if ($config.Exists -and $after -ceq $config.Text) {
         Write-Information -MessageData 'Lichii ist bereits so eingestellt.' -InformationAction Continue
     }
-    elseif ($PSCmdlet.ShouldProcess($configFile, 'Einstellungen für das GamePad schreiben (mit Backup)')) {
-        $backup = '{0}.{1:yyyyMMdd-HHmmss}.bak' -f $configFile, (Get-Date)
-        Copy-Item -LiteralPath $configFile -Destination $backup -ErrorAction Stop
-        [System.IO.File]::WriteAllText($configFile, $after, [System.Text.UTF8Encoding]::new($false))
-        Write-Information -MessageData "Gespeichert. Backup: $backup" -InformationAction Continue
+    elseif ($PSCmdlet.ShouldProcess($config.Path, $action)) {
+        $backup = Save-LichiiConfigFile -Path $config.Path -Text $after
+        $message = "Gespeichert: $($config.Path)."
+        if ($backup) { $message += " Backup: $backup" }
+        Write-Information -MessageData $message -InformationAction Continue
     }
 }

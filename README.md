@@ -74,13 +74,21 @@ Als Cover dient eine PNG‑Datei mit gleichem Namen neben dem Spiel, bei entpack
 New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -RestartService
 ```
 
-DSU in Lichii einschalten (Lichii vorher beenden, mit Backup, `-WhatIf` geht auch hier). Der Standard passt zu Toffee: DSU‑Server `127.0.0.1:26760`, Touch im Bereich des DS4‑Touchpads. Für eine andere Brücke gibt man `-DsuServer` und `-TouchDevice` an. In Toffee bleibt die Option für einen virtuellen Xbox‑Controller aus, sonst kann HOME die Xbox Game Bar öffnen ([bridge/README.md](bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Touch per DSU kommt in Lichii an, erreicht in Spielen den Touchscreen der Switch aber noch nicht. Das braucht einen Fix in Lichii ([zortos293/Lichii#2675](https://github.com/zortos293/Lichii/issues/2675), [#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)):
+### Einstellungen fürs GamePad
+
+Fürs GamePad hat Lichii eigene Einstellungen, die **GamePad‑Konfiguration** `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini` ([ADR 0007](docs/adr/0007-eden-cli-mit-eigener-konfiguration.md)). Nur in sie schreibt das Host‑Modul. Lichiis `qt-config.ini` liest es bloß, dein Lichii am PC behält also seine Einstellungen, auch Spieler 1 und das Tongerät. Die GamePad‑Konfiguration übernimmt alle Abschnitte aus `qt-config.ini` außer `[UI]` und `[Controls]`. Außerdem stellt sie `microphone_volume` auf 0, sonst könnte ein Spiel am GamePad das Mikrofon des PCs aufnehmen. Laut Lichii‑Code bekommt das Spiel so Stille, ausprobiert ist das nicht.
+
+> **Noch nutzen die Spielprofile diese Datei nicht.** Sie starten `lichii.exe`, das weiter mit `qt-config.ini` läuft. Auf `eden-cli.exe` mit der GamePad‑Konfiguration stellt sie [#58](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) um.
+
+Lichii muss einmal gelaufen sein, damit es `qt-config.ini` gibt. Die folgenden Befehle legen die GamePad‑Konfiguration an, falls sie fehlt. Sie sichern sie vor jeder Änderung, `-WhatIf` geht auch hier, und sie brechen ab, solange `eden-cli` läuft, also ein Spiel am GamePad. Bei einem portablen Lichii zeigt man mit `-QtConfigPath` auf dessen `user\config\qt-config.ini`.
+
+DSU einschalten. Der Standard passt zu Toffee: DSU‑Server `127.0.0.1:26760`, Touch im Bereich des DS4‑Touchpads. Für eine andere Brücke gibt man `-DsuServer` und `-TouchDevice` an. In Toffee bleibt die Option für einen virtuellen Xbox‑Controller aus, sonst kann HOME die Xbox Game Bar öffnen ([bridge/README.md](bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Touch per DSU kommt in Lichii an, erreicht in Spielen den Touchscreen der Switch aber noch nicht. Das braucht einen Fix in Lichii ([zortos293/Lichii#2675](https://github.com/zortos293/Lichii/issues/2675), [#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)):
 
 ```powershell
 Set-LichiiGamepadLichiiConfig
 ```
 
-Danach Spieler 1 auf das GamePad legen. Der Befehl legt in Lichii das Eingabeprofil `WiiU GamePad` an und weist es Spieler 1 zu: das DSU‑Pad der Brücke als Pro Controller, belegt wie Lichii einen UDP‑Controller selbst belegt. Die rechte Taste ist A, die untere B. Unter „Steuerung“ muss man dann nichts mehr von Hand belegen. Auch hier Lichii vorher beenden, mit Backup, `-WhatIf` geht. Ein anderes Profil mit gleichem Namen überschreibt der Befehl nur mit `-Force`:
+Danach Spieler 1 auf das GamePad legen. Der Befehl legt in Lichii das Eingabeprofil `WiiU GamePad` an und belegt Spieler 1 in der GamePad‑Konfiguration damit: das DSU‑Pad der Brücke als Pro Controller, belegt wie Lichii einen UDP‑Controller selbst belegt. Die rechte Taste ist A, die untere B. Von Hand muss man nichts belegen. Am PC bleibt Spieler 1, wie er ist; wer will, kann das Profil dort unter „Steuerung“ wählen. Ein anderes Profil mit gleichem Namen überschreibt der Befehl nur mit `-Force`:
 
 ```powershell
 Set-LichiiGamepadInputProfile
@@ -92,7 +100,15 @@ Den Spielton auf ein eigenes Gerät legen, etwa [VB‑CABLE](https://vb-audio.co
 Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)'
 ```
 
-Ein Spiel, dessen Eigenschaften man in Lichii öffnet und mit OK schließt, behält danach oft sein eigenes Tongerät und folgt der Einstellung nicht mehr. `Test-LichiiGamepadHost` nennt solche Spiele und sagt, wie man sie zurückstellt.
+Ändert man später in Lichii Grafik, Sprache oder Add‑ons, holt `Update-LichiiGamepadConfig` die Abschnitte neu herein. DSU, Belegung und Tongerät des GamePads bleiben dabei. `Test-LichiiGamepadHost` warnt, wenn die GamePad‑Konfiguration von `qt-config.ini` abweicht:
+
+```powershell
+Update-LichiiGamepadConfig
+```
+
+Einstellungen pro Spiel aus Lichiis Spiel‑Eigenschaften gelten am GamePad nicht, `eden-cli` liest sie nicht.
+
+Ältere Fassungen dieser Befehle haben `qt-config.ini` beschrieben. Wer sie benutzt hat, hat DSU, Spieler 1 und Tongerät dort noch so stehen und stellt sie in Lichii selbst zurück. Die Stände von davor liegen als `qt-config.ini.<Zeit>.bak` daneben.
 
 ## Projektaufbau
 

@@ -3,14 +3,22 @@
     .SYNOPSIS
         Creates Lichii's input profile for the GamePad and assigns it to player 1.
     .DESCRIPTION
-        Writes the input profile config\input\<ProfileName>.ini next to qt-config.ini and sets player 1 in
-        qt-config.ini to the same mapping: the DSU pad of the bridge as a Pro Controller, with Lichii's own
-        mapping for UDP controllers (ConvertTo-LichiiInputProfile). Afterwards Lichii shows the profile under
-        Controls > Player 1, and nothing needs to be mapped by hand.
-        Writes a timestamped backup of every file it changes. Lichii must not be running: it rewrites
-        qt-config.ini when it exits.
+        Writes the input profile config\input\<ProfileName>.ini into Lichii's folder, next to qt-config.ini,
+        and sets player 1 in the GamePad config (ADR 0007) to the same mapping: the DSU pad of the bridge as
+        a Pro Controller, with Lichii's own mapping for UDP controllers (ConvertTo-LichiiInputProfile).
+        Nothing needs to be mapped by hand. Lichii at the PC keeps its player 1; there the profile can be
+        chosen under Controls > Player 1. eden-cli does not read the profile.
+        Creates the GamePad config first from qt-config.ini when it is missing; qt-config.ini is only read.
+        Also sets microphone_volume=0 there, so a game on the GamePad does not record the PC's microphone.
+        Writes a timestamped backup of every file it changes. eden-cli must not be running: it rewrites
+        the GamePad config when it exits.
     .PARAMETER LichiiConfigPath
-        Path to Lichii's qt-config.ini. Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
+        Path to the GamePad config. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
+        A file named qt-config.ini is taken as Lichii's own config: it is written as before, without the
+        microphone setting, the profile goes next to it, and Lichii must not be running.
+    .PARAMETER QtConfigPath
+        Path to Lichii's qt-config.ini, whose folder gets the input profile.
+        Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
     .PARAMETER DsuServer
         DSU server of the bridge as "IPv4:port". It must be one of Lichii's udp_input_servers, as set by
         Set-LichiiGamepadLichiiConfig -DsuServer. Defaults to the first of them.
@@ -28,7 +36,8 @@
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     param(
-        [string]$LichiiConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
+        [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
+        [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
         [string]$DsuServer,
         [AllowEmptyString()][string]$ProfileName = 'WiiU GamePad',
         [hashtable]$ButtonMap = @{},
@@ -36,17 +45,18 @@
     )
 
     Assert-LichiiProfileName -Name $ProfileName
+    Assert-LichiiNotRunning -ConfigPath $LichiiConfigPath
+    $config = Read-LichiiTargetConfig -Path $LichiiConfigPath -QtConfigPath $QtConfigPath
+    $configFile = $config.Path
+    $before = $config.Text
 
-    if (Get-Process -Name 'lichii' -ErrorAction SilentlyContinue) {
-        throw 'Lichii läuft gerade und würde qt-config.ini beim Beenden überschreiben. Lichii zuerst beenden, dann erneut ausführen.'
+    # The profile belongs into Lichii's folder, also when the GamePad config is the target.
+    $lichiiDir = Split-Path -Parent $configFile
+    if (-not $config.IsQtConfig) {
+        # Also a check that Lichii is there: without qt-config.ini the folder would be made up.
+        $null = Read-LichiiQtConfig -Path $QtConfigPath
+        $lichiiDir = Split-Path -Parent (Resolve-Path -LiteralPath $QtConfigPath).ProviderPath
     }
-
-    if (-not (Test-Path -LiteralPath $LichiiConfigPath)) {
-        throw "qt-config.ini wurde nicht gefunden: $LichiiConfigPath. Lichii einmal starten und beenden, damit die Datei entsteht. Sonst -LichiiConfigPath angeben."
-    }
-    # .NET file APIs resolve relative paths against the process directory, not the PowerShell location.
-    $configFile = (Resolve-Path -LiteralPath $LichiiConfigPath).ProviderPath
-    $before = [System.IO.File]::ReadAllText($configFile)
 
     # Lichii counts four pads per DSU server, in the order of udp_input_servers.
     $controls = Get-ConfigValue -Table (ConvertFrom-LichiiConfig -Text $before) -Key 'Controls'
@@ -61,7 +71,7 @@
     $settings = ConvertTo-LichiiInputProfile -DsuServer $DsuServer -Pad ($index * 4) -ButtonMap $ButtonMap
 
     # Lichii writes its own files with CRLF.
-    $profileDir = Join-Path (Split-Path -Parent $configFile) 'input'
+    $profileDir = Join-Path $lichiiDir 'input'
     $profileFile = Join-Path $profileDir "$ProfileName.ini"
     $profileText = (Merge-LichiiConfig -Text '' -Section 'Controls' -Setting $settings).Replace("`n", "`r`n")
     $profileExists = Test-Path -LiteralPath $profileFile
@@ -82,8 +92,9 @@
         player_0_connected    = 'true'
     }
     foreach ($key in $settings.Keys) { $player["player_0_$key"] = $settings[$key] }
+    if (-not $config.IsQtConfig) { $player += $script:GamepadControlSetting }
     $after = Merge-LichiiConfig -Text $before -Section 'Controls' -Setting $player
-    $configChanged = $after -cne $before
+    $configChanged = -not $config.Exists -or $after -cne $before
 
     if (-not $profileChanged -and -not $configChanged) {
         Write-Information -MessageData "Das Eingabeprofil `"$ProfileName`" ist bereits eingerichtet und Spieler 1 zugewiesen." -InformationAction Continue
@@ -93,23 +104,14 @@
     $target = "$profileFile; $configFile"
     if ($PSCmdlet.ShouldProcess($target, "Eingabeprofil `"$ProfileName`" anlegen und Spieler 1 zuweisen (mit Backup)")) {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        $utf8 = [System.Text.UTF8Encoding]::new($false)
         $backups = @()
         if ($profileChanged) {
-            if ($profileExists) {
-                $backups += "$profileFile.$stamp.bak"
-                Copy-Item -LiteralPath $profileFile -Destination "$profileFile.$stamp.bak" -ErrorAction Stop
-            }
-            else {
-                New-Item -ItemType Directory -Path $profileDir -Force -ErrorAction Stop | Out-Null
-            }
-            [System.IO.File]::WriteAllText($profileFile, $profileText, $utf8)
+            $backups += @(Save-LichiiConfigFile -Path $profileFile -Text $profileText -Stamp $stamp)
         }
         if ($configChanged) {
-            $backups += "$configFile.$stamp.bak"
-            Copy-Item -LiteralPath $configFile -Destination "$configFile.$stamp.bak" -ErrorAction Stop
-            [System.IO.File]::WriteAllText($configFile, $after, $utf8)
+            $backups += @(Save-LichiiConfigFile -Path $configFile -Text $after -Stamp $stamp)
         }
+        $backups = @($backups | Where-Object { $_ })
         $message = "Gespeichert: Eingabeprofil `"$ProfileName`" für Spieler 1."
         if ($backups.Count -gt 0) { $message += " Backup: $($backups -join '; ')" }
         Write-Information -MessageData $message -InformationAction Continue

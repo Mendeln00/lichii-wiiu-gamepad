@@ -73,5 +73,5 @@ _Avoid_: sdl2‑config, zweites Profil
 Ein App‑Eintrag in Apollo, der Lichii mit einem bestimmten Spiel startet.
 
 **Eingabeprofil**:
-Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an: das DSU‑Pad der Brücke als Pro Controller für Spieler 1.
+Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an, das DSU‑Pad der Brücke als Pro Controller, und belegt damit Spieler 1 in der GamePad‑Konfiguration.
 _Avoid_: Spielprofil (das ist Apollo), Controller‑Profil
