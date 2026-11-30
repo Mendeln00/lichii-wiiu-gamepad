@@ -27,10 +27,10 @@ Toffee‑Stand: `master` bei [`26c483c`][tf-commit]. Alle Toffee‑Links zeigen 
 
 Empfehlung (Schluss):
 
-1. Einen **Wächter** ins Host‑Modul bauen: ein PowerShell‑Skript, das `toffee-cli stream --json --dsu` führt und die `status`‑Zeilen liest. Es startet bei der Anmeldung über die Aufgabenplanung, ohne Admin und ohne Fenster. Vorschlag für das Ticket [unten](#vorschlag-für-ein-umsetzungs-ticket-wächter).
+1. Einen **Wächter** ins Host‑Modul bauen: ein PowerShell‑Skript, das `toffee-cli stream --json --dsu` führt und die `status`‑Zeilen liest. Es startet bei der Anmeldung über die Aufgabenplanung, ohne Admin und ohne Fenster. Ticket [#82](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/82), Vorschlag dazu [unten](#vorschlag-für-ein-umsetzungs-ticket-wächter).
 2. Start: `ready` ist in zwei Statuszeilen hintereinander `true`. Dann `eden-cli` mit einem festen Spielprofil starten. Die Spielauswahl am GamePad folgt mit [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19).
 3. Ende: `ready` bleibt 60 s lang `false` (einstellbar). Dann das Fenster von `eden-cli` schließen und erst nach einer Wartezeit hart beenden. Kommt das GamePad im Nachlauf zurück, nur `toffee-cli` neu starten.
-4. Toffee vorerst unverändert nutzen. Den [Feature Request](#entwurf-feature-request-an-toffee) erst stellen, wenn #31 am Board zeigt, dass der Weg trägt.
+4. Toffee vorerst unverändert nutzen. Den [Feature Request](#entwurf-feature-request-an-toffee) erst stellen, wenn #31 am Board zeigt, dass der Weg trägt. Vermerk dafür in [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83).
 5. Der PC muss wach sein. Aufwecken über das GamePad gehört nicht in das erste Ticket.
 
 ## 1. Wiederverbinden nach dem Einschalten
@@ -196,7 +196,7 @@ Empfehlung (Schluss):
 
 ## Vorschlag für ein Umsetzungs-Ticket „Wächter“
 
-Nur als Vorschlag, nicht angelegt.
+Angelegt am 2026‑11‑30 als [#82](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/82). Maßgeblich ist der Text dort.
 
 **Titel:** `[M5] Wächter: GamePad einschalten startet das Spiel, ausschalten beendet es`
 
@@ -236,7 +236,7 @@ Ein Wächter im Host‑Modul (`host/LichiiGamepad`), Windows PowerShell 5.1:
 
 ## Entwurf Feature Request an Toffee
 
-Nur als Entwurf, nicht gestellt. Form nach der Vorlage von Toffee ([2_feature_request.yml][tf-template]). Englisch, Wege ohne Empfehlung. Die Links sind Verweise dieser Datei, beim Einstellen ausschreiben.
+Nur als Entwurf, nicht gestellt. Vermerk mit den Prüfpunkten vor dem Stellen: [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83). Form nach der Vorlage von Toffee ([2_feature_request.yml][tf-template]). Englisch, Wege ohne Empfehlung. Die Links sind Verweise dieser Datei, beim Einstellen ausschreiben.
 
 > **Title:** toffee-cli: let a launcher follow the GamePad being switched on and off
 >
