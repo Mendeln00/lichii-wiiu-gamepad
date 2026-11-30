@@ -114,7 +114,7 @@ Ergebnis am 2026‑11‑30 mit Lichii `nx2` 0153113 und [zortos293/Lichii#2681](
 | `ReloadSockets()` ohne den Server (Server in Lichii entfernt) | hängt, dieselben Werte |
 | Derselbe Server startet am selben Port neu und meldet Ruhe | gelöst |
 
-Ohne #2681 meldet Lichii keinen Touch an die Konsole. Die Prüfung dieses Touchs besteht dann, alles andere bleibt gleich.
+Ohne #2681 meldet Lichii keinen Touch an die Konsole. Die Prüfung dieses Touchs besteht dann, alles andere bleibt gleich. Mit dem zweiten Commit von #2681 (6c591fc) besteht sie in Fall 2, weil `ReloadSockets()` diesen Touch loslässt.
 
 ## Portabel starten, ohne die echten Daten
 

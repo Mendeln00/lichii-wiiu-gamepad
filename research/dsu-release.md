@@ -186,6 +186,8 @@ Die Aussagen im Einzelnen:
 - Für `ReloadSockets()` statt `Reset()` sprechen trotzdem Gründe: `Reset()` dient laut Kommentar dem Abbau ([udp_client.h L138-L139][li-h-reset]). Beim Abbau ist ein Loslassen nutzlose Arbeit. Und nur nach `ReloadSockets()` lebt die Engine weiter, während Poller zuhören. (Schluss)
 - Nach `Reset()` laufen keine Threads der Sockets mehr ([L372-L380][li-reset]). Ein Loslassen dort konkurriert also nicht mit `OnPadData`. Es läuft im Thread der Oberfläche, wie das Loslassen der Tastatur beim Fokusverlust ([bootmanager.cpp L718-L723][li-focus]). (Schluss)
 
+Umgesetzt am 2026‑11‑30 in #2681, zweiter Commit [6c591fc][pr-release]: `ReloadSockets()` lässt nach `Reset()` beide Touch‑Punkte unter `touch_identifier` los. Ein neuer Test hält den Touch, leert `udp_input_servers` und lädt neu. Er schlägt ohne die Änderung fehl und besteht mit ihr. Der [Nachstell‑Test](lichii-local-build.md#nachstelltest-für-68) zeigt danach in Fall 2 den Touch der Konsole losgelassen. Alles andere hängt weiter, in Fall 1 auch dieser Touch. (belegt am PC)
+
 ## Wege im Vergleich
 
 Jeder Weg beantwortet zwei Fragen: Wann wird losgelassen (Auslöser), und was (Umfang)? Beide lassen sich nicht frei kreuzen. Ein Auslöser je Pad oder Server braucht ein Loslassen je Pad oder Server. `ResetButtonState()` und `ResetAnalogState()` treffen die ganze Engine und taugen dafür nicht. Deshalb steht jeder Weg hier als Paket. (Schluss)
@@ -293,6 +295,7 @@ Fakten, die ein Issue an Lichii tragen sollte, ohne Empfehlung:
 [pr-ctor]: https://github.com/zortos293/Lichii/blob/08e321706ca76a5d1200b5a79bda70e0fbc5ed18/src/input_common/drivers/udp_client.cpp#L151-L155
 [pr-mirror]: https://github.com/zortos293/Lichii/blob/08e321706ca76a5d1200b5a79bda70e0fbc5ed18/src/input_common/drivers/udp_client.cpp#L303-L317
 [pr-test]: https://github.com/zortos293/Lichii/blob/08e321706ca76a5d1200b5a79bda70e0fbc5ed18/src/tests/input_common/calibration_configuration_job.cpp#L166-L178
+[pr-release]: https://github.com/zortos293/Lichii/pull/2681/commits/6c591fc16b67361f424aeb76f875ac2547612670
 [capy]: https://github.com/zortos293/Lichii/pull/2681#discussion_r4729935742
 [coderabbit]: https://github.com/zortos293/Lichii/pull/2681#discussion_r4725930547
 [reply]: https://github.com/zortos293/Lichii/pull/2681#discussion_r4726005807
