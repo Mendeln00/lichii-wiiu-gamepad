@@ -32,7 +32,7 @@
         }
 
         if ($State.LichiiExecutableFound) {
-            New-HostCheck -Id 'lichii-found' -Area Basis -Status Pass -Message 'lichii.exe wurde gefunden.'
+            New-HostCheck -Id 'lichii-found' -Area Basis -Status Pass -Message 'Lichii wurde gefunden.'
         }
         else {
             New-HostCheck -Id 'lichii-found' -Area Basis -Status Fail -Message 'lichii.exe wurde nicht gefunden.' `
@@ -93,6 +93,21 @@
         }
         else {
             New-HostCheck -Id 'game-profile' -Area Basis -Status Pass -Message "$($lichiiApps.Count) Spielprofil(e) mit Spielanzeige gefunden."
+        }
+
+        # The GamePad plays with eden-cli and the GamePad config (ADR 0007). lichii.exe would read the
+        # PC's qt-config.ini instead. Apps without a game are left out, the fix does not switch them.
+        if ($lichiiApps.Count -gt 0) {
+            $withQt = @($lichiiApps | Where-Object { $_.LichiiProgram -eq 'lichii' -and $_.GamePath })
+            if ($withQt.Count -gt 0) {
+                $names = ($withQt | ForEach-Object { $_.Name }) -join ', '
+                New-HostCheck -Id 'game-profile-eden-cli' -Area Basis -Status Warn `
+                    -Message "Diese Spielprofile starten noch lichii.exe und spielen damit mit Lichiis Einstellungen vom PC statt mit der GamePad-Konfiguration: $names" `
+                    -Fix "New-LichiiGamepadGameProfile -GamePath '<Spieleordner>' -RestartService als Administrator ausführen. Es stellt sie auf eden-cli.exe um."
+            }
+            else {
+                New-HostCheck -Id 'game-profile-eden-cli' -Area Basis -Status Pass -Message 'Die Spielprofile starten eden-cli mit der GamePad-Konfiguration.'
+            }
         }
 
         # --- Basis: GamePad config (ADR 0007) ----------------------------------

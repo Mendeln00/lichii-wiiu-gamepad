@@ -76,7 +76,7 @@ Describe 'ConvertFrom-ApolloAppList' {
     }
 
     It 'returns one entry per app' {
-        $Apps.Count | Should -Be 3
+        $Apps.Count | Should -Be 4
     }
 
     It 'detects Lichii game profiles and their executable' {
@@ -84,6 +84,15 @@ Describe 'ConvertFrom-ApolloAppList' {
         $game.IsLichii | Should -BeTrue
         $game.ExecutablePath | Should -Be 'C:\Emulators\Lichii\lichii.exe'
         $game.VirtualDisplay | Should -BeTrue
+    }
+
+    It 'detects eden-cli as Lichii and says which of the two a profile starts' {
+        $gamepad = $Apps | Where-Object Name -eq 'Am GamePad'
+        $gamepad.IsLichii | Should -BeTrue
+        $gamepad.LichiiProgram | Should -BeExactly 'eden-cli'
+        $gamepad.GamePath | Should -Be 'C:\Games\gamepad.xci'
+        ($Apps | Where-Object Name -eq 'Beispielspiel').LichiiProgram | Should -BeExactly 'lichii'
+        ($Apps | Where-Object Name -eq 'Desktop').LichiiProgram | Should -BeExactly ''
     }
 
     It 'handles unquoted commands' {

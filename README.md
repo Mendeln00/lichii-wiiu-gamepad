@@ -53,7 +53,7 @@ Für die Brücke gibt es zwei Kandidaten: ein ESP32‑C5‑Board am USB‑Port (
 | | Was | Wie weit |
 | :---: | --- | --- |
 | ✅ | PC prüfen, Apollo isolieren, Spielprofile mit Cover | Befehle fertig |
-| ✅ | DSU, Tastenbelegung, eigene Lichii‑Einstellungen fürs GamePad | am PC fertig, am GamePad ungetestet. Spielprofile nutzen die Einstellungen [noch nicht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) |
+| ✅ | DSU, Tastenbelegung, eigene Lichii‑Einstellungen fürs GamePad | am PC fertig, Spielprofile starten damit `eden-cli`. Am GamePad [ungetestet](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) |
 | 🚧 | Nur den Spielton aufs GamePad | Toffee kann es seit v0.1.2, am GamePad [offen](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
 | ⏳ | GamePad ohne Wii U koppeln | **als Nächstes**, [wartet auf Hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 | 🔜 | Bild, Ton und Eingabe am GamePad | nach der Kopplung |
@@ -72,13 +72,15 @@ Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
 # Ist der PC bereit?
 Test-LichiiGamepadHost -Detailed
 
-# Apollo isolieren und Spielprofile anlegen (Pfade anpassen)
+# Apollo isolieren
 Set-LichiiGamepadApolloConfig -RestartService
-New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii.exe' -RestartService
 
-# DSU einschalten und Spieler 1 aufs GamePad legen
+# DSU einschalten und Spieler 1 aufs GamePad legen (legt die GamePad-Konfiguration an)
 Set-LichiiGamepadLichiiConfig
 Set-LichiiGamepadInputProfile
+
+# Spielprofile anlegen, sie starten eden-cli mit der GamePad-Konfiguration (Pfade anpassen)
+New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii.exe' -RestartService
 ```
 
 Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien. Alle Optionen stehen in der [Einrichtung am PC](docs/setup.md).
@@ -147,7 +149,7 @@ There are two candidates for the bridge: an ESP32-C5 board on a USB port ([Toffe
 | | What | Progress |
 | :---: | --- | --- |
 | ✅ | PC checks, Apollo isolation, game profiles with covers | commands done |
-| ✅ | DSU, button mapping, separate Lichii settings for the GamePad | done on the PC, untested on the GamePad. Game profiles [don't use the settings yet](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) |
+| ✅ | DSU, button mapping, separate Lichii settings for the GamePad | done on the PC, game profiles start `eden-cli` with them. [Untested](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) on the GamePad |
 | 🚧 | Send only the game audio to the GamePad | Toffee can do it since v0.1.2, [open](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) on the GamePad |
 | ⏳ | Pair the GamePad without a Wii U | **up next**, [waiting for hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 | 🔜 | Video, audio and input on the GamePad | after pairing |
@@ -166,13 +168,15 @@ Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
 # Is the PC ready?
 Test-LichiiGamepadHost -Detailed
 
-# Isolate Apollo and create game profiles (adjust the paths)
+# Isolate Apollo
 Set-LichiiGamepadApolloConfig -RestartService
-New-LichiiGamepadGameProfile -GamePath 'D:\Games' -LichiiPath 'C:\Lichii\lichii.exe' -RestartService
 
-# Enable DSU and assign player 1 to the GamePad
+# Enable DSU and assign player 1 to the GamePad (creates the GamePad config)
 Set-LichiiGamepadLichiiConfig
 Set-LichiiGamepadInputProfile
+
+# Create game profiles, they start eden-cli with the GamePad config (adjust the paths)
+New-LichiiGamepadGameProfile -GamePath 'D:\Games' -LichiiPath 'C:\Lichii\lichii.exe' -RestartService
 ```
 
 Commands that change something support `-WhatIf` and back up existing files. Their messages and the [setup guide](docs/setup.md) are in German.

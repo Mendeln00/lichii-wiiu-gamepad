@@ -5,7 +5,10 @@
     .DESCRIPTION
         Finds .xci files, .nsp files of base games (updates and DLC are skipped) and extracted games
         (folders with exefs\main) at the top level of the folder. Each new profile starts
-        "lichii.exe -f -g <game>" on Apollo's virtual display. A second run adds nothing.
+        'eden-cli.exe --config "<GamePad config>" -f -g "<game>"' from Lichii's folder on Apollo's
+        virtual display (ADR 0007). A second run adds nothing.
+        Profiles that still start lichii.exe with a game, in the folder or not, are switched to the
+        same command line for their game. Name, cover and the other fields stay.
         An .nsp without a ticket is checked with the header_key from Lichii's prod.keys; if that is
         not possible it gets no profile, because it may be an update.
         Cover: the PNG of the same name next to the game. Without one, the box art for Nintendo Switch
@@ -18,7 +21,11 @@
     .PARAMETER GamePath
         The folder that holds the games.
     .PARAMETER LichiiPath
-        Path to lichii.exe. Defaults to the one an existing Lichii profile in Apollo starts.
+        Path to lichii.exe. The profiles start eden-cli.exe from the same folder. Defaults to the
+        lichii.exe or eden-cli.exe an existing Lichii profile in Apollo starts.
+    .PARAMETER LichiiConfigPath
+        Path to the GamePad config the profiles hand to eden-cli. Defaults to
+        "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini". It may not exist yet.
     .PARAMETER ApolloPath
         Apollo installation folder. Defaults to "Apollo" under Program Files.
     .PARAMETER KeysPath
@@ -38,12 +45,17 @@
     param(
         [Parameter(Mandatory)][string]$GamePath,
         [string]$LichiiPath,
+        [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
         [string]$KeysPath,
         [switch]$SkipCoverDownload,
         [switch]$RestartService
     )
 
+    $configFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LichiiConfigPath)
+    if (Test-QtConfigPath -Path $configFile) {
+        throw "Das ist Lichiis eigene qt-config.ini, keine GamePad-Konfiguration: $configFile. eden-cli würde sie beim Spielen überschreiben."
+    }
     $appsFile = Join-Path $ApolloPath 'config\apps.json'
     if (-not (Test-Path -LiteralPath $appsFile -PathType Leaf)) {
         throw "apps.json wurde nicht gefunden: $appsFile. Ist Apollo installiert und lief schon einmal? Sonst -ApolloPath angeben."
@@ -61,13 +73,20 @@
                 $_.IsLichii -and $_.ExecutablePath -and (Test-Path -LiteralPath $_.ExecutablePath -PathType Leaf)
             } | ForEach-Object { $_.ExecutablePath }) | Select-Object -First 1
         if (-not $LichiiPath) {
-            throw 'Kein Spielprofil in Apollo startet lichii.exe. Den Pfad mit -LichiiPath angeben.'
+            throw 'Kein Spielprofil in Apollo startet Lichii. Den Pfad zu lichii.exe mit -LichiiPath angeben.'
         }
     }
     elseif (-not (Test-Path -LiteralPath $LichiiPath -PathType Leaf)) {
         throw "lichii.exe wurde nicht gefunden: $LichiiPath"
     }
     $LichiiPath = (Resolve-Path -LiteralPath $LichiiPath).ProviderPath
+    $edenCli = Join-Path (Split-Path -Path $LichiiPath -Parent) 'eden-cli.exe'
+    if (-not (Test-Path -LiteralPath $edenCli -PathType Leaf)) {
+        throw "eden-cli.exe fehlt neben lichii.exe: $edenCli. Es gehört zum Windows-Release von Lichii. Lichii vollständig entpacken oder mit -LichiiPath auf einen Ordner zeigen, der beide enthält."
+    }
+    if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) {
+        Write-Warning "Die GamePad-Konfiguration fehlt noch: $configFile. Ohne sie startet eden-cli ohne DSU und ohne Belegung. Set-LichiiGamepadLichiiConfig und danach Set-LichiiGamepadInputProfile ausführen."
+    }
 
     if (-not $KeysPath) {
         $KeysPath = @(
@@ -111,8 +130,11 @@
         }
     }
 
-    $result = Merge-ApolloAppList -Json $before -Game $new -LichiiPath $LichiiPath
-    $names = ($result.Added | ForEach-Object { $_.Name }) -join ', '
+    $result = Merge-ApolloAppList -Json $before -Game $new -EdenCliPath $edenCli -LichiiConfigPath $configFile
+    $changes = @()
+    if ($result.Added.Count -gt 0) { $changes += 'Angelegt: ' + (($result.Added | ForEach-Object { $_.Name }) -join ', ') }
+    if ($result.Converted.Count -gt 0) { $changes += 'Umgestellt auf eden-cli: ' + ($result.Converted -join ', ') }
+    $summary = $changes -join '. '
     $written = $false
     if ($games.Count -eq 0) {
         Write-Information -MessageData "Im Ordner wurde kein Spiel gefunden: $GamePath" -InformationAction Continue
@@ -120,7 +142,7 @@
     elseif ($result.Added.Count -eq 0) {
         Write-Information -MessageData 'Alle Spiele im Ordner haben schon ein Spielprofil.' -InformationAction Continue
     }
-    elseif ($PSCmdlet.ShouldProcess($appsFile, "Spielprofile anlegen (mit Backup): $names")) {
+    if ($changes.Count -gt 0 -and $PSCmdlet.ShouldProcess($appsFile, "Spielprofile ändern (mit Backup). $summary")) {
         $backup = '{0}.{1:yyyyMMdd-HHmmss}.bak' -f $appsFile, (Get-Date)
         try {
             Copy-Item -LiteralPath $appsFile -Destination $backup -ErrorAction Stop
@@ -135,7 +157,7 @@
             throw
         }
         $written = $true
-        Write-Information -MessageData "Angelegt: $names. Backup: $backup" -InformationAction Continue
+        Write-Information -MessageData "$summary. Backup: $backup" -InformationAction Continue
     }
 
     if ($written -and $RestartService -and $PSCmdlet.ShouldProcess('ApolloService', 'Dienst neu starten')) {

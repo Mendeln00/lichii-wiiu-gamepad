@@ -1,6 +1,16 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
 
+    # An Apollo app as ConvertFrom-ApolloAppList returns it: by default a game profile with eden-cli.
+    function New-TestApp {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([string]$Name = 'Spiel', [string]$Program = 'eden-cli', [bool]$VirtualDisplay = $true, [string]$GamePath = 'C:\Spiele\spiel.xci')
+        [pscustomobject]@{
+            Name = $Name; IsLichii = $true; LichiiProgram = $Program; VirtualDisplay = $VirtualDisplay
+            ExecutablePath = "C:\L\$Program.exe"; GamePath = $GamePath
+        }
+    }
+
     function New-TestState {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
         param([hashtable]$Override = @{})
@@ -16,7 +26,7 @@
                 keyboard                        = 'disabled'
             }
             ApolloApps            = @(
-                [pscustomobject]@{ Name = 'Spiel'; IsLichii = $true; VirtualDisplay = $true; ExecutablePath = 'C:\L\lichii.exe' }
+                New-TestApp
             )
             LichiiConfig          = @{
                 Controls = @{
@@ -185,10 +195,32 @@ Describe 'Get-LichiiGamepadHostCheck' {
         }
 
         It 'warns when a Lichii profile does not use the virtual display' {
-            $apps = @([pscustomobject]@{ Name = 'Spiel'; IsLichii = $true; VirtualDisplay = $false; ExecutablePath = 'x' })
+            $apps = @(New-TestApp -VirtualDisplay $false)
             $check = Get-Check (New-TestState @{ ApolloApps = $apps }) 'game-profile'
             $check.Status | Should -Be 'Warn'
             $check.Message | Should -Match 'Spiel'
+        }
+
+        It 'passes when every game profile starts eden-cli' {
+            (Get-Check (New-TestState) 'game-profile-eden-cli').Status | Should -Be 'Pass'
+        }
+
+        It 'warns about profiles that still start lichii.exe, naming them and the command that switches them' {
+            $apps = @((New-TestApp -Name 'Alt' -Program 'lichii'), (New-TestApp -Name 'Neu'))
+            $check = Get-Check (New-TestState @{ ApolloApps = $apps }) 'game-profile-eden-cli'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Alt'
+            $check.Message | Should -Not -Match 'Neu'
+            $check.Fix | Should -Match 'New-LichiiGamepadGameProfile'
+        }
+
+        It 'ignores an app that starts lichii.exe without a game, because there is nothing to switch' {
+            $apps = @((New-TestApp -Name 'Lichii' -Program 'lichii' -GamePath ''), (New-TestApp))
+            (Get-Check (New-TestState @{ ApolloApps = $apps }) 'game-profile-eden-cli').Status | Should -Be 'Pass'
+        }
+
+        It 'leaves the check out while there is no game profile at all' {
+            Get-Check (New-TestState @{ ApolloApps = @() }) 'game-profile-eden-cli' | Should -BeNullOrEmpty
         }
     }
 

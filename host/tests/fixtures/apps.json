@@ -16,6 +16,12 @@
       "name": "Ohne virtuelles Display",
       "cmd": "C:\\Emulators\\Lichii\\lichii.exe -g C:\\Games\\other.nsp",
       "virtual-display": false
+    },
+    {
+      "name": "Am GamePad",
+      "cmd": "\"C:\\Emulators\\Lichii\\eden-cli.exe\" --config \"C:\\Config\\lichii-gamepad.ini\" -f -g \"C:\\Games\\gamepad.xci\"",
+      "working-dir": "\"C:\\Emulators\\Lichii\"",
+      "virtual-display": true
     }
   ]
 }
