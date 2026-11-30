@@ -75,9 +75,13 @@
         $script:AppsFile = Join-Path $Apollo 'config\apps.json'
         $script:LichiiDir = Join-Path $Root 'Lichii'
         $script:Lichii = Join-Path $LichiiDir 'lichii.exe'
+        $script:EdenCli = Join-Path $LichiiDir 'eden-cli.exe'
+        $script:GamepadConfig = Join-Path $Root 'LichiiGamepad\lichii-gamepad.ini'
         $script:Games = Join-Path $Root 'Spiele'
 
         New-File $Lichii
+        New-File $EdenCli
+        New-File $GamepadConfig
         New-File (Join-Path $Games 'Spiel A.xci')
         New-File (Join-Path $Games 'Spiel A.png')
         New-NspFile (Join-Path $Games 'Spiel B.nsp') @('01000000000100000000000000000007.tik', 'aa.nca')
@@ -98,11 +102,17 @@
         [System.IO.File]::WriteAllText($AppsFile, ($document | ConvertTo-Json -Depth 10))
     }
 
-    # Never reads the real prod.keys of this PC: KeysPath points to a test file unless a test says otherwise.
+    # The command line a profile gets for a game: eden-cli with the GamePad config (ADR 0007).
+    function Get-ExpectedCommand {
+        param([string]$GamePath)
+        "`"$script:EdenCli`" --config `"$script:GamepadConfig`" -f -g `"$GamePath`""
+    }
+
+    # Never reads the real prod.keys or GamePad config of this PC: both point to test files unless a test says otherwise.
     function Invoke-Profile {
         [CmdletBinding()]
         param([hashtable]$Extra = @{ LichiiPath = $script:Lichii })
-        $arguments = @{ KeysPath = (Join-Path $TestDrive 'fehlt.keys') }
+        $arguments = @{ KeysPath = (Join-Path $TestDrive 'fehlt.keys'); LichiiConfigPath = $script:GamepadConfig }
         foreach ($key in $Extra.Keys) { $arguments[$key] = $Extra[$key] }
         New-LichiiGamepadGameProfile -GamePath $script:Games -ApolloPath $script:Apollo -Confirm:$false @arguments 6>$null
     }
@@ -152,10 +162,10 @@ Describe 'New-LichiiGamepadGameProfile' {
         Get-App 'Spiel B DLC' | Should -BeNullOrEmpty
     }
 
-    It 'writes what Apollo needs: quoted command, virtual display, uuid and the PNG cover' {
+    It 'writes what Apollo needs: eden-cli with the GamePad config, virtual display, uuid and the PNG cover' {
         Invoke-Profile | Out-Null
         $app = Get-App 'Spiel A'
-        $app.cmd | Should -BeExactly "`"$Lichii`" -f -g `"$(Join-Path $Games 'Spiel A.xci')`""
+        $app.cmd | Should -BeExactly "`"$EdenCli`" --config `"$GamepadConfig`" -f -g `"$(Join-Path $Games 'Spiel A.xci')`""
         $app.'working-dir' | Should -BeExactly "`"$LichiiDir`""
         $app.'virtual-display' | Should -BeTrue
         $app.'image-path' | Should -BeExactly (Join-Path $Games 'Spiel A.png')
@@ -169,13 +179,13 @@ Describe 'New-LichiiGamepadGameProfile' {
 
     It 'says that every game already has a profile on a second run' {
         Invoke-Profile | Out-Null
-        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
+        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
         "$messages" | Should -BeLike '*schon ein Spielprofil*'
     }
 
     It 'says that it found no game, instead of claiming that every game has a profile' {
         Get-ChildItem -LiteralPath $Games | Remove-Item -Recurse -Force
-        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
+        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
         "$messages" | Should -BeLike '*kein Spiel gefunden*'
     }
 
@@ -258,7 +268,7 @@ Describe 'New-LichiiGamepadGameProfile' {
             Invoke-Profile -Extra @{ LichiiPath = $Lichii; SkipCoverDownload = $true } | Out-Null
             Should -Invoke -ModuleName LichiiGamepad Invoke-GameDbRequest -Times 0 -Exactly
             New-TestLayout
-            New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -KeysPath (Join-Path $TestDrive 'fehlt.keys') -WhatIf 6>$null | Out-Null
+            New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -KeysPath (Join-Path $TestDrive 'fehlt.keys') -WhatIf 6>$null | Out-Null
             Should -Invoke -ModuleName LichiiGamepad Save-WebFile -Times 0 -Exactly
         }
     }
@@ -324,22 +334,112 @@ Describe 'New-LichiiGamepadGameProfile' {
         Get-App 'Spiel é' | Should -Not -BeNullOrEmpty
     }
 
-    It 'takes lichii.exe from an existing profile when -LichiiPath is missing' {
+    It 'takes Lichii''s folder from an existing profile with lichii.exe when -LichiiPath is missing' {
         New-TestLayout -ExistingApps @([pscustomobject]@{
                 name = 'Alt'; uuid = 'A0000000-0000-0000-0000-000000000004'
                 cmd  = "`"$Lichii`" -f -g `"C:\woanders\alt.xci`""
             })
         Invoke-Profile -Extra @{} | Out-Null
-        (Get-App 'Spiel A').cmd | Should -BeLike "`"$Lichii`"*"
+        (Get-App 'Spiel A').cmd | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
     }
 
-    It 'asks for -LichiiPath when no profile names lichii.exe' {
+    It 'takes Lichii''s folder from an existing profile with eden-cli.exe when -LichiiPath is missing' {
+        New-TestLayout -ExistingApps @([pscustomobject]@{
+                name = 'Alt'; uuid = 'A0000000-0000-0000-0000-000000000004'
+                cmd  = Get-ExpectedCommand 'C:\woanders\alt.xci'
+            })
+        Invoke-Profile -Extra @{} | Out-Null
+        (Get-App 'Spiel A').cmd | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
+    }
+
+    It 'asks for -LichiiPath when no profile starts Lichii' {
         { Invoke-Profile -Extra @{} } | Should -Throw '*-LichiiPath*'
+    }
+
+    It 'stops with a hint and changes nothing when eden-cli.exe is missing next to lichii.exe' {
+        Remove-Item -LiteralPath $EdenCli
+        $before = [System.IO.File]::ReadAllText($AppsFile)
+        { Invoke-Profile } | Should -Throw '*eden-cli.exe*'
+        [System.IO.File]::ReadAllText($AppsFile) | Should -BeExactly $before
+    }
+
+    It 'refuses Lichii''s qt-config.ini as GamePad config, because eden-cli would rewrite it' {
+        $qtConfig = Join-Path $Root 'lichii\config\qt-config.ini'
+        New-File $qtConfig
+        { Invoke-Profile -Extra @{ LichiiPath = $Lichii; LichiiConfigPath = $qtConfig } } | Should -Throw '*qt-config.ini*'
+    }
+
+    It 'creates the profiles but warns when the GamePad config does not exist yet' {
+        Remove-Item -LiteralPath $GamepadConfig
+        Invoke-Profile -WarningVariable warnings 3>$null | Out-Null
+        (Get-App 'Spiel A').cmd | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
+        ($warnings -join "`n") | Should -Match 'Set-LichiiGamepadLichiiConfig'
+    }
+
+    Context 'profiles that still start lichii.exe' {
+        BeforeEach {
+            $script:OldCommand = "`"$Lichii`" -f -g `"$(Join-Path $Games 'Spiel A.xci')`""
+            New-TestLayout -ExistingApps @(
+                [pscustomobject][ordered]@{
+                    name           = 'Mein Spiel'
+                    cmd            = $OldCommand
+                    'working-dir'  = '"C:\alt"'
+                    'image-path'   = 'C:\Bilder\mein.png'
+                    'prep-cmd'     = @([pscustomobject]@{ do = 'a'; undo = 'b'; elevated = $false })
+                    'virtual-display' = $true
+                    uuid           = 'A0000000-0000-0000-0000-000000000005'
+                }
+                [pscustomobject]@{ name = 'Lichii ohne Spiel'; cmd = "`"$Lichii`""; uuid = 'A0000000-0000-0000-0000-000000000006' }
+            )
+        }
+
+        It 'switches them to eden-cli with the GamePad config and keeps the game' {
+            Invoke-Profile | Out-Null
+            $app = Get-App 'Mein Spiel'
+            $app.cmd | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
+            $app.'working-dir' | Should -BeExactly "`"$LichiiDir`""
+            Get-App 'Spiel A' | Should -BeNullOrEmpty
+        }
+
+        It 'keeps name, cover, uuid and all other fields' {
+            Invoke-Profile | Out-Null
+            $app = Get-App 'Mein Spiel'
+            $app.'image-path' | Should -BeExactly 'C:\Bilder\mein.png'
+            $app.uuid | Should -BeExactly 'A0000000-0000-0000-0000-000000000005'
+            $app.'virtual-display' | Should -BeTrue
+            ($app.'prep-cmd' | ConvertTo-Json -Compress) | Should -BeExactly '{"do":"a","undo":"b","elevated":false}'
+            @($app.PSObject.Properties.Name) | Should -Be @('name', 'cmd', 'working-dir', 'image-path', 'prep-cmd', 'virtual-display', 'uuid')
+        }
+
+        It 'leaves an app alone that starts lichii.exe without a game' {
+            Invoke-Profile | Out-Null
+            (Get-App 'Lichii ohne Spiel').cmd | Should -BeExactly "`"$Lichii`""
+        }
+
+        It 'changes nothing on a second run' {
+            Invoke-Profile | Out-Null
+            $first = [System.IO.File]::ReadAllText($AppsFile)
+            Invoke-Profile | Out-Null
+            [System.IO.File]::ReadAllText($AppsFile) | Should -BeExactly $first
+            @(Get-ChildItem -LiteralPath (Split-Path $AppsFile) -Filter 'apps.json.*.bak').Count | Should -Be 1
+        }
+
+        It 'switches them even when the games folder holds no new game, and says so' {
+            Get-ChildItem -LiteralPath $Games | Remove-Item -Recurse -Force
+            $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
+            (Get-App 'Mein Spiel').cmd | Should -BeLike "`"$EdenCli`"*"
+            "$messages" | Should -BeLike '*Umgestellt*Mein Spiel*'
+        }
+
+        It 'changes nothing with -WhatIf' {
+            New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -SkipCoverDownload -WhatIf 6>$null | Out-Null
+            (Get-App 'Mein Spiel').cmd | Should -BeExactly $OldCommand
+        }
     }
 
     It 'changes nothing with -WhatIf' {
         $before = [System.IO.File]::ReadAllText($AppsFile)
-        New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -WhatIf | Out-Null
+        New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -WhatIf | Out-Null
         [System.IO.File]::ReadAllText($AppsFile) | Should -BeExactly $before
         @(Get-ChildItem -LiteralPath (Split-Path $AppsFile) -Filter '*.bak').Count | Should -Be 0
     }
@@ -354,22 +454,54 @@ Describe 'Merge-ApolloAppList' {
     BeforeAll {
         $script:Game = [pscustomobject]@{ Name = 'Spiel'; Path = 'C:\Spiele\spiel.xci'; Root = 'C:\Spiele\spiel.xci'; ImagePath = '' }
         $script:Empty = '{ "env": {}, "apps": [], "version": 2 }'
+        $script:Paths = @{ EdenCliPath = 'C:\L\eden-cli.exe'; LichiiConfigPath = 'C:\K\lichii-gamepad.ini' }
+    }
+
+    It 'starts eden-cli with the GamePad config in fullscreen for a new profile' {
+        $result = Merge-ApolloAppList -Json $Empty -Game @($Game) @Paths
+        $app = ($result.Json | ConvertFrom-Json).apps[0]
+        $app.cmd | Should -BeExactly '"C:\L\eden-cli.exe" --config "C:\K\lichii-gamepad.ini" -f -g "C:\Spiele\spiel.xci"'
+        $app.'working-dir' | Should -BeExactly '"C:\L"'
     }
 
     It 'returns the text unchanged when every game already has a profile' {
-        $json = (Merge-ApolloAppList -Json $Empty -Game @($Game) -LichiiPath 'C:\L\lichii.exe').Json
-        $again = Merge-ApolloAppList -Json $json -Game @($Game) -LichiiPath 'C:\L\lichii.exe'
+        $json = (Merge-ApolloAppList -Json $Empty -Game @($Game) @Paths).Json
+        $again = Merge-ApolloAppList -Json $json -Game @($Game) @Paths
         $again.Json | Should -BeExactly $json
         $again.Added.Count | Should -Be 0
+        $again.Converted.Count | Should -Be 0
+    }
+
+    It 'switches a profile with lichii.exe to eden-cli and names it in Converted' {
+        $json = '{ "apps": [ { "name": "Alt", "cmd": "C:\\X\\lichii.exe -g C:\\Spiele\\spiel.xci", "working-dir": "C:\\X" } ] }'
+        $result = Merge-ApolloAppList -Json $json -Game @($Game) @Paths
+        $app = ($result.Json | ConvertFrom-Json).apps[0]
+        $app.cmd | Should -BeExactly '"C:\L\eden-cli.exe" --config "C:\K\lichii-gamepad.ini" -f -g "C:\Spiele\spiel.xci"'
+        $app.'working-dir' | Should -BeExactly '"C:\L"'
+        @($result.Converted) | Should -Be @('Alt')
+        $result.Added.Count | Should -Be 0
+    }
+
+    It 'adds working-dir to a switched profile that had none' {
+        $json = '{ "apps": [ { "name": "Alt", "cmd": "\"C:\\X\\lichii.exe\" -f -g \"C:\\Spiele\\spiel.xci\"" } ] }'
+        $app = ((Merge-ApolloAppList -Json $json -Game @() @Paths).Json | ConvertFrom-Json).apps[0]
+        $app.'working-dir' | Should -BeExactly '"C:\L"'
+    }
+
+    It 'leaves a profile alone that already starts eden-cli' {
+        $json = '{ "apps": [ { "name": "Neu", "cmd": "\"D:\\Y\\eden-cli.exe\" --config \"D:\\other.ini\" -g \"C:\\Spiele\\spiel.xci\"" } ] }'
+        $result = Merge-ApolloAppList -Json $json -Game @($Game) @Paths
+        $result.Json | Should -BeExactly $json
+        $result.Converted.Count | Should -Be 0
     }
 
     It 'takes the uuid from the given generator' {
-        $result = Merge-ApolloAppList -Json $Empty -Game @($Game) -LichiiPath 'C:\L\lichii.exe' -NewUuid { 'AAAA-BBBB' }
+        $result = Merge-ApolloAppList -Json $Empty -Game @($Game) @Paths -NewUuid { 'AAAA-BBBB' }
         ($result.Json | ConvertFrom-Json).apps[0].uuid | Should -Be 'AAAA-BBBB'
     }
 
     It 'accepts an empty game list' {
-        (Merge-ApolloAppList -Json $Empty -Game @() -LichiiPath 'C:\L\lichii.exe').Json | Should -BeExactly $Empty
+        (Merge-ApolloAppList -Json $Empty -Game @() @Paths).Json | Should -BeExactly $Empty
     }
 }
 

@@ -33,13 +33,21 @@ Set-LichiiGamepadApolloConfig -RestartService
 
 Der Befehl legt für jedes Spiel im Spieleordner ein Spielprofil in Apollo an (als Administrator, mit Backup von `apps.json`, `-WhatIf` geht auch hier). Erkannt werden `.xci`, `.nsp` von Basisspielen und entpackte Spiele (ein Ordner mit `exefs\main`). Updates und DLC als `.nsp` bekommen kein Profil.
 
+Jedes Profil startet nicht `lichii.exe`, sondern `eden-cli.exe` aus Lichiis Ordner, mit der [GamePad‑Konfiguration](#einstellungen-fürs-gamepad) ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)):
+
+```text
+"<Lichii-Ordner>\eden-cli.exe" --config "<GamePad-Konfiguration>" -f -g "<Spiel>"
+```
+
+Fehlt `eden-cli.exe` neben `lichii.exe`, bricht der Befehl ab. Fehlt die GamePad‑Konfiguration noch, legt er die Profile trotzdem an und warnt: Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung. Die Befehle im nächsten Abschnitt legen sie an. Am GamePad fehlt Lichiis Oberfläche. Beenden geht über Apollo oder Alt+F4, und die Bildschirmtastatur gibt ohne Rückfrage „Eden“ ein.
+
 Hat eine `.nsp` kein Ticket, liest der Befehl ihre Titel‑ID mit dem `header_key` aus der `prod.keys` von Lichii. Er sucht sie unter `%APPDATA%\lichii\keys` und `user\keys` neben `lichii.exe`, sonst gibt man `-KeysPath` an. Ohne Schlüssel bekommt so eine Datei kein Profil, nur eine Warnung, denn sie könnte ein Update sein.
 
 > **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs, Screenshots oder als Teil des `keys`‑Ordners von Lichii. Der Befehl liest aus `prod.keys` nur die Zeile `header_key`, hält sie nur im Speicher und schreibt sie nirgends hin. `title.keys` liest er gar nicht. Ins Netz geht davon nichts. Die Cover‑Suche lädt aus der GameDB nur Namenslisten nach den Anfangsbuchstaben des Spielnamens und dann bis zu fünf passende Einträge. Das Bild selbst kommt von `images.igdb.com`. Der Dateiname verlässt den PC nicht.
 
 Als Cover dient eine PNG‑Datei mit gleichem Namen neben dem Spiel, bei entpackten Spielen die erste PNG‑Datei im Ordner. Fehlt sie, sucht der Befehl wie „Find Cover“ in Apollo in der [GameDB](https://github.com/LizardByte/GameDB) nach dem Spiel für die Switch. Er lädt das Cover im Hochformat, mit dem Spielnamen darauf, als PNG nach `config\covers` von Apollo. Wer das nicht will, gibt `-SkipCoverDownload` an.
 
-Spiele, die schon ein Profil haben, bleiben unberührt, auch wenn man das Profil umbenannt hat. `lichii.exe` nimmt der Befehl aus einem vorhandenen Profil, sonst gibt man `-LichiiPath` an. Der Neustart von Apollo beendet einen laufenden Stream:
+Spiele, die schon ein Profil haben, bekommen kein zweites, auch wenn man das Profil umbenannt hat. Startet ein Profil noch `lichii.exe`, stellt der Befehl es auf `eden-cli.exe` um, auch wenn das Spiel nicht im Ordner liegt. Name, Cover und die übrigen Felder bleiben, weitere Argumente im alten Befehl entfallen. `Test-LichiiGamepadHost` warnt vor solchen Profilen. Lichiis Ordner nimmt der Befehl aus einem vorhandenen Profil, sonst gibt man mit `-LichiiPath` den Pfad zu `lichii.exe` an. Eine andere GamePad‑Konfiguration nennt `-LichiiConfigPath`. Der Neustart von Apollo beendet einen laufenden Stream:
 
 ```powershell
 New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -RestartService
@@ -47,9 +55,7 @@ New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -RestartService
 
 ## Einstellungen fürs GamePad
 
-Fürs GamePad hat Lichii eigene Einstellungen, die **GamePad‑Konfiguration** `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini` ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). Von Lichiis Einstellungen schreibt das Host‑Modul nur in diese. Lichiis `qt-config.ini` liest es bloß, dein Lichii am PC behält also seine Einstellungen, auch Spieler 1 und das Tongerät. Zwei Ausnahmen: Das Eingabeprofil (unten) legt es in Lichiis Ordner ab, und wer `-LichiiConfigPath` ausdrücklich auf eine `qt-config.ini` richtet, bekommt diese beschrieben. Die GamePad‑Konfiguration übernimmt alle Abschnitte aus `qt-config.ini` außer `[UI]` und `[Controls]`. Außerdem stellt sie `microphone_volume` auf 0, sonst könnte ein Spiel am GamePad das Mikrofon des PCs aufnehmen. Laut Lichii‑Code bekommt das Spiel so Stille, ausprobiert ist das nicht.
-
-> **Noch nutzen die Spielprofile diese Datei nicht.** Sie starten `lichii.exe`, das weiter mit `qt-config.ini` läuft. Auf `eden-cli.exe` mit der GamePad‑Konfiguration stellt sie [#58](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) um.
+Fürs GamePad hat Lichii eigene Einstellungen, die **GamePad‑Konfiguration** `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini` ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). Von Lichiis Einstellungen schreibt das Host‑Modul nur in diese. Lichiis `qt-config.ini` liest es bloß, dein Lichii am PC behält also seine Einstellungen, auch Spieler 1 und das Tongerät. Zwei Ausnahmen: Das Eingabeprofil (unten) legt es in Lichiis Ordner ab, und wer `-LichiiConfigPath` ausdrücklich auf eine `qt-config.ini` richtet, bekommt diese beschrieben. Die GamePad‑Konfiguration übernimmt alle Abschnitte aus `qt-config.ini` außer `[UI]` und `[Controls]`. Außerdem stellt sie `microphone_volume` auf 0, sonst könnte ein Spiel am GamePad das Mikrofon des PCs aufnehmen. Laut Lichii‑Code bekommt das Spiel so Stille, ausprobiert ist das nicht. Die Spielprofile geben die Datei mit `--config` an `eden-cli.exe` weiter ([oben](#spielprofile-anlegen)).
 
 Lichii muss einmal gelaufen sein, damit es `qt-config.ini` gibt. Die folgenden Befehle legen die GamePad‑Konfiguration an, falls sie fehlt. Sie sichern sie vor jeder Änderung, `-WhatIf` geht auch hier, und sie brechen ab, solange `eden-cli` läuft, also ein Spiel am GamePad. Bei einem portablen Lichii zeigt man mit `-QtConfigPath` auf dessen `user\config\qt-config.ini`.
 

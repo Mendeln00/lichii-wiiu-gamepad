@@ -14,7 +14,7 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(belegt 
 
 Zwei Dinge betreffen uns schon jetzt (Schluss):
 
-- **Spiele am GamePad können heute das Standard‑Mikrofon des PCs aufnehmen.** `input_device` steht auf `auto`. Das passt nicht zur Isolation. Abstellen lässt es sich ohne zusätzliches Gerät mit `microphone_volume=0`, siehe [Isolation](#isolation-das-mikrofon-des-pcs). Nachtrag 2026‑11‑29: Seit [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57) setzt die GamePad‑Konfiguration den Wert. Er wirkt erst, wenn die Spielprofile sie nutzen ([#58](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58)).
+- **Spiele am GamePad können heute das Standard‑Mikrofon des PCs aufnehmen.** `input_device` steht auf `auto`. Das passt nicht zur Isolation. Abstellen lässt es sich ohne zusätzliches Gerät mit `microphone_volume=0`, siehe [Isolation](#isolation-das-mikrofon-des-pcs). Nachtrag 2026‑11‑29: Seit [#57](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/57) setzt die GamePad‑Konfiguration den Wert. Seit [#58](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) starten die Spielprofile `eden-cli` mit ihr. Ausprobiert ist die Wirkung nicht.
 - **Für die Wahl der Brücke ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33))** zählt: Barista hat den Empfang von Mikrofon und Kamera schon, Toffee nicht.
 
 ## 1. Mikrofon
