@@ -55,7 +55,7 @@ Lichii muss einmal gelaufen sein, damit es `qt-config.ini` gibt. Die folgenden B
 
 ### DSU einschalten
 
-Der Standard passt zu Toffee: DSU‑Server `127.0.0.1:26760`, Touch im Bereich des DS4‑Touchpads. Für eine andere Brücke gibt man `-DsuServer` und `-TouchDevice` an. In Toffee bleibt die Option für einen virtuellen Xbox‑Controller aus, sonst kann HOME die Xbox Game Bar öffnen ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Touch per DSU kommt in Lichii an, erreicht in Spielen den Touchscreen der Switch aber noch nicht. Das braucht einen Fix in Lichii ([zortos293/Lichii#2675](https://github.com/zortos293/Lichii/issues/2675), [#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)):
+Der Standard passt zu Toffee: DSU‑Server `127.0.0.1:26760`, Touch im Bereich des DS4‑Touchpads. Für eine andere Brücke gibt man `-DsuServer` und `-TouchDevice` an. Toffee muss mindestens v0.1.2 sein, ältere Versionen vertauschen acht Tasten ([input-mapping.md](input-mapping.md#fehler-in-toffee-bis-011)). In Toffee bleibt die Option für einen virtuellen Xbox‑Controller aus, sonst kann HOME die Xbox Game Bar öffnen ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Touch per DSU kommt in Lichii an, erreicht in Spielen den Touchscreen der Switch aber noch nicht. Das braucht einen Fix in Lichii ([zortos293/Lichii#2675](https://github.com/zortos293/Lichii/issues/2675), [#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)):
 
 ```powershell
 Set-LichiiGamepadLichiiConfig
@@ -71,7 +71,7 @@ Set-LichiiGamepadInputProfile
 
 ### Spielton auf ein eigenes Gerät legen
 
-Als Gerät taugt etwa [VB‑CABLE](https://vb-audio.com/Cable/). Der Name muss genau so lauten wie in den Windows‑Soundeinstellungen, sonst spielt Lichii ohne Meldung auf dem Standardgerät. Erst einstellen, wenn die Brücke dieses Gerät aufnimmt, sonst ist das Spiel nirgends zu hören. Toffee kann das noch nicht ([research/audio-isolation.md](../research/audio-isolation.md)). `-AudioDevice auto` stellt zurück:
+Als Gerät taugt etwa [VB‑CABLE](https://vb-audio.com/Cable/). Der Name muss genau so lauten wie in den Windows‑Soundeinstellungen, sonst spielt Lichii ohne Meldung auf dem Standardgerät. Erst einstellen, wenn die Brücke dieses Gerät aufnimmt, sonst ist das Spiel nirgends zu hören. Toffee kann das seit v0.1.2, eingestellt wird es in Toffee ([bridge/README.md](../bridge/README.md#ton-im-direktmodus-nur-der-spielton)). Am GamePad ausprobiert ist das noch nicht. `-AudioDevice auto` stellt zurück:
 
 ```powershell
 Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)'

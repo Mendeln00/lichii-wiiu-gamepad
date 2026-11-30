@@ -2,7 +2,7 @@
 
 Diese Seite legt fest, welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und welche Switch‑Taste Lichii daraus macht. Sie gilt für jeden DSU‑Server des Projekts: im Direktmodus die Brücke, im Relay den Client. Das Host‑Modul baut das Eingabeprofil `WiiU GamePad` nach dieser Tabelle (`ConvertTo-LichiiInputProfile`, [#52](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/52)).
 
-Stand: 2026-11-28. Die Belege zeigen auf feste Commits: [DSU‑Spezifikation][dsu] `82bf8a8`, Lichii `fdc7cdaf`, Toffee `85051f0` (v0.1.1, zugleich `master`), libdrc `eb53344`.
+Stand: 2026-11-30. Die Belege zeigen auf feste Commits: [DSU‑Spezifikation][dsu] `82bf8a8`, Lichii `fdc7cdaf`, Toffee `26c483c` (v0.1.2, zugleich `master`), libdrc `eb53344`.
 
 Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(Schluss)** heißt, das ist unsere Ableitung, nicht getestet. Ob jede Eingabe auf echter Hardware richtig ankommt, prüft [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31).
 
@@ -20,7 +20,7 @@ flowchart LR
 
 - Wii U und Switch haben die vier Haupttasten an derselben Stelle: A rechts, B unten, X oben, Y links. Die Belegung folgt der Lage. So belegt Lichii einen UDP‑Controller ohnehin, das Eingabeprofil muss nichts umlegen. (belegt, Tabelle unten)
 - DSU benennt die Haupttasten nach ihrer Lage. Die Spezifikation nutzt dafür Nintendos Namen Y, B, A, X ([DSU L141-L144][dsu-buttons]), Lichii die von PlayStation: Square, Cross, Circle, Triangle ([udp_client.h L69-L91][li-padbutton]). Gemeint sind dieselben Bits. (belegt)
-- **Toffee sendet das zweite Tastenbyte in falscher Reihenfolge.** Acht Tasten kommen in Lichii vertauscht an, siehe [Fehler in Toffee](#fehler-in-toffee). Das Eingabeprofil gleicht das nicht aus. Der Fehler gehört zu Toffee.
+- **Toffee braucht mindestens v0.1.2.** Bis v0.1.1 schrieb es das zweite Tastenbyte in falscher Reihenfolge, acht Tasten kamen in Lichii vertauscht an, siehe [Fehler in Toffee bis 0.1.1](#fehler-in-toffee-bis-011). Das Eingabeprofil gleicht das nicht aus, es folgt der Spezifikation.
 - Ohne Gegenstück sind TV, POWER und SYNC am GamePad und Capture an der Switch. Was HOME und TV auslösen und ein Vorschlag für Capture stehen [unten](#tasten-ohne-gegenstück).
 
 ## Tasten
@@ -30,18 +30,18 @@ Spalten:
 - **GamePad‑Bit**: Lage im Eingabeblock des GamePads. „Tasten“ ist das 16‑Bit‑Feld `buttons`, „Extra“ das Byte `extra_buttons` ([libdrc L45-L62, L99-L103][drc-buttons]).
 - **DSU**: Byte im Paket ab Beginn der Nutzdaten und Wert des Bits ([DSU L130, L141-L144][dsu-buttons]).
 - **Switch**: Taste in Lichii und Schlüssel im Eingabeprofil ([udp_client.cpp L409-L452][li-map]). Lichii liest die beiden Tastenbytes als ein 16‑Bit‑Feld ([udp_client.cpp L314-L327][li-paddata]).
-- **Toffee 0.1.1**: was davon heute in Lichii ankommt ([dsu_server.cpp L224-L231][tf-bytes]).
+- **Toffee 0.1.2**: was davon in Lichii ankommt ([dsu_server.cpp L224-L231][tf-bytes]). „geprüft“ heißt: am 2026‑11‑30 mit `toffee-cli dsu --simulate` am PC gemessen, ohne GamePad ([Fehler in Toffee bis 0.1.1](#fehler-in-toffee-bis-011)). Alles andere folgt aus dem Code.
 
-| GamePad | GamePad‑Bit | DSU | Switch | Toffee 0.1.1 | Belege |
+| GamePad | GamePad‑Bit | DSU | Switch | Toffee 0.1.2 | Belege |
 | --- | --- | --- | --- | --- | --- |
-| A | Tasten `0x8000` | A (Circle), Byte 17, `32` | A, `button_a` | ZR ❌ | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
-| B | Tasten `0x4000` | B (Cross), Byte 17, `64` | B, `button_b` | L ❌ | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
-| X | Tasten `0x2000` | X (Triangle), Byte 17, `16` | X, `button_x` | ZL ❌ | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
-| Y | Tasten `0x1000` | Y (Square), Byte 17, `128` | Y, `button_y` | R ❌ | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
-| L | Tasten `0x0020` | L1, Byte 17, `4` | L, `button_l` | A ❌ | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
-| R | Tasten `0x0010` | R1, Byte 17, `8` | R, `button_r` | X ❌ | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
-| ZL | Tasten `0x0080` | L2, Byte 17, `1` | ZL, `button_zl` | Y ❌ | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
-| ZR | Tasten `0x0040` | R2, Byte 17, `2` | ZR, `button_zr` | B ❌ | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
+| A | Tasten `0x8000` | A (Circle), Byte 17, `32` | A, `button_a` | richtig, geprüft | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
+| B | Tasten `0x4000` | B (Cross), Byte 17, `64` | B, `button_b` | richtig, geprüft | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
+| X | Tasten `0x2000` | X (Triangle), Byte 17, `16` | X, `button_x` | richtig, geprüft | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
+| Y | Tasten `0x1000` | Y (Square), Byte 17, `128` | Y, `button_y` | richtig, geprüft | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
+| L | Tasten `0x0020` | L1, Byte 17, `4` | L, `button_l` | richtig | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
+| R | Tasten `0x0010` | R1, Byte 17, `8` | R, `button_r` | richtig | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
+| ZL | Tasten `0x0080` | L2, Byte 17, `1` | ZL, `button_zl` | richtig | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
+| ZR | Tasten `0x0040` | R2, Byte 17, `2` | ZR, `button_zr` | richtig | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
 | L3 (linken Stick drücken) | Extra `0x80` | L3, Byte 16, `2` | linken Stick drücken, `button_lstick` | richtig | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
 | R3 (rechten Stick drücken) | Extra `0x40` | R3, Byte 16, `4` | rechten Stick drücken, `button_rstick` | richtig | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
 | + | Tasten `0x0008` | Options, Byte 16, `8` | +, `button_plus` | richtig | [libdrc][drc-buttons], [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes] |
@@ -113,11 +113,11 @@ Was feststeht:
 - SYNC braucht man zur Kopplung ([research/direct-mode.md](../research/direct-mode.md#ablauf-für-den-nutzer)). (belegt)
 - Beide gibt die Brücke nicht an Lichii weiter. Ein versehentlicher Druck soll im Spiel nichts auslösen. (Schluss)
 
-## Fehler in Toffee
+## Fehler in Toffee bis 0.1.1
 
-Toffee schreibt das zweite Tastenbyte (Byte 17) in umgekehrter Reihenfolge ([dsu_server.cpp L228-L229][tf-bytes]). (belegt)
+Toffee bis 0.1.1 schrieb das zweite Tastenbyte (Byte 17) in umgekehrter Reihenfolge ([dsu_server.cpp L228-L229 in 0.1.1][tf-bytes-011]). Gemeldet war das als [Gavwalsh15/toffee_wiiu#2](https://github.com/Gavwalsh15/toffee_wiiu/issues/2), behoben ist es in [v0.1.2](https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v0.1.2) ([Commit a628c35][tf-fix]). (belegt) Mit einer älteren Version kommen diese Tasten vertauscht an:
 
-| Wert | Spezifikation | Lichii | Toffee 0.1.1 schreibt | Ankunft in Lichii |
+| Wert | Spezifikation | Lichii | Toffee 0.1.1 schrieb | Ankunft in Lichii |
 | --- | --- | --- | --- | --- |
 | `1` | L2 | ZL | X | X wird ZL |
 | `2` | R2 | ZR | A | A wird ZR |
@@ -128,19 +128,18 @@ Toffee schreibt das zweite Tastenbyte (Byte 17) in umgekehrter Reihenfolge ([dsu
 | `64` | B (Cross) | B | ZR | ZR wird B |
 | `128` | Y (Square) | Y | ZL | ZL wird Y |
 
-Belege: [DSU L130, L142][dsu-buttons], [Lichii udp_client.cpp L314-L324][li-paddata], [Toffee dsu_server.cpp L228-L229][tf-bytes].
+Belege: [DSU L130, L142][dsu-buttons], [Lichii udp_client.cpp L314-L324][li-paddata], [Toffee dsu_server.cpp L228-L229 in 0.1.1][tf-bytes-011].
 
-Dass es ein Fehler ist und keine Absicht, zeigt Toffee selbst (belegt):
+Seit 0.1.2 schreibt Toffee ZL = `1`, ZR = `2`, L = `4`, R = `8`, X = `16`, A = `32`, B = `64`, Y = `128`, wie die Spezifikation ([dsu_server.cpp L228-L229][tf-bytes]). (belegt)
 
-- Das erste Tastenbyte (Byte 16) folgt der Spezifikation ([dsu_server.cpp L226-L227][tf-bytes]).
-- Die analogen Tasten im selben Paket (Byte 28 bis 35) stehen richtig: Y, B, A, X, R, L, ZR, ZL ([dsu_server.cpp L234-L237][tf-analog]).
-- Toffees Kommentar und Doku sagen „rechts Circle, unten Cross, oben Triangle, links Square“ und „ZL und ZR sind L2 und R2“ ([dsu_server.cpp L224-L225][tf-bytes], [framework.md L81-L82][tf-framework]).
+Am PC geprüft am 2026‑11‑30, ohne GamePad (belegt am PC):
 
-Richtig wäre ZL = `1`, ZR = `2`, L = `4`, R = `8`, X = `16`, A = `32`, B = `64`, Y = `128`.
+- `toffee-cli dsu --simulate` aus v0.1.2 drückt der Reihe nach A, B, X, Y, je eine Sekunde ([main.cpp L437-L448][tf-simulate]).
+- Gelesen hat der Prüf‑Client aus [`research/tools/DsuProbe.cs`](../research/tools/DsuProbe.cs). In 9 Sekunden kamen 1797 Pad‑Pakete, keins war ungültig.
+- Die vier Tasten kamen als Circle, Cross, Triangle und Square an. Lichii macht daraus A, B, X, Y. (Schluss, Lichii war nicht der Client)
+- L, R, ZL und ZR drückt `--simulate` nicht. Für sie gilt nur der Code. Am GamePad prüft das [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31).
 
-Sichtbar ist der Fehler auch ohne GamePad: `toffee-cli dsu --simulate` drückt der Reihe nach A, B, X, Y ([main.cpp L402-L413][tf-simulate]). Nach dem Code kommen sie in Lichii als ZR, L, ZL, R an. (Schluss, nicht ausgeführt)
-
-Wir gleichen den Fehler **nicht** im Eingabeprofil aus. Nach einem Fix in Toffee wäre das Profil sonst falsch. Gemeldet ist der Fehler als [Gavwalsh15/toffee_wiiu#2](https://github.com/Gavwalsh15/toffee_wiiu/issues/2).
+Das Eingabeprofil hat den Fehler nie ausgeglichen. Es bleibt, wie es ist.
 
 ## Wo die Belegung umgesetzt ist
 
@@ -148,7 +147,7 @@ Wir gleichen den Fehler **nicht** im Eingabeprofil aus. Nach einem Fix in Toffee
 | --- | --- | --- |
 | `ConvertTo-LichiiInputProfile` im Host‑Modul | Eingabeprofil nach der Spalte „Switch“, einzelne Tasten per `-ButtonMap` | umgesetzt ([#52](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/52)) |
 | `research/tools/Start-DsuTestServer.ps1` | sendet DSU‑Tasten direkt mit ihrem Namen, ohne GamePad | umgesetzt ([#60](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/60)) |
-| Brücke, Toffee‑Weg | sendet nach der Spalte „DSU“, sobald Toffee den Fehler behebt | offen, gemeldet als [Gavwalsh15/toffee_wiiu#2](https://github.com/Gavwalsh15/toffee_wiiu/issues/2) |
+| Brücke, Toffee‑Weg | sendet nach der Spalte „DSU“, ab Toffee 0.1.2 | umgesetzt in Toffee ([Gavwalsh15/toffee_wiiu#2](https://github.com/Gavwalsh15/toffee_wiiu/issues/2)), am GamePad offen ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)) |
 | Brücke, Linux‑Weg | Barista hat keinen DSU‑Server. Unserer folgt dieser Tabelle | offen ([#32](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/32)) |
 | HOME, TV, Screenshot | HOME und TV wie festgelegt, Screenshot wie vorgeschlagen | offen ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), nach [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)) |
 
@@ -170,15 +169,16 @@ Wir gleichen den Fehler **nicht** im Eingabeprofil aus. Nach einem Fix in Toffee
 [li-poller]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/core/hle/service/am/button_poller.cpp#L20-L115
 [li-window]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/core/hle/service/am/window_system.cpp#L210-L268
 [li-hotkeys]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/qt_common/config/uisettings.cpp#L34-L62
-[tf-masks]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/inputs/gamepad_buttons.h#L5-L9
-[tf-bytes]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/dsu/dsu_server.cpp#L224-L231
-[tf-analog]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/dsu/dsu_server.cpp#L234-L237
-[tf-sticks]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/inputs/input_controller.cpp#L26-L36
-[tf-consts]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/inputs/gamepad_buttons.h#L24-L29
-[tf-touchraw]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/inputs/input_controller.cpp#L208-L220
-[tf-motion]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/inputs/input_controller.h#L38-L48
-[tf-touch]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/dsu/dsu_server.cpp#L238-L247
-[tf-mouse]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/inputs/input_controller.cpp#L105-L110
-[tf-xbox]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/inputs/virtual_controller.cpp#L37-L50
-[tf-framework]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/docs/framework.md?plain=1#L77-L86
-[tf-simulate]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/cli/main.cpp#L402-L413
+[tf-masks]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L5-L9
+[tf-bytes]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/dsu/dsu_server.cpp#L224-L231
+[tf-bytes-011]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/dsu/dsu_server.cpp#L228-L229
+[tf-fix]: https://github.com/Gavwalsh15/toffee_wiiu/commit/a628c35918d826b13fa7ca4b56d1fdc7f968dc7a
+[tf-sticks]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L26-L36
+[tf-consts]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L24-L29
+[tf-touchraw]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L208-L220
+[tf-motion]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.h#L38-L48
+[tf-touch]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/dsu/dsu_server.cpp#L238-L247
+[tf-mouse]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L105-L110
+[tf-xbox]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/virtual_controller.cpp#L37-L50
+[tf-framework]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/framework.md?plain=1#L77-L86
+[tf-simulate]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/cli/main.cpp#L437-L448
