@@ -72,6 +72,10 @@ _Avoid_: sdl2‑config, zweites Profil
 **Spielprofil**:
 Ein App‑Eintrag in Apollo, der Lichii mit einem bestimmten Spiel startet.
 
+**Wächter**:
+Ein Hintergrundprogramm auf dem Host, das Lichii am GamePad startet, sobald das GamePad eingeschaltet ist, und es beendet, wenn das GamePad nach einem Nachlauf aus bleibt.
+_Avoid_: Watcher, Launcher, Autostart
+
 **Eingabeprofil**:
 Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an, das DSU‑Pad der Brücke als Pro Controller, und belegt damit Spieler 1 in der GamePad‑Konfiguration.
 _Avoid_: Spielprofil (das ist Apollo), Controller‑Profil
