@@ -6,6 +6,7 @@ Notizen und Spikes, die (noch) nicht in Code münden. Jede Datei nennt ihre Quel
 - `audio-isolation.md`: Spielton isolieren. Wie Apollo, Toffee und Lichii Geräte wählen und aufnehmen, Wege unter Windows, stilles Gerät und offene Treiber dafür, nötige Upstream-PRs (Issues #15, #43)
 - `lichii-local-build.md`: Lichii unter Windows lokal bauen, um einen Fix vor dem Upstream-PR zu testen. Werkzeuge wie in Lichiis CI, portabler Start ohne die echten Daten, Nachstell-Test für hängende DSU-Eingaben (Issues #62, #68)
 - `gamepad-mic-camera-nfc.md`: Mikrofon, Kamera und NFC des GamePads. Was die Brücken‑Projekte können, was Lichii annimmt, was zuerst lohnt (Issue #33)
+- `dsu-release.md`: Eingaben eines weggefallenen DSU-Servers loslassen. Was das Protokoll sagt, wie andere DSU-Clients und Lichiis Treiber es lösen, der Vorschlag aus Lichii#2681, Wege im Vergleich ohne Empfehlung (Issue #68)
 - `tools/`: Messwerkzeuge für Prüfungen am PC
   - `Measure-ProcessLoopback.ps1`: nimmt einen Prozess per Prozess-Loopback auf und misst den Pegel, während er im Lautstärkemixer stumm und leise ist (Issue #15)
   - `Measure-DeviceLoopback.ps1`: nimmt ein Wiedergabegerät per Geräte-Loopback auf, wie die Brücke, und zeigt das Standardgerät vorher und nachher (Issue #44)
