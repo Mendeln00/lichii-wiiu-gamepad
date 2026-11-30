@@ -1,6 +1,6 @@
 # Lichii lokal bauen (Windows)
 
-Wozu: einen Fix an Lichii am PC prüfen, bevor er als PR upstream geht, etwa mit dem DSU‑Testserver (`tools/Start-DsuTestServer.ps1`). Erstmals genutzt für #62 (Lichii#2675, Touch per DSU). Stand 2026‑11‑28, Lichii `nx2` d17f0ee.
+Wozu: einen Fix an Lichii am PC prüfen, bevor er als PR upstream geht, etwa mit dem DSU‑Testserver (`tools/Start-DsuTestServer.ps1`). Erstmals genutzt für #62 (Lichii#2675, Touch per DSU), dann für #68 (Eingaben bleiben gedrückt, [Nachstell‑Test](#nachstelltest-für-68)). Stand 2026‑11‑28, Lichii `nx2` d17f0ee.
 
 Lichii wird dabei nicht gepatcht (ADR 0002): Der lokale Build dient nur zum Testen eines Upstream‑PRs. Gespielt wird weiter mit dem installierten Lichii.
 
@@ -85,6 +85,36 @@ ctest --test-dir build --output-on-failure --no-tests=error --parallel 8
 ```
 
 Fragt Windows beim ersten Lauf nach Netzwerkzugriff für `tests.exe`, darf man ablehnen. Die Regeln gelten nicht für Loopback, die UDP‑Tests nutzen nur `127.0.0.1`.
+
+## Nachstell‑Test für #68
+
+[`tools/udp_release_repro.cpp`](tools/udp_release_repro.cpp) prüft, ob Lichiis DSU‑Client die Eingaben eines DSU‑Servers loslässt, der wegfällt. Ein DSU‑Server im Test hält Circle, den linken Stick nach rechts, Touch 1 und 90 °/s Gyro. Gelesen wird über den echten `UDPClient` und die Poller, die auch `EmulatedController` und `EmulatedConsole` anlegen. Der Test fordert das Loslassen, schlägt also fehl, solange der Fehler besteht.
+
+Einbauen und laufen lassen, in der Shell aus [Umgebung laden](#umgebung-laden):
+
+1. Die Datei nach `local\lichii\src\tests\input_common\` kopieren.
+2. In `src\tests\CMakeLists.txt` unter `add_executable(tests …)` hinter `input_common/calibration_configuration_job.cpp` die Zeile `input_common/udp_release_repro.cpp` eintragen.
+3. Bauen und starten:
+
+```powershell
+cmake --build build --target tests --parallel
+```
+
+```powershell
+.\build\bin\tests.exe "[udp_release]"
+```
+
+Die geänderte `CMakeLists.txt` lässt CMake neu laufen. Danach hat Ninja hier fast alles neu gebaut, etwa 25 Minuten wie beim ersten Build. Spätere Änderungen nur am Test brauchen etwa eine Minute.
+
+Ergebnis am 2026‑11‑30 mit Lichii `nx2` 0153113 und [zortos293/Lichii#2681](https://github.com/zortos293/Lichii/pull/2681), zweimal gleich:
+
+| Fall | Ergebnis |
+|---|---|
+| Der Server schweigt 7 s (Absturz, Netz weg) | hängt: Taste gedrückt, Stick bei 1,008, Touch gedrückt, Gyro bei 0,288 (90/312). Kein Rückruf mehr an die Poller |
+| `ReloadSockets()` ohne den Server (Server in Lichii entfernt) | hängt, dieselben Werte |
+| Derselbe Server startet am selben Port neu und meldet Ruhe | gelöst |
+
+Ohne #2681 meldet Lichii keinen Touch an die Konsole. Die Prüfung dieses Touchs besteht dann, alles andere bleibt gleich.
 
 ## Portabel starten, ohne die echten Daten
 
