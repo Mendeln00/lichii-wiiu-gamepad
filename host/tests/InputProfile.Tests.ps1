@@ -91,6 +91,40 @@ Describe 'ConvertTo-LichiiInputProfile' {
             Should -Throw -ExpectedMessage '*Kreis*'
     }
 
+    It 'writes the stick calibration with a point as decimal separator, also under de-DE' {
+        $calibration = @{ lstick = @{ Deadzone = 0.07; Range = 0.93; OffsetX = -0.016; OffsetY = 0.008 } }
+        $before = [System.Threading.Thread]::CurrentThread.CurrentCulture
+        try {
+            $result = & {
+                [System.Threading.Thread]::CurrentThread.CurrentCulture = [cultureinfo]::GetCultureInfo('de-DE')
+                (1.5).ToString() | Should -Be '1,5' -Because 'the test must run with a German culture'
+                ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760' -StickCalibration $calibration
+            }
+        }
+        finally {
+            [System.Threading.Thread]::CurrentThread.CurrentCulture = $before
+        }
+        $result['lstick'] | Should -BeExactly "$LocalPad,axis_x:0,axis_y:1,deadzone:0.070000,range:0.930000,offset_x:-0.016000,offset_y:0.008000"
+        $result['rstick'] | Should -BeExactly "$LocalPad,axis_x:2,axis_y:3"
+    }
+
+    It 'writes only the values a stick calibration has' {
+        $result = ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760' -StickCalibration @{ rstick = @{ Deadzone = 0.1 } }
+        $result['rstick'] | Should -BeExactly "$LocalPad,axis_x:2,axis_y:3,deadzone:0.100000"
+        $result['lstick'] | Should -BeExactly "$LocalPad,axis_x:0,axis_y:1"
+    }
+
+    It 'takes the result of a calibration as an object and writes no -0' {
+        $measured = [pscustomobject]@{ OffsetX = -0.0000001; OffsetY = 0.0123456789; Deadzone = 0.0612; Range = 0.951; ReturnError = 0.045; Rating = 'Ok' }
+        (ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760' -StickCalibration @{ lstick = $measured })['lstick'] |
+            Should -BeExactly "$LocalPad,axis_x:0,axis_y:1,deadzone:0.061200,range:0.951000,offset_x:0.000000,offset_y:0.012346"
+    }
+
+    It 'rejects a stick calibration for something other than a stick' {
+        { ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760' -StickCalibration @{ button_a = @{ Deadzone = 0.1 } } } |
+            Should -Throw -ExpectedMessage '*lstick, rstick*'
+    }
+
     It 'rejects <DsuServer>, because Lichii only connects to IPv4 addresses with a port' -ForEach @(
         @{ DsuServer = 'localhost:26760' }, @{ DsuServer = '127.0.0.1' }, @{ DsuServer = '127.0.0.256:26760' }
         @{ DsuServer = '127.0.0.1:0' }, @{ DsuServer = '127.0.0.1:65536' }, @{ DsuServer = '::1:26760' }
@@ -206,6 +240,47 @@ Describe 'Set-LichiiGamepadInputProfile' {
         Get-ChildItem -LiteralPath $ConfigDir -Filter '*.bak' -Recurse | Remove-Item
         { Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false } | Should -Not -Throw
         @(Get-ChildItem -LiteralPath $ConfigDir -Filter '*.bak' -Recurse).Count | Should -Be 0
+    }
+
+    Context 'with a stick calibration' {
+        BeforeEach {
+            $script:Calibrated = 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,axis_x:0,axis_y:1,' +
+                'deadzone:0.070000,range:0.930000,offset_x:-0.016000,offset_y:0.008000'
+            function Add-ControlSetting([string]$Path, [hashtable]$Setting) {
+                $text = Merge-LichiiConfig -Text (Get-Content -LiteralPath $Path -Raw) -Section 'Controls' -Setting $Setting
+                Set-Content -LiteralPath $Path -NoNewline -Value $text
+            }
+        }
+
+        It 'keeps the calibration of player 1 in the profile and for player 1' {
+            Add-ControlSetting $Ini @{ player_0_lstick = $Calibrated }
+            Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+            (Read-ControlSection $Ini)['player_0_lstick'] | Should -BeExactly $Calibrated
+            (Read-ControlSection $ProfileFile)['lstick'] | Should -BeExactly $Calibrated
+            (Read-ControlSection $ProfileFile)['rstick'] | Should -Match 'axis_y:3$'
+        }
+
+        It 'runs again without -Force and without changes' {
+            Add-ControlSetting $Ini @{ player_0_lstick = $Calibrated }
+            Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+            Get-ChildItem -LiteralPath $ConfigDir -Filter '*.bak' -Recurse | Remove-Item
+            { Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false } | Should -Not -Throw
+            @(Get-ChildItem -LiteralPath $ConfigDir -Filter '*.bak' -Recurse).Count | Should -Be 0
+        }
+
+        It 'takes the calibration from the profile when player 1 has none' {
+            Add-ControlSetting $Ini @{ player_0_lstick = $Calibrated }
+            Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+            Add-ControlSetting $Ini @{ player_0_lstick = 'engine:keyboard,code:87,toggle:0' }
+            { Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false } | Should -Not -Throw
+            (Read-ControlSection $Ini)['player_0_lstick'] | Should -BeExactly $Calibrated
+        }
+
+        It 'ignores the values of a stick that is not the DSU pad' {
+            Add-ControlSetting $Ini @{ player_0_lstick = 'engine:sdl,port:0,guid:030000005e040000,axis_x:0,axis_y:1,deadzone:0.200000' }
+            Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+            (Read-ControlSection $Ini)['player_0_lstick'] | Should -Match 'axis_x:0,axis_y:1$'
+        }
     }
 
     It 'keeps a backup of qt-config.ini' {

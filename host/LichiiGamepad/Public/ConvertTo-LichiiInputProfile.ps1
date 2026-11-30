@@ -19,18 +19,32 @@
         Replaces single buttons: Lichii's key (button_a) to a DSU button (Circle).
         DSU buttons: Share, L3, R3, Options, Up, Right, Down, Left, L2, R2, L1, R1, Triangle, Circle,
         Cross, Square, Home, TouchHardPress.
+    .PARAMETER StickCalibration
+        Calibration of the sticks: lstick and rstick, each a hashtable or object with any of Deadzone,
+        Range, OffsetX and OffsetY (Set-LichiiGamepadStickCalibration). The values go into the stick
+        entry as deadzone, range, offset_x and offset_y, with a point as decimal separator. A stick
+        without calibration keeps Lichii's defaults: deadzone 0.15, range 0.95, no offset.
     .EXAMPLE
         ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760'
     .EXAMPLE
         ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760' -ButtonMap @{ button_a = 'Cross'; button_b = 'Circle' }
+    .EXAMPLE
+        ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760' -StickCalibration @{ lstick = @{ Deadzone = 0.07; Range = 0.93; OffsetX = -0.016; OffsetY = 0.008 } }
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
         [Parameter(Mandatory)][string]$DsuServer,
         [ValidateRange(0, 31)][int]$Pad = 0,
-        [hashtable]$ButtonMap = @{}
+        [hashtable]$ButtonMap = @{},
+        [hashtable]$StickCalibration = @{}
     )
+
+    foreach ($key in @($StickCalibration.Keys)) {
+        if ($key -notin 'lstick', 'rstick') {
+            throw "`"$key`" ist kein Stick. Möglich sind: lstick, rstick."
+        }
+    }
 
     # Bit values of Lichii's PadButton (input_common/drivers/udp_client.h), named like the DSU buttons.
     $dsuButton = [ordered]@{
@@ -67,8 +81,8 @@
     foreach ($key in @($mapping.Keys)) {
         $result[$key] = "$device,button:$($dsuButton[$mapping[$key]])"
     }
-    $result['lstick'] = "$device,axis_x:0,axis_y:1"
-    $result['rstick'] = "$device,axis_x:2,axis_y:3"
+    $result['lstick'] = Merge-LichiiStickCalibration -Value "$device,axis_x:0,axis_y:1" -Calibration $StickCalibration['lstick']
+    $result['rstick'] = Merge-LichiiStickCalibration -Value "$device,axis_x:2,axis_y:3" -Calibration $StickCalibration['rstick']
     $result['motionleft'] = "$device,motion:0"
     $result['motionright'] = "$device,motion:0"
     # Settings::ControllerType::ProController: every button, both sticks and motion.

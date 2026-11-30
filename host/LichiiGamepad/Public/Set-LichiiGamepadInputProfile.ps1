@@ -10,6 +10,8 @@
         chosen under Controls > Player 1. eden-cli does not read the profile.
         Creates the GamePad config first from qt-config.ini when it is missing; qt-config.ini is only read.
         Also sets microphone_volume=0 there, so a game on the GamePad does not record the PC's microphone.
+        A stick calibration from Set-LichiiGamepadStickCalibration stays: it is read from player 1 in the
+        GamePad config, or else from the existing profile.
         Writes a timestamped backup of every file it changes. eden-cli must not be running: it rewrites
         the GamePad config when it exits.
     .PARAMETER LichiiConfigPath
@@ -68,16 +70,29 @@
         throw ("Lichii fragt den DSU-Server `"$DsuServer`" nicht ab (udp_input_servers: `"$setting`"). " +
             "Zuerst Set-LichiiGamepadLichiiConfig -DsuServer '<Adresse:Port>' ausführen, dann erneut.")
     }
-    $settings = ConvertTo-LichiiInputProfile -DsuServer $DsuServer -Pad ($index * 4) -ButtonMap $ButtonMap
-
-    # Lichii writes its own files with CRLF.
     $profileDir = Join-Path $lichiiDir 'input'
     $profileFile = Join-Path $profileDir "$ProfileName.ini"
-    $profileText = (Merge-LichiiConfig -Text '' -Section 'Controls' -Setting $settings).Replace("`n", "`r`n")
     $profileExists = Test-Path -LiteralPath $profileFile
-    $profileChanged = $true
+    $existing = $null
     if ($profileExists) {
         $existing = Get-ConfigValue -Table (ConvertFrom-LichiiConfig -Text ([System.IO.File]::ReadAllText($profileFile))) -Key 'Controls'
+    }
+
+    # A stick calibration (Set-LichiiGamepadStickCalibration) stays: from player 1, else from the profile.
+    $calibration = @{}
+    foreach ($stick in 'lstick', 'rstick') {
+        $found = Get-LichiiStickCalibration -Value (Get-LichiiSetting -Section $controls -Key "player_0_$stick" -Default '')
+        if ($null -eq $found -or $found.Count -eq 0) {
+            $found = Get-LichiiStickCalibration -Value (Get-LichiiSetting -Section $existing -Key $stick -Default '')
+        }
+        if ($null -ne $found -and $found.Count -gt 0) { $calibration[$stick] = $found }
+    }
+    $settings = ConvertTo-LichiiInputProfile -DsuServer $DsuServer -Pad ($index * 4) -ButtonMap $ButtonMap -StickCalibration $calibration
+
+    # Lichii writes its own files with CRLF.
+    $profileText = (Merge-LichiiConfig -Text '' -Section 'Controls' -Setting $settings).Replace("`n", "`r`n")
+    $profileChanged = $true
+    if ($profileExists) {
         $differs = @($settings.Keys | Where-Object { (Get-LichiiSetting -Section $existing -Key $_ -Default '') -cne $settings[$_] })
         if ($differs.Count -eq 0) {
             $profileChanged = $false
