@@ -75,3 +75,11 @@ Ein App‑Eintrag in Apollo, der Lichii mit einem bestimmten Spiel startet.
 **Eingabeprofil**:
 Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an, das DSU‑Pad der Brücke als Pro Controller, und belegt damit Spieler 1 in der GamePad‑Konfiguration.
 _Avoid_: Spielprofil (das ist Apollo), Controller‑Profil
+
+**Stick‑Kalibrierung**:
+Mitte, Deadzone und Bereich der beiden Sticks für genau ein GamePad, gemessen mit `Set-LichiiGamepadStickCalibration`. Sie steht an den Stick‑Einträgen des Eingabeprofils und von Spieler 1 in der GamePad‑Konfiguration. Ohne sie gilt Lichiis Standard. Die Deadzone setzt Lichii, nicht die Brücke.
+_Avoid_: Stick‑Profil, Deadzone der Brücke
+
+**Rückstellfehler**:
+Wie weit ein Stick nach dem Loslassen höchstens neben der Mitte liegen bleibt, über alle Richtungen des Loslassens. Die Stick‑Kalibrierung misst ihn, die Deadzone muss ihn abdecken.
+_Avoid_: Drift (das ist die Folge im Spiel)

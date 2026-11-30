@@ -20,6 +20,7 @@
         'Set-LichiiGamepadApolloConfig'
         'Set-LichiiGamepadInputProfile'
         'Set-LichiiGamepadLichiiConfig'
+        'Set-LichiiGamepadStickCalibration'
         'Test-LichiiGamepadHost'
         'Update-LichiiGamepadConfig'
     )
