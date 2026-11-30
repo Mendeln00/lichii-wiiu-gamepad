@@ -17,6 +17,7 @@ Welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und was HOME 
 
 Die Brücke gibt die Eingaben allein per DSU an Lichii. In Toffee heißt das:
 
+- Toffee ist mindestens v0.1.2. Ältere Versionen vertauschen acht Tasten ([input-mapping.md](../docs/input-mapping.md#fehler-in-toffee-bis-011)).
 - Unter „Settings“ → „Input sharing“ ist DSU **an** ([framework.md](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/docs/framework.md?plain=1#L69-L75)).
 - Auf der Seite „Inputs“ ist „Show the GamePad to Windows as an Xbox 360 controller“ **aus**, und `toffee-cli` läuft ohne `--virtual-pad`. Ab Werk ist die Option aus, Toffee merkt sie sich aber ([Main.qml](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/ui/qml/Main.qml#L30-L38), [main.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/cli/main.cpp#L258)).
 
@@ -27,6 +28,17 @@ Warum die Xbox‑Option aus bleibt ([#53](https://github.com/Mendeln00/lichii-wi
 - Lichii bekäme womöglich jede Taste doppelt.
 
 `Test-LichiiGamepadHost` warnt, wenn neben DSU ein virtueller Xbox‑360‑Controller läuft. Ist DSU aus und ViGEmBus läuft, sagt es, ob die Guide‑Taste die Game Bar oder den Dialog „Neue App zum Öffnen dieses Links“ öffnen kann. Windows‑Einstellungen ändert das Modul nicht.
+
+## Ton im Direktmodus: nur der Spielton
+
+Lichii spielt am GamePad auf ein eigenes Gerät, etwa „CABLE Input (VB-Audio Virtual Cable)“ ([setup.md](../docs/setup.md#spielton-auf-ein-eigenes-gerät-legen)). Toffee nimmt seit v0.1.2 genau dieses Gerät auf ([Gavwalsh15/toffee_wiiu#1](https://github.com/Gavwalsh15/toffee_wiiu/issues/1)):
+
+- In der App unter „Settings“ → „GamePad output“ → „Audio source“ das Gerät wählen ([SettingsPage.qml](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/ui/qml/SettingsPage.qml#L20-L35)). Ab Werk steht dort „Default device (follow Windows)“. Dann geht der ganze Ton des PCs zum GamePad.
+- `toffee-cli stream` bekommt `--audio-device` mit der ID oder einem Teil des Namens. Es nimmt das erste passende Gerät und bricht ab, wenn keins passt ([main.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/cli/main.cpp#L267-L290)). `toffee-cli sources` listet die Geräte mit ID. Am sichersten ist der volle Name oder die ID.
+- Fehlt das gewählte Gerät beim Start der Aufnahme, nimmt Toffee das Windows‑Standardgerät und meldet das ([audio_capture.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/audio/audio_capture.cpp#L124-L137)). Am GamePad ist dann wieder der ganze PC zu hören.
+- Die App liest die Liste der Geräte nur beim Start ([stream_controller.h](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/stream/stream_controller.h#L55)). Ein später eingerichtetes Gerät erscheint erst nach einem Neustart von Toffee.
+
+Am PC geprüft am 2026‑11‑30: `toffee-cli sources` zeigt „CABLE Input (VB-Audio Virtual Cable)“ mit ID. Ob am GamePad nur der Spielton ankommt, ist noch offen ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)).
 
 ## Forks
 

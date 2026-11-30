@@ -54,11 +54,11 @@ Für die Brücke gibt es zwei Kandidaten: ein ESP32‑C5‑Board am USB‑Port (
 | :---: | --- | --- |
 | ✅ | PC prüfen, Apollo isolieren, Spielprofile mit Cover | Befehle fertig |
 | ✅ | DSU, Tastenbelegung, eigene Lichii‑Einstellungen fürs GamePad | am PC fertig, am GamePad ungetestet. Spielprofile nutzen die Einstellungen [noch nicht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) |
-| 🚧 | Nur den Spielton aufs GamePad | [offen](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
+| 🚧 | Nur den Spielton aufs GamePad | Toffee kann es seit v0.1.2, am GamePad [offen](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
 | ⏳ | GamePad ohne Wii U koppeln | **als Nächstes**, [wartet auf Hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 | 🔜 | Bild, Ton und Eingabe am GamePad | nach der Kopplung |
 
-Bekannte Haken: Touch erreicht in Spielen den Touchscreen noch nicht ([Fix bei Lichii eingereicht](https://github.com/zortos293/Lichii/pull/2681)), und Toffee [vertauscht acht Tasten](https://github.com/Gavwalsh15/toffee_wiiu/issues/2). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
+Bekannte Haken: Touch erreicht in Spielen den Touchscreen noch nicht ([Fix bei Lichii eingereicht](https://github.com/zortos293/Lichii/pull/2681)). Toffee braucht mindestens v0.1.2, ältere Versionen [vertauschen acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
 
 ### Schnellstart
 
@@ -148,11 +148,11 @@ There are two candidates for the bridge: an ESP32-C5 board on a USB port ([Toffe
 | :---: | --- | --- |
 | ✅ | PC checks, Apollo isolation, game profiles with covers | commands done |
 | ✅ | DSU, button mapping, separate Lichii settings for the GamePad | done on the PC, untested on the GamePad. Game profiles [don't use the settings yet](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/58) |
-| 🚧 | Send only the game audio to the GamePad | [open](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
+| 🚧 | Send only the game audio to the GamePad | Toffee can do it since v0.1.2, [open](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) on the GamePad |
 | ⏳ | Pair the GamePad without a Wii U | **up next**, [waiting for hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 | 🔜 | Video, audio and input on the GamePad | after pairing |
 
-Known snags: in games, touch doesn't reach the touchscreen yet ([fix submitted to Lichii](https://github.com/zortos293/Lichii/pull/2681)), and Toffee [swaps eight buttons](https://github.com/Gavwalsh15/toffee_wiiu/issues/2). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
+Known snags: in games, touch doesn't reach the touchscreen yet ([fix submitted to Lichii](https://github.com/zortos293/Lichii/pull/2681)). Toffee needs v0.1.2 or later, older versions [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
 
 ### Quick start
 
