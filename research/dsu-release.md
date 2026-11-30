@@ -2,7 +2,7 @@
 
 Frage: Wie kann Lichiis DSU-Client die Eingaben eines DSU-Servers loslassen, der wegfällt? Fall 1: Der Server schweigt (Absturz, Netz weg). Fall 2: Lichii lädt die Server neu, und der alte ist entfernt oder ersetzt. Welche Wege gibt es, und was spricht belegt für und gegen jeden?
 
-Stand: 2026-11-30. Bezug: [#68][i68] (dieser Fehler), [#62][i62] (Touch per DSU), [zortos293/Lichii#2681][pr2681] (Touch von Pad 0 zusätzlich unter fester Kennung, offen).
+Stand: 2026-11-30. Bezug: [#68][i68] (dieser Fehler), gemeldet als [zortos293/Lichii#2753][li2753], [#62][i62] (Touch per DSU), [zortos293/Lichii#2681][pr2681] (Touch von Pad 0 zusätzlich unter fester Kennung, offen).
 
 Geprüfte Stände. Alle Code-Links zeigen auf diese Commits:
 
@@ -289,6 +289,7 @@ Fakten, die ein Issue an Lichii tragen sollte, ohne Empfehlung:
 - Bezug zu #2681: Das Loslassen des Touchs dort ist ein Teil von Fall 2. Zur Begründung nur die Fakten nennen, also den Ablauf beim Beenden in beiden Frontends.
 
 [i68]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/68
+[li2753]: https://github.com/zortos293/Lichii/issues/2753
 [i62]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62
 [pr2681]: https://github.com/zortos293/Lichii/pull/2681
 [pr-touchid]: https://github.com/zortos293/Lichii/blob/08e321706ca76a5d1200b5a79bda70e0fbc5ed18/src/input_common/drivers/udp_client.cpp#L24-L30

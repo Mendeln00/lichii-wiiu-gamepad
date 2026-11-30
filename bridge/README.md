@@ -42,7 +42,7 @@ Am PC geprüft am 2026‑11‑30: `toffee-cli sources` zeigt „CABLE Input (VB-
 
 ## Wenn die Brücke ausfällt
 
-Stürzt die Brücke ab oder reißt die Verbindung zu Lichii, bleibt in Lichii stehen, was gerade aktiv war: Eine Taste bleibt gedrückt, ein Stick ausgelenkt, der Touch gedrückt. Das ist ein Fehler in Lichii ([#68](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/68)).
+Stürzt die Brücke ab oder reißt die Verbindung zu Lichii, bleibt in Lichii stehen, was gerade aktiv war: Eine Taste bleibt gedrückt, ein Stick ausgelenkt, der Touch gedrückt. Das ist ein Fehler in Lichii ([zortos293/Lichii#2753](https://github.com/zortos293/Lichii/issues/2753), [#68](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/68)).
 
 Bis zum Fix die Brücke unter derselben Adresse und demselben Port neu starten. Sobald sie wieder sendet, übernimmt Lichii ihren Zustand, und alles ist losgelassen. Lichii fragt alle 3 s beim DSU‑Server nach, es dauert also nur wenige Sekunden. Wurde der DSU‑Server in Lichii entfernt, hilft es, ihn wieder einzutragen oder Lichii neu zu starten.
 
