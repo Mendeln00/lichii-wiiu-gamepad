@@ -40,6 +40,12 @@ Lichii spielt am GamePad auf ein eigenes Gerät, etwa „CABLE Input (VB-Audio V
 
 Am PC geprüft am 2026‑11‑30: `toffee-cli sources` zeigt „CABLE Input (VB-Audio Virtual Cable)“ mit ID. Ob am GamePad nur der Spielton ankommt, ist noch offen ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)).
 
+## Wenn die Brücke ausfällt
+
+Stürzt die Brücke ab oder reißt die Verbindung zu Lichii, bleibt in Lichii stehen, was gerade aktiv war: Eine Taste bleibt gedrückt, ein Stick ausgelenkt, der Touch gedrückt. Das ist ein Fehler in Lichii ([zortos293/Lichii#2753](https://github.com/zortos293/Lichii/issues/2753), [#68](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/68)).
+
+Bis zum Fix die Brücke unter derselben Adresse und demselben Port neu starten. Sobald sie wieder sendet, übernimmt Lichii ihren Zustand, und alles ist losgelassen. Lichii fragt alle 3 s beim DSU‑Server nach, es dauert also nur wenige Sekunden. Wurde der DSU‑Server in Lichii entfernt, hilft es, ihn wieder einzutragen oder Lichii neu zu starten.
+
 ## Forks
 
 Nach den Spikes landen in diesem Ordner Einrichtung, Konfiguration und Verweise auf unsere Forks. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo, sondern bleibt in eigenen Forks.

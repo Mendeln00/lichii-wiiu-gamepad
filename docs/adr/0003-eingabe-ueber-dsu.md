@@ -22,3 +22,7 @@ Der Client bekommt einen eingebauten **DSU‑Server**. Lichii verbindet sich per
 
 - Im Direktmodus sendet die Brücke den Touch, nicht die Wii‑U‑App. Mit Toffee ist der Bereich 1919×941, nicht 854×480 ([input-mapping.md](../input-mapping.md)). Welchen Bereich ein Client im Plan B sendet, klärt [#12](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/12).
 - „(M1)“ oben ist eine alte Zählung. Heute heißt M1 „Host bereit“, und der virtuelle Xbox‑Controller ist nur noch der Rückfall im Plan B.
+
+## Nachtrag 2026‑11‑30
+
+- Fällt der DSU‑Server weg, lässt Lichii seine Eingaben nicht los. Stürzt die Brücke ab oder reißt das Netz, bleiben Tasten, Sticks, Touch und Gyro auf dem letzten Wert, bis derselbe Server wieder sendet. Entfernt man den Server in Lichii, bleiben sie ganz stehen. Am PC nachgestellt mit Lichiis eigenem Code ([Nachstell‑Test](../../research/lichii-local-build.md#nachstelltest-für-68)). Beheben muss das Lichii ([zortos293/Lichii#2753](https://github.com/zortos293/Lichii/issues/2753), [#68](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/68)). Bis dahin hilft ein Neustart der Brücke, siehe [bridge/README.md](../../bridge/README.md#wenn-die-brücke-ausfällt).
