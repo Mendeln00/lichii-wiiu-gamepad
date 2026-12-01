@@ -2,7 +2,7 @@
 
 Frage: Wie kann Lichiis DSU-Client die Eingaben eines DSU-Servers loslassen, der wegfällt? Fall 1: Der Server schweigt (Absturz, Netz weg). Fall 2: Lichii lädt die Server neu, und der alte ist entfernt oder ersetzt. Welche Wege gibt es, und was spricht belegt für und gegen jeden?
 
-Stand: 2026-11-30. Bezug: [#68][i68] (dieser Fehler), gemeldet als [zortos293/Lichii#2753][li2753], [#62][i62] (Touch per DSU), [zortos293/Lichii#2681][pr2681] (Touch von Pad 0 zusätzlich unter fester Kennung, offen).
+Stand: 2026-11-30, mit Nachtrag vom 2026‑12‑01 zur [Umsetzung in Lichii](#umsetzung-in-lichii-nachtrag-20261201). Bezug: [#68][i68] (dieser Fehler), gemeldet als [zortos293/Lichii#2753][li2753], [#62][i62] (Touch per DSU), [zortos293/Lichii#2681][pr2681] (Touch von Pad 0 zusätzlich unter fester Kennung, offen).
 
 Geprüfte Stände. Alle Code-Links zeigen auf diese Commits:
 
@@ -266,10 +266,23 @@ Was zusammengehört (Schluss):
 - **Thread**: Weg 1 und 2 laufen im Thread der Oberfläche, Weg 3 bis 6 im Thread eines Servers oder in einer zentralen Prüfung. `Set…` sperren je Aufruf. Iterieren über die ganze Engine ist nur ohne laufende Server-Threads sicher. (Schluss)
 - **Takt**: Einen eigenen Takt hat nur der Socket jedes Servers. `InputSubsystem::PumpEvents()` läuft in `eden-cli` nicht. (belegt, siehe [Takt und Threads](#takt-und-threads-im-dsu-client))
 
+## Umsetzung in Lichii (Nachtrag 2026‑12‑01)
+
+Lichii hat den Fehler mit [#2756][li2756] behoben, enthalten ab [Build 453][li453]. Die Links zeigen auf dessen Commit cc2c592.
+
+- **Weg 3 mit eigenem Takt je Server.** Das erste Paket eines Pads stellt einen Wecker auf 5 s ([L24‑L25][li453-consts], [L354‑L357][li453-first]). Der Wecker läuft im Thread des Servers, getrennt vom 3‑s‑Takt der Anfragen ([L72‑L86][li453-expiry]). `ExpirePads()` lässt jedes Pad los, dessen letztes Paket älter als 5 s ist, und stellt den Wecker auf die nächste Frist ([L367‑L384][li453-expire]). (belegt)
+- **Weg 2 beim Neuladen, für alle alten Pads.** `ReloadSockets()` beendet erst alle Server‑Threads und lässt dann jedes Pad los ([L178‑L183][li453-reload]). Bleibende Server stehen also kurz auf Ruhe, bis ihr nächstes Paket kommt. (belegt)
+- **Loslassen je Kennung in `InputEngine`.** `ReleasePad()` setzt `connected` zurück und ruft das neue `ResetControllerInput()` auf ([L360‑L365][li453-release]). Das setzt Tasten, Hats, Achsen und Bewegung der Kennung auf 0 und weckt deren Poller ([input_engine.cpp L259‑L293][li453-engine]). Die Bewegung geht ganz auf 0, auch die Beschleunigung. (belegt)
+- **Pakete nach einer Lücke.** Ein Paket mit alter Nummer trennt das Pad nicht mehr, es wird nur verworfen. Das erste Paket nach dem Loslassen rechnet keine Zeitdifferenz über die Lücke ([L251‑L276][li453-paddata]). (belegt)
+- **Touch unter `touch_identifier`.** Den gibt es erst mit #2681. Am 2026‑12‑01 auf #2756 neu aufgesetzt: `ReleasePad()` lässt ihn für Pad 0 mit los, so treffen ihn beide Auslöser ([cc164dda8][pr-releasepad]). Das frühere Loslassen nur in `ReloadSockets()` (6c591fc) entfällt. Ohne die Änderung scheitern die zwei Tests aus #2756 am Touch der Konsole, mit ihr bestehen sie. (belegt am PC)
+- **Test.** Der [Nachstell‑Test](lichii-local-build.md#nachstelltest-für-68) besteht am Stand von Build 453 in allen drei Fällen, zusammen mit den zwei Tests aus #2756. (belegt am PC)
+
+Für die Brücke: Toffee meldet bei jedem Bericht des GamePads eine Änderung und sendet höchstens alle 2 ms ([input_controller.cpp L228][tf-changed], [dsu_server.cpp L89][tf-throttle]). Eine gehaltene Taste verliert sie also nicht nach 5 s, solange das GamePad berichtet. Weg 3 lässt mit Toffee nicht falsch los. (Schluss, am GamePad nicht geprüft)
+
 ## Was offen bleibt
 
-- Kein Weg ist gebaut oder im Spiel geprüft. Der Nachstell-Test zeigt nur den Fehler.
-- Ob Toffee bei ruhig liegendem GamePad regelmäßig sendet, ist nicht geprüft. Das entscheidet, ob Weg 3 mit der Brücke falsch loslassen kann.
+- Das Loslassen aus #2756 ist nur im Nachstell‑Test geprüft, nicht im Spiel.
+- Dass Toffee bei ruhig liegendem GamePad weiter sendet, folgt nur aus dem Code. Am GamePad ist es nicht geprüft.
 - Andere DSU-Server (DS4Windows, BetterJoy und andere) sind nicht geprüft: Senden sie ohne Änderung weiter, beantworten sie PortInfo, melden sie den Slot-Zustand richtig?
 - Ob Lichii unter Windows nach einem abgestürzten Server tatsächlich `WSAECONNRESET` sieht, ist nicht getestet.
 - Was Spiele mit einem stehenden Gyro machen, ist nicht getestet. Der Schluss „dreht weiter“ folgt aus dem stehenden Wert.
@@ -443,3 +456,17 @@ Fakten, die ein Issue an Lichii tragen sollte, ohne Empfehlung:
 [sdl-virtual]: https://github.com/libsdl-org/SDL/blob/f00dc919ca35b9756316e86c4777392de442f9b2/src/joystick/virtual/SDL_virtualjoystick.c#L330-L339
 
 [ms-recvfrom]: https://github.com/MicrosoftDocs/sdk-api/blob/dd3ec52f9a93bee38a3431a80dbacd01bffa3a4e/sdk-api-src/content/winsock/nf-winsock-recvfrom.md?plain=1#L261
+
+[li2756]: https://github.com/zortos293/Lichii/pull/2756
+[li453]: https://github.com/zortos293/Lichii/releases/tag/build-453
+[li453-consts]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/drivers/udp_client.cpp#L24-L25
+[li453-expiry]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/drivers/udp_client.cpp#L72-L86
+[li453-reload]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/drivers/udp_client.cpp#L178-L183
+[li453-paddata]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/drivers/udp_client.cpp#L251-L276
+[li453-first]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/drivers/udp_client.cpp#L354-L357
+[li453-release]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/drivers/udp_client.cpp#L360-L365
+[li453-expire]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/drivers/udp_client.cpp#L367-L384
+[li453-engine]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/input_engine.cpp#L259-L293
+[tf-changed]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L228
+[tf-throttle]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/dsu/dsu_server.cpp#L89
+[pr-releasepad]: https://github.com/zortos293/Lichii/pull/2681/commits/cc164dda832f72b2b0470b6bf104a6261104b2d2

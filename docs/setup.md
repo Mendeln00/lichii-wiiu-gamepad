@@ -8,7 +8,7 @@ So bereitest du den Windows‑PC (den **Host**) vor. Die Kurzfassung steht im [R
 
 | Seite | Was |
 | --- | --- |
-| PC | Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA, Lichii. [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
+| PC | Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA, Lichii ab Build 453. Ältere Builds lassen die Eingaben einer ausgefallenen Brücke nicht los ([bridge/README.md](../bridge/README.md#wenn-die-brücke-ausfällt)) und verderben Profilnamen mit Umlauten. [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
 | Brücke | Wird gerade per Spike entschieden: ein ESP32‑C5‑Board am USB‑Port ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) oder Linux mit USB‑WLAN‑Dongle (RTL8811AU). Details in [research/direct-mode.md](../research/direct-mode.md) und [ADR 0005](adr/0005-direktmodus-als-ziel.md) |
 | Wii U | Nicht nötig. Nur für den Plan B (Relay) |
 
@@ -126,7 +126,7 @@ Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)
 Update-LichiiGamepadConfig
 ```
 
-Einstellungen pro Spiel aus Lichiis Spiel‑Eigenschaften gelten am GamePad nicht, `eden-cli` liest sie nicht.
+Einstellungen pro Spiel aus Lichiis „Game settings“ (Rechtsklick aufs Spiel oder Strg+E) gelten am GamePad nicht, `eden-cli` liest sie nicht.
 
 ### Wer ältere Fassungen benutzt hat
 

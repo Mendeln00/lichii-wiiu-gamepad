@@ -25,8 +25,8 @@
         DSU server of the bridge as "IPv4:port". It must be one of Lichii's udp_input_servers, as set by
         Set-LichiiGamepadLichiiConfig -DsuServer. Defaults to the first of them.
     .PARAMETER ProfileName
-        Name of the input profile. ASCII only, because Lichii garbles other names (zortos293/Lichii#2661),
-        and none of <>:;"/\|,.!?*.
+        Name of the input profile, without any of <>:;"/\|,.!?*. Names outside ASCII need Lichii build 453
+        or later; older builds garble them (zortos293/Lichii#2661).
     .PARAMETER ButtonMap
         Replaces single buttons, see ConvertTo-LichiiInputProfile.
     .PARAMETER Force

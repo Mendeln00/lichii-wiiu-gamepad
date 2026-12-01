@@ -207,8 +207,16 @@ Describe 'Set-LichiiGamepadInputProfile' {
         (Read-ControlSection $Ini)['player_0_profile_name'] | Should -BeExactly 'GamePad 2'
     }
 
+    It 'accepts a profile name outside ASCII, which Lichii keeps from build 453 on' {
+        Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -ProfileName 'Handgerät' -Confirm:$false
+        Test-Path -LiteralPath (Join-Path $ConfigDir 'input\Handgerät.ini') | Should -BeTrue
+        # Written as UTF-8 without BOM, which Windows PowerShell's Get-Content would misread.
+        $controls = (ConvertFrom-LichiiConfig -Text ([System.IO.File]::ReadAllText($Ini)))['Controls']
+        $controls['player_0_profile_name'] | Should -BeExactly 'Handgerät'
+    }
+
     It 'rejects the profile name "<Name>"' -ForEach @(
-        @{ Name = 'Handgerät' }, @{ Name = 'Pad<1>' }, @{ Name = 'Pad,1' }, @{ Name = 'Pad.1' }, @{ Name = 'Pad?' }
+        @{ Name = 'Pad<1>' }, @{ Name = 'Pad,1' }, @{ Name = 'Pad.1' }, @{ Name = 'Pad?' }
         @{ Name = 'Pad/1' }, @{ Name = 'Pad\1' }, @{ Name = 'Pad:1' }, @{ Name = ' Pad' }, @{ Name = 'Pad ' }
         @{ Name = 'CON' }, @{ Name = 'com1' }, @{ Name = '' }
     ) {

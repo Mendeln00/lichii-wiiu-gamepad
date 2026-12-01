@@ -3,10 +3,10 @@
     .SYNOPSIS
         Throws when Lichii cannot keep an input profile of that name.
     .DESCRIPTION
-        Pure function. Lichii rejects the characters <>:;"/\|,.!?* (InputProfiles::IsProfileNameValid) and
-        garbles names outside ASCII: the profile multiplies and cannot be deleted (zortos293/Lichii#2661).
+        Pure function. Lichii rejects the characters <>:;"/\|,.!?* (InputProfiles::IsProfileNameValid).
         The name is also a file name in config\input, so Windows forbids its device names and drops
-        leading or trailing spaces.
+        leading or trailing spaces. Names outside ASCII work from Lichii build 453 on; up to build 410
+        Lichii garbled them, and the profile multiplied (zortos293/Lichii#2661, fixed by #2662).
     #>
     [CmdletBinding()]
     param(
@@ -16,9 +16,6 @@
     $problem = $null
     if ([string]::IsNullOrWhiteSpace($Name)) {
         $problem = 'Der Name ist leer.'
-    }
-    elseif ($Name -cmatch '[^\x20-\x7E]') {
-        $problem = 'Er enthält Zeichen außerhalb von ASCII. Lichii verdirbt solche Namen (zortos293/Lichii#2661).'
     }
     elseif ($Name.IndexOfAny('<>:;"/\|,.!?*'.ToCharArray()) -ge 0) {
         $problem = 'Er enthält eins der Zeichen <>:;"/\|,.!?*, die Lichii nicht zulässt.'

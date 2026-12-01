@@ -63,7 +63,7 @@ Bekannte Haken: Touch erreicht in Spielen den Touchscreen noch nicht ([Fix bei L
 
 ### Schnellstart
 
-Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA und Lichii, das schon einmal lief. PowerShell als Administrator öffnen:
+Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA und Lichii ab Build 453, das schon einmal lief. PowerShell als Administrator öffnen:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
@@ -160,7 +160,7 @@ Known snags: in games, touch doesn't reach the touchscreen yet ([fix submitted t
 
 ### Quick start
 
-Today this sets up the PC side. You need Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA, and Lichii, launched at least once. Open PowerShell as administrator:
+Today this sets up the PC side. You need Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA, and Lichii build 453 or later, launched at least once. Open PowerShell as administrator:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
