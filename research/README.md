@@ -5,6 +5,7 @@ Notizen und Spikes, die (noch) nicht in Code münden. Jede Datei nennt ihre Quel
 - `direct-mode.md`: Direktmodus ohne Konsole. Kopplung, Protokoll, Projekte und Lizenzen, Hardware, Plattform (Meilensteine M2 bis M4)
 - `audio-isolation.md`: Spielton isolieren. Wie Apollo, Toffee und Lichii Geräte wählen und aufnehmen, Wege unter Windows, stilles Gerät und offene Treiber dafür, nötige Upstream-PRs (Issues #15, #43)
 - `lichii-local-build.md`: Lichii unter Windows lokal bauen, um einen Fix vor dem Upstream-PR zu testen. Werkzeuge wie in Lichiis CI, portabler Start ohne die echten Daten, Nachstell-Test für hängende DSU-Eingaben (Issues #62, #68)
+- `toffee-local-build.md`: Toffee unter Windows lokal bauen, um eine Änderung vor dem Upstream-PR ohne Board zu prüfen. MinGW und statisches Qt wie in Toffees CI, Umweg über `subst` wegen der Leerzeichen im Pfad, Platzhalter statt Firmware, Messung mit `toffee-cli dsu --simulate` (Issue #74)
 - `gamepad-mic-camera-nfc.md`: Mikrofon, Kamera und NFC des GamePads. Was die Brücken‑Projekte können, was Lichii annimmt, was zuerst lohnt (Issue #33)
 - `dsu-release.md`: Eingaben eines weggefallenen DSU-Servers loslassen. Was das Protokoll sagt, wie andere DSU-Clients und Lichiis Treiber es lösen, der Vorschlag aus Lichii#2681, Wege im Vergleich ohne Empfehlung (Issue #68)
 - `gamepad-power-start.md`: GamePad einschalten startet Lichii, ausschalten beendet es. Was Toffee dafür meldet, ein Wächter unter Windows, Grenzen bei Power‑Taste und PC‑Schlaf, Entwurf für ein Ticket und einen Feature Request an Toffee (Issues #31, #19)
@@ -13,6 +14,7 @@ Notizen und Spikes, die (noch) nicht in Code münden. Jede Datei nennt ihre Quel
   - `Measure-DeviceLoopback.ps1`: nimmt ein Wiedergabegerät per Geräte-Loopback auf, wie die Brücke, und zeigt das Standardgerät vorher und nachher (Issue #44)
   - `LoopbackProbe.cs`: Core-Audio-Code, den beide Skripte laden
   - `Start-DsuTestServer.ps1`: spielt den DSU-Server der Brücke nach (Cemuhook 1001, UDP `127.0.0.1:26760`) und sendet für Slot 0 Tasten, Sticks, Gyro, Beschleunigung und Touch aus einem Ablaufskript oder von der Tastatur. Damit lassen sich das Eingabeprofil und `eden-cli` ohne Brücke und GamePad prüfen. `-SelfTest` fragt den Server wie Lichii ab und prüft jede Antwort (Issue #60)
-  - `DsuProbe.cs`: Protokoll, Server und Prüf-Client, die `Start-DsuTestServer.ps1` lädt
+  - `Measure-DsuSticks.ps1`: liest die Sticks eines DSU-Servers einige Sekunden mit und zeigt je Achse, welche Werte nahe der Mitte ankommen. So zeigt sich, ob der Server eine Deadzone anwendet (Issue #74)
+  - `DsuProbe.cs`: Protokoll, Server und Prüf-Client, die `Start-DsuTestServer.ps1` und `Measure-DsuSticks.ps1` laden
   - `DsuTour.txt`: Standardablauf, ein Rundgang durch alle Eingaben mit der Switch-Taste, die Lichii daraus macht
   - `udp_release_repro.cpp`: Catch2-Test für Lichiis Testsuite. Prüft, ob Lichii die Eingaben eines DSU-Servers loslässt, der schweigt oder beim Neuladen entfällt (Issue #68)

@@ -1,0 +1,80 @@
+# Toffee lokal bauen (Windows)
+
+Wozu: eine Änderung an Toffee am PC prüfen, bevor sie als PR upstream geht, auch ohne ESP32‑C5‑Board. Erstmals genutzt für #74: [Gavwalsh15/toffee_wiiu#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7), DSU sendet die Sticks ohne Deadzone. Stand 2026‑12‑01, Toffee `master` [`26c483c`](https://github.com/Gavwalsh15/toffee_wiiu/commit/26c483c2778201d7a8b50eb85a46291dea05092c).
+
+Wie bei Lichii (ADR 0002) dient der lokale Build nur zum Testen eines Upstream‑PRs. Für die Brücke gilt weiter das offizielle Release.
+
+## Werkzeuge
+
+Toffee baut nur mit MinGW und einem statischen Qt, beides fest in [`toolchain.json`](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/toolchain.json) ([`docs/building.md`](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/building.md)).
+
+| Werkzeug | Version | Woher | Ort |
+|---|---|---|---|
+| MinGW (Qt‑Tool `mingw1310`) | 13.1 | `aqt install-tool` (aqtinstall 3.3.0 im venv), wie Toffees CI | `local/tools/Qt/Tools/mingw1310_64` |
+| Statisches Qt | 6.10.3 | Release‑Asset `qt-static-6.10.3` von Toffee, Toffees `tools/fetch-qt-static.ps1` prüft die SHA‑256 | `local/tools/qt-static` |
+| NASM (für x264) | 2.16.03 | Toffees `tools/fetch-nasm.ps1`, SHA‑256 fest im Skript | `local/toffee/.tools/nasm` |
+| CMake, Ninja | 4.4.5, 1.13.2 | pip im venv, schon da vom [Lichii‑Build](lichii-local-build.md) | `local/tools/venv` |
+
+Platz: etwa 1,5 GB für Qt, 0,7 GB für MinGW und 0,25 GB für den Build. `local/` ignoriert git.
+
+## Quelle und Werkzeuge holen
+
+In PowerShell im Wurzelordner des Repos. Nur die Submodule für x264 und ViGEmClient, nicht `esp-idf`:
+
+```powershell
+git clone https://github.com/Gavwalsh15/toffee_wiiu.git local\toffee
+git -C local\toffee submodule update --init --depth 1 third_party/drc-x264 third_party/ViGEmClient
+& .\local\toffee\tools\fetch-nasm.ps1
+local\tools\venv\Scripts\pip install aqtinstall
+local\tools\venv\Scripts\aqt install-tool windows desktop tools_mingw1310 qt.tools.win64_mingw1310 --outputdir local\tools\Qt
+& .\local\toffee\tools\fetch-qt-static.ps1 -Prefix "$PWD\local\tools\qt-static"
+```
+
+Der Fix kommt auf einen eigenen Branch im Clone. PRs gehen über den Fork [`Mendeln00/toffee_wiiu`](https://github.com/Mendeln00/toffee_wiiu), im Clone als Remote `fork` eingetragen, gegen `master`. Toffees [PR‑Vorlage](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/.github/pull_request_template.md) fragt nach dem Test am GamePad und im Abschnitt „AI assistance“ nach KI‑Hilfe.
+
+## Bauen
+
+Zwei Hürden, deshalb nicht über Toffees `build.ps1`:
+
+- **Leerzeichen im Pfad.** `windres` bricht ab, wenn der Pfad zu MinGW ein Leerzeichen enthält („WiiU Gamepad Claude“): `Der Befehl "D:\WiiU" ist entweder falsch geschrieben …`. Abhilfe: `local` per `subst` als eigenes Laufwerk einhängen und nur darüber bauen.
+- **Firmware‑Bündel.** `build.ps1` baut die ESP32‑Firmware mit ESP‑IDF, wenn `build/firmware-app` fehlt, und CMake bricht ohne die sechs Dateien ab ([`cmake/FirmwareBundle.cmake`](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/cmake/FirmwareBundle.cmake)). Für Tests am PC reichen Platzhalter. Ein so gebautes `toffee.exe` hat keine echte Firmware: Nie damit ein Board flashen.
+
+```powershell
+$names = 'manifest.json', 'esptool.exe', 'bootloader.bin', 'partition-table.bin', 'firmware.bin', 'esptool-LICENSE.txt'
+New-Item -ItemType Directory -Force local\toffee-firmware-stub | Out-Null
+$names | ForEach-Object { Set-Content "local\toffee-firmware-stub\$_" 'stub' }
+subst W: "$PWD\local"
+$env:PATH = "W:\tools\Qt\Tools\mingw1310_64\bin;W:\tools\venv\Scripts;$env:PATH"
+cmake -S W:\toffee -B W:\toffee\build\pc-w -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_CXX_COMPILER=W:/tools/Qt/Tools/mingw1310_64/bin/g++.exe -DCMAKE_C_COMPILER=W:/tools/Qt/Tools/mingw1310_64/bin/gcc.exe `
+  -DCMAKE_PREFIX_PATH=W:/tools/qt-static -DTOFFEE_FIRMWARE_BUNDLE_DIR=W:/toffee-firmware-stub
+cmake --build W:\toffee\build\pc-w --target toffee-cli toffee --parallel
+cmake --build W:\toffee\build\pc-w --target all_qmllint
+cmake --build W:\toffee\build\pc-w --target check
+subst W: /D
+```
+
+- Ist `W:` belegt, geht jeder freie Buchstabe. `subst` gilt bis zum Abmelden.
+- `check` führt Toffees einzigen Host‑Test aus (Protokoll der Brücke). `all_qmllint` prüft die QML‑Seiten.
+- Die Ergebnisse liegen in `local\toffee\build\pc-w`. Der erste Build dauert einige Minuten (x264), danach nur Sekunden.
+- `clang-format` aus `local/tools/llvm` (22.1.8) meldet auch an unverändertem Toffee‑Code Abweichungen. Nur die eigenen Zeilen prüfen.
+
+## Prüfen ohne Board
+
+`toffee-cli dsu --simulate` sendet per DSU einen Controller, dessen linker Stick kreist, mit etwa 87 % Ausschlag. `tools/Measure-DsuSticks.ps1` liest acht Sekunden mit und zeigt je Achse, welche Werte nahe der Mitte (116 bis 140) ankommen:
+
+```powershell
+$p = Start-Process local\toffee\build\pc-w\toffee-cli.exe -ArgumentList 'dsu', '--simulate', '--dsu-port', '26761' -PassThru -WindowStyle Hidden
+Start-Sleep -Seconds 2
+powershell -NoProfile -ExecutionPolicy Bypass -File research\tools\Measure-DsuSticks.ps1 -Port 26761
+Stop-Process -Id $p.Id
+```
+
+Ergebnis für #74 am 2026‑12‑01, linker Stick, X und Y gleich:
+
+| toffee-cli | Werte 116 bis 140 | verschiedene Werte in 8 s |
+|---|---|---|
+| v0.1.2 (Release) | nur 128 | 197 |
+| Branch von Toffee#7 | alle 25 | 221 |
+
+Der Port 26761 hält den Test fern von einer Brücke oder einem Testserver auf 26760.

@@ -1,4 +1,5 @@
-// DSU server and client (Cemuhook protocol, version 1001) for Start-DsuTestServer.ps1 in this folder.
+// DSU server and client (Cemuhook protocol, version 1001) for Start-DsuTestServer.ps1 and
+// Measure-DsuSticks.ps1 in this folder.
 // Written from the protocol description at https://github.com/v1993/cemuhook-protocol. Lichii's DSU
 // client was only read to check what it expects, no code is taken from it.
 // Loaded with Add-Type -Path, so it must compile with the C# 5 compiler of Windows PowerShell 5.1.
