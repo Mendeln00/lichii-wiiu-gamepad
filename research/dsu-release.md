@@ -274,7 +274,7 @@ Lichii hat den Fehler mit [#2756][li2756] behoben, enthalten ab [Build 453][li45
 - **Weg 2 beim Neuladen, für alle alten Pads.** `ReloadSockets()` beendet erst alle Server‑Threads und lässt dann jedes Pad los ([L178‑L183][li453-reload]). Bleibende Server stehen also kurz auf Ruhe, bis ihr nächstes Paket kommt. (belegt)
 - **Loslassen je Kennung in `InputEngine`.** `ReleasePad()` setzt `connected` zurück und ruft das neue `ResetControllerInput()` auf ([L360‑L365][li453-release]). Das setzt Tasten, Hats, Achsen und Bewegung der Kennung auf 0 und weckt deren Poller ([input_engine.cpp L259‑L293][li453-engine]). Die Bewegung geht ganz auf 0, auch die Beschleunigung. (belegt)
 - **Pakete nach einer Lücke.** Ein Paket mit alter Nummer trennt das Pad nicht mehr, es wird nur verworfen. Das erste Paket nach dem Loslassen rechnet keine Zeitdifferenz über die Lücke ([L251‑L276][li453-paddata]). (belegt)
-- **Touch unter `touch_identifier`.** Den gibt es erst mit #2681. Dort muss ihn `ReleasePad()` für Pad 0 mit loslassen, damit beide Auslöser ihn treffen. (Schluss)
+- **Touch unter `touch_identifier`.** Den gibt es erst mit #2681. Am 2026‑12‑01 auf #2756 neu aufgesetzt: `ReleasePad()` lässt ihn für Pad 0 mit los, so treffen ihn beide Auslöser ([cc164dda8][pr-releasepad]). Das frühere Loslassen nur in `ReloadSockets()` (6c591fc) entfällt. Ohne die Änderung scheitern die zwei Tests aus #2756 am Touch der Konsole, mit ihr bestehen sie. (belegt am PC)
 - **Test.** Der [Nachstell‑Test](lichii-local-build.md#nachstelltest-für-68) besteht am Stand von Build 453 in allen drei Fällen, zusammen mit den zwei Tests aus #2756. (belegt am PC)
 
 Für die Brücke: Toffee meldet bei jedem Bericht des GamePads eine Änderung und sendet höchstens alle 2 ms ([input_controller.cpp L228][tf-changed], [dsu_server.cpp L89][tf-throttle]). Eine gehaltene Taste verliert sie also nicht nach 5 s, solange das GamePad berichtet. Weg 3 lässt mit Toffee nicht falsch los. (Schluss, am GamePad nicht geprüft)
@@ -469,3 +469,4 @@ Fakten, die ein Issue an Lichii tragen sollte, ohne Empfehlung:
 [li453-engine]: https://github.com/zortos293/Lichii/blob/cc2c59228adaf0159b4e2c9dc391b0cda01b8f9a/src/input_common/input_engine.cpp#L259-L293
 [tf-changed]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L228
 [tf-throttle]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/dsu/dsu_server.cpp#L89
+[pr-releasepad]: https://github.com/zortos293/Lichii/pull/2681/commits/cc164dda832f72b2b0470b6bf104a6261104b2d2
