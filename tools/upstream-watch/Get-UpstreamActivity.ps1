@@ -41,7 +41,13 @@ param(
     [string[]]$Ack,
 
     [Parameter(Mandatory, ParameterSetName = 'Notified')]
-    [string[]]$Notified
+    [string[]]$Notified,
+
+    # Further tokens after the first. powershell -File passes "-Ack a b" as
+    # one value for -Ack and one stray argument; this takes the strays.
+    [Parameter(ParameterSetName = 'Ack', ValueFromRemainingArguments)]
+    [Parameter(ParameterSetName = 'Notified', ValueFromRemainingArguments)]
+    [string[]]$MoreToken
 )
 
 $ErrorActionPreference = 'Stop'
@@ -92,7 +98,7 @@ if ($PSCmdlet.ParameterSetName -ne 'List') {
     $tokens = $Ack
     if ($PSCmdlet.ParameterSetName -eq 'Notified') { $field = 'notified'; $tokens = $Notified }
     # Accept "a,b" as well as separate arguments.
-    $tokens = @($tokens | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ })
+    $tokens = @(@($tokens) + @($MoreToken) | ForEach-Object { "$_" -split '[,\s]+' } | Where-Object { $_ })
     $state = Update-WatchState -State (Read-WatchState $statePath) -Token $tokens -Field $field
     Save-WatchState $statePath $state
     $label = 'erledigt'
