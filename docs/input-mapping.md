@@ -86,7 +86,7 @@ Was feststeht:
 **Festgelegt:**
 
 - **Standard: HOME → Switch‑HOME** über DSU‑Byte 18. Nur so lösen Spiele und Lichii HOME aus. Die Brücke reicht HOME unverändert durch und wertet einen langen Druck nicht selbst aus, denn Lichii nutzt den langen Druck schon.
-- **Einstellbar in der Brücke: „HOME und TV tauschen“.** Dann öffnet HOME das Menü der Brücke und TV sendet Switch‑HOME. So bleiben beide Funktionen erreichbar, und es braucht keine Tastenkombination.
+- **Einstellbar in der Brücke: „HOME und TV tauschen“.** Dann öffnet HOME das Menü der Brücke und TV sendet Switch‑HOME. So bleiben beide Funktionen erreichbar, und es braucht keine Tastenkombination. Vorbehalt siehe [TV](#tv).
 
 ### TV
 
@@ -94,8 +94,13 @@ Was feststeht:
 
 - Das GamePad meldet TV im Byte `extra_buttons` ([libdrc L99-L103][drc-buttons]). Toffee liest die Taste ([gamepad_buttons.h L9][tf-masks]), sendet sie aber weder per DSU noch an den virtuellen Xbox‑Controller ([dsu_server.cpp L226-L231][tf-bytes], [virtual_controller.cpp L37-L50][tf-xbox]). (belegt)
 - DSU hat keine freie Taste: Die 16 Bits, HOME und der Touch Button sind vergeben ([DSU L141-L144][dsu-buttons]). (belegt)
+- Die Firmware des GamePads hat einen Infrarot‑Ausgang und zeichnet eigene Bilder auf den Bildschirm ([overview.rst L101-L140][drc-firmware]). Im EEPROM steht eine Version `tv_remocon`, und es gibt ein Update „TVCode“ ([sc-cmd.rst L129-L134][drc-tvcode]). Bei der Einrichtung speichert die Konsole zwei Hersteller‑Kennungen auf dem GamePad (Service 5, Methode `0x18`) und kann einen Befehl an den Fernseher senden lassen (Methode `0x17`, [sc-cmd.rst L254-L256][drc-remocon]). (belegt)
+- Laut [Toffee#6](https://github.com/Gavwalsh15/toffee_wiiu/issues/6) funktioniert die TV‑Taste auch mit Toffee, also ohne Konsole, mit den Codes aus der Einrichtung an der Wii U. (Bericht eines Dritten, nicht selbst geprüft)
+- Daraus folgt: Die TV‑Fernbedienung ist Teil des GamePads. Es zeichnet das Menü mit den Fernseher‑Tasten selbst und sendet per Infrarot. Die Konsole braucht es dafür nicht, HDMI‑CEC spielt keine Rolle. (Schluss)
 
 **Festgelegt: TV → Menü der Brücke.** Die Switch hat keine TV‑Taste, und so bleibt jede Spieltaste frei. Solange das Menü offen ist, sendet die Brücke einen Ruhezustand an Lichii: keine Taste gedrückt, Sticks in der Mitte. Sonst steuert das Bedienen des Menüs nebenbei das Spiel. (Schluss)
+
+**Vorbehalt (2026‑12‑01):** Die Brücke sieht den Druck auf TV, aber das GamePad öffnet vermutlich zugleich sein eigenes TV‑Menü. Einen Befehl, der das abschaltet, nennt libdrc nicht. Dann legt sich das TV‑Menü über das Menü der Brücke. Auch „HOME und TV tauschen“ hilft dann nicht, denn jedes Switch‑HOME öffnete zusätzlich das TV‑Menü. (Schluss) Was mit Toffee beim Druck auf TV wirklich geschieht, prüft [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30). Danach wird die Menütaste bestätigt oder neu festgelegt.
 
 ### Screenshot (Capture)
 
@@ -149,7 +154,7 @@ Das Eingabeprofil hat den Fehler nie ausgeglichen. Es bleibt, wie es ist.
 | `research/tools/Start-DsuTestServer.ps1` | sendet DSU‑Tasten direkt mit ihrem Namen, ohne GamePad | umgesetzt ([#60](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/60)) |
 | Brücke, Toffee‑Weg | sendet nach der Spalte „DSU“, ab Toffee 0.1.2 | umgesetzt in Toffee ([Gavwalsh15/toffee_wiiu#2](https://github.com/Gavwalsh15/toffee_wiiu/issues/2)), am GamePad offen ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)) |
 | Brücke, Linux‑Weg | Barista hat keinen DSU‑Server. Unserer folgt dieser Tabelle | offen ([#32](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/32)) |
-| HOME, TV, Screenshot | HOME und TV wie festgelegt, Screenshot wie vorgeschlagen | offen ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), nach [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)) |
+| HOME, TV, Screenshot | HOME und TV wie festgelegt, Screenshot wie vorgeschlagen | offen ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), nach [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)); TV unter Vorbehalt bis [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 
 [dsu]: https://github.com/v1993/cemuhook-protocol/blob/82bf8a837cc7d2254e9257729f462a233d9ad184/README.md
 [dsu-buttons]: https://github.com/v1993/cemuhook-protocol/blob/82bf8a837cc7d2254e9257729f462a233d9ad184/README.md?plain=1#L130-L144
@@ -160,6 +165,9 @@ Das Eingabeprofil hat den Fehler nie ausgeglichen. Es bleibt, wie es ist.
 [drc-struct]: https://github.com/opencma/libdrc/blob/eb53344e4cd68500ca050c14c182ee3173c08848/web/docs/re/sc-input.rst?plain=1#L25-L43
 [drc-motion]: https://github.com/opencma/libdrc/blob/eb53344e4cd68500ca050c14c182ee3173c08848/web/docs/re/sc-input.rst?plain=1#L71-L81
 [drc-touch]: https://github.com/opencma/libdrc/blob/eb53344e4cd68500ca050c14c182ee3173c08848/web/docs/re/sc-input.rst?plain=1#L87-L113
+[drc-firmware]: https://github.com/opencma/libdrc/blob/eb53344e4cd68500ca050c14c182ee3173c08848/web/docs/re/overview.rst?plain=1#L101-L140
+[drc-tvcode]: https://github.com/opencma/libdrc/blob/eb53344e4cd68500ca050c14c182ee3173c08848/web/docs/re/sc-cmd.rst?plain=1#L129-L134
+[drc-remocon]: https://github.com/opencma/libdrc/blob/eb53344e4cd68500ca050c14c182ee3173c08848/web/docs/re/sc-cmd.rst?plain=1#L254-L256
 [li-padbutton]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/input_common/drivers/udp_client.h#L69-L91
 [li-map]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/input_common/drivers/udp_client.cpp#L409-L452
 [li-paddata]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/input_common/drivers/udp_client.cpp#L314-L327
