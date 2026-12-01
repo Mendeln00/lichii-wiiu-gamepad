@@ -116,6 +116,8 @@ Ergebnis am 2026‑11‑30 mit Lichii `nx2` 0153113 und [zortos293/Lichii#2681](
 
 Ohne #2681 meldet Lichii keinen Touch an die Konsole. Die Prüfung dieses Touchs besteht dann, alles andere bleibt gleich. Mit dem zweiten Commit von #2681 (6c591fc) besteht sie in Fall 2, weil `ReloadSockets()` diesen Touch loslässt.
 
+Ergebnis am 2026‑12‑01 mit [Build 453](https://github.com/zortos293/Lichii/releases/tag/build-453) (cc2c592), das [zortos293/Lichii#2756](https://github.com/zortos293/Lichii/pull/2756) enthält: Alle drei Fälle bestehen. Lichii lässt einen schweigenden Server nach 5 s los und einen entfernten sofort beim Neuladen. Die zwei Tests aus #2756 laufen unter demselben Tag `[udp_release]` mit und bestehen auch. Der Build dauerte mit der geänderten `CMakeLists.txt` etwa 22 Minuten.
+
 ## Portabel starten, ohne die echten Daten
 
 Liegt neben der exe ein Ordner `user`, nimmt Lichii ihn statt `%APPDATA%\lichii` ([path_util.cpp L109‑L122](https://github.com/zortos293/Lichii/blob/d17f0eee8befc4de714c16dcd47c9aa1fdbd941b/src/common/fs/path_util.cpp#L109-L122)). So bleiben Konfiguration, Spielstände und Caches des installierten Lichii unberührt. In `build\bin\user\keys` gehören nur `prod.keys` und `title.keys` aus `%APPDATA%\lichii\keys`. Keys bleiben in `local/`, nie ins Repo.

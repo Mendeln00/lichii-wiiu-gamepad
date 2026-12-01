@@ -26,3 +26,8 @@ Der Client bekommt einen eingebauten **DSU‑Server**. Lichii verbindet sich per
 ## Nachtrag 2026‑11‑30
 
 - Fällt der DSU‑Server weg, lässt Lichii seine Eingaben nicht los. Stürzt die Brücke ab oder reißt das Netz, bleiben Tasten, Sticks, Touch und Gyro auf dem letzten Wert, bis derselbe Server wieder sendet. Entfernt man den Server in Lichii, bleiben sie ganz stehen. Am PC nachgestellt mit Lichiis eigenem Code ([Nachstell‑Test](../../research/lichii-local-build.md#nachstelltest-für-68)). Beheben muss das Lichii ([zortos293/Lichii#2753](https://github.com/zortos293/Lichii/issues/2753), [#68](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/68)). Bis dahin hilft ein Neustart der Brücke, siehe [bridge/README.md](../../bridge/README.md#wenn-die-brücke-ausfällt).
+
+## Nachtrag 2026‑12‑01
+
+- Seit Build 453 lässt Lichii die Eingaben eines weggefallenen DSU‑Servers los ([zortos293/Lichii#2756](https://github.com/zortos293/Lichii/pull/2756)). Schickt ein Pad 5 s lang keine Daten, setzt Lichii Tasten, Sticks, Touch und Bewegung dieses Pads zurück. Beim Neuladen der Server geschieht das sofort für alle Pads. Das sind Weg 3 und Weg 2 aus [research/dsu-release.md](../../research/dsu-release.md#umsetzung-in-lichii-nachtrag-20261201). Lichii muss deshalb mindestens Build 453 sein.
+- Toffee sendet bei jedem Bericht des GamePads, nicht nur bei Änderungen. Die 5‑s‑Grenze lässt also keine Taste los, die man am verbundenen GamePad hält. Siehe [bridge/README.md](../../bridge/README.md#wenn-die-brücke-ausfällt).

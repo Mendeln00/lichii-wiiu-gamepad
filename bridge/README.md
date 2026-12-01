@@ -42,9 +42,13 @@ Am PC geprüft am 2026‑11‑30: `toffee-cli sources` zeigt „CABLE Input (VB-
 
 ## Wenn die Brücke ausfällt
 
-Stürzt die Brücke ab oder reißt die Verbindung zu Lichii, bleibt in Lichii stehen, was gerade aktiv war: Eine Taste bleibt gedrückt, ein Stick ausgelenkt, der Touch gedrückt. Das ist ein Fehler in Lichii ([zortos293/Lichii#2753](https://github.com/zortos293/Lichii/issues/2753), [#68](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/68)).
+Seit Build 453 lässt Lichii los, was die Brücke gerade hielt: Tasten, Sticks, Touch und Bewegung ([zortos293/Lichii#2756](https://github.com/zortos293/Lichii/pull/2756)). Stürzt die Brücke ab oder reißt die Verbindung, geschieht das 5 s nach ihrem letzten Paket. Entfernt man den DSU‑Server in Lichii oder ändert die Liste, geschieht es sofort. Sendet die Brücke wieder, übernimmt Lichii ihre Eingaben ohne Neustart.
 
-Bis zum Fix die Brücke unter derselben Adresse und demselben Port neu starten. Sobald sie wieder sendet, übernimmt Lichii ihren Zustand, und alles ist losgelassen. Lichii fragt alle 3 s beim DSU‑Server nach, es dauert also nur wenige Sekunden. Wurde der DSU‑Server in Lichii entfernt, hilft es, ihn wieder einzutragen oder Lichii neu zu starten.
+Fällt nur das GamePad weg, etwa außer Reichweite, lässt Toffee selbst los. Kommt 500 ms lang kein Bericht vom GamePad, setzt es alle Eingaben zurück und schickt Lichii ein letztes Paket ([input_controller.cpp L167‑L171](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L167-L171), [dsu_server.cpp L256‑L274](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/dsu/dsu_server.cpp#L256-L274)).
+
+Die 5‑s‑Grenze stört eine gehaltene Taste nicht: Toffee sendet bei jedem Bericht des GamePads, auch wenn sich nichts ändert, höchstens alle 2 ms ([input_controller.cpp L228](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L228), [dsu_server.cpp L89](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/dsu/dsu_server.cpp#L89)). Eine andere Brücke muss ebenfalls fortlaufend senden. Am GamePad ist das noch nicht geprüft.
+
+Lichii bis Build 410 ließ nichts los ([zortos293/Lichii#2753](https://github.com/zortos293/Lichii/issues/2753)). Dort hilft nur, die Brücke unter derselben Adresse neu zu starten oder Lichii neu zu starten.
 
 ## Forks
 
