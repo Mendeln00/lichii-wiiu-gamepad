@@ -28,7 +28,9 @@ jobs:
           Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
       - name: Lint
         run: |
-          $findings = Invoke-ScriptAnalyzer -Path host -Recurse -Settings host/PSScriptAnalyzerSettings.psd1
+          $findings = 'host', 'tools' | ForEach-Object {
+            Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings host/PSScriptAnalyzerSettings.psd1
+          }
           $findings | Format-Table -AutoSize | Out-String | Write-Output
           if ($findings) { exit 1 }
       - name: Test

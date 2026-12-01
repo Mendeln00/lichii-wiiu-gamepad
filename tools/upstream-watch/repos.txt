@@ -1,0 +1,10 @@
+# Upstream repos whose issues and pull requests the upstream watch follows.
+# One owner/name per line. Every issue and PR there that involves the signed-in
+# gh user counts (author, comment, mention, assignee).
+# Add a repo here as soon as an issue or PR for this project goes there.
+# Flow: docs/agents/upstream-watch.md
+
+zortos293/Lichii               # Lichii (Switch emulator)
+Eglantine-Community/Eglantine  # Lichii's upstream
+Gavwalsh15/toffee_wiiu         # Toffee (GamePad bridge, spike A)
+fxsound2/fxsound-app           # FxSound driver permission
