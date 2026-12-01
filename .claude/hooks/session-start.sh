@@ -116,4 +116,14 @@ query($owner: String!, $name: String!) {
     "", "Zu sichten (needs-triage): \($active | map(select(.l | index("needs-triage"))) | length). Plan B ruht: \(($all | length) - ($active | length)) Tickets nicht gelistet."
 ' 2>/dev/null || echo "    (Tickets konnten nicht abgefragt werden.)"
 
+# Upstream watch: new activity in the user's issues and PRs in other repos.
+# Flow: docs/agents/upstream-watch.md
+watch=tools/upstream-watch/Get-UpstreamActivity.ps1
+ps=$(command -v powershell || command -v pwsh)
+if [ -f "$watch" ] && [ -n "$ps" ]; then
+  echo
+  "$ps" -NoProfile -ExecutionPolicy Bypass -File "$watch" 2>/dev/null ||
+    echo "Upstream: Abfrage fehlgeschlagen."
+fi
+
 exit 0

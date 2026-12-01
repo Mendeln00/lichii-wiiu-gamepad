@@ -7,8 +7,8 @@ Lichii (Switch‑Emulator) auf dem Wii U GamePad spielen, isoliert vom restliche
 - Doku, Issues und Commit‑Beschreibungen auf **Deutsch**. Code, Bezeichner und Code‑Kommentare auf **Englisch**. PRs an Upstream‑Projekte auf Englisch.
 - Begriffe aus `GLOSSARY.md` verwenden.
 - Commits nach [Conventional Commits](https://www.conventionalcommits.org/) (`feat(host): …`, `docs: …`). Jede Änderung läuft über Branch und PR, nicht direkt auf `main`.
-- Host‑Modul (`host/LichiiGamepad`): Windows PowerShell 5.1 kompatibel. Logik als reine Funktionen mit Pester‑5‑Tests (`host/tests`). Dateizugriffe in dünnen Wrappern.
-- Tests: `pwsh -NoProfile -File host/tests/Invoke-Tests.ps1` (oder `powershell`). Lint: PSScriptAnalyzer mit `host/PSScriptAnalyzerSettings.psd1`.
+- Host‑Modul (`host/LichiiGamepad`) und Repo‑Werkzeuge (`tools/`): Windows PowerShell 5.1 kompatibel. Logik als reine Funktionen mit Pester‑5‑Tests (`host/tests`, `tools/tests`). Dateizugriffe in dünnen Wrappern.
+- Tests: `pwsh -NoProfile -File host/tests/Invoke-Tests.ps1` (oder `powershell`), läuft beide Testordner. Lint: PSScriptAnalyzer mit `host/PSScriptAnalyzerSettings.psd1` über `host` und `tools`.
 - Keine Spiele, Keys, Firmware oder persönlichen Pfade ins Repo. Beispiele nutzen Platzhalter.
 - Apollo und Lichii werden nur konfiguriert, nicht gepatcht (ADR 0002). Patches gehen als PR upstream.
 
@@ -17,6 +17,7 @@ Lichii (Switch‑Emulator) auf dem Wii U GamePad spielen, isoliert vom restliche
 Neue Sitzungen starten oft, meist erst wenn die vorige fertig ist. Jede Sitzung übergibt deshalb einen **sauberen Stand**.
 
 - **Start**: Der SessionStart‑Hook (`.claude/hooks/session-start.sh`) holt den Stand von GitHub, spult `main` vor und listet offene PRs und freie Tickets. Von diesem Stand aus arbeiten.
+- **Upstream**: Listet der Hook Neues in Upstream‑Tickets und ‑PRs, legt die erste Antwort der Sitzung je Eintrag eine kurze Meldung und einen Antwortentwurf vor; gepostet wird erst nach Freigabe. Ablauf, Regeln für Entwürfe und Quittung: `docs/agents/upstream-watch.md`. Geht ein Ticket oder PR an ein neues Upstream‑Repo, kommt es in `tools/upstream-watch/repos.txt`.
 - **Ende**: Die Sitzung ist fertig, wenn alle vier Punkte stimmen:
   1. Die Arbeit ist gemergt oder liegt als PR mit vollständiger Beschreibung offen.
   2. Jedes berührte Issue trägt den Stand als Kommentar: erledigt, offen, nächster Schritt.
