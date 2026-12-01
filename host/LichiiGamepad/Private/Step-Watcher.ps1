@@ -1,0 +1,178 @@
+﻿# Times of the watcher (issue #82). Reasoned in research/gamepad-power-start.md, not measured: #85 checks them.
+$script:WatcherDefault = [ordered]@{
+    # Status lines with ready in a row before the game starts. toffee-cli writes one per second.
+    StartLines        = 2
+    # How long the GamePad may stay away before the game closes.
+    GraceSeconds      = 60
+    # How long the game may take to close before it is ended hard.
+    KillSeconds       = 20
+    # Pause before toffee-cli starts again after it ended: doubles from Min up to Max.
+    RestartMinSeconds = 2
+    RestartMaxSeconds = 60
+}
+
+function New-WatcherState {
+    <#
+    .SYNOPSIS
+        Returns the start state of the watcher (Wächter) for Step-Watcher.
+    .DESCRIPTION
+        Pure function. Phases: Waiting (no game), Playing, Grace (GamePad gone, the game still runs) and
+        Closing (the game was asked to close).
+    .PARAMETER Setting
+        Times of the watcher; missing keys take the defaults of Get-WatcherSetting.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object only.')]
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([System.Collections.IDictionary]$Setting = @{})
+
+    $merged = @{}
+    foreach ($key in $script:WatcherDefault.Keys) {
+        $merged[$key] = if ($Setting.Contains($key)) { $Setting[$key] } else { $script:WatcherDefault[$key] }
+    }
+    @{
+        Setting       = $merged
+        Phase         = 'Waiting'
+        Actions       = @()
+        ToffeeRunning = $false
+        RestartAt     = 0.0
+        RestartPause  = $merged.RestartMinSeconds * 1000
+        # Status lines with ready in a row, and the last ready, in the current run of toffee-cli.
+        ReadyLines    = 0
+        RunReady      = $null
+        # False after the game ended by itself, until a status line says ready false.
+        Armed         = $true
+        # The program that kept the game from starting last time, so the log says it once.
+        Blocker       = ''
+        # Since when the GamePad is away (Grace) and since when the game was asked to close (Closing).
+        GraceSince    = 0.0
+        CloseSince    = 0.0
+        Killed        = $false
+    }
+}
+
+function Step-Watcher {
+    <#
+    .SYNOPSIS
+        Advances the watcher by one event and returns the state with the actions to take.
+    .DESCRIPTION
+        Pure function: reads no clock and starts nothing. Events are hashtables with Kind and Time
+        (milliseconds):
+        - Status: a status line of toffee-cli, with Ready and Blocker (lichii.exe or eden-cli that runs, or '').
+        - ToffeeExited: toffee-cli ended by itself, with ExitCode.
+        - GameExited: eden-cli ended, by itself or after CloseGame or KillGame.
+        - Tick: time passes.
+        State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
+        running toffee-cli, start a new one), StartGame, CloseGame, KillGame and Log (with Message).
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][hashtable]$State,
+        [Parameter(Mandatory)][hashtable]$WatcherEvent
+    )
+
+    $actions = [System.Collections.Generic.List[hashtable]]::new()
+    $setting = $State.Setting
+    $now = [double]$WatcherEvent.Time
+
+    switch ($WatcherEvent.Kind) {
+        'Status' {
+            if ($WatcherEvent.Ready) {
+                $State.ReadyLines++
+                $State.RunReady = $true
+                $State.RestartPause = $setting.RestartMinSeconds * 1000
+                if ($State.Phase -eq 'Grace') {
+                    $State.Phase = 'Playing'
+                    $actions.Add(@{ Kind = 'Log'; Message = 'GamePad wieder da. Das Spiel läuft weiter.' })
+                }
+                elseif ($State.Phase -eq 'Waiting' -and $State.Armed -and $State.ReadyLines -ge $setting.StartLines) {
+                    # lichii.exe and eden-cli share the saves; eden-cli writes its config back when it ends.
+                    if ($WatcherEvent.Blocker) {
+                        if ($WatcherEvent.Blocker -ne $State.Blocker) {
+                            $actions.Add(@{ Kind = 'Log'; Message = "GamePad bereit, aber $($WatcherEvent.Blocker) läuft schon. Kein Spiel gestartet." })
+                        }
+                        $State.Blocker = [string]$WatcherEvent.Blocker
+                        break
+                    }
+                    $State.Blocker = ''
+                    $State.Phase = 'Playing'
+                    $actions.Add(@{ Kind = 'Log'; Message = 'GamePad bereit. Das Spiel startet.' })
+                    $actions.Add(@{ Kind = 'StartGame' })
+                }
+                break
+            }
+            $State.ReadyLines = 0
+            $State.Armed = $true
+            # Only a change from true to false within one run is a fall. A new run starts with no value.
+            if (-not $State.RunReady) {
+                $State.RunReady = $false
+                break
+            }
+            $State.RunReady = $null
+            $message = 'GamePad weg. toffee-cli startet neu, damit das Bild zurückkommt.'
+            if ($State.Phase -eq 'Playing') {
+                $State.Phase = 'Grace'
+                $State.GraceSince = $now
+                $message += " Nachlauf $($setting.GraceSeconds) s."
+            }
+            $actions.Add(@{ Kind = 'Log'; Message = $message })
+            $actions.Add(@{ Kind = 'RestartToffee' })
+        }
+        'ToffeeExited' {
+            $State.ToffeeRunning = $false
+            $State.ReadyLines = 0
+            $State.RunReady = $null
+            $State.RestartAt = $now + $State.RestartPause
+            $reason = @{ 0 = 'beendet'; 1 = 'Fehler'; 2 = 'falscher Aufruf'; 3 = 'keine Brücke'; 4 = 'keine Quelle' }
+            $message = 'toffee-cli läuft nicht.'
+            if ($null -ne $WatcherEvent.ExitCode) {
+                $code = [int]$WatcherEvent.ExitCode
+                $message = "toffee-cli endete mit Exit-Code $code"
+                if ($reason.ContainsKey($code)) { $message += " ($($reason[$code]))" }
+                $message += '.'
+            }
+            $message += " Neuer Versuch in $($State.RestartPause / 1000) s."
+            $State.RestartPause = [Math]::Min($State.RestartPause * 2, $setting.RestartMaxSeconds * 1000)
+            # Without toffee-cli no picture reaches the GamePad: as if it went away.
+            if ($State.Phase -eq 'Playing') {
+                $State.Phase = 'Grace'
+                $State.GraceSince = $now
+                $message += " Nachlauf $($setting.GraceSeconds) s."
+            }
+            $actions.Add(@{ Kind = 'Log'; Message = $message })
+        }
+        'GameExited' {
+            if ($State.Phase -eq 'Closing') {
+                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist beendet.' })
+            }
+            else {
+                # Ended by itself (Playing, Grace): no new start until the GamePad was away once.
+                $State.Armed = $false
+                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel endete von selbst. Neuer Start erst, wenn das GamePad einmal weg war.' })
+            }
+            $State.Phase = 'Waiting'
+        }
+        'Tick' {
+            if (-not $State.ToffeeRunning -and $now -ge $State.RestartAt) {
+                $State.ToffeeRunning = $true
+                $actions.Add(@{ Kind = 'StartToffee' })
+            }
+            if ($State.Phase -eq 'Grace' -and $now - $State.GraceSince -ge $setting.GraceSeconds * 1000) {
+                $State.Phase = 'Closing'
+                $State.CloseSince = $now
+                $State.Killed = $false
+                $actions.Add(@{ Kind = 'Log'; Message = 'Nachlauf vorbei. Das Spiel wird geschlossen.' })
+                $actions.Add(@{ Kind = 'CloseGame' })
+            }
+            elseif ($State.Phase -eq 'Closing' -and -not $State.Killed -and $now - $State.CloseSince -ge $setting.KillSeconds * 1000) {
+                $State.Killed = $true
+                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel schloss sich nicht in $($setting.KillSeconds) s und wird hart beendet." })
+                $actions.Add(@{ Kind = 'KillGame' })
+            }
+        }
+    }
+
+    $State.Actions = $actions.ToArray()
+    $State
+}

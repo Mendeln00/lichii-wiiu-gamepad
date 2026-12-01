@@ -1,0 +1,170 @@
+﻿# One watcher per logon session (research/gamepad-power-start.md, section 4).
+$script:WatcherMutexName = 'Local\LichiiGamepadWatcher'
+$script:WatcherStopName = 'Local\LichiiGamepadWatcherStop'
+
+function Start-LichiiGamepadWatcher {
+    <#
+    .SYNOPSIS
+        Runs the watcher (Wächter): switching the GamePad on starts the game, switching it off ends it.
+    .DESCRIPTION
+        Runs toffee-cli stream --json with the arguments from watcher.json and reads its status lines.
+        When ready is true in two lines in a row, it starts the game profile (Spielprofil) from watcher.json.
+        When ready stays false for the grace time (60 s), it closes the game like its window, and ends it
+        hard after another 20 s. When ready falls it starts toffee-cli again, because toffee-cli streams
+        only once per run. It starts no game while lichii.exe or eden-cli runs.
+        Runs until Stop-LichiiGamepadWatcher or the end of the session. A second watcher in the same
+        session does nothing. Writes its log next to watcher.json (watcher.log).
+        The scheduled task of Register-LichiiGamepadWatcher starts it at logon, without a window.
+    .PARAMETER ConfigPath
+        Settings of the watcher. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\watcher.json".
+    .PARAMETER LogPath
+        The log. Defaults to watcher.log next to ConfigPath.
+    .EXAMPLE
+        Start-LichiiGamepadWatcher -InformationAction Continue
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Runs unattended from a scheduled task; there is nothing to confirm.')]
+    [CmdletBinding()]
+    param(
+        [string]$ConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json'),
+        [string]$LogPath
+    )
+
+    $ConfigPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConfigPath)
+    if (-not $LogPath) { $LogPath = Join-Path (Split-Path -Parent $ConfigPath) 'watcher.log' }
+
+    $mutex = [System.Threading.Mutex]::new($false, $script:WatcherMutexName)
+    $owned = $false
+    try { $owned = $mutex.WaitOne(0) }
+    catch [System.Threading.AbandonedMutexException] { $owned = $true }
+    if (-not $owned) {
+        Write-WatcherLog -Path $LogPath -Message 'Der Wächter läuft schon. Dieser Start tut nichts.'
+        $mutex.Dispose()
+        return
+    }
+
+    $stop = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $script:WatcherStopName)
+    $null = $stop.Reset()
+    $toffee = $null
+    $game = $null
+    try {
+        $setting = Get-WatcherSetting -Path $ConfigPath
+        Write-WatcherLog -Path $LogPath -Message ("Wächter gestartet. Spielprofil `"$($setting.GameProfile)`", " +
+            "toffee-cli: $($setting.ToffeeCliPath) $(Join-CommandLineArgument -Argument (@('stream', '--json') + $setting.ToffeeArguments))")
+        $state = New-WatcherState -Setting $setting
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $queue = [System.Collections.Generic.Queue[hashtable]]::new()
+
+        while (-not $stop.WaitOne(0)) {
+            if ($toffee) {
+                if (-not $toffee.ReadTask) { $toffee.ReadTask = $toffee.Process.StandardOutput.ReadLineAsync() }
+                $line = $null
+                $ended = $false
+                if ($toffee.ReadTask.Wait(250)) {
+                    $line = $toffee.ReadTask.Result
+                    $toffee.ReadTask = $null
+                    $ended = $null -eq $line
+                }
+                elseif ($toffee.Process.HasExited) {
+                    # A child of toffee-cli may still hold the pipe open, so the end of output may not come.
+                    $ended = $true
+                }
+                if ($ended) {
+                    # The end of output can come before the exit; a closed stdout alone ends nothing.
+                    if (-not $toffee.Process.WaitForExit(5000)) {
+                        $toffee.Process.Kill()
+                        $toffee.Process.WaitForExit()
+                    }
+                    $exitCode = $toffee.Process.ExitCode
+                    if ($toffee.ErrorTask.Wait(1000)) {
+                        $errorText = $toffee.ErrorTask.Result.Trim()
+                        if ($errorText) { Write-WatcherLog -Path $LogPath -Message "toffee-cli meldet: $errorText" }
+                    }
+                    $toffee.Process.Dispose()
+                    $toffee = $null
+                    $queue.Enqueue(@{ Kind = 'ToffeeExited'; Time = $clock.Elapsed.TotalMilliseconds; ExitCode = $exitCode })
+                }
+                elseif ($null -ne $line) {
+                    $toffeeEvent = ConvertFrom-ToffeeLine -Line $line
+                    if ($toffeeEvent -and $toffeeEvent.Event -eq 'status') {
+                        if ($null -ne $toffeeEvent.Ready) {
+                            $queue.Enqueue(@{
+                                    Kind    = 'Status'
+                                    Time    = $clock.Elapsed.TotalMilliseconds
+                                    Ready   = $toffeeEvent.Ready
+                                    Blocker = Get-WatcherBlocker
+                                })
+                        }
+                    }
+                    elseif ($toffeeEvent) {
+                        Write-WatcherLog -Path $LogPath -Message "toffee-cli: $($toffeeEvent.Message)"
+                    }
+                }
+            }
+            else {
+                $null = $stop.WaitOne(250)
+            }
+            if ($game -and $game.HasExited) {
+                $game.Dispose()
+                $game = $null
+                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
+            }
+            $queue.Enqueue(@{ Kind = 'Tick'; Time = $clock.Elapsed.TotalMilliseconds })
+
+            while ($queue.Count -gt 0) {
+                $state = Step-Watcher -State $state -WatcherEvent $queue.Dequeue()
+                foreach ($action in $state.Actions) {
+                    switch ($action.Kind) {
+                        'Log' { Write-WatcherLog -Path $LogPath -Message $action.Message }
+                        { $_ -in 'StartToffee', 'RestartToffee' } {
+                            if ($toffee) {
+                                Close-ToffeeCli -Toffee $toffee
+                                $toffee = $null
+                            }
+                            try {
+                                $toffee = Invoke-ToffeeCli -FilePath $setting.ToffeeCliPath -Argument $setting.ToffeeArguments
+                            }
+                            catch {
+                                Write-WatcherLog -Path $LogPath -Message "toffee-cli ließ sich nicht starten: $($_.Exception.Message)"
+                                $queue.Enqueue(@{ Kind = 'ToffeeExited'; Time = $clock.Elapsed.TotalMilliseconds; ExitCode = $null })
+                            }
+                        }
+                        'StartGame' {
+                            try {
+                                $game = Invoke-WatcherGame -ApolloPath $setting.ApolloPath -GameProfile $setting.GameProfile
+                            }
+                            catch {
+                                Write-WatcherLog -Path $LogPath -Message "Spiel nicht gestartet: $($_.Exception.Message)"
+                                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
+                            }
+                        }
+                        'CloseGame' {
+                            # Like closing the window: eden-cli stops the emulation and shuts down (section 5).
+                            if ($game -and -not $game.CloseMainWindow()) {
+                                Write-WatcherLog -Path $LogPath -Message 'Das Spiel hat kein Fenster zum Schließen.'
+                            }
+                        }
+                        'KillGame' {
+                            if ($game) {
+                                try { $game.Kill() }
+                                catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht beenden: $($_.Exception.Message)" }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    catch {
+        Write-WatcherLog -Path $LogPath -Message "Wächter abgebrochen: $($_.Exception.Message)"
+        throw
+    }
+    finally {
+        if ($toffee) { Close-ToffeeCli -Toffee $toffee }
+        # A running game stays: whoever stops the watcher may still be playing.
+        if ($game) { $game.Dispose() }
+        Write-WatcherLog -Path $LogPath -Message 'Wächter beendet.'
+        $stop.Dispose()
+        $mutex.ReleaseMutex()
+        $mutex.Dispose()
+    }
+}
