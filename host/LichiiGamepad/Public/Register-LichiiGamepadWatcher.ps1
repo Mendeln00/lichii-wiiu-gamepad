@@ -1,0 +1,132 @@
+﻿$script:WatcherTaskName = 'LichiiGamepadWatcher'
+
+function Register-LichiiGamepadWatcher {
+    <#
+    .SYNOPSIS
+        Sets up the watcher (Wächter): a scheduled task starts it at logon, without a window and without admin.
+    .DESCRIPTION
+        Writes the settings to watcher.json, builds the starter LichiiGamepadWatcher.exe next to it from
+        C# source with csc.exe of .NET Framework, and registers the task LichiiGamepadWatcher for the own
+        account: at logon, logon type interactive, no time limit (PT0S), no second instance (IgnoreNew),
+        restart on failure, start and keep running on battery.
+        The starter is a Windows program without console that runs Windows PowerShell without a window,
+        imports this module from where it is now and runs Start-LichiiGamepadWatcher. Run this command again
+        after moving the module. Running it again replaces the settings; times not given take the defaults.
+        A running watcher ends and starts again with the new settings.
+    .PARAMETER GameProfile
+        Name of the game profile (Spielprofil) in Apollo that the watcher starts. It has to start eden-cli
+        with the GamePad config (New-LichiiGamepadGameProfile).
+    .PARAMETER ToffeeCliPath
+        Path to toffee-cli.exe. Defaults to toffee-cli.exe from PATH.
+    .PARAMETER ToffeeArgument
+        Arguments after "toffee-cli stream --json". Default "--dsu". Display or window and audio device
+        follow from the test on the board (#85).
+    .PARAMETER ApolloPath
+        Apollo installation folder. Defaults to "Apollo" under Program Files.
+    .PARAMETER StartLines
+        Status lines with ready in a row before the game starts. Default 2.
+    .PARAMETER GraceSeconds
+        How long the GamePad may stay away before the game closes. Default 60.
+    .PARAMETER KillSeconds
+        How long the game may take to close before it is ended hard. Default 20.
+    .PARAMETER RestartMinSeconds
+        First pause before toffee-cli starts again after it ended. Doubles each time. Default 2.
+    .PARAMETER RestartMaxSeconds
+        Longest such pause. Default 60.
+    .PARAMETER Start
+        Start the watcher right away, not only at the next logon.
+    .PARAMETER ConfigPath
+        Where watcher.json goes; starter and log go next to it.
+        Defaults to "$env:LOCALAPPDATA\LichiiGamepad\watcher.json".
+    .EXAMPLE
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath 'C:\<Toffee-Ordner>\toffee-cli.exe' -Start
+    .EXAMPLE
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -WhatIf
+    #>
+    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
+    param(
+        [Parameter(Mandatory)][string]$GameProfile,
+        [string]$ToffeeCliPath,
+        [AllowEmptyCollection()][string[]]$ToffeeArgument = @('--dsu'),
+        [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
+        [ValidateRange(1, 100)][int]$StartLines,
+        [ValidateRange(0, 86400)][double]$GraceSeconds,
+        [ValidateRange(0, 3600)][double]$KillSeconds,
+        [ValidateRange(0.1, 3600)][double]$RestartMinSeconds,
+        [ValidateRange(0.1, 3600)][double]$RestartMaxSeconds,
+        [switch]$Start,
+        [string]$ConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json')
+    )
+
+    $ConfigPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConfigPath)
+    $folder = Split-Path -Parent $ConfigPath
+    $starter = Join-Path $folder 'LichiiGamepadWatcher.exe'
+
+    if (-not $ToffeeCliPath) {
+        $found = Get-Command -Name 'toffee-cli.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if (-not $found) { throw 'toffee-cli.exe ist nicht im PATH. Den Pfad mit -ToffeeCliPath angeben.' }
+        $ToffeeCliPath = $found.Source
+    }
+    $ToffeeCliPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToffeeCliPath)
+    if (-not (Test-Path -LiteralPath $ToffeeCliPath -PathType Leaf)) {
+        throw "toffee-cli gibt es hier nicht: $ToffeeCliPath"
+    }
+    $null = Get-WatcherGameCommand -ApolloPath $ApolloPath -GameProfile $GameProfile
+
+    $document = [ordered]@{
+        GameProfile     = $GameProfile
+        ToffeeCliPath   = $ToffeeCliPath
+        ToffeeArguments = @($ToffeeArgument)
+        ApolloPath      = $ApolloPath
+    }
+    foreach ($key in $script:WatcherDefault.Keys) {
+        if ($PSBoundParameters.ContainsKey($key)) { $document[$key] = $PSBoundParameters[$key] }
+    }
+    $json = $document | ConvertTo-Json -Depth 3
+    # Throws on settings the watcher would refuse, such as a longest pause below the first.
+    $null = ConvertFrom-WatcherConfig -Json $json -ApolloPath $ApolloPath
+
+    # A running watcher reads its settings only at start, and its starter cannot be replaced while it runs.
+    $wasRunning = Test-WatcherRunning
+    if ($wasRunning) {
+        Stop-LichiiGamepadWatcher
+        # The starter ends right after the watcher it waits for.
+        for ($i = 0; $i -lt 50 -and (Get-Process -Name 'LichiiGamepadWatcher' -ErrorAction SilentlyContinue |
+                    Where-Object { $_.Path -eq $starter }); $i++) {
+            Start-Sleep -Milliseconds 200
+        }
+    }
+
+    if ($PSCmdlet.ShouldProcess($ConfigPath, 'Einstellungen des Wächters schreiben')) {
+        $null = New-Item -ItemType Directory -Path $folder -Force
+        [System.IO.File]::WriteAllText($ConfigPath, $json, [System.Text.UTF8Encoding]::new($false))
+    }
+    if ($PSCmdlet.ShouldProcess($starter, 'Starter ohne Fenster bauen')) {
+        $source = Join-Path (Split-Path -Parent $PSScriptRoot) 'Private\WatcherStarter.cs'
+        Invoke-CSharpCompiler -SourcePath $source -OutputPath $starter -Target winexe
+    }
+
+    $module = Join-Path (Split-Path -Parent $PSScriptRoot) 'LichiiGamepad.psd1'
+    $command = "Import-Module '{0}' -ErrorAction Stop; Start-LichiiGamepadWatcher -ConfigPath '{1}'" -f
+    ($module -replace "'", "''"), ($ConfigPath -replace "'", "''")
+    $arguments = Join-CommandLineArgument -Argument @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', $command)
+    $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    if ($PSCmdlet.ShouldProcess($script:WatcherTaskName, "Aufgabe bei der Anmeldung von $user anlegen")) {
+        $task = @{
+            TaskName    = $script:WatcherTaskName
+            TaskPath    = '\'
+            Description = 'Wächter von lichii-wiiu-gamepad: GamePad einschalten startet das Spiel, ausschalten beendet es.'
+            Action      = New-ScheduledTaskAction -Execute $starter -Argument $arguments -WorkingDirectory $folder
+            Trigger     = New-ScheduledTaskTrigger -AtLogOn -User $user
+            Principal   = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+            Settings    = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
+                -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+            Force       = $true
+        }
+        $null = Register-ScheduledTask @task
+        Write-Information -MessageData "Aufgabe $($script:WatcherTaskName) angelegt. Log: $(Join-Path $folder 'watcher.log')" -InformationAction Continue
+    }
+    if (($Start -or $wasRunning) -and $PSCmdlet.ShouldProcess($script:WatcherTaskName, 'Wächter jetzt starten')) {
+        Start-ScheduledTask -TaskName $script:WatcherTaskName -TaskPath '\'
+    }
+}

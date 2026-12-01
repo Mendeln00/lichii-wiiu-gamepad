@@ -131,3 +131,44 @@ Einstellungen pro Spiel aus Lichiis Spiel‑Eigenschaften gelten am GamePad nich
 ### Wer ältere Fassungen benutzt hat
 
 Ältere Fassungen dieser Befehle haben `qt-config.ini` beschrieben. Wer sie benutzt hat, hat DSU, Spieler 1 und Tongerät dort noch so stehen und stellt sie in Lichii selbst zurück. Die Stände von davor liegen als `qt-config.ini.<Zeit>.bak` daneben.
+
+## GamePad einschalten startet das Spiel
+
+Der **Wächter** startet ein Spielprofil, sobald das GamePad eingeschaltet ist, und beendet das Spiel, wenn das GamePad aus bleibt. Am PC ist dafür nichts zu tun. Er läuft im Hintergrund ohne Fenster, startet bei der Anmeldung und braucht keine Administratorrechte. Gebaut ist er ohne Brücke. Am GamePad prüft ihn [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85), dort stehen auch noch die Argumente für die Spielanzeige aus. Hintergrund: [research/gamepad-power-start.md](../research/gamepad-power-start.md).
+
+Voraussetzungen: ein Spielprofil, das `eden-cli` startet ([oben](#spielprofile-anlegen)), und `toffee-cli` von Toffee ab v0.1.2. Die Toffee‑App darf nicht gleichzeitig laufen, denn den COM‑Port der Brücke kann nur ein Programm öffnen. Der PC muss wach sein, das GamePad weckt ihn nicht.
+
+```powershell
+Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toffee-Ordner>\toffee-cli.exe' -Start
+```
+
+Ohne `-Start` läuft der Wächter ab der nächsten Anmeldung. Liegt `toffee-cli.exe` im `PATH`, kann `-ToffeeCliPath` entfallen. `-WhatIf` zeigt vorher, was passiert. Der Befehl legt in `%LOCALAPPDATA%\LichiiGamepad` drei Dateien an:
+
+- `watcher.json`: die Einstellungen
+- `LichiiGamepadWatcher.exe`: ein kleiner Starter ohne Fenster, gebaut mit dem C#‑Compiler von .NET Framework, den jedes Windows mitbringt. PowerShell selbst würde bei der Anmeldung kurz ein Konsolenfenster zeigen.
+- `watcher.log`: was der Wächter tut. Über 1 MB wandert das alte Log nach `watcher.log.1`.
+
+Dazu kommt die Aufgabe `LichiiGamepadWatcher` in der Aufgabenplanung. Sie startet bei deiner Anmeldung, läuft ohne Zeitgrenze und auch auf Akku, startet nach einem Absturz neu und startet nie ein zweites Mal. Die Aufgabe lädt das Modul aus dem Ordner, in dem es beim Einrichten lag. Wer das Repo verschiebt, ruft `Register-LichiiGamepadWatcher` erneut auf.
+
+So arbeitet der Wächter:
+
+1. Er führt `toffee-cli stream --json --dsu` aus und liest jede Sekunde die Statuszeile. Das GamePad zählt als da, sobald `ready` in zwei Zeilen hintereinander stimmt. Dann startet er das Spielprofil.
+2. Geht das GamePad aus, meldet die Brücke das nach höchstens etwa 4 s. Der Wächter startet `toffee-cli` neu, denn ein Lauf von `toffee-cli` streamt nur einmal. Dann wartet er den **Nachlauf** ab: 60 s.
+3. Kommt das GamePad im Nachlauf zurück, läuft das Spiel weiter. Sonst schließt er das Spiel wie über sein Fenster. Ist es nach 20 s noch da, beendet er es hart.
+4. Endet `toffee-cli` von selbst, etwa weil die Brücke fehlt, startet er es wieder: erst nach 2 s, dann mit doppelter Pause bis höchstens 60 s. Läuft dabei ein Spiel, beginnt der Nachlauf.
+5. Solange `lichii.exe` oder schon ein `eden-cli` läuft, startet er kein Spiel und schreibt das ins Log. Beendest du das Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
+
+Die Zeiten sind Annahmen und noch nicht am GamePad gemessen. Ändern lassen sie sich mit `-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds` und `-RestartMaxSeconds`. Die Argumente für `toffee-cli` nach `stream --json` setzt `-ToffeeArgument`, Vorgabe ist `--dsu`. Ein erneuter Aufruf ersetzt alle Einstellungen. Was er nicht nennt, gilt wieder ab Werk. Ein laufender Wächter startet dabei mit den neuen Einstellungen neu.
+
+Anhalten bis zur nächsten Anmeldung, und ganz entfernen. Ein laufendes Spiel bleibt dabei offen. Beim Entfernen bleiben `watcher.json` und das Log liegen:
+
+```powershell
+Stop-LichiiGamepadWatcher
+Unregister-LichiiGamepadWatcher
+```
+
+Zum Ausprobieren im Vordergrund, mit dem Log im Fenster:
+
+```powershell
+Start-LichiiGamepadWatcher -InformationAction Continue
+```

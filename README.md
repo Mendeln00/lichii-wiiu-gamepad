@@ -54,6 +54,7 @@ Für die Brücke gibt es zwei Kandidaten: ein ESP32‑C5‑Board am USB‑Port (
 | :---: | --- | --- |
 | ✅ | PC prüfen, Apollo isolieren, Spielprofile mit Cover | Befehle fertig |
 | ✅ | DSU, Tastenbelegung, eigene Lichii‑Einstellungen fürs GamePad | am PC fertig, Spielprofile starten damit `eden-cli`. Am GamePad [ungetestet](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) |
+| ✅ | GamePad einschalten startet das Spiel, ausschalten beendet es | Wächter am PC fertig, am GamePad [ungetestet](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) |
 | 🚧 | Nur den Spielton aufs GamePad | Toffee kann es seit v0.1.2, am GamePad [offen](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
 | ⏳ | GamePad ohne Wii U koppeln | **als Nächstes**, [wartet auf Hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 | 🔜 | Bild, Ton und Eingabe am GamePad | nach der Kopplung |
@@ -150,6 +151,7 @@ There are two candidates for the bridge: an ESP32-C5 board on a USB port ([Toffe
 | :---: | --- | --- |
 | ✅ | PC checks, Apollo isolation, game profiles with covers | commands done |
 | ✅ | DSU, button mapping, separate Lichii settings for the GamePad | done on the PC, game profiles start `eden-cli` with them. [Untested](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) on the GamePad |
+| ✅ | Switching the GamePad on starts the game, switching it off ends it | watcher done on the PC, [untested](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) on the GamePad |
 | 🚧 | Send only the game audio to the GamePad | Toffee can do it since v0.1.2, [open](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) on the GamePad |
 | ⏳ | Pair the GamePad without a Wii U | **up next**, [waiting for hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 | 🔜 | Video, audio and input on the GamePad | after pairing |

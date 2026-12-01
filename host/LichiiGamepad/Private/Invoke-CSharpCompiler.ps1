@@ -1,0 +1,39 @@
+﻿function Invoke-CSharpCompiler {
+    <#
+    .SYNOPSIS
+        Builds a program from C# source with the compiler of .NET Framework 4.
+    .DESCRIPTION
+        Thin wrapper around csc.exe, which every Windows 10 and 11 has. Add-Type does the same in Windows
+        PowerShell 5.1, but PowerShell 7 builds no programs with it (only libraries).
+    .PARAMETER SourcePath
+        The C# file.
+    .PARAMETER OutputPath
+        The program to write.
+    .PARAMETER Target
+        winexe: a Windows program without console. exe: a console program.
+    .PARAMETER Reference
+        Assemblies the source needs, such as System.Windows.Forms.dll.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$SourcePath,
+        [Parameter(Mandatory)][string]$OutputPath,
+        [ValidateSet('winexe', 'exe')][string]$Target = 'winexe',
+        [string[]]$Reference = @()
+    )
+
+    $compiler = @('Framework64', 'Framework') |
+        ForEach-Object { Join-Path $env:WINDIR "Microsoft.NET\$_\v4.0.30319\csc.exe" } |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+        Select-Object -First 1
+    if (-not $compiler) {
+        throw "Der C#-Compiler von .NET Framework 4 fehlt (csc.exe unter $env:WINDIR\Microsoft.NET). .NET Framework 4.8 installieren."
+    }
+    $arguments = @('/nologo', '/optimize+', "/target:$Target", "/out:$OutputPath")
+    $arguments += @($Reference | ForEach-Object { "/reference:$_" })
+    $arguments += $SourcePath
+    $output = & $compiler @arguments 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw "C# ließ sich nicht übersetzen ($SourcePath):`n$($output -join "`n")"
+    }
+}

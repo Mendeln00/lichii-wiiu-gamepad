@@ -1,0 +1,782 @@
+﻿BeforeAll {
+    Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    $module = Get-Module LichiiGamepad
+    $script:ConvertLine = & $module { Get-Command ConvertFrom-ToffeeLine }
+    $script:NewWatcher = & $module { Get-Command New-WatcherState }
+    $script:StepWatcher = & $module { Get-Command Step-Watcher }
+    $script:ConvertConfig = & $module { Get-Command ConvertFrom-WatcherConfig }
+    $script:JoinArgument = & $module { Get-Command Join-CommandLineArgument }
+    $script:SplitCommand = & $module { Get-Command Split-CommandLine }
+
+    # Times in the tests are seconds since the watcher started; the state machine takes milliseconds.
+    function Get-Status([double]$At, [bool]$Ready, [string]$Blocker = '') {
+        @{ Kind = 'Status'; Time = $At * 1000; Ready = $Ready; Blocker = $Blocker }
+    }
+    function Get-Tick([double]$At) { @{ Kind = 'Tick'; Time = $At * 1000 } }
+    function Get-ToffeeExit([double]$At, [int]$Code) { @{ Kind = 'ToffeeExited'; Time = $At * 1000; ExitCode = $Code } }
+    function Get-GameExit([double]$At) { @{ Kind = 'GameExited'; Time = $At * 1000 } }
+
+    # Feeds the events in order and returns every action but Log as "<seconds> <kind>".
+    function Invoke-Watcher([hashtable]$State, [object[]]$EventList) {
+        foreach ($watcherEvent in $EventList) {
+            $State = & $script:StepWatcher -State $State -WatcherEvent $watcherEvent
+            foreach ($action in $State.Actions) {
+                if ($action.Kind -ne 'Log') { '{0} {1}' -f ($watcherEvent.Time / 1000), $action.Kind }
+            }
+        }
+    }
+
+    # Feeds the events in order and returns the messages of the Log actions.
+    function Get-WatcherLog([hashtable]$State, [object[]]$EventList) {
+        foreach ($watcherEvent in $EventList) {
+            $State = & $script:StepWatcher -State $State -WatcherEvent $watcherEvent
+            foreach ($action in $State.Actions) {
+                if ($action.Kind -eq 'Log') { $action.Message }
+            }
+        }
+    }
+
+    # A watcher whose toffee-cli runs since second 0.
+    function Get-RunningWatcher([hashtable]$Setting = @{}) {
+        $state = & $script:NewWatcher -Setting $Setting
+        & $script:StepWatcher -State $state -WatcherEvent (Get-Tick 0)
+    }
+}
+
+Describe 'ConvertFrom-ToffeeLine' {
+    It 'reads ready from a status line of toffee-cli --json' {
+        # As toffee-cli writes it: QJsonDocument::Compact with the keys in order (main.cpp L358-L373).
+        $line = '{"dsuClients":1,"event":"status","message":"GamePad ready | 864x480","ready":true,"streaming":true}'
+
+        $result = & $script:ConvertLine -Line $line
+
+        $result.Event | Should -Be 'status'
+        $result.Ready | Should -BeTrue
+    }
+
+    It 'passes over a line that is no JSON object: <Name>' -ForEach @(
+        @{ Name = 'text'; Line = 'No bridge found. Plug it in, or give --port. See: toffee-cli ports' }
+        @{ Name = 'empty'; Line = '' }
+        @{ Name = 'broken JSON'; Line = '{"event":"status","ready":tru' }
+        @{ Name = 'array'; Line = '[1,2]' }
+        @{ Name = 'no event'; Line = '{"ready":true}' }
+    ) {
+        & $script:ConvertLine -Line $Line | Should -BeNullOrEmpty
+    }
+
+    It 'gives no Ready when the status line has none as a boolean' {
+        $result = & $script:ConvertLine -Line '{"event":"status","message":"x","ready":"true"}'
+
+        $result.Event | Should -Be 'status'
+        $result.Ready | Should -BeNullOrEmpty
+    }
+
+    It 'keeps other events with their message' {
+        $result = & $script:ConvertLine -Line '{"code":"spade-heart","event":"pairing","message":"Pair the GamePad: press its SYNC button"}'
+
+        $result.Event | Should -Be 'pairing'
+        $result.Message | Should -Be 'Pair the GamePad: press its SYNC button'
+        $result.Ready | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Step-Watcher' {
+    It 'starts toffee-cli right away' {
+        $state = & $script:NewWatcher -Setting @{}
+
+        Invoke-Watcher $state @(Get-Tick 0) | Should -Be @('0 StartToffee')
+    }
+
+    It 'starts the game after ready in two status lines in a row' {
+        $state = Get-RunningWatcher
+
+        Invoke-Watcher $state @(
+            Get-Status 1 $false
+            Get-Status 2 $true
+            Get-Status 3 $true
+            Get-Status 4 $true
+        ) | Should -Be @('3 StartGame')
+    }
+
+    It 'does not start the game on a single ready' {
+        $state = Get-RunningWatcher
+
+        Invoke-Watcher $state @(
+            Get-Status 1 $true
+            Get-Status 2 $false
+            Get-Status 3 $true
+        ) | Where-Object { $_ -like '* StartGame' } | Should -BeNullOrEmpty
+    }
+
+    It 'takes the number of ready lines from the setting' {
+        $state = Get-RunningWatcher @{ StartLines = 3 }
+
+        Invoke-Watcher $state @(
+            Get-Status 1 $true
+            Get-Status 2 $true
+            Get-Status 3 $true
+        ) | Should -Be @('3 StartGame')
+    }
+
+    It 'restarts toffee-cli once when ready falls, so the picture comes back' {
+        $state = Get-RunningWatcher
+
+        # toffee-cli streams only once per run (main.cpp L343-L348). The new run starts with ready false:
+        # that is no second fall.
+        Invoke-Watcher $state @(
+            Get-Status 1 $true
+            Get-Status 2 $true
+            Get-Status 3 $false
+            Get-Status 4 $false
+            Get-Status 5 $false
+        ) | Should -Be @('2 StartGame', '3 RestartToffee')
+    }
+
+    It 'restarts toffee-cli when ready falls before the game started' {
+        $state = Get-RunningWatcher
+
+        Invoke-Watcher $state @(
+            Get-Status 1 $true
+            Get-Status 2 $false
+            Get-Status 3 $false
+        ) | Should -Be @('2 RestartToffee')
+    }
+
+    It 'counts ready lines anew in the new run' {
+        $state = Get-RunningWatcher
+
+        Invoke-Watcher $state @(
+            Get-Status 1 $true
+            Get-Status 2 $false
+            Get-Status 3 $true
+            Get-Status 4 $true
+        ) | Should -Be @('2 RestartToffee', '4 StartGame')
+    }
+
+    Context 'grace time' {
+        BeforeEach {
+            # The game runs since second 2, the GamePad goes away at second 3.
+            $script:state = Get-RunningWatcher
+            $null = Invoke-Watcher $script:state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-Status 3 $false
+            )
+        }
+
+        It 'closes the game when the GamePad stays away for the grace time' {
+            Invoke-Watcher $script:state @(
+                Get-Tick 62.9
+                Get-Tick 63
+                Get-Tick 64
+            ) | Should -Be @('63 CloseGame')
+        }
+
+        It 'keeps the game when the GamePad comes back within the grace time' {
+            Invoke-Watcher $script:state @(
+                Get-Status 50 $true
+                Get-Tick 63
+                Get-Tick 200
+            ) | Should -BeNullOrEmpty
+        }
+
+        It 'ends the game hard when it does not close in time' {
+            Invoke-Watcher $script:state @(
+                Get-Tick 63
+                Get-Tick 82.9
+                Get-Tick 83
+                Get-Tick 84
+            ) | Should -Be @('63 CloseGame', '83 KillGame')
+        }
+
+        It 'does not end the game hard when it closed' {
+            Invoke-Watcher $script:state @(
+                Get-Tick 63
+                Get-GameExit 65
+                Get-Tick 83
+            ) | Should -Be @('63 CloseGame')
+        }
+
+        It 'starts the game again when the GamePad comes back after it closed' {
+            Invoke-Watcher $script:state @(
+                Get-Tick 63
+                Get-GameExit 65
+                Get-Status 70 $true
+                Get-Status 71 $true
+            ) | Should -Be @('63 CloseGame', '71 StartGame')
+        }
+
+        It 'takes grace and kill time from the setting' {
+            $state = Get-RunningWatcher @{ GraceSeconds = 5; KillSeconds = 2 }
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-Status 3 $false
+                Get-Tick 8
+                Get-Tick 10
+            ) | Should -Be @('2 StartGame', '3 RestartToffee', '8 CloseGame', '10 KillGame')
+        }
+    }
+
+    Context 'toffee-cli ends' {
+        It 'starts toffee-cli again with a growing pause' {
+            $state = Get-RunningWatcher
+
+            # Exit code 3: no bridge. Pauses 2, 4, 8 s.
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 2.9
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-Tick 7.9
+                Get-Tick 8
+                Get-ToffeeExit 9 3
+                Get-Tick 16.9
+                Get-Tick 17
+            ) | Should -Be @('3 StartToffee', '8 StartToffee', '17 StartToffee')
+        }
+
+        It 'pauses at most for the longest pause' {
+            $state = Get-RunningWatcher @{ RestartMinSeconds = 2; RestartMaxSeconds = 5 }
+
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-Tick 8
+                Get-ToffeeExit 9 3
+                Get-Tick 14
+                Get-ToffeeExit 15 3
+                Get-Tick 20
+            ) | Should -Be @('3 StartToffee', '8 StartToffee', '14 StartToffee', '20 StartToffee')
+        }
+
+        It 'pauses briefly again after a run that reported ready' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-Tick 8
+                Get-Status 9 $true
+                Get-ToffeeExit 10 1
+                Get-Tick 12
+            ) | Should -Be @('3 StartToffee', '8 StartToffee', '12 StartToffee')
+        }
+
+        It 'starts the grace time when toffee-cli ends during the game' {
+            $state = Get-RunningWatcher
+
+            # Without toffee-cli no picture reaches the GamePad. A run that reports ready again keeps the game.
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-ToffeeExit 5 1
+                Get-Tick 7
+                Get-Tick 64.9
+                Get-Tick 65
+            ) | Should -Be @('2 StartGame', '7 StartToffee', '65 CloseGame')
+        }
+
+        It 'keeps the game when the new run of toffee-cli reports ready within the grace time' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-ToffeeExit 5 1
+                Get-Tick 7
+                Get-Status 9 $true
+                Get-Tick 65
+            ) | Should -Be @('2 StartGame', '7 StartToffee')
+        }
+    }
+
+    Context 'the game ends by itself' {
+        It 'starts no game until ready was false once' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameExit 10
+                Get-Status 11 $true
+                Get-Status 12 $true
+                Get-Status 13 $true
+                Get-Status 14 $false
+                Get-Status 20 $true
+                Get-Status 21 $true
+            ) | Should -Be @('2 StartGame', '14 RestartToffee', '21 StartGame')
+        }
+
+        It 'starts the game again when it ended while the GamePad was away' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-Status 3 $false
+                Get-GameExit 10
+                Get-Status 11 $false
+                Get-Status 20 $true
+                Get-Status 21 $true
+            ) | Should -Be @('2 StartGame', '3 RestartToffee', '21 StartGame')
+        }
+    }
+
+    Context 'Lichii already runs' {
+        It 'starts no game while <Blocker> runs, and starts it once that ended' -ForEach @(
+            @{ Blocker = 'lichii.exe' }
+            @{ Blocker = 'eden-cli' }
+        ) {
+            $state = Get-RunningWatcher
+
+            # Both share the saves in nand, eden-cli writes the GamePad config back when it ends (ADR 0007).
+            Invoke-Watcher $state @(
+                Get-Status 1 $true $Blocker
+                Get-Status 2 $true $Blocker
+                Get-Status 3 $true $Blocker
+                Get-Status 4 $true
+            ) | Should -Be @('4 StartGame')
+        }
+
+        It 'says so in the log once' {
+            $state = Get-RunningWatcher
+
+            $log = @(Get-WatcherLog $state @(
+                    Get-Status 1 $true 'lichii.exe'
+                    Get-Status 2 $true 'lichii.exe'
+                    Get-Status 3 $true 'lichii.exe'
+                    Get-Status 4 $true 'lichii.exe'
+                ) | Where-Object { $_ -like '*lichii.exe*' })
+
+            $log.Count | Should -Be 1
+        }
+    }
+}
+
+Describe 'ConvertFrom-WatcherConfig' {
+    It 'fills in what watcher.json leaves out' {
+        $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "C:\\Toffee\\toffee-cli.exe" }'
+
+        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+
+        $setting.GameProfile | Should -Be '<Spiel>'
+        $setting.ToffeeCliPath | Should -Be 'C:\Toffee\toffee-cli.exe'
+        $setting.ToffeeArguments | Should -Be @('--dsu')
+        $setting.ApolloPath | Should -Be 'C:\Apollo'
+        $setting.StartLines | Should -Be 2
+        $setting.GraceSeconds | Should -Be 60
+        $setting.KillSeconds | Should -Be 20
+        $setting.RestartMinSeconds | Should -Be 2
+        $setting.RestartMaxSeconds | Should -Be 60
+    }
+
+    It 'takes what watcher.json sets' {
+        $json = @'
+{
+  "GameProfile": "<Spiel>",
+  "ToffeeCliPath": "C:\\Toffee\\toffee-cli.exe",
+  "ToffeeArguments": ["--dsu", "--display", "2"],
+  "ApolloPath": "D:\\Apollo",
+  "StartLines": 3,
+  "GraceSeconds": 90,
+  "KillSeconds": 10,
+  "RestartMinSeconds": 1,
+  "RestartMaxSeconds": 30
+}
+'@
+
+        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+
+        $setting.ToffeeArguments | Should -Be @('--dsu', '--display', '2')
+        $setting.ApolloPath | Should -Be 'D:\Apollo'
+        $setting.StartLines | Should -Be 3
+        $setting.GraceSeconds | Should -Be 90
+        $setting.KillSeconds | Should -Be 10
+        $setting.RestartMinSeconds | Should -Be 1
+        $setting.RestartMaxSeconds | Should -Be 30
+    }
+
+    It 'takes an empty list of toffee-cli arguments' {
+        $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "toffee-cli.exe", "ToffeeArguments": [] }'
+
+        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+
+        @($setting.ToffeeArguments).Count | Should -Be 0
+    }
+
+    It 'refuses <Name>' -ForEach @(
+        @{ Name = 'no JSON'; Json = 'GameProfile=x'; Message = '*JSON*' }
+        @{ Name = 'a missing game profile'; Json = '{ "ToffeeCliPath": "toffee-cli.exe" }'; Message = '*GameProfile*' }
+        @{ Name = 'a missing toffee-cli'; Json = '{ "GameProfile": "x" }'; Message = '*ToffeeCliPath*' }
+        @{ Name = 'a time below zero'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "GraceSeconds": -1 }'; Message = '*GraceSeconds*' }
+        @{ Name = 'a time as text'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "KillSeconds": "viel" }'; Message = '*KillSeconds*' }
+        @{ Name = 'no ready line'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "StartLines": 0 }'; Message = '*StartLines*' }
+        @{ Name = 'a longest pause below the shortest'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "RestartMinSeconds": 10, "RestartMaxSeconds": 5 }'; Message = '*RestartMaxSeconds*' }
+    ) {
+        { & $script:ConvertConfig -Json $Json -ApolloPath 'C:\Apollo' } | Should -Throw -ExpectedMessage $Message
+    }
+}
+
+Describe 'Join-CommandLineArgument' {
+    # Expected strings after Microsoft's rules for parsing C++ command-line arguments, which
+    # CommandLineToArgvW and the C runtime of toffee-cli and powershell.exe follow.
+    It 'quotes only what needs it: <Name>' -ForEach @(
+        @{ Name = 'plain'; Argument = @('stream', '--json', '--dsu'); Expected = 'stream --json --dsu' }
+        @{ Name = 'space'; Argument = @('--window', 'Eden | Lichii'); Expected = '--window "Eden | Lichii"' }
+        @{ Name = 'empty'; Argument = @('--audio-device', ''); Expected = '--audio-device ""' }
+        @{ Name = 'quote'; Argument = @('say "hi"'); Expected = '"say \"hi\""' }
+        @{ Name = 'backslash before a quote'; Argument = @('a\"b'); Expected = '"a\\\"b"' }
+        @{ Name = 'trailing backslash in quotes'; Argument = @('C:\Program Files\x\'); Expected = '"C:\Program Files\x\\"' }
+        @{ Name = 'backslashes alone'; Argument = @('C:\x\y'); Expected = 'C:\x\y' }
+    ) {
+        & $script:JoinArgument -Argument $Argument | Should -BeExactly $Expected
+    }
+}
+
+Describe 'Split-CommandLine' {
+    It 'splits <Name>' -ForEach @(
+        @{
+            Name      = 'a quoted program'
+            Line      = '"C:\Lichii\eden-cli.exe" --config "C:\Users\<Name>\lichii-gamepad.ini" -f -g "D:\Spiele\<Spiel>.xci"'
+            FilePath  = 'C:\Lichii\eden-cli.exe'
+            Arguments = '--config "C:\Users\<Name>\lichii-gamepad.ini" -f -g "D:\Spiele\<Spiel>.xci"'
+        }
+        @{ Name = 'a bare program'; Line = 'C:\Lichii\eden-cli.exe -f'; FilePath = 'C:\Lichii\eden-cli.exe'; Arguments = '-f' }
+        @{ Name = 'a program alone'; Line = ' "C:\Lichii\eden-cli.exe" '; FilePath = 'C:\Lichii\eden-cli.exe'; Arguments = '' }
+    ) {
+        $result = & $script:SplitCommand -CommandLine $Line
+
+        $result.FilePath | Should -BeExactly $FilePath
+        $result.Arguments | Should -BeExactly $Arguments
+    }
+}
+
+Describe 'Start-LichiiGamepadWatcher' {
+    # A test run without board: stand-ins for toffee-cli and eden-cli, short times.
+    BeforeAll {
+        $compile = & (Get-Module LichiiGamepad) { Get-Command Invoke-CSharpCompiler }
+        $fixtures = Join-Path $PSScriptRoot 'fixtures\watcher'
+        $script:Bin = Join-Path $TestDrive 'bin'
+        $script:LichiiDir = Join-Path $TestDrive 'Lichii'
+        $script:OtherDir = Join-Path $TestDrive 'Other'
+        $script:ApolloDir = Join-Path $TestDrive 'Apollo'
+        foreach ($dir in $script:Bin, $script:LichiiDir, $script:OtherDir, (Join-Path $script:ApolloDir 'config')) {
+            $null = New-Item -ItemType Directory -Path $dir -Force
+        }
+        $script:FakeToffee = Join-Path $script:Bin 'toffee-cli.exe'
+        $script:FakeGame = Join-Path $script:LichiiDir 'eden-cli.exe'
+        $script:FakeLichii = Join-Path $script:OtherDir 'lichii.exe'
+        & $compile -SourcePath (Join-Path $fixtures 'FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
+        & $compile -SourcePath (Join-Path $fixtures 'FakeGame.cs') -OutputPath $script:FakeGame -Target winexe -Reference 'System.Windows.Forms.dll'
+        Copy-Item -LiteralPath $script:FakeGame -Destination $script:FakeLichii
+
+        $script:GameConfig = Join-Path $TestDrive 'lichii-gamepad.ini'
+        $apps = @{ apps = @(@{ name = '<Spiel>'; cmd = "`"$script:FakeGame`" --config `"$script:GameConfig`" -f -g `"D:\Spiele\Mein Spiel.xci`"" }) }
+        $apps | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $script:ApolloDir 'config\apps.json') -Encoding UTF8
+
+        $script:Off = '{"dsuClients":0,"event":"status","message":"Waiting for the GamePad","ready":false,"streaming":false}'
+        $script:On = '{"dsuClients":1,"event":"status","message":"GamePad ready","ready":true,"streaming":true}'
+
+        # Runs the watcher until the scenario says stop (at the latest after 30 s) and returns what happened.
+        function Invoke-WatcherRun([string]$Scenario) {
+            $run = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+            $null = New-Item -ItemType Directory -Path $run
+            $scenarioFile = Join-Path $run 'scenario.txt'
+            Set-Content -LiteralPath $scenarioFile -Value $Scenario -Encoding ASCII
+            $config = Join-Path $run 'watcher.json'
+            @{
+                GameProfile       = '<Spiel>'
+                ToffeeCliPath     = $script:FakeToffee
+                ApolloPath        = $script:ApolloDir
+                StartLines        = 2
+                GraceSeconds      = 1
+                KillSeconds       = 2
+                RestartMinSeconds = 0.2
+                RestartMaxSeconds = 1
+            } | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
+            Remove-Item -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue
+
+            $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenarioFile
+            $safety = Start-Process -FilePath $script:FakeToffee -ArgumentList 'stop-after', '30' -PassThru -WindowStyle Hidden
+            try {
+                Start-LichiiGamepadWatcher -ConfigPath $config -InformationAction SilentlyContinue
+            }
+            finally {
+                Stop-Process -Id $safety.Id -Force -ErrorAction SilentlyContinue
+                Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO
+            }
+            [pscustomobject]@{
+                Log         = @(Get-Content -LiteralPath (Join-Path $run 'watcher.log') -Encoding UTF8)
+                ToffeeTrace = @(Get-Content -LiteralPath "$scenarioFile.trace" -ErrorAction SilentlyContinue)
+                GameTrace   = @(Get-Content -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue)
+            }
+        }
+
+        # Index of the first log line after Start that matches Pattern, or -1.
+        function Find-LogLine([string[]]$Log, [string]$Pattern, [int]$Start = 0) {
+            for ($i = $Start; $i -lt $Log.Count; $i++) { if ($Log[$i] -like $Pattern) { return $i } }
+            -1
+        }
+    }
+
+    AfterEach {
+        Get-Process -Name 'toffee-cli', 'eden-cli', 'lichii' -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -and $_.Path.StartsWith($TestDrive) } |
+            Stop-Process -Force
+    }
+
+    It 'starts the game, closes it after the grace time and starts toffee-cli again' {
+        $result = Invoke-WatcherRun @"
+print {"event":"connecting","message":"Connecting to COM7","port":"COM7"}
+print $script:Off
+sleep 100
+print $script:On
+sleep 100
+print $script:On
+sleep 1500
+print $script:Off
+---
+print $script:Off
+sleep 400
+print $script:Off
+sleep 400
+print $script:Off
+sleep 400
+print $script:Off
+sleep 400
+exit 3
+---
+print $script:Off
+stop
+"@
+
+        $at = 0
+        foreach ($pattern in @(
+                '*Wächter gestartet*'
+                '*toffee-cli: Connecting to COM7*'
+                '*GamePad bereit. Das Spiel startet.*'
+                '*GamePad weg. toffee-cli startet neu*Nachlauf 1 s.*'
+                '*Nachlauf vorbei. Das Spiel wird geschlossen.*'
+                '*Das Spiel ist beendet.*'
+                '*toffee-cli endete mit Exit-Code 3 (keine Brücke). Neuer Versuch in 0.2 s.*'
+                '*Wächter beendet*'
+            )) {
+            $next = Find-LogLine $result.Log $pattern $at
+            $next | Should -BeGreaterOrEqual 0 -Because "the log should say $pattern after line $at`n$($result.Log -join "`n")"
+            $at = $next + 1
+        }
+        $result.ToffeeTrace | Should -Be @('run 1: stream --json --dsu', 'run 2: stream --json --dsu', 'run 3: stream --json --dsu')
+        $result.GameTrace | Should -Be @("started: --config $script:GameConfig -f -g D:\Spiele\Mein Spiel.xci", 'closed')
+    }
+
+    It 'starts no game while lichii.exe runs and says so in the log' {
+        $lichii = Start-Process -FilePath $script:FakeLichii -PassThru
+        try {
+            $result = Invoke-WatcherRun @"
+print $script:On
+sleep 100
+print $script:On
+sleep 100
+print $script:On
+sleep 300
+stop
+"@
+        }
+        finally { Stop-Process -Id $lichii.Id -Force -ErrorAction SilentlyContinue }
+
+        Find-LogLine $result.Log '*lichii.exe läuft schon. Kein Spiel gestartet.*' | Should -BeGreaterOrEqual 0
+        $result.GameTrace | Should -BeNullOrEmpty
+    }
+
+    It 'does nothing when the watcher already runs' {
+        $holder = Start-Process -FilePath $script:FakeToffee -ArgumentList 'hold-mutex', '20' -PassThru -WindowStyle Hidden
+        try {
+            $mutex = $null
+            for ($i = 0; $i -lt 50 -and -not [System.Threading.Mutex]::TryOpenExisting('Local\LichiiGamepadWatcher', [ref]$mutex); $i++) {
+                Start-Sleep -Milliseconds 100
+            }
+            if ($mutex) { $mutex.Dispose() }
+            $clock = [System.Diagnostics.Stopwatch]::StartNew()
+            $result = Invoke-WatcherRun "print $script:On"
+        }
+        finally { Stop-Process -Id $holder.Id -Force -ErrorAction SilentlyContinue }
+
+        $clock.Elapsed.TotalSeconds | Should -BeLessThan 10
+        Find-LogLine $result.Log '*Der Wächter läuft schon*' | Should -BeGreaterOrEqual 0
+        $result.ToffeeTrace | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Watcher starter' {
+    BeforeAll {
+        $compile = & (Get-Module LichiiGamepad) { Get-Command Invoke-CSharpCompiler }
+        $script:Starter = Join-Path $TestDrive 'starter\LichiiGamepadWatcher.exe'
+        $null = New-Item -ItemType Directory -Path (Split-Path $script:Starter)
+        & $compile -SourcePath (Join-Path $PSScriptRoot '..\LichiiGamepad\Private\WatcherStarter.cs') -OutputPath $script:Starter -Target winexe
+    }
+
+    It 'hands its arguments to Windows PowerShell and returns its exit code' {
+        $file = Join-Path $TestDrive 'starter\out.txt'
+
+        $process = Start-Process -FilePath $script:Starter -Wait -PassThru -ArgumentList (
+            "-NoProfile -NonInteractive -Command `"Set-Content -LiteralPath '$file' -Value `$PSVersionTable.PSEdition; exit 7`"")
+
+        $process.ExitCode | Should -Be 7
+        Get-Content -LiteralPath $file | Should -Be 'Desktop'
+    }
+}
+
+Describe 'Register-LichiiGamepadWatcher' {
+    BeforeAll {
+        $script:ApolloDir = Join-Path $TestDrive 'Apollo'
+        $null = New-Item -ItemType Directory -Path (Join-Path $script:ApolloDir 'config') -Force
+        @{ apps = @(
+                @{ name = '<Spiel>'; cmd = '"C:\Lichii\eden-cli.exe" --config "C:\x\lichii-gamepad.ini" -f -g "D:\Spiele\<Spiel>.xci"' }
+                @{ name = '<Spiel am PC>'; cmd = '"C:\Lichii\lichii.exe" -g "D:\Spiele\<Spiel>.xci"' }
+            )
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $script:ApolloDir 'config\apps.json') -Encoding UTF8
+        $script:Toffee = Join-Path $TestDrive 'Toffee\toffee-cli.exe'
+        $null = New-Item -ItemType File -Path $script:Toffee -Force
+        $script:User = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+    }
+
+    BeforeEach {
+        $script:Folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+        $script:Config = Join-Path $script:Folder 'watcher.json'
+        Mock -ModuleName LichiiGamepad Register-ScheduledTask { }
+        Mock -ModuleName LichiiGamepad Get-ScheduledTask { }
+        Mock -ModuleName LichiiGamepad Start-ScheduledTask { }
+    }
+
+    It 'writes watcher.json and builds the starter' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -ConfigPath $script:Config
+
+        $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
+        $setting.GameProfile | Should -Be '<Spiel>'
+        $setting.ToffeeCliPath | Should -Be $script:Toffee
+        $setting.ToffeeArguments | Should -Be @('--dsu', '--display', '2')
+        $setting.ApolloPath | Should -Be $script:ApolloDir
+        $setting.GraceSeconds | Should -Be 90
+        $setting.KillSeconds | Should -Be 20
+        Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
+    }
+
+    It 'registers a task at logon of the own account that needs no admin and runs without end' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config
+
+        $starter = Join-Path $script:Folder 'LichiiGamepadWatcher.exe'
+        Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
+            $TaskName -eq 'LichiiGamepadWatcher' -and
+            "$($Principal.LogonType)" -eq 'Interactive' -and "$($Principal.RunLevel)" -eq 'Limited' -and
+            $Principal.UserId -eq $script:User -and
+            @($Trigger).Count -eq 1 -and $Trigger[0].CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' -and $Trigger[0].UserId -eq $script:User -and
+            $Settings.ExecutionTimeLimit -eq 'PT0S' -and "$($Settings.MultipleInstances)" -eq 'IgnoreNew' -and
+            $Settings.RestartCount -gt 0 -and $Settings.RestartInterval -and
+            -not $Settings.DisallowStartIfOnBatteries -and -not $Settings.StopIfGoingOnBatteries -and
+            $Action[0].Execute -eq $starter -and
+            $Action[0].Arguments -like '*Start-LichiiGamepadWatcher*' -and $Action[0].Arguments -like "*$($script:Config)*"
+        }
+        Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 0 -Exactly
+    }
+
+    It 'starts the task right away with -Start' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config -Start
+
+        Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
+    }
+
+    It 'refuses <Name> and writes nothing' -ForEach @(
+        @{ Name = 'a missing game profile'; Profile = '<Kein Spiel>'; Toffee = $null; Message = '*gibt es in Apollo nicht*' }
+        @{ Name = 'a game profile that starts lichii.exe'; Profile = '<Spiel am PC>'; Toffee = $null; Message = '*startet nicht eden-cli*' }
+        @{ Name = 'a missing toffee-cli'; Profile = '<Spiel>'; Toffee = 'C:\nirgends\toffee-cli.exe'; Message = '*toffee-cli*' }
+    ) {
+        $toffeePath = if ($Toffee) { $Toffee } else { $script:Toffee }
+
+        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -ApolloPath $script:ApolloDir -ConfigPath $script:Config } |
+            Should -Throw -ExpectedMessage $Message
+        $script:Config | Should -Not -Exist
+        Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
+    }
+
+    It 'changes nothing with -WhatIf' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config -WhatIf
+
+        $script:Config | Should -Not -Exist
+        Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
+    }
+}
+
+Describe 'Unregister-LichiiGamepadWatcher' {
+    BeforeEach {
+        $script:Folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
+        $null = New-Item -ItemType Directory -Path $script:Folder
+        $script:Config = Join-Path $script:Folder 'watcher.json'
+        Set-Content -LiteralPath $script:Config -Value '{}'
+        $null = New-Item -ItemType File -Path (Join-Path $script:Folder 'LichiiGamepadWatcher.exe')
+        Mock -ModuleName LichiiGamepad Get-ScheduledTask { [pscustomobject]@{ TaskName = 'LichiiGamepadWatcher'; State = 'Ready' } }
+        Mock -ModuleName LichiiGamepad Unregister-ScheduledTask { }
+    }
+
+    It 'removes the task and the starter, and keeps the settings' {
+        Unregister-LichiiGamepadWatcher -ConfigPath $script:Config
+
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
+        Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Not -Exist
+        $script:Config | Should -Exist
+    }
+
+    It 'changes nothing with -WhatIf' {
+        Unregister-LichiiGamepadWatcher -ConfigPath $script:Config -WhatIf
+
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 0 -Exactly
+        Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
+    }
+}
+
+Describe 'Stop-LichiiGamepadWatcher' {
+    BeforeAll {
+        $compile = & (Get-Module LichiiGamepad) { Get-Command Invoke-CSharpCompiler }
+        $script:Folder = Join-Path $TestDrive 'stop'
+        $null = New-Item -ItemType Directory -Path $script:Folder
+        $script:FakeToffee = Join-Path $script:Folder 'toffee-cli.exe'
+        & $compile -SourcePath (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
+    }
+
+    It 'ends a running watcher, which ends its toffee-cli' {
+        $config = Join-Path $script:Folder 'watcher.json'
+        @{ GameProfile = '<Spiel>'; ToffeeCliPath = $script:FakeToffee; ApolloPath = $script:Folder } |
+            ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
+        $scenario = Join-Path $script:Folder 'scenario.txt'
+        Set-Content -LiteralPath $scenario -Value 'print {"event":"status","message":"x","ready":false}' -Encoding ASCII
+        $module = Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1'
+        $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenario
+        $watcher = $null
+        try {
+            $watcher = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
+                '-NoProfile', '-NonInteractive', '-Command', "`"Import-Module '$module'; Start-LichiiGamepadWatcher -ConfigPath '$config'`"")
+            for ($i = 0; $i -lt 150 -and -not (Test-Path -LiteralPath "$scenario.trace"); $i++) { Start-Sleep -Milliseconds 100 }
+            "$scenario.trace" | Should -Exist -Because 'the watcher should have started toffee-cli'
+
+            Stop-LichiiGamepadWatcher -InformationAction SilentlyContinue
+
+            $watcher.WaitForExit(10000) | Should -BeTrue
+            (Get-Content -LiteralPath (Join-Path $script:Folder 'watcher.log') -Encoding UTF8)[-1] | Should -BeLike '*Wächter beendet.'
+            @(Get-Process -Name 'toffee-cli' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:FakeToffee }).Count | Should -Be 0
+        }
+        finally {
+            Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO
+            if ($watcher -and -not $watcher.HasExited) { Stop-Process -Id $watcher.Id -Force }
+            Get-Process -Name 'toffee-cli' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:FakeToffee } | Stop-Process -Force
+        }
+    }
+
+    It 'says so when no watcher runs' {
+        Stop-LichiiGamepadWatcher -InformationVariable info -InformationAction SilentlyContinue
+
+        "$info" | Should -BeLike '*läuft nicht*'
+    }
+}

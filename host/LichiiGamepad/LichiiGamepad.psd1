@@ -17,11 +17,15 @@
         'Merge-ApolloConfig'
         'Merge-LichiiConfig'
         'New-LichiiGamepadGameProfile'
+        'Register-LichiiGamepadWatcher'
         'Set-LichiiGamepadApolloConfig'
         'Set-LichiiGamepadInputProfile'
         'Set-LichiiGamepadLichiiConfig'
         'Set-LichiiGamepadStickCalibration'
+        'Start-LichiiGamepadWatcher'
+        'Stop-LichiiGamepadWatcher'
         'Test-LichiiGamepadHost'
+        'Unregister-LichiiGamepadWatcher'
         'Update-LichiiGamepadConfig'
     )
     CmdletsToExport   = @()
