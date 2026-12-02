@@ -2,10 +2,11 @@
 //
 // Plays one run of a scenario file per start. The file holds the runs one after another, separated by a
 // line "---". Commands per line:
-//   print <text>   write the text to stdout as one line
-//   sleep <ms>     wait
-//   exit <code>    end with this exit code
-//   stop           signal the watcher's stop event (Local\LichiiGamepadWatcherStop)
+//   print <text>     write the text to stdout as one line
+//   sleep <ms>       wait
+//   wait-log <text>  wait until watcher.log next to the scenario file holds the text
+//   exit <code>      end with this exit code
+//   stop             signal the watcher's stop event (Local\LichiiGamepadWatcherStop)
 // After the last command the run waits until it is ended. Every start appends "run <n>: <arguments>"
 // to <scenario>.trace. Without LICHII_FAKE_TOFFEE_SCENARIO it ends at once with exit code 3, like toffee-cli
 // without a bridge.
@@ -15,6 +16,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Threading;
 
 static class FakeToffee
@@ -67,11 +69,30 @@ static class FakeToffee
                     case "sleep": Thread.Sleep(int.Parse(rest)); break;
                     case "exit": return int.Parse(rest);
                     case "stop": Stop(); break;
+                    case "wait-log": WaitForLog(Path.Combine(Path.GetDirectoryName(scenario), "watcher.log"), rest); break;
                 }
             }
         }
         Thread.Sleep(Timeout.Infinite);
         return 0;
+    }
+
+    static void WaitForLog(string path, string text)
+    {
+        while (true)
+        {
+            try
+            {
+                // The watcher appends to its log meanwhile, so share it for writing.
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var reader = new StreamReader(stream, Encoding.UTF8))
+                {
+                    if (reader.ReadToEnd().Contains(text)) return;
+                }
+            }
+            catch (IOException) { }
+            Thread.Sleep(50);
+        }
     }
 
     static void Stop()
