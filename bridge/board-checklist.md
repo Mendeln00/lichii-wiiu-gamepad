@@ -1,0 +1,179 @@
+# Prüfliste: Das Board ist da
+
+Für den Tag, an dem das ESP32‑C5‑Board (Waveshare ESP32‑C5‑Zero) ankommt, erwartet um den 2026‑12‑15. Die Liste sammelt, was die Tickets von M2 bis M5 am Board prüfen wollen, in einer Reihenfolge, in der jeder Schritt auf dem vorigen aufbaut. Ein Abschnitt pro Sitzung ist realistisch, nicht alles an einem Tag.
+
+Die Tickets behalten ihre Abnahme. Diese Liste sagt, wie man dahin kommt. Ergebnisse gehören als Kommentar in das Ticket, das am Ende jedes Abschnitts steht, Messwerte zusätzlich in die genannte Recherche. Was nicht klappt, ist auch ein Ergebnis.
+
+| Schritt | Was | Tickets |
+| --- | --- | --- |
+| [0](#0-vorher-ohne-board) | Vorher, ohne Board | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31) |
+| [1](#1-board-flashen-und-gamepad-koppeln) | Board flashen und GamePad koppeln | [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
+| [2](#2-eingabe-per-dsu-in-lichii) | Eingabe per DSU in Lichii | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74) |
+| [3](#3-lichii-im-fenster-streamen-weg-d) | Lichii im Fenster streamen (Weg D) | [#78](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/78) |
+| [4](#4-spielanzeige-und-spielton) | Spielanzeige und Spielton | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
+| [5](#5-wächter) | Wächter | [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85), [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) |
+| [6](#6-abnahme-isolation-und-gamepadkonfiguration) | Abnahme: Isolation und GamePad‑Konfiguration | [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16), [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) |
+
+Den COM‑Port der Brücke kann nur ein Programm öffnen. Vor jedem Aufruf von `toffee-cli` die Toffee‑App schließen, und umgekehrt. Toffee schreibt pro Verbindung ein Sitzungslog nach `%LOCALAPPDATA%\Toffee\Toffee\logs` ([Toffee setup.md L123-L126](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L123-L126)).
+
+## 0. Vorher, ohne Board
+
+Geht schon jetzt.
+
+- [ ] **Toffee laden**: `toffee-<Version>-windows-x64.exe` und `toffee-cli-<Version>-windows-x64.exe` aus den [Releases](https://github.com/Gavwalsh15/toffee_wiiu/releases), mindestens v0.1.2. Mit `Get-FileHash` gegen `SHA256SUMS.txt` prüfen. Ist eine neuere Version da: Änderungen lesen, Verweise in [bridge/README.md](README.md) nachziehen.
+- [ ] **Lichii** ab Build 457, sonst erreicht Touch den Touchscreen der Switch nicht ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)). `Test-LichiiGamepadHost -Detailed` ist grün bis auf das, was die Brücke braucht.
+- [ ] **„Async presentation“** in Lichiis erweiterten Grafik‑Einstellungen aus. Unter Windows ist das Lichiis Standard ([settings.h L805-L811](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/common/settings.h#L805-L811)), und die GamePad‑Konfiguration übernimmt den Wert aus `qt-config.ini`. Eden stürzt mit dieser Einstellung ab, wenn neben einer virtuellen Anzeige gestreamt wird ([Eden#4790](https://git.eden-emu.dev/eden-emu/eden/issues/4790)). Ob Lichii das auch tut, ist offen.
+- [ ] **Material**: USB‑Datenkabel (manche Kabel laden nur), Büroklammer für SYNC, GamePad geladen.
+- [ ] **Helligkeit an der Wii U** auf die niedrigste Stufe stellen. Das muss vor der Kopplung mit Toffee passieren, denn die neue Kopplung ersetzt vermutlich die mit der Wii U ([research/direct-mode.md](../research/direct-mode.md#offene-fragen), Frage 6). Geprüft wird in Schritt 1.
+- [ ] **Virtuelle Anzeige vorbereiten**, vermutlich ohne Board möglich:
+  - In der Toffee‑App unter „Settings“ → „GamePad as a monitor“ → „Install the driver“ den Treiber installieren. Das ist der [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver), Windows fragt einmal. Den Schalter „Extra monitor“ braucht es dafür nicht ([SettingsPage.qml L86-L91](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/ui/qml/SettingsPage.qml#L86-L91)).
+  - Die App schaltet die Anzeige beim Beenden wieder ab, wenn sie sie selbst eingeschaltet hat. Das merkt sie sich, sobald „Extra monitor“ an ist und die Anzeige läuft ([virtual_display.cpp L213](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L213), [L221-L234](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L221-L234), [L260-L271](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L260-L271)). (belegt) `toffee-cli` braucht die Anzeige aber ohne App. Deshalb „Extra monitor“ aus lassen und die Anzeige in den Windows‑Anzeigeeinstellungen erweitern. Dann bleibt sie auch nach dem Beenden der App. (Schluss, nicht geprüft)
+  - Auflösung in Windows wählen. Toffee selbst nimmt 854 × 480 (1:1 zum GamePad), 1280 × 720 oder 1920 × 1080 ([virtual_display.cpp L15](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L15)).
+  - Prüfen: App schließen, ist die Anzeige noch da? Nach einem Neustart von Windows? Zeigt `toffee-cli sources` sie, mit welcher Nummer und welchem Namen?
+  - Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31).
+- [ ] **Toffee mit [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7)** (Sticks ohne Deadzone) gebaut bereithalten, wie in [research/toffee-local-build.md](../research/toffee-local-build.md). Gebraucht in Schritt 2, solange kein Release den PR enthält.
+
+## 1. Board flashen und GamePad koppeln
+
+Ablauf nach [Toffee setup.md L39-L67](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L39-L67):
+
+1. Board am nativen USB‑Port anstecken, Windows zeigt es als „USB Serial Device“.
+2. `Toffee.exe` → „Flash ESP“ → Port prüfen → „Flash firmware“. Kommt keine Verbindung zustande: BOOT halten, RESET tippen, BOOT loslassen, noch einmal.
+3. „Connect“ → Port wählen → „Connect“. Der Status wird „Port open · waiting for GamePad“.
+4. SYNC hinten am GamePad drücken, die vier Symbole aus Toffee eingeben. Der Status wird „GamePad ready“.
+
+Prüfen:
+
+- [ ] Firmware ist auf dem Board, die App erkennt es.
+- [ ] GamePad ist gekoppelt. Nach Aus und An des GamePads und nach Ab‑ und Anstecken des Boards verbindet es sich von selbst.
+- [ ] Desktop und Ton erscheinen auf dem GamePad („Display capture“, Ton noch vom Standardgerät).
+- [ ] Tasten und Sticks erscheinen auf der Seite „Inputs“.
+- [ ] Latenz grob: Stoppuhr auf PC und GamePad zusammen filmen. Reichweite: Ab wo stockt das Bild?
+- [ ] **TV‑Taste**: Öffnet das GamePad sein eigenes TV‑Menü? Zeigt „Inputs“ trotzdem TV, oder `toffee-cli input` `buttons=0x200000` ([gamepad_buttons.h L9](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L9))? Läuft das Bild nach dem Schließen des TV‑Menüs weiter? Davon hängt ab, ob TV das Menü der Brücke öffnen kann ([input-mapping.md](../docs/input-mapping.md#tv)).
+- [ ] **Helligkeit**: Ist das GamePad nach der Kopplung dunkel, mit der Stufe von der Wii U? Bleibt es nach Aus und An dunkel? Ergebnis auch in [Toffee#5](https://github.com/Gavwalsh15/toffee_wiiu/issues/5).
+- [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) anlegen, ohne MAC‑Adressen und Seriennummern.
+- [ ] Optional, nur mit Wii U zur Hand: Kennt die Wii U das GamePad noch? Koppelt man es dort neu, braucht Toffee danach vermutlich „Pair new GamePad“ (oder `toffee-cli pair`).
+
+Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30).
+
+## 2. Eingabe per DSU in Lichii
+
+Voraussetzung: In Toffee ist „Settings“ → „Input sharing“ an und „Show the GamePad to Windows as an Xbox 360 controller“ aus ([bridge/README.md](README.md#eingabe-im-direktmodus-nur-dsu)). DSU, Eingabeprofil und Spieler 1 sind eingerichtet ([setup.md](../docs/setup.md#einstellungen-fürs-gamepad)).
+
+- [ ] **Tasten** wie in [input-mapping.md](../docs/input-mapping.md): rechte Taste A, untere B, HOME ist Switch‑HOME.
+- [ ] **Sticks**: Richtung stimmt auf beiden Achsen.
+- [ ] **Gyro**: Kippen und Drehen bewegt die Ansicht in die richtige Richtung, auf allen drei Achsen. Toffee hat das selbst noch nicht mit einem DSU‑Client geprüft und bittet um Rückmeldung ([Toffee framework.md](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/framework.md#input-over-dsu)). Bei falschen Achsen: welche, an Toffee melden.
+- [ ] **Touch**: In einem Spiel mit Touch‑Bedienung trifft ein Tippen die Stelle, auch in den Ecken.
+- [ ] **Gehaltene Taste**: Eine Taste länger als 5 s halten, GamePad ruhig. Sie bleibt in Lichii gedrückt ([research/dsu-release.md](../research/dsu-release.md), bisher nur aus dem Code).
+- [ ] **GamePad weg**: GamePad ausschalten, während ein Stick ausgelenkt ist. Lichii lässt los ([bridge/README.md](README.md#wenn-die-brücke-ausfällt)).
+- [ ] **Stick‑Kalibrierung**: In der Toffee‑App „Inputs“ → „Sticks“ → „Dead zone“ auf 0 %, dann `Set-LichiiGamepadStickCalibration` ([setup.md](../docs/setup.md#sticks-kalibrieren)). Werte notieren: Mitte, Deadzone, Bereich, Rückstellfehler. Im Spiel nach Loslassen aus jeder Richtung keine Drift, voller Ausschlag in alle Richtungen. Passen die Grenzwerte (70 %, 30°, 3 s)?
+- [ ] **Toffee#7 am GamePad**: Mit dem Build aus Schritt 0 einen Stick langsam durch die Mitte bewegen und `research\tools\Measure-DsuSticks.ps1` mitlaufen lassen. Ohne Deadzone kommen auch Werte zwischen 117 und 139 an. Ergebnis in [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7) und [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74).
+
+Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), die Kalibrierung mit den Werten.
+
+## 3. Lichii im Fenster streamen (Weg D)
+
+Der schnellste Weg zu Lichii am GamePad, noch ohne Isolation. Ablauf aus [#78](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/78). Ab hier Lichiis Ton aufs eigene Gerät legen, denn jetzt nimmt die Brücke es auf ([setup.md](../docs/setup.md#spielton-auf-ein-eigenes-gerät-legen)):
+
+```powershell
+Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)'
+& '<Lichii-Ordner>\eden-cli.exe' --config "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini" -g '<Spiel>'
+toffee-cli sources
+toffee-cli stream --window 'Eden' --dsu --audio-device 'CABLE Input (VB-Audio Virtual Cable)'
+```
+
+Der Fenstertitel von `eden-cli` beginnt mit „Eden“ ([emu_window_sdl3_vk.cpp L24-L27](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/lichii_cmd/emu_window/emu_window_sdl3_vk.cpp#L24-L27)). Mit `toffee-cli sources` bestätigen.
+
+- [ ] `toffee-cli stream --window` findet das Fenster.
+- [ ] Bild und Spielton am GamePad, Tasten und Sticks im Spiel.
+- [ ] Notiert: Bildqualität und Seitenverhältnis.
+- [ ] Notiert: was passiert, wenn ein anderes Fenster darüber liegt, das Fenster verschoben oder minimiert wird.
+- [ ] Notiert: Latenz grob, im Vergleich zum Desktop aus Schritt 1.
+
+Ergebnis nach [#78](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/78), mit Urteil: taugt Weg D als Rückfall oder nur zum Testen?
+
+## 4. Spielanzeige und Spielton
+
+Die virtuelle Anzeige aus Schritt 0 wird zur Spielanzeige:
+
+```powershell
+toffee-cli stream --display '<Nummer oder Name aus sources>' --dsu --audio-device 'CABLE Input (VB-Audio Virtual Cable)'
+```
+
+`eden-cli` öffnet heute immer auf der Hauptanzeige. Dafür gibt es zwei Wege ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)):
+
+- **Weg A, Fenster verschieben**: `eden-cli` starten und das Fenster auf die Spielanzeige schieben, im Fenster und mit `-f`. Notieren: Blitzt das Spiel auf dem Hauptbildschirm auf, wie lange, nimmt es den Fokus? Übersteht Vollbild das Verschieben?
+  - Idee dazu: Mit `EDEN_NX2_HIDE_WINDOW=1` legt `eden-cli` sein Fenster versteckt und ohne Fokus an ([emu_window_sdl3.h L31-L37](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/lichii_cmd/emu_window/emu_window_sdl3.h#L31-L37)). Versteckt starten, verschieben, dann zeigen, würde das Aufblitzen vermeiden. Ob Lichii ein von außen gezeigtes Fenster weiter zeichnet und ob `-f` mitgeht, ist offen. (Schluss, nicht geprüft)
+- **Weg B, direkt dort starten**: braucht eine Option in Lichii, angefragt in [zortos293/Lichii#2840](https://github.com/zortos293/Lichii/issues/2840) ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Gibt es schon einen Build damit, hier prüfen.
+
+Prüfen, Abnahme aus [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31):
+
+- [ ] Lichii läuft auf der Spielanzeige, und das GamePad zeigt nur diese.
+- [ ] Am GamePad ist nur Lichiis Ton zu hören. Musik am PC bleibt am PC ([#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)).
+- [ ] Tasten, Sticks, Gyro und Touch kommen auch so richtig an. Der Touch‑Bereich passt zur Spielanzeige.
+- [ ] Am PC lässt sich parallel arbeiten: Maus, Tastatur, Hauptbildschirm.
+- [ ] Lücken in Toffee als Liste in [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), je mit Vorschlag: eigener Fork oder PR upstream.
+
+Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31) und [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15). Der endgültige Aufruf von `toffee-cli` und der Weg zur Spielanzeige stehen dann fest. Beides braucht Schritt 5.
+
+## 5. Wächter
+
+Einrichten mit dem Aufruf aus Schritt 4 ([setup.md](../docs/setup.md#gamepad-einschalten-startet-das-spiel)):
+
+```powershell
+Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toffee-Ordner>\toffee-cli.exe' -ToffeeArgument '--dsu', '--display', '<Anzeige>', '--audio-device', 'CABLE Input (VB-Audio Virtual Cable)' -Start
+```
+
+Was passiert, steht mit Zeitstempeln in `%LOCALAPPDATA%\LichiiGamepad\watcher.log`. Zum Zusehen den Wächter mit `Stop-LichiiGamepadWatcher` beenden und mit `Start-LichiiGamepadWatcher -InformationAction Continue` im Vordergrund starten.
+
+Messen, für [research/gamepad-power-start.md](../research/gamepad-power-start.md#offene-punkte):
+
+- [ ] Zeit vom Einschalten des GamePads bis `ready: true`, fünfmal.
+- [ ] Zeit vom Ausschalten bis `ready: false`. Im Sitzungslog von Toffee steht, ob sich das GamePad abgemeldet hat („Wi‑Fi peer absent“) oder der 3‑s‑Timeout griff.
+- [ ] Power kurz drücken bei bestehender Verbindung: Passiert am GamePad etwas?
+- [ ] Power halten: Geht das GamePad nach 1 s oder erst nach etwa 4 s aus?
+- [ ] Neustart der Brücke 30 s nach dem Ausschalten: Bleibt der COM‑Port, oder fällt er weg?
+- [ ] `toffee-cli stream` nach Aus und wieder An: Kommt der Stream von selbst wieder? Laut Code nicht.
+- [ ] `toffee-cli` hart beenden: Endet der Encoder‑Prozess mit? Zeigt die Brücke ihren Clip?
+- [ ] `eden-cli` auf der Spielanzeige über `CloseMainWindow` schließen: Log „Window close requested“, Spielstand danach da.
+- [ ] Meldet die Brücke im Gerätemanager Remote Wake‑up? Liefert der USB‑Port im Schlaf Strom?
+
+Abnahme aus [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85):
+
+- [ ] GamePad einschalten: Lichii läuft auf dem GamePad, ohne Eingriff am PC.
+- [ ] GamePad ausschalten: Lichii beendet sich nach dem Nachlauf, ein Spielstand von vorher ist danach noch da.
+- [ ] GamePad aus und innerhalb des Nachlaufs wieder an: dasselbe Spiel läuft weiter, Bild und Eingaben kommen zurück.
+- [ ] Brücke ab‑ und wieder angesteckt: Der Wächter fängt sich ohne Eingriff.
+- [ ] Nach der Anmeldung läuft der Wächter, ohne dass ein Fenster aufblitzt.
+- [ ] Notiert: ob und wie lange das Spiel auf dem Hauptbildschirm erscheint.
+- [ ] Zeiten des Wächters nach den Messwerten angepasst (`-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds`, `-RestartMaxSeconds`).
+
+Für [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), den Feature Request an Toffee zum Ein‑ und Ausschalten: Reicht der Neustart von `toffee-cli` im Alltag? Dann ist der Request nur Komfort. Was ein kurzer Druck auf Power auslöst, entscheidet, ob die Wege zur Power‑Taste im Entwurf bleiben.
+
+Ergebnis nach [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) und [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), Messwerte in die Recherche.
+
+## 6. Abnahme: Isolation und GamePad‑Konfiguration
+
+Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom` festhalten, etwa mit `Get-FileHash`.
+
+Während ein Spiel auf dem GamePad läuft, aus [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16):
+
+- [ ] Der Hauptbildschirm bleibt primär, Fenster und Taskleiste bleiben, wo sie sind.
+- [ ] Die Maus erreicht die Spielanzeige nicht versehentlich.
+- [ ] Tippen im Browser oder Editor kommt nicht im Spiel an, GamePad‑Eingaben kommen nicht am PC an.
+- [ ] Ton vom PC (etwa ein Video) bleibt am PC, der Spielton nur auf dem GamePad.
+- [ ] Lichii läuft ohne Fokus weiter.
+- [ ] `Test-LichiiGamepadHost` besteht `virtual-xbox-pad`, solange die Brücke läuft.
+
+Aus [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), Lichii als `eden-cli` mit der GamePad‑Konfiguration:
+
+- [ ] Das Spielprofil startet das Spiel auf der Spielanzeige, im Vollbild, mit Ton auf dem eingestellten Gerät.
+- [ ] Alle Tasten, beide Sticks, Gyro und Touch kommen an. Spieler 1 ist das GamePad.
+- [ ] Danach sind die Hashes von oben unverändert. Das normale Lichii hat Spieler 1 und sein Tongerät behalten.
+
+Ergebnis nach [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) und [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59).
+
+## Danach
+
+- **Entscheidung über die Brücke**: ADR 0006 mit den Messwerten ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)). Spike B ([#32](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/32)) nur, wenn Spike A hakt.
+- **Doku nachziehen**: Wo „am GamePad noch nicht geprüft“ steht, das Ergebnis eintragen: [setup.md](../docs/setup.md) (Hinweis oben, Spielton, Grenzwerte der Kalibrierung), [bridge/README.md](README.md) (Ton, gehaltene Taste), [input-mapping.md](../docs/input-mapping.md) (Gyro, Touch, Vorbehalt bei TV), [ADR 0003](../docs/adr/0003-eingabe-ueber-dsu.md) (Touch), [architecture.md](../docs/architecture.md) (Ton).
