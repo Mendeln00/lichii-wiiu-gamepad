@@ -31,3 +31,8 @@ Der Client bekommt einen eingebauten **DSU‑Server**. Lichii verbindet sich per
 
 - Seit Build 453 lässt Lichii die Eingaben eines weggefallenen DSU‑Servers los ([zortos293/Lichii#2756](https://github.com/zortos293/Lichii/pull/2756)). Schickt ein Pad 5 s lang keine Daten, setzt Lichii Tasten, Sticks, Touch und Bewegung dieses Pads zurück. Beim Neuladen der Server geschieht das sofort für alle Pads. Das sind Weg 3 und Weg 2 aus [research/dsu-release.md](../../research/dsu-release.md#umsetzung-in-lichii-nachtrag-20261201). Lichii muss deshalb mindestens Build 453 sein.
 - Toffee sendet bei jedem Bericht des GamePads, nicht nur bei Änderungen. Die 5‑s‑Grenze lässt also keine Taste los, die man am verbundenen GamePad hält. Siehe [bridge/README.md](../../bridge/README.md#wenn-die-brücke-ausfällt).
+
+## Nachtrag 2026‑12‑02
+
+- Seit Build 457 erreicht der Touch über DSU den Touchscreen der Switch ([zortos293/Lichii#2681](https://github.com/zortos293/Lichii/pull/2681), [#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)). Lichii meldet den Touch von Pad 0 des ersten DSU‑Servers in der Liste zusätzlich unter der Kennung, unter der der Touchscreen abfragt. Toffee meldet das GamePad als Pad 0 ([dsu_server.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/dsu/dsu_server.cpp#L200-L204)). Den Touch eines zweiten DSU‑Servers bekommt der Touchscreen weiter nicht. Geprüft am PC mit dem DSU‑Testserver und `eden-cli` in einem Spiel mit Touch‑Bedienung, am GamePad noch nicht. Lichii muss deshalb mindestens Build 457 sein.
+- Lässt Lichii Pad 0 des ersten Servers los (5 s ohne Daten oder Neuladen, Nachtrag 2026‑12‑01), lässt es auch diesen Touch los.
