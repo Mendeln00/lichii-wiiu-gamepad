@@ -1,0 +1,55 @@
+# 0008: Verbreitung über GitHub Releases, signiert über SignPath, gespiegelt auf GitLab
+
+- Status: angenommen
+- Datum: 2026-12-02
+
+## Kontext
+
+Heute richtet man die PC‑Seite per `git clone` ein. Die fertige Lösung soll auch bei Nutzern ankommen, die weder Git noch PowerShell kennen. Sie besteht zum größten Teil aus fremden Teilen mit eigener Lizenz und eigenem Takt: Lichii, die Software der Brücke, ein stilles Tongerät, vielleicht Apollo. Nintendo hat 2026 in mehreren Wellen Hunderte Repos von Switch‑Emulatoren auf GitHub sperren lassen. Ohne Signatur warnt SmartScreen, und Smart App Control blockiert unsignierte Programme ganz. Verkauft wird nichts. Recherche und Quellen: [research/distribution.md](../../research/distribution.md).
+
+## Entscheidung
+
+- **Nur GitHub Releases.** Die Releases dieses Repos sind der einzige Weg zur fertigen Lösung. Keine Paketquellen: kein winget, keine PowerShell Gallery, kein Microsoft Store, kein Chocolatey, kein Scoop.
+- **Spiegel auf GitLab.com.** Quellcode, Tags und Release‑Dateien gehen zusätzlich nach GitLab.com. Eine Sperre auf GitHub soll die Lösung nicht verschwinden lassen.
+- **Nur eigener Code im Release.** Das Setup enthält das Host‑Modul, den Wächter und die Einrichtung. Fremde Teile holt die Einrichtung in der geprüften Version aus ihrer offiziellen Quelle und prüft die Prüfsumme. Oder sie führt den Nutzer dorthin. Lichii, Schlüssel, Firmware und Spiele liefern wir nie mit, auch nicht als Link auf inoffizielle Quellen.
+- **Stückliste je Release.** Jedes Release nennt, welche Versionen von Lichii, Brücke, Tongerät und Board zusammen auf echter Hardware geprüft sind. `Test-LichiiGamepadHost` vergleicht damit.
+- **Signatur über die SignPath Foundation.** Setup und Programme signiert SignPath im kostenlosen Angebot für Open Source. Gebaut wird in der CI, jede Signatur gibt der Maintainer von Hand frei.
+- **Tongerät:** Auf die Zusage von FxSound ([#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46)) wird bis kurz vor 1.0 gewartet. Kommt sie bis dahin nicht, bleibt der Treiber von FxSound draußen. Die Einrichtung holt dann VB‑CABLE von der Seite des Herstellers.
+- **Keine Hardware.** Das Projekt nennt eine Einkaufsliste und verkauft nichts.
+
+## Verworfene Wege
+
+- **Codeberg und sourcehut als Spiegel:** Beide verbieten Projekte, die überwiegend mit KI geschrieben sind. Codeberg nennt Claude ausdrücklich (Nutzungsbedingungen § 2 (1) 7, seit Juli 2026). Dieses Projekt ist zu 100 % KI‑Code. Ein Spiegel würde gelöscht, und weitere Verstöße können das Konto sperren.
+- **winget und PowerShell Gallery:** Jeder Kanal bringt eigene Regeln und Prüfungen. Die PowerShell Gallery hilft Nutzern zudem kaum: Windows‑Clients führen ab Werk keine Skripte aus (`Restricted`).
+- **Microsoft Store und MSIX:** MSIX installiert keine Treiber. Das Tongerät braucht einen.
+- **Eigener Forgejo‑Server als Spiegel:** volle Kontrolle, aber Kosten und Pflege.
+- **Fremde Teile bündeln:**
+  - FxSound erlaubt es nur mit Zusage.
+  - VB‑CABLE wäre ein proprietärer Bestandteil, und den signiert SignPath nicht.
+  - Mit Toffee im Setup wären wir Verteiler und schuldeten den Quellcode (GPL‑3.0 § 6).
+  - Mit Lichii würde das Projekt selbst zum Ziel von DMCA‑Meldungen.
+  - Lichii und Toffee erscheinen oft neu. Ein Bündel wäre schnell veraltet.
+- **Zertifikat von Certum:** ab 69 € je Zertifikat, höchstens 459 Tage gültig. Der Klarname des Maintainers stünde darin.
+- **Azure Artifact Signing:** Einzelpersonen nimmt Azure nur aus den USA und Kanada an.
+
+## Folgen
+
+- **Herausgeber** in der Signatur ist „SignPath Foundation“, nicht das Projekt.
+- **SignPath verlangt**:
+  - eine Seite „Code signing policy“ mit der Namensnennung von SignPath, verlinkt von Start‑ und Downloadseite
+  - eine Datenschutzerklärung
+  - Zwei‑Faktor‑Anmeldung für alle Beteiligten
+  - festgelegte Autoren, Prüfer und Freigebende
+  - einen nachprüfbaren Build in der CI
+  - eine Warnung vor jeder Änderung am System und eine Deinstallation
+  - ein schon veröffentlichtes Programm. Das erste Release, die Tester‑Vorschau, erscheint deshalb unsigniert.
+- **`header_key`:** SignPath signiert keine Software, die Sicherheitsmaßnahmen umgehen soll. Das Host‑Modul entschlüsselt heute mit dem `header_key` aus `prod.keys` den Kopf von NCA‑Dateien, um Titel‑IDs zu lesen. Vor dem Antrag bei SignPath muss das wegfallen oder ersetzt sein ([#95](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/95)).
+- **Offen bei SignPath:** Ob SignPath auch PowerShell‑Skripte signiert, ist offen. SignPath verlangt eine Open‑Source‑Lizenz für alle Bestandteile, und das gilt auch für das Werkzeug, mit dem das Setup gebaut wird.
+- **Internet:** Die Einrichtung braucht Internet, um die Brücke zu laden. Fehlt ein Release upstream, bricht sie mit einem Hinweis und einem Weg von Hand ab.
+- **GitLab:**
+  - Ein Spiegel, den GitLab.com selbst holt, kostet dort Premium. Die CI pusht deshalb per Deploy‑Key mit Schreibrecht.
+  - Releases über die API brauchen einen persönlichen Token des Maintainers. Projekt‑Tokens setzen auf GitLab.com Premium voraus.
+  - Der Spiegel schützt vor einer Sperre auf GitHub, nicht vor dem Recht. GitLab ist ebenfalls eine US‑Firma mit DMCA‑Verfahren, und für den Maintainer gilt § 95a UrhG.
+- **KI‑Hinweis:** Das README sagt weiter offen, dass der Code von KI stammt. GitLabs Regeln verbieten nur, KI‑Ausgaben als rein menschlich auszugeben.
+- **Barista:** Wird die Brücke Barista ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)), verweist die Einrichtung auf Baristas eigene signierte Paketquellen für Linux, statt sie nachzubauen.
+- **Neue Versionen:** Ein neuer Build von Lichii oder ein neues Release der Brücke kommt erst in die Stückliste, wenn die Kombination auf Hardware geprüft ist.

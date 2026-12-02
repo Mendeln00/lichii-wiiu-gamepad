@@ -1,0 +1,375 @@
+# Verbreitung der fertigen Lösung
+
+Stand: 2026-12-02. Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
+
+Bezug: [ADR 0008](../docs/adr/0008-verbreitung-ueber-github-releases.md) (Entscheidung), [#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18) (Ein‑Klick‑Einrichtung), [#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46) und [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) (Treiber von FxSound), [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) (Plattform der Brücke), [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) (Abnahmetest Isolation).
+
+Kennzeichnung:
+
+- **(belegt)**: Die verlinkte Quelle sagt das so.
+- **(Schluss)**: Unsere Ableitung, nicht geprüft.
+- **offen**: Dazu fand sich nichts.
+
+Keine Rechtsberatung. Toffee‑Links zeigen auf [`26c483c`][tf-commit], Barista‑Links auf [`47ed208`][ba-commit].
+
+## Ergebnis
+
+Die Entscheidungen stehen in ADR 0008. Kurz:
+
+| Frage | Antwort |
+| --- | --- |
+| Kanal | Nur GitHub Releases. Ein Spiegel liegt auf GitLab.com. |
+| Was im Release liegt | Nur eigener Code. Fremde Teile holt die Einrichtung aus ihrer offiziellen Quelle oder führt den Nutzer hin. |
+| Wie man weiß, was zusammenpasst | eine Stückliste je Release |
+| Signatur | SignPath Foundation, kostenlos für Open Source |
+| Tongerät | Bis kurz vor 1.0 auf FxSound warten, sonst VB‑CABLE von der Seite des Herstellers |
+| Hardware | Einkaufsliste, kein Verkauf |
+
+Was vor 1.0 noch zu tun ist:
+
+1. Den `header_key` aus dem Host‑Modul entfernen oder ersetzen (Abschnitt 6). Sonst kollidiert das Modul mit SignPaths Bedingungen.
+2. Klären, ob SignPath PowerShell‑Skripte signiert und welches Werkzeug das Setup baut (Abschnitt 5).
+3. Die Plattform der Brücke festlegen ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)). Davon hängt ab, ob Apollo dabeibleibt.
+
+## 1. Woraus die fertige Lösung besteht
+
+| Teil | Herkunft, Lizenz | Weg zum Nutzer |
+| --- | --- | --- |
+| Host‑Modul, Wächter, Einrichtung | dieses Repo, GPL‑3.0‑or‑later | im Setup |
+| Toffee, App und Firmware | Gavwalsh15, GPL‑3.0‑only | Die Einrichtung lädt die geprüfte Version aus Toffees Release und prüft sie gegen `SHA256SUMS.txt`. |
+| Lichii, mindestens Build 457 | zortos293, GPL‑3.0 | Der Nutzer installiert es selbst. Die Einrichtung findet es und prüft den Build. |
+| Stilles Tongerät | FxSound `fxvad` oder VB‑CABLE | Abschnitt 6 |
+| Apollo mit SudoVDA | ClassicOldSong, GPL‑3.0 | nur falls #33 Apollo im Bildpfad behält. Der Nutzer installiert es selbst. |
+| ESP32‑C5‑Board, USB‑Datenkabel | Handel | Einkaufsliste |
+
+- **Toffee bringt viel selbst mit.**
+  - Ein Release enthält die App, `toffee-cli`, die Firmware einzeln und `SHA256SUMS.txt`. Die Firmware steckt auch in der App ([README L20-L27][tf-readme]). (belegt)
+  - Die App flasht das Board selbst über „Flash ESP“ ([setup.md L37-L50][tf-flash]). `toffee-cli` kann nicht flashen, es kennt nur `sources`, `stream`, `input`, `pair` und `dsu` ([framework.md L13-L18][tf-cli]). (belegt) Das Flashen bleibt also ein Schritt in der App, den der Nutzer selbst auslöst. (Schluss)
+  - Die App enthält den signierten, offenen Virtual Display Driver und das Setup von ViGEmBus. Beide installiert sie nur auf Wunsch ([THIRD_PARTY_NOTICES L14-L15][tf-notices]). (belegt)
+- **Apollo fällt im Toffee‑Weg vielleicht weg.**
+  - Mit „Extra monitor“ legt Toffee selbst eine Anzeige an und nimmt sie auf ([setup.md L91-L96][tf-extra]). (belegt) Damit könnte Apollo dort ganz wegfallen. Das wäre für die Verbreitung die größte Vereinfachung. (Schluss, gehört in #33)
+  - Apollos letztes Release ist [v0.4.6 vom 13.07.2025][apollo-rel]. (belegt)
+- **Board:** Toffee testet nur das Waveshare ESP32‑C5‑Zero. Andere Boards mit anderer Antenne brauchen eine selbst gebaute Firmware mit `CONFIG_ZERO_BOARD` aus ([setup.md L29-L34][tf-board]). (belegt) Die Einkaufsliste nennt deshalb dieses Board. (Schluss)
+- **Barista:** Ein Skript richtet APT, DNF oder Pacman mit Baristas Signaturschlüssel ein. Updates kommen danach über die Paketverwaltung, in den Kanälen stable und preview ([README L34-L50][ba-readme]). (belegt) Wird Barista die Brücke, verweist die Einrichtung darauf. (Schluss)
+
+## 2. Orchestrieren statt bündeln
+
+Gründe:
+
+- **Lizenzen:**
+  - FxSound erlaubt das Mitliefern seines Treibers nur nach Anfrage. Die Anfrage [fxsound‑app#701][fx-701] ist seit dem 27.11. offen, ohne Antwort (Stand 2026‑12‑02). (belegt)
+  - VB‑CABLE darf unverändert mit einer kostenlosen Anwendung verteilt werden, auch eingebettet und still installiert. Dafür muss das Modell der Donationware bestehen bleiben, und Herkunft und Donationware müssen genannt sein ([VB‑Audio Licensing][vb-lic]). (belegt) Im signierten Setup ginge es trotzdem nicht: SignPath signiert nichts mit proprietären Bestandteilen ([SignPath‑Bedingungen][signpath]). (belegt)
+  - Liefern wir Toffee mit, verteilen wir ein Programm unter GPL. Dann schulden wir den vollständigen Quellcode dieser Version ([GPL‑3.0 § 6][gpl3]). Dazu gehören statisches Qt, x264 und esptool ([THIRD_PARTY_NOTICES][tf-notices]). (belegt)
+- **Recht:** Lichii gehört nie ins Release (Abschnitt 6).
+- **Tempo:** Lichii veröffentlichte [Build 453][lichii-453] und [Build 457][lichii-457] am selben Tag, dem 01.12.2026. Toffee brachte drei Releases in zwei Wochen ([Releases][tf-releases]). (belegt) Ein Bündel wäre ständig veraltet. (Schluss)
+- **Signatur:** SignPath signiert nur Binärdateien, deren Quellcode und Build‑Skripte das Team selbst pflegt ([SignPath‑Bedingungen][signpath]). (belegt)
+
+Nachteil: Die Einrichtung braucht Internet. Verschwindet ein Release upstream, bricht dieser Schritt ab. Dagegen helfen eine klare Meldung mit einem Weg von Hand und die Stückliste, die die genaue Version nennt. (Schluss)
+
+## 3. Was ein Release enthält
+
+### Setup für Windows
+
+- Es installiert das Host‑Modul und legt Einträge im Startmenü an, etwa „GamePad einrichten“, „Diagnose“ und „Spielprofile aktualisieren“. (Schluss)
+- **Warum nicht nur das Modul:**
+  - Windows‑Clients stehen ab Werk auf `Restricted`. Dann läuft kein Skript, auch kein Modul (`.psm1`) ([about_Execution_Policies][ps-policy]). (belegt)
+  - Die Verknüpfungen rufen deshalb `powershell.exe -ExecutionPolicy Bypass -File …` auf. Das gilt nur für diesen Prozess, die Richtlinie des Nutzers bleibt, wie sie ist. (Schluss)
+  - Zusätzlich sind `.ps1` und `.psm1` signiert, damit PCs mit `AllSigned` sie laden. (Schluss)
+- **Deinstallation:** Sie stellt den Ausgangszustand wieder her:
+  - Apollo‑Konfiguration aus der Sicherung zurückholen, falls Apollo dabei ist
+  - Wächter abmelden
+  - `%LOCALAPPDATA%\LichiiGamepad` entfernen
+  - den Treiber nur entfernen, wenn die Einrichtung ihn installiert hat ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47))
+
+  SignPath verlangt eine Deinstallation für alles, was sich installieren lässt ([SignPath‑Bedingungen][signpath]). (belegt)
+- **Werkzeug offen:** SignPath verlangt eine OSI‑Lizenz für alle Bestandteile ([SignPath‑Bedingungen][signpath]). (belegt) Ob das auch für den Installer‑Stub gilt, ist offen. Bei der Wahl des Werkzeugs prüfen.
+
+### Einrichtung
+
+Das ist [#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18). Ablauf (Schluss):
+
+1. PC prüfen (`Test-LichiiGamepadHost`)
+2. Brücke laden und Prüfsumme prüfen
+3. Board flashen
+4. GamePad koppeln
+5. Tongerät einrichten
+6. Lichii einstellen
+7. Spielprofile anlegen und den Wächter anmelden
+8. Diagnose
+
+Schritte, die nur der Nutzer kann, leitet die Einrichtung einzeln an:
+
+- Board einstecken
+- in der Toffee‑App „Flash firmware“ drücken
+- SYNC am GamePad drücken und die Symbole eingeben
+- die UAC‑Abfrage bestätigen
+
+Was die Einrichtung am PC ändert, zeigt sie vorher als Liste. SignPath verlangt, dass Software die Systemkonfiguration nicht ohne Warnung ändert ([SignPath‑Bedingungen][signpath]). (belegt)
+
+### Stückliste
+
+Jedes Release nennt die geprüfte Kombination. `Test-LichiiGamepadHost` vergleicht damit, und das README zeigt sie als „Getestet mit“. Skizze, Format offen (Schluss):
+
+```json
+{
+  "release": "1.0.0",
+  "lichii": { "minBuild": 457, "testedBuild": 457 },
+  "bridge": {
+    "name": "toffee",
+    "version": "0.1.2",
+    "asset": "toffee-v0.1.2-windows-x64.exe",
+    "sha256": "<aus SHA256SUMS.txt>"
+  },
+  "audio": { "device": "<fxsound | vb-cable>", "version": "<Treiberversion>" },
+  "board": "Waveshare ESP32-C5-Zero"
+}
+```
+
+### Diagnosepaket
+
+Ein Befehl packt die Diagnose, das Toffee‑Log (`%LOCALAPPDATA%\Toffee\Toffee\logs`, [setup.md][tf-setup]) und `eden_log.txt` zusammen. Er entfernt Schlüssel, Benutzernamen in Pfaden und Spielnamen. Das Paket hängt man an einen Bugreport. (Schluss)
+
+### Doku und Einkaufsliste
+
+- Schnellstart auf Deutsch und Englisch
+- Einkaufsliste
+- Fehlerbilder
+- eine Tabelle „Getestete Hardware“ aus den Hardware‑Berichten
+- die Seiten, die SignPath verlangt (Abschnitt 5)
+
+## 4. Kanäle
+
+### GitHub Releases
+
+Sie sind der einzige Kanal (ADR 0008). Ein Release enthält:
+
+- Setup und ZIP des Moduls
+- `SHA256SUMS.txt` und die Stückliste
+- einen Herkunftsnachweis je Datei. GitHubs Artifact Attestations belegen, aus welchem Workflow und Commit eine Datei stammt, prüfbar mit `gh attestation verify` ([GitHub Docs][gh-attest]). (belegt)
+
+### Spiegel auf GitLab.com
+
+- **Push aus der CI:**
+  - Pull‑Spiegel, die GitLab selbst holt, gibt es nur in Premium und Ultimate ([GitLab: Pull mirroring][gl-pull]). (belegt)
+  - Ein Deploy‑Key mit Schreibrecht darf pushen ([GitLab: Deploy keys][gl-deploy]). (belegt)
+  - Die CI pusht deshalb Branch und Tags per Deploy‑Key nach GitLab. (Schluss)
+- **Releases:**
+  - Projekt‑Tokens setzen auf GitLab.com Premium voraus ([GitLab: Project access tokens][gl-pat]). (belegt)
+  - Releases über die API brauchen also einen persönlichen Token des Maintainers, mit kleinem Umfang und Ablaufdatum. (Schluss)
+  - Ob die Dateien selbst in GitLabs Paketregister passen, ist offen.
+- **KI‑Hinweis:** GitLabs Nutzungsregeln verbieten, KI‑Ausgaben als rein menschlich auszugeben ([GitLab AUP][gl-aup]). (belegt) In den Nutzungsbedingungen und der AUP fand sich keine Regel gegen KI‑geschriebene Projekte. Ob GitLab anderswo eine hat: offen. Das README nennt den KI‑Anteil weiter offen.
+- **Rechtlicher Schutz:** GitLab ist eine US‑Firma mit eigenem DMCA‑Verfahren. Eine Sperre auf GitHub trifft den Spiegel nicht von selbst. (Schluss)
+
+### Verworfene Kanäle
+
+| Kanal | Grund |
+| --- | --- |
+| Codeberg | Nutzungsbedingungen § 2 (1) 7: keine Projekte, die überwiegend aus Code von KI‑Werkzeugen bestehen, Claude ausdrücklich genannt. Folge nach § 2 (2): sofortige Löschung mit Verwarnung, bei Wiederholung Sperre des Kontos ([Codeberg ToU][cb-tou]). Beschlossen im Juli 2026 ([codeberg/org#1253][cb-1253]). Spiegel von anderen Hosts holt Codeberg ohnehin nicht, nur `git push --mirror` von Hand ([Codeberg FAQ][cb-faq]). (belegt) |
+| sourcehut | Verbietet seit dem 10.09.2026 für neue Projekte eigene Inhalte, die mit LLMs geschrieben sind ([sourcehut‑Blog][sh-blog]). (belegt) |
+| winget, PowerShell Gallery | ADR 0008. Die PowerShell Gallery hilft Nutzern mit `Restricted` ohnehin nicht. (Schluss) |
+| Microsoft Store, MSIX | „MSIX does not support drivers“ ([Know your installer][msix]). Das Tongerät braucht einen Treiber. (belegt) |
+| Eigener Forgejo‑Server | Kosten und Pflege. (Schluss) |
+
+## 5. Signatur
+
+### Ohne Signatur
+
+- **SmartScreen** warnt vor unsignierten Programmen. EV‑Zertifikate überspringen SmartScreen nicht mehr. Die Reputation wächst mit der Zeit ([SmartScreen reputation][ms-smartscreen]). (belegt)
+- **Smart App Control** blockiert unsignierte Apps. Eine Ausnahme für einzelne Apps gibt es nicht. Wer es ausschaltet, bekommt es nur mit einem Zurücksetzen von Windows zurück ([Smart App Control FAQ][ms-sac]). (belegt)
+
+### Wege
+
+| Weg | Kosten | Haken |
+| --- | --- | --- |
+| **SignPath Foundation** (gewählt) | kostenlos | Herausgeber im Zertifikat ist „SignPath Foundation“ ([SignPath‑Bedingungen][signpath]). (belegt) |
+| Certum Open Source Code Signing | ab 69 € brutto je Zertifikat | Höchstens 459 Tage gültig. Der Schlüssel liegt in Hardware oder in Certums Cloud. Das Zertifikat trägt Daten einer natürlichen Person mit dem Zusatz „Open Source Developer“ ([Certum][certum]). (belegt) |
+| Azure Artifact Signing | etwa 10 $ im Monat | Einzelpersonen nur aus den USA und Kanada ([Code signing options][ms-signing]). (belegt) |
+
+### Bedingungen von SignPath
+
+Alle Punkte aus den [SignPath‑Bedingungen][signpath]. (belegt)
+
+- **Projekt:**
+  - OSI‑Lizenz für alle Bestandteile, ohne kommerzielle Doppellizenz, ohne proprietäre Bestandteile
+  - aktiv gepflegt
+  - schon in der Form veröffentlicht, die signiert werden soll
+  - Funktion auf der Downloadseite beschrieben
+- **Ausschluss:** Keine Funktionen, die Schwachstellen finden oder ausnutzen oder Sicherheitsmaßnahmen umgehen sollen.
+- **Team:**
+  - nur eigener Quellcode und eigene Build‑Skripte
+  - Zwei‑Faktor‑Anmeldung für alle, bei SignPath und auf GitHub
+  - festgelegte Rollen: Autoren, Prüfer, Freigebende
+  - jede Signatur von Hand freigegeben
+  - Binärdateien nachprüfbar aus dem Quellcode gebaut
+  - Produktname und Version in den Metadaten der Dateien
+- **Seiten:**
+  - „Code signing policy“ auf der Startseite, mit dem Satz „Free code signing provided by SignPath.io, certificate by SignPath Foundation“
+  - Rollen mit Links
+  - Datenschutzerklärung oder der Standardsatz, dass das Programm ohne Auftrag nichts überträgt
+- **Verhalten:**
+  - keine Änderung an der Systemkonfiguration ohne Warnung
+  - eine Deinstallation
+- **Reputation:** Für ausführbare Programme verlangt SignPath „a certain verifiable reputation“, ohne zu sagen, was das heißt.
+
+Was daraus folgt (Schluss):
+
+- Das erste Release, die Tester‑Vorschau, erscheint unsigniert. Danach erst der Antrag.
+- Der Satz zur Datenschutzerklärung stimmt heute nicht ganz: Die Cover‑Suche lädt Namenslisten und Bilder aus dem Netz ([docs/setup.md](../docs/setup.md#spielprofile-anlegen)). Sie geschieht auf Befehl des Nutzers. Das muss in der Erklärung stehen.
+- Ob SignPath PowerShell‑Skripte signiert, steht nicht in den Bedingungen: offen. Vor dem Antrag fragen.
+- Der `header_key` berührt den Ausschluss (Abschnitt 6).
+
+## 6. Recht und Lizenz
+
+### Nintendos DMCA‑Wellen 2026
+
+| Wann | Was | Quelle |
+| --- | --- | --- |
+| Februar | Meldung gegen Repos mit Yuzu und mindestens 12 weiteren Switch‑Emulatoren | [Nintendo Life][dmca-feb] |
+| März | GitHub sperrt das Release‑Repo von Eden. Eden verteilt seitdem über einen eigenen Git‑Server. | [PiunikaWeb][dmca-eden] |
+| August | 401 Repos an einem Tag, über GitHubs Regel für ganze Fork‑Netzwerke | [VGC][dmca-aug], [Notebookcheck][dmca-fork] |
+| November | erstmals auch Firmware von Modchips | [TorrentFreak][dmca-nov] |
+
+(belegt, Presseberichte, nicht die Meldungen selbst)
+
+Nintendos Begründung, laut der Meldung, die [VGC][dmca-aug] zitiert: Die Emulatoren umgehen Nintendos technische Schutzmaßnahmen. Sie nutzen unerlaubte Kopien der Schlüssel aus `prod.keys`, um Spiele zu entschlüsseln. (belegt)
+
+GitHub lässt Meldungen nach § 1201 nach eigener Aussage technisch prüfen und lässt Entwickler vor einer Sperre widersprechen ([GitHub‑Blog][gh-1201], [DMCA‑Richtlinie][gh-dmca]). (belegt) Der Fall Eden zeigt, dass Release‑Repos trotzdem gesperrt werden. (belegt laut [PiunikaWeb][dmca-eden])
+
+### Was daraus folgt
+
+- **Lichii kann jederzeit von GitHub verschwinden.**
+  - Dieses Repo darf nie ein Fork von Lichii sein. (Schluss)
+  - Der PR‑Fork `Mendeln00/Lichii` liegt in Lichiis Fork‑Netzwerk und kann mit Lichii verschwinden. Dort liegen nur PR‑Branches. (Schluss)
+- **`header_key`:**
+  - Hat eine `.nsp` kein Ticket, entschlüsselt das Host‑Modul mit dem `header_key` aus `prod.keys` den Kopf einer NCA, um die Titel‑ID zu lesen ([docs/setup.md](../docs/setup.md#spielprofile-anlegen)). Das ist die einzige Stelle, an der unser Code mit Nintendos Schlüsseln entschlüsselt. (belegt im Code)
+  - In Deutschland verbietet [§ 95a Abs. 3 UrhG][urhg-95a] die Verbreitung von Vorrichtungen, die hauptsächlich dazu dienen, wirksame technische Maßnahmen zu umgehen. (belegt) Das Host‑Modul dient hauptsächlich etwas anderem. Die Funktion ist aber genau die Angriffsfläche aus Nintendos Begründung, und sie berührt SignPaths Ausschluss. (Schluss)
+  - Wie wir darauf verzichten können, klärt [#95](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/95). Die Recherche dazu steht in [nsp-titel-id-ohne-schluessel.md](nsp-titel-id-ohne-schluessel.md). Sie empfiehlt, den `header_key` ganz zu entfernen.
+- **Ein Spiegel ändert am Recht nichts.** § 95a gilt unabhängig vom Host. Der Spiegel hilft nur gegen eine Sperre auf einer Plattform. (Schluss)
+- **Marken:** „Wii U“ und „GamePad“ nur beschreibend nennen. Keine Logos und keine Optik von Nintendo. Der Hinweis im README bleibt. Toffee hält es genauso ([README][tf-readme-license]). (belegt für Toffee)
+- **GPL:**
+  - Unser Release steht unter GPL‑3.0‑or-later und bringt `LICENSE` und den Link zum Quellcode mit.
+  - Fremde Binärdateien liefern wir nicht mit. Damit entfallen fremde Quellcode‑Pflichten. (Schluss)
+- **Kein Verkauf:** Damit entfallen Shop, Rechnungen und Händlerpflichten. Den Haftungsausschluss der GPL ([§ 15‑16][gpl3]) lässt deutsches Recht nur eingeschränkt zu. (Schluss)
+
+### Tongerät
+
+| Weg | Lage |
+| --- | --- |
+| FxSound `fxvad` | Offen, quelloffen, von Microsoft signiert. Mitliefern nur mit Zusage, die Anfrage [#701][fx-701] ist unbeantwortet. Gewartet wird bis kurz vor 1.0 (ADR 0008). |
+| VB‑CABLE | Donationware. Unverändertes Verteilen mit kostenloser Software ist erlaubt, mit Nennung der Herkunft ([VB‑Audio Licensing][vb-lic]). (belegt) Im signierten Setup nicht, weil es proprietär ist. Die Einrichtung lädt es deshalb von der Seite des Herstellers oder führt den Nutzer dorthin. (Schluss) |
+
+## 7. Releases und Pflege
+
+- **Versionen:** SemVer, bis der Direktmodus am GamePad läuft 0.x. Version 1.0 setzt voraus (Schluss):
+  - M5 ist fertig: Abnahmetest #16 bestanden, Einrichtung #18 gebaut.
+  - Das Tongerät ist entschieden.
+  - Der `header_key` ist geklärt.
+- **Kanäle:** „stabil“ und „Vorschau“, so wie Barista ([README][ba-readme]). (Schluss)
+- **Changelog:**
+  - Die Commits folgen schon Conventional Commits. [release-please][release-please] erzeugt daraus Versionsnummer, Changelog und Release‑PR. (belegt)
+  - Ob die deutschen Beschreibungen dabei gut lesbar bleiben, ist offen.
+- **Prüfliste je Release** (von Hand, auf Hardware, Schluss):
+  - [Prüfliste fürs Board](../bridge/board-checklist.md)
+  - Abnahmetest #16
+  - Upgrade von der Vorversion
+  - Deinstallation hinterlässt einen sauberen PC
+  - Stückliste geprüft
+- **Upstream:**
+  - Die [Upstream‑Beobachtung](../docs/agents/upstream-watch.md) gibt es schon.
+  - Ein neuer Build von Lichii oder ein neues Release der Brücke ist der Anlass, die Stückliste zu prüfen. Ob das ein eigenes Ticket wird, ist offen. (Schluss)
+- **Hilfe:**
+  - Bug‑Vorlage mit Diagnosepaket
+  - Hardware‑Berichte
+  - Discussions
+- **Hinweis auf neue Versionen:** Die Diagnose fragt die neueste Version bei der GitHub‑API ab. Das ist abschaltbar und steht in der Datenschutzerklärung. (Schluss)
+
+## 8. Fahrplan
+
+| Phase | Wann | Angebot |
+| --- | --- | --- |
+| 0 | heute | `git clone` und das Modul, wie im README |
+| 1: Tester‑Vorschau | nach #33 und dem ersten Bild am GamePad | Pre‑Release auf GitHub: ZIP mit Stückliste, unsigniert, für Tester. Spiegel auf GitLab. |
+| 2: Version 1.0 | nach M5, Tongerät entschieden, `header_key` geklärt | Setup signiert über SignPath, Seiten für Signatur und Datenschutz, Diagnosepaket |
+
+## Offene Punkte
+
+- Wie das Host‑Modul ohne den `header_key` an die Titel‑ID kommt ([#95](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/95))
+- Ob SignPath PowerShell‑Skripte signiert, und welches Werkzeug das Setup baut
+- Ob Apollo im Toffee‑Weg wegfällt (#33)
+- Antwort von FxSound (#46)
+- Releases auf GitLab: Umfang des Tokens, Ablage der Dateien
+- Format der Stückliste
+
+## Quellen
+
+Abgerufen am 2026‑12‑02.
+
+- **Upstream:**
+  - Toffee [`26c483c`][tf-commit] und [Releases][tf-releases]
+  - Barista [`47ed208`][ba-commit]
+  - Apollo [v0.4.6][apollo-rel]
+  - Lichii [Build 457][lichii-457]
+  - FxSound [#701][fx-701]
+  - [VB‑Audio Licensing][vb-lic]
+- **Signatur:**
+  - [SignPath‑Bedingungen][signpath]
+  - [Certum Open Source][certum]
+  - Microsoft: [Code signing options][ms-signing], [SmartScreen reputation][ms-smartscreen], [Smart App Control FAQ][ms-sac]
+- **Windows:** [about_Execution_Policies][ps-policy], [MSIX: Know your installer][msix]
+- **Hosts:**
+  - GitHub: [Artifact Attestations][gh-attest], [DMCA‑Richtlinie][gh-dmca], [Blog zu § 1201][gh-1201]
+  - GitLab: [Pull mirroring][gl-pull], [Deploy keys][gl-deploy], [Project access tokens][gl-pat], [AUP][gl-aup]
+  - Codeberg: [Nutzungsbedingungen][cb-tou], [codeberg/org#1253][cb-1253], [FAQ][cb-faq]
+  - [sourcehut‑Blog][sh-blog]
+- **Werkzeuge:** [release-please][release-please]
+- **DMCA 2026** (Presse):
+  - [Nintendo Life][dmca-feb]
+  - [PiunikaWeb][dmca-eden]
+  - [VGC][dmca-aug]
+  - [Notebookcheck][dmca-fork]
+  - [TorrentFreak][dmca-nov]
+- **Recht:** [§ 95a UrhG][urhg-95a], [GPL‑3.0][gpl3]
+
+[tf-commit]: https://github.com/Gavwalsh15/toffee_wiiu/tree/26c483c2778201d7a8b50eb85a46291dea05092c
+[tf-readme]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/README.md?plain=1#L20-L27
+[tf-readme-license]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/README.md?plain=1#L70-L72
+[tf-setup]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md
+[tf-flash]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L37-L50
+[tf-board]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L29-L34
+[tf-extra]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L91-L96
+[tf-cli]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/framework.md?plain=1#L13-L18
+[tf-notices]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/THIRD_PARTY_NOTICES.md?plain=1#L7-L24
+[tf-releases]: https://github.com/Gavwalsh15/toffee_wiiu/releases
+[ba-commit]: https://github.com/BetaZay/Barista/tree/47ed20865bd3c0f65794c26087235c3794b354fc
+[ba-readme]: https://github.com/BetaZay/Barista/blob/47ed20865bd3c0f65794c26087235c3794b354fc/README.md?plain=1#L34-L50
+[apollo-rel]: https://github.com/ClassicOldSong/Apollo/releases/tag/v0.4.6
+[lichii-453]: https://github.com/zortos293/Lichii/releases/tag/build-453
+[lichii-457]: https://github.com/zortos293/Lichii/releases/tag/build-457
+[fx-701]: https://github.com/fxsound2/fxsound-app/issues/701
+[vb-lic]: https://vb-audio.com/Services/licensing.htm
+[signpath]: https://signpath.org/terms
+[certum]: https://shop.certum.eu/open-source-code-signing-on-simplysign.html
+[ms-signing]: https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options
+[ms-smartscreen]: https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation
+[ms-sac]: https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003
+[ps-policy]: https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies
+[msix]: https://learn.microsoft.com/en-us/windows/msix/packaging-tool/know-your-installer
+[gh-attest]: https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds
+[release-please]: https://github.com/googleapis/release-please
+[gl-pull]: https://docs.gitlab.com/user/project/repository/mirror/pull/
+[gl-deploy]: https://docs.gitlab.com/user/project/deploy_keys/
+[gl-pat]: https://docs.gitlab.com/user/project/settings/project_access_tokens/
+[gl-aup]: https://handbook.gitlab.com/handbook/legal/acceptable-use-policy/
+[cb-tou]: https://codeberg.org/codeberg/org/src/branch/main/TermsOfUse.md
+[cb-1253]: https://codeberg.org/codeberg/org/pulls/1253
+[cb-faq]: https://docs.codeberg.org/getting-started/faq/
+[sh-blog]: https://sourcehut.org/blog/2026-08-27-tos-changes-and-llms/
+[dmca-feb]: https://www.nintendolife.com/news/2026/02/13-switch-emulators-hit-by-latest-wave-of-nintendo-takedowns
+[dmca-eden]: https://piunikaweb.com/2026/03/06/eden-github-disabled-releases-after-nintendo-dmca/
+[dmca-aug]: https://www.videogameschronicle.com/news/nintendo-wipes-out-400-more-switch-emulator-repositories-on-github-as-it-continues-its-fight-on-piracy/
+[dmca-fork]: https://notebookcheck.net/Nintendo-targeted-401-Switch-emulator-repositories-through-GitHub-s-fork-network-rule.1376060.0.html
+[dmca-nov]: https://torrentfreak.com/nintendo-targets-picofly-switch-modchip-firmware-in-github-dmca-takedown/
+[gh-dmca]: https://docs.github.com/en/site-policy/content-removal-policies/dmca-takedown-policy
+[gh-1201]: https://github.blog/2020-11-16-standing-up-for-developers-youtube-dl-is-back/
+[urhg-95a]: https://www.gesetze-im-internet.de/urhg/__95a.html
+[gpl3]: https://www.gnu.org/licenses/gpl-3.0.html
