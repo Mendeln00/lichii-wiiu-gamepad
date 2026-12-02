@@ -59,11 +59,11 @@ Für die Brücke gibt es zwei Kandidaten: ein ESP32‑C5‑Board am USB‑Port (
 | ⏳ | GamePad ohne Wii U koppeln | **als Nächstes**, [wartet auf Hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 | 🔜 | Bild, Ton und Eingabe am GamePad | nach der Kopplung |
 
-Bekannte Haken: Touch erreicht in Spielen den Touchscreen noch nicht ([Fix bei Lichii eingereicht](https://github.com/zortos293/Lichii/pull/2681)). Toffee braucht mindestens v0.1.2, ältere Versionen [vertauschen acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
+Bekannte Haken: Toffee braucht mindestens v0.1.2, ältere Versionen [vertauschen acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
 
 ### Schnellstart
 
-Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA und Lichii ab Build 453, das schon einmal lief. PowerShell als Administrator öffnen:
+Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA und Lichii ab Build 457, das schon einmal lief. PowerShell als Administrator öffnen:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
@@ -156,11 +156,11 @@ There are two candidates for the bridge: an ESP32-C5 board on a USB port ([Toffe
 | ⏳ | Pair the GamePad without a Wii U | **up next**, [waiting for hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
 | 🔜 | Video, audio and input on the GamePad | after pairing |
 
-Known snags: in games, touch doesn't reach the touchscreen yet ([fix submitted to Lichii](https://github.com/zortos293/Lichii/pull/2681)). Toffee needs v0.1.2 or later, older versions [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
+Known snags: Toffee needs v0.1.2 or later, older versions [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
 
 ### Quick start
 
-Today this sets up the PC side. You need Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA, and Lichii build 453 or later, launched at least once. Open PowerShell as administrator:
+Today this sets up the PC side. You need Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA, and Lichii build 457 or later, launched at least once. Open PowerShell as administrator:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
