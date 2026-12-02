@@ -64,6 +64,17 @@ Die Aufgabe lebt lokal in der Claude‑Desktop‑App, nicht im Repo. Einrichten 
 
   > Upstream‑Beobachtung für dieses Repo, Ablauf in `docs/agents/upstream-watch.md`, Abschnitt „Lauf der geplanten Aufgabe“. Nichts posten, committen oder pushen.
 
+- **Auto‑Modus**: Ohne eigene Regel lehnt der Auto‑Modus ab, dass ein Lauf sich selbst archiviert. Der Lauf bleibt dann mit einer Zeile stehen. Die Regel gehört nach `~/.claude/settings.json` unter `autoMode.allow`, denn aus `.claude/settings.json` im Projekt liest der Auto‑Modus sie nicht. `"$defaults"` behält die eingebauten Regeln. Die Regel trägt der Maintainer selbst ein, nicht Claude.
+
+  ```json
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "A run of the scheduled task `upstream-beobachtung` may archive its own session (mcp__ccd_session_mgmt__archive_session with session_id \"self\") after Get-UpstreamActivity.ps1 -Unnotified reported nothing new. Its task file asks for exactly this. Archiving any other session stays blocked."
+    ]
+  }
+  ```
+
 ### Lauf der geplanten Aufgabe
 
 1. `Get-UpstreamActivity.ps1 -Unnotified` ausführen, vorher nichts ausgeben.
