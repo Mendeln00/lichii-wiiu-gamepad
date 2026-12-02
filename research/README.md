@@ -9,6 +9,7 @@ Notizen und Spikes, die (noch) nicht in Code münden. Jede Datei nennt ihre Quel
 - `gamepad-mic-camera-nfc.md`: Mikrofon, Kamera und NFC des GamePads. Was die Brücken‑Projekte können, was Lichii annimmt, was zuerst lohnt (Issue #33)
 - `dsu-release.md`: Eingaben eines weggefallenen DSU-Servers loslassen. Was das Protokoll sagt, wie andere DSU-Clients und Lichiis Treiber es lösen, der Vorschlag aus Lichii#2681, Wege im Vergleich ohne Empfehlung (Issue #68)
 - `gamepad-power-start.md`: GamePad einschalten startet Lichii, ausschalten beendet es. Was Toffee dafür meldet, ein Wächter unter Windows, Grenzen bei Power‑Taste und PC‑Schlaf, Entwurf für ein Ticket und einen Feature Request an Toffee (Issues #31, #19)
+- `nsp-titel-id-ohne-schluessel.md`: Basisspiel, Update oder DLC einer `.nsp` ohne Ticket erkennen, ohne mit `prod.keys` zu entschlüsseln. Was eine `.nsp` unverschlüsselt zeigt, was Dumper in Dateinamen und `.cnmt.xml` schreiben, was Lichii speichert, Datenbanken und Grauzonen, Hintergrund zu SignPath, §95a UrhG und Nintendos Meldungen, Empfehlung und Ticket-Entwurf (Issue #95)
 - `tools/`: Messwerkzeuge für Prüfungen am PC
   - `Measure-ProcessLoopback.ps1`: nimmt einen Prozess per Prozess-Loopback auf und misst den Pegel, während er im Lautstärkemixer stumm und leise ist (Issue #15)
   - `Measure-DeviceLoopback.ps1`: nimmt ein Wiedergabegerät per Geräte-Loopback auf, wie die Brücke, und zeigt das Standardgerät vorher und nachher (Issue #44)
