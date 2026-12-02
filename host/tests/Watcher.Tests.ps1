@@ -530,6 +530,8 @@ Describe 'Start-LichiiGamepadWatcher' {
     }
 
     It 'starts the game, closes it after the grace time and starts toffee-cli again' {
+        # The second run of toffee-cli ends only after the game has ended. The watcher notices both on its own
+        # and logs them in no fixed order, so a fixed time would race on a slow runner.
         $result = Invoke-WatcherRun @"
 print {"event":"connecting","message":"Connecting to COM7","port":"COM7"}
 print $script:Off
@@ -547,7 +549,7 @@ sleep 400
 print $script:Off
 sleep 400
 print $script:Off
-sleep 400
+wait-log Das Spiel ist beendet.
 exit 3
 ---
 print $script:Off
