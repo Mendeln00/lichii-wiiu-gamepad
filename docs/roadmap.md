@@ -21,3 +21,13 @@ M1 und M2 laufen parallel: M1 ist reine Software auf dem Host, M2 braucht Hardwa
 - **Tracer Bullets**: Erst ein dünner Durchstich durch alle Schichten, dann verbreitern.
 - **Upstream zuerst**: Apollo und Lichii nur konfigurieren. Wo ein Patch nötig ist, als PR upstream anbieten. Fremde Brücken‑Projekte forken wir und geben Verbesserungen zurück.
 - **Testbar**: Logik ist reine Funktion mit Tests. Hardware‑Schritte stehen als Prüfliste im Issue oder als Wizard (`/wizard`).
+
+## Verbreitung
+
+Die fertige Lösung gibt es nur über GitHub Releases, signiert über SignPath und gespiegelt auf GitLab.com ([ADR 0008](adr/0008-verbreitung-ueber-github-releases.md)). Ein Release enthält nur eigenen Code und eine Stückliste. Gründe und Quellen: [research/distribution.md](../research/distribution.md).
+
+| Phase | Wann | Angebot |
+| --- | --- | --- |
+| Heute | — | `git clone` und das Host‑Modul, wie im README |
+| Tester‑Vorschau | nach [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) und dem ersten Bild am GamePad | Pre‑Release: ZIP mit Stückliste, unsigniert |
+| 1.0 | nach M5, wenn das Tongerät entschieden und der `header_key` geklärt ist | Setup, signiert über SignPath |

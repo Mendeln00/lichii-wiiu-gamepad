@@ -87,3 +87,9 @@ _Avoid_: Stick‑Profil, Deadzone der Brücke
 **Rückstellfehler**:
 Wie weit ein Stick nach dem Loslassen höchstens neben der Mitte liegen bleibt, über alle Richtungen des Loslassens. Die Stick‑Kalibrierung misst ihn, die Deadzone muss ihn abdecken.
 _Avoid_: Drift (das ist die Folge im Spiel)
+
+## Verbreitung
+
+**Stückliste**:
+Die Versionen von Lichii, Brücke, Tongerät und Board, die für ein Release gemeinsam auf echter Hardware geprüft sind.
+_Avoid_: Kompatibilitätsliste, Manifest, Einkaufsliste (die nennt nur, was man kaufen muss)
