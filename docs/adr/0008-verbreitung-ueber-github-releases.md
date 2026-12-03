@@ -43,7 +43,7 @@ Heute richtet man die PC‑Seite per `git clone` ein. Die fertige Lösung soll a
   - einen nachprüfbaren Build in der CI
   - eine Warnung vor jeder Änderung am System und eine Deinstallation
   - ein schon veröffentlichtes Programm. Das erste Release, die Tester‑Vorschau, erscheint deshalb unsigniert.
-- **`header_key`:** SignPath signiert keine Software, die Sicherheitsmaßnahmen umgehen soll. Das Host‑Modul entschlüsselt heute mit dem `header_key` aus `prod.keys` den Kopf von NCA‑Dateien, um Titel‑IDs zu lesen. Vor dem Antrag bei SignPath muss das wegfallen oder ersetzt sein ([#95](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/95)).
+- **`header_key`:** SignPath signiert keine Software, die Sicherheitsmaßnahmen umgehen soll. Das Host‑Modul entschlüsselt heute mit dem `header_key` aus `prod.keys` den Kopf von NCA‑Dateien, um Titel‑IDs zu lesen. Vor dem Antrag bei SignPath muss das wegfallen oder ersetzt sein ([#95](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/95)). Erledigt mit [ADR 0009](0009-host-modul-ohne-schluessel.md): Das Modul liest keine Schlüssel mehr.
 - **Offen bei SignPath:** Ob SignPath auch PowerShell‑Skripte signiert, ist offen. SignPath verlangt eine Open‑Source‑Lizenz für alle Bestandteile, und das gilt auch für das Werkzeug, mit dem das Setup gebaut wird.
 - **Internet:** Die Einrichtung braucht Internet, um die Brücke zu laden. Fehlt ein Release upstream, bricht sie mit einem Hinweis und einem Weg von Hand ab.
 - **GitLab:**

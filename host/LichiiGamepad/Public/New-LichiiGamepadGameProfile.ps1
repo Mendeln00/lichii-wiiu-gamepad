@@ -9,8 +9,10 @@
         virtual display (ADR 0007). A second run adds nothing.
         Profiles that still start lichii.exe with a game, in the folder or not, are switched to the
         same command line for their game. Name, cover and the other fields stay.
-        An .nsp without a ticket is checked with the header_key from Lichii's prod.keys; if that is
-        not possible it gets no profile, because it may be an update.
+        Whether an .nsp is a base game shows in its ticket, its .cnmt.xml or its file name (title ID
+        or a label such as [BASE]). The command reads no key file. An .nsp where none of these tells
+        gets no profile, because it may be an update, and a warning with the way out: the title ID
+        in the file name, or -BaseGame. Files that already have a profile get no warning.
         Cover: the PNG of the same name next to the game. Without one, the box art for Nintendo Switch
         is looked up the way Apollo's "Find Cover" does (LizardByte GameDB, IGDB t_cover_big_2x as PNG,
         portrait with the game's name on it) and saved as config\covers\igdb_<id>.png in Apollo.
@@ -28,9 +30,10 @@
         "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini". It may not exist yet.
     .PARAMETER ApolloPath
         Apollo installation folder. Defaults to "Apollo" under Program Files.
-    .PARAMETER KeysPath
-        Lichii's prod.keys, needed only for .nsp files without a ticket. Defaults to
-        "%APPDATA%\lichii\keys\prod.keys" or "user\keys\prod.keys" next to lichii.exe.
+    .PARAMETER BaseGame
+        .nsp files in the games folder that count as base games when nothing in them or in their
+        name tells. File names, wildcards allowed. When the ticket, the .cnmt.xml or the name says
+        update or DLC, that wins, and the file gets a warning instead of a profile.
     .PARAMETER SkipCoverDownload
         Do not look up covers online.
     .PARAMETER RestartService
@@ -39,6 +42,8 @@
         New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -RestartService
     .EXAMPLE
         New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -WhatIf
+    .EXAMPLE
+        New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -BaseGame 'Mein Spiel.nsp'
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     [OutputType([pscustomobject])]
@@ -47,7 +52,7 @@
         [string]$LichiiPath,
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
-        [string]$KeysPath,
+        [string[]]$BaseGame = @(),
         [switch]$SkipCoverDownload,
         [switch]$RestartService
     )
@@ -88,15 +93,17 @@
         Write-Warning "Die GamePad-Konfiguration fehlt noch: $configFile. Ohne sie startet eden-cli ohne DSU und ohne Belegung. Set-LichiiGamepadLichiiConfig und danach Set-LichiiGamepadInputProfile ausführen."
     }
 
-    if (-not $KeysPath) {
-        $KeysPath = @(
-            (Join-Path $env:APPDATA 'lichii\keys\prod.keys')
-            (Join-Path (Split-Path -Path $LichiiPath -Parent) 'user\keys\prod.keys')
-        ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    $games = @(Find-LichiiGame -Path $GamePath -BaseGame $BaseGame)
+    $unprofiled = @(Select-UnprofiledGame -Json $before -Game $games)
+    $unknown = @($unprofiled | Where-Object { $_.KindUnknown })
+    foreach ($game in $unknown) {
+        $file = Split-Path -Path $game.Path -Leaf
+        Write-Warning (('Kein Spielprofil für {0}: Ob es ein Spiel oder ein Update ist, ließ sich nicht erkennen. ' +
+                'Die Datei hat kein Ticket, keine .cnmt.xml und keine Titel-ID oder Art wie [BASE] im Namen. ' +
+                'Ausweg: In Lichii Rechtsklick auf das Spiel > „Copy title ID“, dann die ID in eckigen Klammern in den Dateinamen schreiben, z. B. „{1} [0100XXXXXXXXX000].nsp“. ' +
+                'Oder die Datei mit -BaseGame angeben.') -f $file, $game.Name)
     }
-    $headerKey = Read-LichiiHeaderKey -Path $KeysPath
-    $games = @(Find-LichiiGame -Path $GamePath -HeaderKey $headerKey)
-    $new = @(Select-UnprofiledGame -Json $before -Game $games)
+    $new = @($unprofiled | Where-Object { -not $_.KindUnknown })
 
     if (-not $SkipCoverDownload) {
         $coverDir = Join-Path (Split-Path -Path $appsFile -Parent) 'covers'
@@ -139,7 +146,7 @@
     if ($games.Count -eq 0) {
         Write-Information -MessageData "Im Ordner wurde kein Spiel gefunden: $GamePath" -InformationAction Continue
     }
-    elseif ($result.Added.Count -eq 0) {
+    elseif ($result.Added.Count -eq 0 -and $unknown.Count -eq 0) {
         Write-Information -MessageData 'Alle Spiele im Ordner haben schon ein Spielprofil.' -InformationAction Continue
     }
     if ($changes.Count -gt 0 -and $PSCmdlet.ShouldProcess($appsFile, "Spielprofile ändern (mit Backup). $summary")) {
