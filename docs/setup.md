@@ -31,7 +31,7 @@ Set-LichiiGamepadApolloConfig -RestartService
 
 ## Spielprofile anlegen
 
-Der Befehl legt für jedes Spiel im Spieleordner ein Spielprofil in Apollo an (als Administrator, mit Backup von `apps.json`, `-WhatIf` geht auch hier). Erkannt werden `.xci`, `.nsp` von Basisspielen und entpackte Spiele (ein Ordner mit `exefs\main`). Updates und DLC als `.nsp` bekommen kein Profil.
+Der Befehl legt für jedes Spiel im Spieleordner ein Spielprofil in Apollo an (als Administrator, mit Backup von `apps.json`, `-WhatIf` geht auch hier). Erkannt werden `.xci` und `.xcz`, `.nsp` und `.nsz` von Basisspielen und entpackte Spiele (ein Ordner mit `exefs\main`). `.xcz` und `.nsz` sind die komprimierten Fassungen, Lichii lädt sie genauso. Updates und DLC als `.nsp` oder `.nsz` bekommen kein Profil.
 
 Jedes Profil startet nicht `lichii.exe`, sondern `eden-cli.exe` aus Lichiis Ordner, mit der [GamePad‑Konfiguration](#einstellungen-fürs-gamepad) ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)):
 
@@ -41,7 +41,7 @@ Jedes Profil startet nicht `lichii.exe`, sondern `eden-cli.exe` aus Lichiis Ordn
 
 Fehlt `eden-cli.exe` neben `lichii.exe`, bricht der Befehl ab. Fehlt die GamePad‑Konfiguration noch, legt er die Profile trotzdem an und warnt: Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung. Die Befehle im nächsten Abschnitt legen sie an. Am GamePad fehlt Lichiis Oberfläche. Beenden geht über Apollo oder Alt+F4, und die Bildschirmtastatur gibt ohne Rückfrage „Eden“ ein.
 
-Ob eine `.nsp` ein Basisspiel, ein Update oder DLC ist, erkennt der Befehl ohne Schlüssel, in dieser Reihenfolge ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)):
+Ob eine `.nsp` oder `.nsz` ein Basisspiel, ein Update oder DLC ist, erkennt der Befehl ohne Schlüssel, in dieser Reihenfolge ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)):
 
 1. am Namen des Tickets im Container,
 2. an einer `.cnmt.xml` im Container, wie sie nxdumptool mit der Option für AuthoringTool‑Daten beilegt,

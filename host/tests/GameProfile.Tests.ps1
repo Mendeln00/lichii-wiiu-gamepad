@@ -254,6 +254,39 @@ Describe 'New-LichiiGamepadGameProfile' {
         }
     }
 
+    Context 'compressed files (.nsz, .xcz)' {
+        BeforeEach {
+            New-NspFile (Join-Path $Games 'Spiel K.nsz') @('01000000000400000000000000000007.tik', 'kk.ncz')
+            New-NspFile (Join-Path $Games 'Spiel K DLC.nsz') @('01000000000410010000000000000007.tik', 'll.ncz')
+            New-NspFile (Join-Path $Games 'Spiel L.nsz') @('mm.ncz', 'mm.cnmt.nca')
+            New-File (Join-Path $Games 'Spiel M.xcz')
+            New-File (Join-Path $Games 'Spiel M.png')
+        }
+
+        It 'treats an .nsz like an .nsp: a base game gets a profile, DLC none' {
+            Invoke-Profile 3>$null | Out-Null
+            Get-App 'Spiel K' | Should -Not -BeNullOrEmpty
+            Get-App 'Spiel K DLC' | Should -BeNullOrEmpty
+        }
+
+        It 'warns about an .nsz that nothing tells, with its own extension in the example, and -BaseGame gives it a profile' {
+            Invoke-Profile -WarningVariable warnings 3>$null | Out-Null
+            Get-App 'Spiel L' | Should -BeNullOrEmpty
+            $text = $warnings -join "`n"
+            $text | Should -Match 'Spiel L\.nsz.*Copy title ID.*-BaseGame'
+            $text | Should -Match 'Spiel L \[0100XXXXXXXXX000\]\.nsz'
+            Invoke-Profile -Extra @{ LichiiPath = $Lichii; BaseGame = 'Spiel L.nsz' } 3>$null | Out-Null
+            Get-App 'Spiel L' | Should -Not -BeNullOrEmpty
+        }
+
+        It 'treats an .xcz like an .xci, with the PNG of the same name as cover' {
+            Invoke-Profile | Out-Null
+            $app = Get-App 'Spiel M'
+            $app.cmd | Should -BeExactly (Get-ExpectedCommand -GamePath (Join-Path $Games 'Spiel M.xcz'))
+            $app.'image-path' | Should -BeExactly (Join-Path $Games 'Spiel M.png')
+        }
+    }
+
     Context 'cover from the internet' {
         BeforeEach {
             Mock -ModuleName LichiiGamepad Invoke-GameDbRequest { Get-FakeGameDb -Path $Path }

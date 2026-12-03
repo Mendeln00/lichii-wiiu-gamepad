@@ -1,7 +1,7 @@
 ﻿function Read-NspTitle {
     <#
     .SYNOPSIS
-        Tells whether an .nsp file is a base game, an update or DLC, from what it shows openly.
+        Tells whether an .nsp or .nsz file is a base game, an update or DLC, from what it shows openly.
     .DESCRIPTION
         Thin wrapper around Resolve-NspTitle, needs no key. Reads the PFS0 header from the first
         64 KiB and, when the container holds one, up to 64 KiB of the first .cnmt.xml. Returns Kind,

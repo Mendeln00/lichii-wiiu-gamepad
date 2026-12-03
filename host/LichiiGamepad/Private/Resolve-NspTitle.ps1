@@ -1,7 +1,7 @@
 ﻿function Resolve-NspTitle {
     <#
     .SYNOPSIS
-        Tells from what an .nsp shows openly whether it is a base game, an update or DLC.
+        Tells from what an .nsp or .nsz shows openly whether it is a base game, an update or DLC.
     .DESCRIPTION
         Pure function, needs no key. Tries three sources in this order and returns the first answer:
         1. Ticket: the name of the ticket in the container, "<title ID><key generation>.tik".

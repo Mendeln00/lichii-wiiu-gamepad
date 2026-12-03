@@ -1,14 +1,16 @@
 ﻿function Find-LichiiGame {
     <#
     .SYNOPSIS
-        Lists the games in a games folder: .xci files, .nsp files of base games and extracted games.
+        Lists the games in a games folder: .xci and .xcz files, .nsp and .nsz files of base games and
+        extracted games.
     .DESCRIPTION
         Looks at the top level of the folder only.
-        - An .nsp counts when it is a base game, as Read-NspTitle tells from its ticket, its .cnmt.xml
-          or its file name. Updates and DLC are skipped. When nothing tells, an .nsp that BaseGame
-          names counts as a game; any other comes back with KindUnknown, since it may be an update.
-          The caller warns about those that have no profile yet. When BaseGame names an .nsp that is
-          an update or DLC, the file is skipped with a warning.
+        - An .xci or .xcz (an .xci with compressed NCAs) counts without a check.
+        - An .nsp or .nsz (an .nsp with compressed NCAs in the same container) counts when it is a base
+          game, as Read-NspTitle tells from its ticket, its .cnmt.xml or its file name. Updates and DLC
+          are skipped. When nothing tells, a file that BaseGame names counts as a game; any other comes
+          back with KindUnknown, since it may be an update. The caller warns about those that have no
+          profile yet. When BaseGame names a file that is an update or DLC, it is skipped with a warning.
         - A folder counts as an extracted game when it holds exefs\main. With several versions inside,
           the main with the highest number in its path wins (updates\131072 beats base).
         - The cover is the PNG with the same name next to the file, or the first PNG inside the folder
@@ -16,8 +18,8 @@
         Returns Name, Path (what Lichii starts), Root (the file or folder that is the game), ImagePath
         and KindUnknown.
     .PARAMETER BaseGame
-        File names of .nsp files that count as base games when nothing in them tells. Wildcards are
-        allowed, a path counts by its file name.
+        File names of .nsp and .nsz files that count as base games when nothing in them tells.
+        Wildcards are allowed, a path counts by its file name.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -53,9 +55,9 @@
             continue
         }
 
-        if ($item.Extension -notin @('.xci', '.nsp')) { continue }
+        if ($item.Extension -notin @('.xci', '.xcz', '.nsp', '.nsz')) { continue }
         $kindUnknown = $false
-        if ($item.Extension -eq '.nsp') {
+        if ($item.Extension -in @('.nsp', '.nsz')) {
             $title = Read-NspTitle -Path $item.FullName
             # -ieq first: brackets in file names are wildcards for -like.
             $named = @($patterns | Where-Object { $item.Name -ieq $_ -or $item.Name -like $_ }).Count -gt 0
