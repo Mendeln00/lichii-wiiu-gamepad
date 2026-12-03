@@ -32,21 +32,13 @@
         [System.IO.File]::WriteAllBytes($Path, $file.ToArray())
     }
 
-    # A made-up header_key for the tests, not a real one.
-    $script:TestKey = [byte[]](0..31)
-    $script:TestKeyHex = -join ($TestKey | ForEach-Object { '{0:x2}' -f $_ })
-
-    # The encrypted header of a content meta NCA (.cnmt.nca) for the given title ID.
-    function Get-CnmtHeader {
-        param([uint64]$ProgramId)
-        $plain = New-Object byte[] 0x400
-        [System.Text.Encoding]::ASCII.GetBytes('NCA3').CopyTo($plain, 0x200)
-        $plain[0x205] = 1
-        [BitConverter]::GetBytes($ProgramId).CopyTo($plain, 0x210)
-        InModuleScope LichiiGamepad -Parameters @{ Plain = $plain; Key = $script:TestKey } {
-            param($Plain, $Key)
-            , (Invoke-AesXtsTransform -Data $Plain -Key $Key -Encrypt)
-        }
+    # The .cnmt.xml nxdumptool puts next to the NCAs with its AuthoringTool option. The content
+    # entries further down carry a <Type> and an <Id> of their own.
+    function Get-CnmtXml {
+        param([string]$Type, [string]$Id)
+        $xml = "<?xml version=`"1.0`" encoding=`"utf-8`"?>`n<ContentMeta>`n  <Type>$Type</Type>`n  <Id>$Id</Id>`n" +
+        "  <Version>0</Version>`n  <Content>`n    <Type>Program</Type>`n    <Id>0123456789abcdef0123456789abcdef</Id>`n  </Content>`n</ContentMeta>`n"
+        , [System.Text.Encoding]::UTF8.GetBytes($xml)
     }
 
     function New-File {
@@ -108,11 +100,11 @@
         "`"$script:EdenCli`" --config `"$script:GamepadConfig`" -f -g `"$GamePath`""
     }
 
-    # Never reads the real prod.keys or GamePad config of this PC: both point to test files unless a test says otherwise.
+    # Never reads the real GamePad config of this PC: it points to a test file unless a test says otherwise.
     function Invoke-Profile {
         [CmdletBinding()]
         param([hashtable]$Extra = @{ LichiiPath = $script:Lichii })
-        $arguments = @{ KeysPath = (Join-Path $TestDrive 'fehlt.keys'); LichiiConfigPath = $script:GamepadConfig }
+        $arguments = @{ LichiiConfigPath = $script:GamepadConfig }
         foreach ($key in $Extra.Keys) { $arguments[$key] = $Extra[$key] }
         New-LichiiGamepadGameProfile -GamePath $script:Games -ApolloPath $script:Apollo -Confirm:$false @arguments 6>$null
     }
@@ -179,44 +171,86 @@ Describe 'New-LichiiGamepadGameProfile' {
 
     It 'says that every game already has a profile on a second run' {
         Invoke-Profile | Out-Null
-        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
+        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
         "$messages" | Should -BeLike '*schon ein Spielprofil*'
     }
 
     It 'says that it found no game, instead of claiming that every game has a profile' {
         Get-ChildItem -LiteralPath $Games | Remove-Item -Recurse -Force
-        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
+        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
         "$messages" | Should -BeLike '*kein Spiel gefunden*'
+    }
+
+    It 'has no -KeysPath any more, because it reads no key file' {
+        (Get-Command New-LichiiGamepadGameProfile).Parameters.Keys | Should -Not -Contain 'KeysPath'
     }
 
     Context '.nsp without a ticket' {
         BeforeEach {
-            New-NspFile (Join-Path $Games 'Spiel D.nsp') @('dd.cnmt.nca') @{ 'dd.cnmt.nca' = (Get-CnmtHeader -ProgramId 0x0100000000020000) }
-            New-NspFile (Join-Path $Games 'Spiel D Update.nsp') @('aa.nca', 'ee.cnmt.nca') @{
-                'aa.nca'      = (New-Object byte[] 0x400)
-                'ee.cnmt.nca' = (Get-CnmtHeader -ProgramId 0x0100000000020800)
+            New-NspFile (Join-Path $Games 'Spiel D.nsp') @('dd.nca', 'dd.cnmt.nca', 'dd.cnmt.xml') @{
+                'dd.nca'      = (New-Object byte[] 0x400)
+                'dd.cnmt.xml' = (Get-CnmtXml -Type 'Application' -Id '0x0100000000020000')
             }
-            $script:Keys = Join-Path $TestDrive 'prod.keys'
-            [System.IO.File]::WriteAllText($Keys, "header_key = $TestKeyHex`r`nother_key = 00`r`n")
+            New-NspFile (Join-Path $Games 'Spiel D Update.nsp') @('ee.nca', 'ee.cnmt.nca', 'ee.cnmt.xml') @{
+                'ee.nca'      = (New-Object byte[] 0x400)
+                'ee.cnmt.xml' = (Get-CnmtXml -Type 'Patch' -Id '0x0100000000020800')
+            }
+            New-NspFile (Join-Path $Games 'Spiel E [0100000000030000][v0][BASE].nsp') @('ff.nca', 'ff.cnmt.nca')
+            New-NspFile (Join-Path $Games 'Spiel E [0100000000030800][v65536][UPD].nsp') @('gg.nca', 'gg.cnmt.nca')
+            New-NspFile (Join-Path $Games 'Spiel F [BASE].nsp') @('hh.nca', 'hh.cnmt.nca')
+            New-NspFile (Join-Path $Games 'Spiel F [DLC].nsp') @('ii.nca', 'ii.cnmt.nca')
+            New-NspFile (Join-Path $Games 'Spiel G.nsp') @('jj.nca', 'jj.cnmt.nca')
+            New-NspFile (Join-Path $Games 'Spiel H [v0].nsp') @('kk.nca', 'kk.cnmt.nca')
         }
 
-        It 'reads the title ID from the content meta with the header_key from prod.keys and skips the update' {
-            Invoke-Profile -Extra @{ LichiiPath = $Lichii; KeysPath = $Keys } | Out-Null
+        It 'tells a base game from its update by the .cnmt.xml in the container' {
+            Invoke-Profile 3>$null | Out-Null
             Get-App 'Spiel D' | Should -Not -BeNullOrEmpty
             Get-App 'Spiel D Update' | Should -BeNullOrEmpty
         }
 
-        It 'gives no profile and warns when prod.keys is missing, because it may be an update' {
-            Invoke-Profile -Extra @{ LichiiPath = $Lichii } -WarningVariable warnings 3>$null | Out-Null
-            Get-App 'Spiel D' | Should -BeNullOrEmpty
-            Get-App 'Spiel D Update' | Should -BeNullOrEmpty
-            ($warnings -join "`n") | Should -Match 'Spiel D Update\.nsp.*prod\.keys'
+        It 'tells them apart by the title ID in the file name, as nxdumptool names its dumps' {
+            Invoke-Profile 3>$null | Out-Null
+            Get-App 'Spiel E [0100000000030000][v0][BASE]' | Should -Not -BeNullOrEmpty
+            Get-App 'Spiel E [0100000000030800][v65536][UPD]' | Should -BeNullOrEmpty
         }
 
-        It 'gives no profile when the key is wrong' {
-            [System.IO.File]::WriteAllText($Keys, "header_key = $('ab' * 32)`r`n")
-            Invoke-Profile -Extra @{ LichiiPath = $Lichii; KeysPath = $Keys } 3>$null | Out-Null
+        It 'tells them apart by the label in the file name' {
+            Invoke-Profile 3>$null | Out-Null
+            Get-App 'Spiel F [BASE]' | Should -Not -BeNullOrEmpty
+            Get-App 'Spiel F [DLC]' | Should -BeNullOrEmpty
+        }
+
+        It 'gives no profile when nothing tells what the file is, and warns with a way out instead of prod.keys' {
+            Invoke-Profile -WarningVariable warnings 3>$null | Out-Null
+            Get-App 'Spiel G' | Should -BeNullOrEmpty
+            $text = $warnings -join "`n"
+            $text | Should -Match 'Spiel G\.nsp.*Copy title ID.*-BaseGame'
+            $text | Should -Not -Match 'prod\.keys|header_key'
+        }
+
+        It 'creates a profile for a file that -BaseGame names, with wildcards or as a path' {
+            Invoke-Profile -Extra @{ LichiiPath = $Lichii; BaseGame = @('Spiel G*', (Join-Path $Games 'Spiel H [v0].nsp')) } 3>$null | Out-Null
+            Get-App 'Spiel G' | Should -Not -BeNullOrEmpty
+            Get-App 'Spiel H [v0]' | Should -Not -BeNullOrEmpty
+        }
+
+        It 'does not let -BaseGame turn a file into a base game that says it is an update, and warns' {
+            Invoke-Profile -Extra @{ LichiiPath = $Lichii; BaseGame = 'Spiel D Update.nsp' } -WarningVariable warnings 3>$null | Out-Null
             Get-App 'Spiel D Update' | Should -BeNullOrEmpty
+            ($warnings -join "`n") | Should -Match 'Spiel D Update\.nsp.*-BaseGame.*Update'
+        }
+
+        It 'does not warn again about a file that has a profile since a run with -BaseGame' {
+            Invoke-Profile -Extra @{ LichiiPath = $Lichii; BaseGame = 'Spiel G.nsp', 'Spiel H [v0].nsp' } 3>$null | Out-Null
+            Invoke-Profile -WarningVariable warnings 3>$null | Out-Null
+            ($warnings -join "`n") | Should -Not -Match 'Spiel [GH]'
+        }
+
+        It 'does not claim that every game has a profile while it warns about one' {
+            Invoke-Profile 3>$null | Out-Null
+            $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -Confirm:$false 3>$null 6>&1
+            "$messages" | Should -Not -BeLike '*schon ein Spielprofil*'
         }
     }
 
@@ -268,7 +302,7 @@ Describe 'New-LichiiGamepadGameProfile' {
             Invoke-Profile -Extra @{ LichiiPath = $Lichii; SkipCoverDownload = $true } | Out-Null
             Should -Invoke -ModuleName LichiiGamepad Invoke-GameDbRequest -Times 0 -Exactly
             New-TestLayout
-            New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -KeysPath (Join-Path $TestDrive 'fehlt.keys') -WhatIf 6>$null | Out-Null
+            New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -WhatIf 6>$null | Out-Null
             Should -Invoke -ModuleName LichiiGamepad Save-WebFile -Times 0 -Exactly
         }
     }
@@ -426,7 +460,7 @@ Describe 'New-LichiiGamepadGameProfile' {
 
         It 'switches them even when the games folder holds no new game, and says so' {
             Get-ChildItem -LiteralPath $Games | Remove-Item -Recurse -Force
-            $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -KeysPath (Join-Path $TestDrive 'fehlt.keys') -Confirm:$false 6>&1
+            $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
             (Get-App 'Mein Spiel').cmd | Should -BeLike "`"$EdenCli`"*"
             "$messages" | Should -BeLike '*Umgestellt*Mein Spiel*'
         }
@@ -572,24 +606,102 @@ Describe 'Cover search' {
     }
 }
 
-Describe 'NCA header decryption' {
-    It 'matches the first XTS-AES-128 test vector of IEEE 1619 (sector 0, zero keys)' {
-        $cipher = [byte[]]@(
-            0x91, 0x7c, 0xf6, 0x9e, 0xbd, 0x68, 0xb2, 0xec, 0x9b, 0x9f, 0xe9, 0xa3, 0xea, 0xdd, 0xa6, 0x92,
-            0xcd, 0x43, 0xd2, 0xf5, 0x95, 0x98, 0xed, 0x85, 0x8c, 0x02, 0xc2, 0x65, 0x2f, 0xbf, 0x92, 0x2e)
-        $plain = InModuleScope LichiiGamepad -Parameters @{ Cipher = $cipher } {
-            param($Cipher) , (Invoke-AesXtsTransform -Data $Cipher -Key (New-Object byte[] 32))
+Describe 'Resolve-NspTitle' {
+    BeforeAll {
+        function Resolve-Title {
+            param([string[]]$EntryName = @(), [string]$CnmtXml = '', [string]$FileName = 'Spiel.nsp')
+            InModuleScope LichiiGamepad -Parameters @{ EntryName = $EntryName; CnmtXml = $CnmtXml; FileName = $FileName } {
+                param($EntryName, $CnmtXml, $FileName)
+                Resolve-NspTitle -EntryName $EntryName -CnmtXml $CnmtXml -FileName $FileName
+            }
         }
-        $plain | Should -Be (New-Object byte[] 32)
+        function Get-Xml {
+            param([string]$Type, [string]$Id)
+            [System.Text.Encoding]::UTF8.GetString((Get-CnmtXml -Type $Type -Id $Id))
+        }
     }
 
-    It 'reads ContentType and ProgramId from an encrypted header' {
-        $header = Get-CnmtHeader -ProgramId 0x0100000000020800
-        $nca = InModuleScope LichiiGamepad -Parameters @{ Header = $header; Key = $TestKey } {
-            param($Header, $Key) ConvertFrom-NcaHeader -Bytes $Header -HeaderKey $Key
-        }
-        $nca.Magic | Should -Be 'NCA3'
-        $nca.ContentType | Should -Be 1
-        $nca.ProgramId | Should -Be 0x0100000000020800
+    It 'reads the title ID from the name of the ticket, without any key' {
+        $title = Resolve-Title -EntryName 'aa.nca', '01000000000108000000000000000007.tik'
+        $title.TitleId | Should -Be 0x0100000000010800
+        $title.Kind | Should -Be 'Update'
+        $title.Source | Should -Be 'Ticket'
+    }
+
+    It 'reads type and ID of the content meta from the .cnmt.xml, not those of its content entries' {
+        $title = Resolve-Title -CnmtXml (Get-Xml -Type 'Application' -Id '0x0100000000020000')
+        $title.Kind | Should -Be 'Base'
+        $title.TitleId | Should -Be 0x0100000000020000
+        $title.Source | Should -Be '.cnmt.xml'
+    }
+
+    It 'names the kind from the type in the .cnmt.xml: <Type> is <Kind>' -ForEach @(
+        @{ Type = 'Patch'; Kind = 'Update' }
+        @{ Type = 'AddOnContent'; Kind = 'DLC' }
+        @{ Type = 'DataPatch'; Kind = 'DLC' }
+        @{ Type = 'Delta'; Kind = 'Delta' }
+        @{ Type = 'SystemData'; Kind = 'SystemData' }
+    ) {
+        (Resolve-Title -CnmtXml (Get-Xml -Type $Type -Id '0x0100000000020800')).Kind | Should -Be $Kind
+    }
+
+    It 'trusts the ticket before the .cnmt.xml, and the .cnmt.xml before the file name' {
+        $xml = Get-Xml -Type 'Application' -Id '0x0100000000020000'
+        (Resolve-Title -EntryName '01000000000208000000000000000007.tik' -CnmtXml $xml -FileName 'Spiel [BASE].nsp').Source | Should -Be 'Ticket'
+        (Resolve-Title -CnmtXml $xml -FileName 'Spiel [0100000000020800][UPD].nsp').Kind | Should -Be 'Base'
+    }
+
+    It 'reads a title ID from the file name: <FileName>' -ForEach @(
+        @{ FileName = 'Spiel [0100000000030000][v0][BASE].nsp'; Id = 0x0100000000030000; Kind = 'Base' }
+        @{ FileName = '0100000000030800_v65536_UPD.nsp'; Id = 0x0100000000030800; Kind = 'Update' }
+        @{ FileName = 'Spiel [0100000000031001][DLC].nsp'; Id = 0x0100000000031001; Kind = 'DLC' }
+        @{ FileName = 'Spiel Switch 2 [0400000000030000].nsp'; Id = 0x0400000000030000; Kind = 'Base' }
+        @{ FileName = '0100abcdef030000.nsp'; Id = 0x0100ABCDEF030000; Kind = 'Base' }
+    ) {
+        $title = Resolve-Title -FileName $FileName
+        $title.TitleId | Should -Be $Id
+        $title.Kind | Should -Be $Kind
+        $title.Source | Should -Be 'Dateiname'
+    }
+
+    It 'trusts the title ID in the file name over a label that says otherwise' {
+        (Resolve-Title -FileName 'Spiel [0100000000030800][BASE].nsp').Kind | Should -Be 'Update'
+    }
+
+    It 'reads the label <Label> from the file name as <Kind>' -ForEach @(
+        @{ Label = '[BASE]'; Kind = 'Base' }
+        @{ Label = '[UPD]'; Kind = 'Update' }
+        @{ Label = '[DLC]'; Kind = 'DLC' }
+        @{ Label = '[DLCUPD]'; Kind = 'DLC' }
+        @{ Label = '[DELTA]'; Kind = 'Delta' }
+        @{ Label = '_upd'; Kind = 'Update' }
+    ) {
+        $title = Resolve-Title -FileName "Spiel$Label.nsp"
+        $title.Kind | Should -Be $Kind
+        $title.TitleId | Should -BeNullOrEmpty
+    }
+
+    It 'finds nothing in <FileName>' -ForEach @(
+        @{ FileName = 'Spiel.nsp' }
+        @{ FileName = 'Spiel Update.nsp' }
+        @{ FileName = 'Spiel [v0].nsp' }
+        @{ FileName = '0123456789abcdef0100000000030000.nsp' }
+        @{ FileName = 'Spiel [BASED].nsp' }
+    ) {
+        Resolve-Title -FileName $FileName | Should -BeNullOrEmpty
+    }
+
+    It 'ignores a .cnmt.xml without a type and goes on to the file name' {
+        (Resolve-Title -CnmtXml '<ContentMeta></ContentMeta>' -FileName 'Spiel [DLC].nsp').Source | Should -Be 'Dateiname'
+    }
+}
+
+Describe 'No keys in the module' {
+    It 'has no code that reads prod.keys or title.keys or decrypts anything' {
+        $module = Join-Path $PSScriptRoot '..\LichiiGamepad'
+        $hits = @(Get-ChildItem -LiteralPath $module -Recurse -File |
+                Select-String -Pattern 'prod\.keys', 'title\.keys', 'header_key', '\bAes', 'Decrypt', 'Cryptography' |
+                ForEach-Object { '{0}:{1}' -f $_.Filename, $_.LineNumber })
+        $hits | Should -BeNullOrEmpty
     }
 }

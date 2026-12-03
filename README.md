@@ -87,7 +87,7 @@ New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii
 Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien. Alle Optionen stehen in der [Einrichtung am PC](docs/setup.md).
 
 > [!CAUTION]
-> `prod.keys` und `title.keys` sind privat. Teile sie nie, auch nicht in Issues, Logs oder Screenshots. Was das Modul davon liest, steht in der [Einrichtung](docs/setup.md#spielprofile-anlegen).
+> `prod.keys` und `title.keys` sind privat. Teile sie nie, auch nicht in Issues, Logs oder Screenshots. Das Modul liest keine der beiden Dateien ([ADR 0009](docs/adr/0009-host-modul-ohne-schluessel.md)).
 
 ### Mitmachen
 

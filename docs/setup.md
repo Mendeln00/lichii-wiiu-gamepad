@@ -41,9 +41,21 @@ Jedes Profil startet nicht `lichii.exe`, sondern `eden-cli.exe` aus Lichiis Ordn
 
 Fehlt `eden-cli.exe` neben `lichii.exe`, bricht der Befehl ab. Fehlt die GamePad‑Konfiguration noch, legt er die Profile trotzdem an und warnt: Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung. Die Befehle im nächsten Abschnitt legen sie an. Am GamePad fehlt Lichiis Oberfläche. Beenden geht über Apollo oder Alt+F4, und die Bildschirmtastatur gibt ohne Rückfrage „Eden“ ein.
 
-Hat eine `.nsp` kein Ticket, liest der Befehl ihre Titel‑ID mit dem `header_key` aus der `prod.keys` von Lichii. Er sucht sie unter `%APPDATA%\lichii\keys` und `user\keys` neben `lichii.exe`, sonst gibt man `-KeysPath` an. Ohne Schlüssel bekommt so eine Datei kein Profil, nur eine Warnung, denn sie könnte ein Update sein.
+Ob eine `.nsp` ein Basisspiel, ein Update oder DLC ist, erkennt der Befehl ohne Schlüssel, in dieser Reihenfolge ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)):
 
-> **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs, Screenshots oder als Teil des `keys`‑Ordners von Lichii. Der Befehl liest aus `prod.keys` nur die Zeile `header_key`, hält sie nur im Speicher und schreibt sie nirgends hin. `title.keys` liest er gar nicht. Ins Netz geht davon nichts. Die Cover‑Suche lädt aus der GameDB nur Namenslisten nach den Anfangsbuchstaben des Spielnamens und dann bis zu fünf passende Einträge. Das Bild selbst kommt von `images.igdb.com`. Der Dateiname verlässt den PC nicht.
+1. am Namen des Tickets im Container,
+2. an einer `.cnmt.xml` im Container, wie sie nxdumptool mit der Option für AuthoringTool‑Daten beilegt,
+3. am Dateinamen: an einer Titel‑ID wie `[0100XXXXXXXXX000]` oder einer Art wie `[BASE]`, `[UPD]` oder `[DLC]`, wie nxdumptool seine Dumps benennt. Widersprechen sich beide, gilt die Titel‑ID.
+
+Sagt nichts davon etwas, bekommt die Datei kein Profil, denn sie könnte ein Update sein, und der Befehl warnt. Ausweg: In Lichii Rechtsklick auf das Spiel > „Copy title ID“ und die ID in eckigen Klammern in den Dateinamen schreiben. Den Namen des Profils kann man danach in Apollo kürzen. Oder die Datei mit `-BaseGame` als Basisspiel nennen, mit Dateinamen und Platzhaltern wie `*`:
+
+```powershell
+New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -BaseGame 'Mein Spiel.nsp'
+```
+
+Hat die Datei danach ein Profil, warnt der Befehl nicht mehr. Erkennt er eine Datei, die `-BaseGame` nennt, doch als Update oder DLC, gilt das: Sie bekommt kein Profil, sondern eine Warnung.
+
+> **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs, Screenshots oder als Teil des `keys`‑Ordners von Lichii. Der Befehl liest keine der beiden Dateien und entschlüsselt nichts. Die Cover‑Suche lädt aus der GameDB nur Namenslisten nach den Anfangsbuchstaben des Spielnamens und dann bis zu fünf passende Einträge. Das Bild selbst kommt von `images.igdb.com`. Der Dateiname verlässt den PC nicht.
 
 Als Cover dient eine PNG‑Datei mit gleichem Namen neben dem Spiel, bei entpackten Spielen die erste PNG‑Datei im Ordner. Fehlt sie, sucht der Befehl wie „Find Cover“ in Apollo in der [GameDB](https://github.com/LizardByte/GameDB) nach dem Spiel für die Switch. Er lädt das Cover im Hochformat, mit dem Spielnamen darauf, als PNG nach `config\covers` von Apollo. Wer das nicht will, gibt `-SkipCoverDownload` an.
 

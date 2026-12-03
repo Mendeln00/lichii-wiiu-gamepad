@@ -30,4 +30,4 @@ Die fertige Lösung gibt es nur über GitHub Releases, signiert über SignPath u
 | --- | --- | --- |
 | Heute | — | `git clone` und das Host‑Modul, wie im README |
 | Tester‑Vorschau | nach [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) und dem ersten Bild am GamePad | Pre‑Release: ZIP mit Stückliste, unsigniert |
-| 1.0 | nach M5, wenn das Tongerät entschieden und der `header_key` geklärt ist | Setup, signiert über SignPath |
+| 1.0 | nach M5, wenn das Tongerät entschieden ist | Setup, signiert über SignPath |

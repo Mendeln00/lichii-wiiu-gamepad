@@ -4,22 +4,29 @@
         Lists the games in a games folder: .xci files, .nsp files of base games and extracted games.
     .DESCRIPTION
         Looks at the top level of the folder only.
-        - An .nsp counts when its title ID belongs to a base game: the low 13 bits are 0 for the game,
-          0x800 for its update and higher for DLC. The title ID comes from the ticket, or without one
-          from the content meta, which needs HeaderKey. An .nsp whose title ID stays unknown gets no
-          profile and a warning, since it may be an update.
+        - An .nsp counts when it is a base game, as Read-NspTitle tells from its ticket, its .cnmt.xml
+          or its file name. Updates and DLC are skipped. When nothing tells, an .nsp that BaseGame
+          names counts as a game; any other comes back with KindUnknown, since it may be an update.
+          The caller warns about those that have no profile yet. When BaseGame names an .nsp that is
+          an update or DLC, the file is skipped with a warning.
         - A folder counts as an extracted game when it holds exefs\main. With several versions inside,
           the main with the highest number in its path wins (updates\131072 beats base).
         - The cover is the PNG with the same name next to the file, or the first PNG inside the folder
           of an extracted game. Apollo shows only PNG files.
-        Returns Name, Path (what Lichii starts), Root (the file or folder that is the game) and ImagePath.
+        Returns Name, Path (what Lichii starts), Root (the file or folder that is the game), ImagePath
+        and KindUnknown.
+    .PARAMETER BaseGame
+        File names of .nsp files that count as base games when nothing in them tells. Wildcards are
+        allowed, a path counts by its file name.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$Path,
-        [byte[]]$HeaderKey
+        [AllowEmptyCollection()][string[]]$BaseGame = @()
     )
+
+    $patterns = @($BaseGame | Where-Object { $_ } | ForEach-Object { [System.IO.Path]::GetFileName($_) })
 
     foreach ($item in @(Get-ChildItem -LiteralPath $Path | Sort-Object Name)) {
         $imagePath = ''
@@ -42,27 +49,35 @@
                     Where-Object { $_.Extension -eq '.png' } | Sort-Object Name)
             if ($cover.Count -gt 0) { $imagePath = $cover[0].FullName }
 
-            [pscustomobject][ordered]@{ Name = $item.Name; Path = $main.FullName; Root = $item.FullName; ImagePath = $imagePath }
+            [pscustomobject][ordered]@{ Name = $item.Name; Path = $main.FullName; Root = $item.FullName; ImagePath = $imagePath; KindUnknown = $false }
             continue
         }
 
         if ($item.Extension -notin @('.xci', '.nsp')) { continue }
+        $kindUnknown = $false
         if ($item.Extension -eq '.nsp') {
-            $titleId = Read-NspTitleId -Path $item.FullName -HeaderKey $HeaderKey
-            if ($null -eq $titleId) {
-                $reason = 'Die Datei hat kein Ticket, und ihre Metadaten ließen sich nicht lesen.'
-                if ($null -eq $HeaderKey) { $reason = 'Die Datei hat kein Ticket, und prod.keys von Lichii wurde nicht gefunden (-KeysPath).' }
-                Write-Warning "Kein Spielprofil für $($item.Name): Ob es ein Spiel oder ein Update ist, ließ sich nicht prüfen. $reason"
-                continue
+            $title = Read-NspTitle -Path $item.FullName
+            # -ieq first: brackets in file names are wildcards for -like.
+            $named = @($patterns | Where-Object { $item.Name -ieq $_ -or $item.Name -like $_ }).Count -gt 0
+            if ($null -eq $title) {
+                $kindUnknown = -not $named
             }
-            if (($titleId -band 0x1FFF) -ne 0) {
-                Write-Verbose "Übersprungen, Update oder DLC (Titel-ID $('{0:X16}' -f $titleId)): $($item.Name)"
+            elseif ($title.Kind -ne 'Base') {
+                $detail = @("Quelle: $($title.Source)")
+                if ($null -ne $title.TitleId) { $detail = @('Titel-ID {0:X16}' -f $title.TitleId) + $detail }
+                $detail = $detail -join ', '
+                if ($named) {
+                    Write-Warning "Kein Spielprofil für $($item.Name), obwohl -BaseGame sie nennt: Sie ist als $($title.Kind) erkannt, nicht als Basisspiel ($detail)."
+                }
+                else {
+                    Write-Verbose "Übersprungen, $($title.Kind) ($detail): $($item.Name)"
+                }
                 continue
             }
         }
 
         $cover = Join-Path $item.DirectoryName ($item.BaseName + '.png')
         if (Test-Path -LiteralPath $cover -PathType Leaf) { $imagePath = $cover }
-        [pscustomobject][ordered]@{ Name = $item.BaseName; Path = $item.FullName; Root = $item.FullName; ImagePath = $imagePath }
+        [pscustomobject][ordered]@{ Name = $item.BaseName; Path = $item.FullName; Root = $item.FullName; ImagePath = $imagePath; KindUnknown = $kindUnknown }
     }
 }
