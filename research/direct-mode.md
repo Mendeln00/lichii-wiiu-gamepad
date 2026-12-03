@@ -188,7 +188,7 @@ Die Liste im [Vanilla-Wiki](https://github.com/vanilla-wiiu/vanilla/wiki/Wireles
 | MT7610U, MT7612U (mt76x0u, mt76x2u) | ja | kein `get_tsf` gefunden (Schluss aus dem Kernel-Code) | nicht belegt | MT7612U im Vanilla-Wiki nur teilweise |
 | Intel iwlwifi (AX200, AX201, AX210) | eingeschränkt | kein `get_tsf` in mvm gefunden (Schluss) | AX200 lief bei Barista, AX201 scheiterte an NO-IR ([hardware.md L27-L35](https://github.com/BetaZay/Barista/blob/main/docs/hardware.md?plain=1#L27-L35)) | nicht empfohlen |
 | FullMAC, z. B. CYW43455 im Raspberry Pi | nein | – | nein | im Vanilla-Wiki „Not Working“, FullMAC braucht Firmware-Patches ([Wiki SBC](https://github.com/vanilla-wiiu/vanilla/wiki/Single%E2%80%90Board-Computers)) |
-| ESP32-C5 | ja, eigener Stack | ESP-IDF-Funktion | belegt, Toffee ([setup.md L10-L16](https://github.com/Gavwalsh15/toffee_wiiu/blob/master/docs/setup.md?plain=1#L10-L16)) | Funkregion fest Irland, änderbar per Neubau ([setup.md L151-L155](https://github.com/Gavwalsh15/toffee_wiiu/blob/master/docs/setup.md?plain=1#L151-L155)) |
+| ESP32-C5 | ja, eigener Stack | ESP-IDF-Funktion | belegt, Toffee ([setup.md L10-L16](https://github.com/Gavwalsh15/toffee_wiiu/blob/master/docs/setup.md?plain=1#L10-L16)) | Funkregion fest Irland, änderbar per Neubau ([setup.md L151-L155](https://github.com/Gavwalsh15/toffee_wiiu/blob/master/docs/setup.md?plain=1#L151-L155)). Kanal 36 bis 48, gewählt bei der Kopplung ([funkregion-und-kanal.md](funkregion-und-kanal.md)) |
 
 ### Empfohlene Hardware
 
@@ -257,7 +257,7 @@ Diese Punkte klärt nur ein Hardware-Spike:
 4. **MT7921AU**: Klappen AP-Modus und `get_tsf` mit dem GamePad?
 5. **Gesamtlatenz im Linux-Weg**: Apollo kodiert, die Brücke dekodiert und kodiert neu. Reicht das zum Spielen?
 6. **Kopplung mit der Wii U**: Bleibt sie erhalten, oder muss man für Plan B neu koppeln?
-7. **Kanalwahl**: Stört das Heim-WLAN auf Kanal 36 bis 48?
+7. **Kanalwahl**: Stört das Heim-WLAN auf Kanal 36 bis 48? Bei Toffee wählt die Kopplung den Kanal, nicht `CONFIG_CHANNEL` ([funkregion-und-kanal.md](funkregion-und-kanal.md#1-kanal)).
 8. **wup-stream**: Kommt das GamePad stabil ins Heim-WLAN? Mehrere offene Issues melden Probleme ([#1](https://github.com/ravensclawx/wup-homebrew/issues/1), [#4](https://github.com/ravensclawx/wup-homebrew/issues/4), [#10](https://github.com/ravensclawx/wup-homebrew/issues/10), [#20](https://github.com/ravensclawx/wup-homebrew/issues/20)).
 
 ## Folgen für andere Dokumente

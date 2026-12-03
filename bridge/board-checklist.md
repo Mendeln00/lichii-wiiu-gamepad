@@ -7,7 +7,7 @@ Die Tickets behalten ihre Abnahme. Diese Liste sagt, wie man dahin kommt. Ergebn
 | Schritt | Was | Tickets |
 | --- | --- | --- |
 | [0](#0-vorher-ohne-board) | Vorher, ohne Board | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31) |
-| [1](#1-board-flashen-und-gamepad-koppeln) | Board flashen und GamePad koppeln | [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
+| [1](#1-board-flashen-und-gamepad-koppeln) | Board flashen und GamePad koppeln | [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98) |
 | [2](#2-eingabe-per-dsu-in-lichii) | Eingabe per DSU in Lichii | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74) |
 | [3](#3-lichii-im-fenster-streamen-weg-d) | Lichii im Fenster streamen (Weg D) | [#78](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/78) |
 | [4](#4-spielanzeige-und-spielton) | Spielanzeige und Spielton | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
@@ -24,6 +24,7 @@ Geht schon jetzt.
 - [ ] **Lichii** ab Build 457, sonst erreicht Touch den Touchscreen der Switch nicht ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)). `Test-LichiiGamepadHost -Detailed` ist grün bis auf das, was die Brücke braucht.
 - [ ] **„Async presentation“** in Lichiis erweiterten Grafik‑Einstellungen aus. Unter Windows ist das Lichiis Standard ([settings.h L805-L811](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/common/settings.h#L805-L811)), und die GamePad‑Konfiguration übernimmt den Wert aus `qt-config.ini`. Eden stürzt mit dieser Einstellung ab, wenn neben einer virtuellen Anzeige gestreamt wird ([Eden#4790](https://git.eden-emu.dev/eden-emu/eden/issues/4790)). Ob Lichii das auch tut, ist offen.
 - [ ] **Material**: USB‑Datenkabel (manche Kabel laden nur), Büroklammer für SYNC, GamePad geladen.
+- [ ] **Heimrouter**: Kanal und Kanalbreite des 5‑GHz‑WLANs notieren, aus der Oberfläche des Routers oder mit einer WLAN‑App am Handy. Gebraucht in Schritt 1 ([research/funkregion-und-kanal.md](../research/funkregion-und-kanal.md#offene-punkte)).
 - [ ] **Helligkeit an der Wii U** auf die niedrigste Stufe stellen. Das muss vor der Kopplung mit Toffee passieren, denn die neue Kopplung ersetzt vermutlich die mit der Wii U ([research/direct-mode.md](../research/direct-mode.md#offene-fragen), Frage 6). Geprüft wird in Schritt 1.
 - [ ] **Virtuelle Anzeige vorbereiten**, vermutlich ohne Board möglich:
   - In der Toffee‑App unter „Settings“ → „GamePad as a monitor“ → „Install the driver“ den Treiber installieren. Das ist der [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver), Windows fragt einmal. Den Schalter „Extra monitor“ braucht es dafür nicht ([SettingsPage.qml L86-L91](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/ui/qml/SettingsPage.qml#L86-L91)).
@@ -49,12 +50,13 @@ Prüfen:
 - [ ] Desktop und Ton erscheinen auf dem GamePad („Display capture“, Ton noch vom Standardgerät).
 - [ ] Tasten und Sticks erscheinen auf der Seite „Inputs“.
 - [ ] Latenz grob: Stoppuhr auf PC und GamePad zusammen filmen. Reichweite: Ab wo stockt das Bild?
+- [ ] **Kanal**: Auf welchem Kanal ist das GamePad gekoppelt? Die Firmware schreibt ihn ins Log („holding channel“, „OPERATIONAL AP … channel=“). Notieren, ob die Zeilen im Sitzungslog von Toffee stehen. Funkt der Router auf 36 bis 48: zwei, drei Mal „Pair new GamePad“, bis verschiedene Kanäle dabei sind, und Ruckeln und Abbrüche vergleichen ([research/funkregion-und-kanal.md](../research/funkregion-und-kanal.md#offene-punkte)).
 - [ ] **TV‑Taste**: Öffnet das GamePad sein eigenes TV‑Menü? Zeigt „Inputs“ trotzdem TV, oder `toffee-cli input` `buttons=0x200000` ([gamepad_buttons.h L9](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L9))? Läuft das Bild nach dem Schließen des TV‑Menüs weiter? Davon hängt ab, ob TV das Menü der Brücke öffnen kann ([input-mapping.md](../docs/input-mapping.md#tv)).
 - [ ] **Helligkeit**: Ist das GamePad nach der Kopplung dunkel, mit der Stufe von der Wii U? Bleibt es nach Aus und An dunkel? Ergebnis auch in [Toffee#5](https://github.com/Gavwalsh15/toffee_wiiu/issues/5).
 - [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) anlegen, ohne MAC‑Adressen und Seriennummern.
 - [ ] Optional, nur mit Wii U zur Hand: Kennt die Wii U das GamePad noch? Koppelt man es dort neu, braucht Toffee danach vermutlich „Pair new GamePad“ (oder `toffee-cli pair`).
 
-Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30).
+Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), Router, Kanal und Ruckeln auch nach [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98).
 
 ## 2. Eingabe per DSU in Lichii
 
@@ -175,5 +177,6 @@ Ergebnis nach [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) 
 
 ## Danach
 
+- **Eigene Firmware**, optional, braucht ESP‑IDF ([Toffee building.md L66-L77](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/building.md?plain=1#L66-L77)): Findet das GamePad eine Brücke, die nicht reihum den Kanal wechselt? Was passiert mit den Ländern `TR`, `XX`, `BD` und `US`? Einzelheiten unter [Offene Punkte](../research/funkregion-und-kanal.md#offene-punkte), Ergebnis nach [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98).
 - **Entscheidung über die Brücke**: ADR 0006 mit den Messwerten ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)). Spike B ([#32](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/32)) nur, wenn Spike A hakt.
 - **Doku nachziehen**: Wo „am GamePad noch nicht geprüft“ steht, das Ergebnis eintragen: [setup.md](../docs/setup.md) (Hinweis oben, Spielton, Grenzwerte der Kalibrierung), [bridge/README.md](README.md) (Ton, gehaltene Taste), [input-mapping.md](../docs/input-mapping.md) (Gyro, Touch, Vorbehalt bei TV), [ADR 0003](../docs/adr/0003-eingabe-ueber-dsu.md) (Touch), [architecture.md](../docs/architecture.md) (Ton).
