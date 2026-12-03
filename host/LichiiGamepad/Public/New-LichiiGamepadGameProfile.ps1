@@ -3,14 +3,14 @@
     .SYNOPSIS
         Creates an Apollo game profile (Spielprofil) for every game in a games folder that has none yet.
     .DESCRIPTION
-        Finds .xci files, .nsp files of base games (updates and DLC are skipped) and extracted games
-        (folders with exefs\main) at the top level of the folder. Each new profile starts
+        Finds .xci and .xcz files, .nsp and .nsz files of base games (updates and DLC are skipped) and
+        extracted games (folders with exefs\main) at the top level of the folder. Each new profile starts
         'eden-cli.exe --config "<GamePad config>" -f -g "<game>"' from Lichii's folder on Apollo's
         virtual display (ADR 0007). A second run adds nothing.
         Profiles that still start lichii.exe with a game, in the folder or not, are switched to the
         same command line for their game. Name, cover and the other fields stay.
-        Whether an .nsp is a base game shows in its ticket, its .cnmt.xml or its file name (title ID
-        or a label such as [BASE]). The command reads no key file. An .nsp where none of these tells
+        Whether an .nsp or .nsz is a base game shows in its ticket, its .cnmt.xml or its file name
+        (title ID or a label such as [BASE]). The command reads no key file. A file where none of these tells
         gets no profile, because it may be an update, and a warning with the way out: the title ID
         in the file name, or -BaseGame. Files that already have a profile get no warning.
         Cover: the PNG of the same name next to the game. Without one, the box art for Nintendo Switch
@@ -31,9 +31,9 @@
     .PARAMETER ApolloPath
         Apollo installation folder. Defaults to "Apollo" under Program Files.
     .PARAMETER BaseGame
-        .nsp files in the games folder that count as base games when nothing in them or in their
-        name tells. File names, wildcards allowed. When the ticket, the .cnmt.xml or the name says
-        update or DLC, that wins, and the file gets a warning instead of a profile.
+        .nsp and .nsz files in the games folder that count as base games when nothing in them or in
+        their name tells. File names, wildcards allowed. When the ticket, the .cnmt.xml or the name
+        says update or DLC, that wins, and the file gets a warning instead of a profile.
     .PARAMETER SkipCoverDownload
         Do not look up covers online.
     .PARAMETER RestartService
@@ -100,8 +100,8 @@
         $file = Split-Path -Path $game.Path -Leaf
         Write-Warning (('Kein Spielprofil für {0}: Ob es ein Spiel oder ein Update ist, ließ sich nicht erkennen. ' +
                 'Die Datei hat kein Ticket, keine .cnmt.xml und keine Titel-ID oder Art wie [BASE] im Namen. ' +
-                'Ausweg: In Lichii Rechtsklick auf das Spiel > „Copy title ID“, dann die ID in eckigen Klammern in den Dateinamen schreiben, z. B. „{1} [0100XXXXXXXXX000].nsp“. ' +
-                'Oder die Datei mit -BaseGame angeben.') -f $file, $game.Name)
+                'Ausweg: In Lichii Rechtsklick auf das Spiel > „Copy title ID“, dann die ID in eckigen Klammern in den Dateinamen schreiben, z. B. „{1} [0100XXXXXXXXX000]{2}“. ' +
+                'Oder die Datei mit -BaseGame angeben.') -f $file, $game.Name, [System.IO.Path]::GetExtension($file))
     }
     $new = @($unprofiled | Where-Object { -not $_.KindUnknown })
 
