@@ -136,7 +136,9 @@ Voraussetzung: In Toffee ist „Settings“ → „Input sharing“ an und „Sh
     - Links: Mitte x +9,1 %, y +6,7 %. Deadzone 6,3 % (vorher 15 %), Bereich 0,92, Rückstellfehler 4,8 % (ohne Kalibrierung 13,5 %).
     - Rechts: Mitte x −3,1 %, y +2,8 %. Deadzone 3,6 %, Bereich 0,97, Rückstellfehler 2,0 % (ohne Kalibrierung 6,1 %).
     - Die Grenzwerte 70 %, 30° und 3 s haben keinen Pfeil wiederholt. Offen: Drift und voller Ausschlag im Spiel.
-- [ ] **Toffee#7 am GamePad**: Toffee‑App schließen, `local\toffee\build\pc-w\toffee-cli.exe dsu` starten (der Build aus Schritt 0, nur als CLI). Einen Stick langsam durch die Mitte bewegen und `research\tools\Measure-DsuSticks.ps1` mitlaufen lassen. Ohne Deadzone kommen auch Werte zwischen 117 und 139 an. Ergebnis in [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7) und [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74).
+- [x] **Toffee#7 am GamePad**: Toffee‑App schließen, `local\toffee\build\pc-w\toffee-cli.exe dsu` starten (der Build aus Schritt 0, nur als CLI). Einen Stick langsam durch die Mitte bewegen und `research\tools\Measure-DsuSticks.ps1` mitlaufen lassen. Ohne Deadzone kommen auch Werte zwischen 117 und 139 an. Ergebnis in [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7) und [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74).
+  - Stand 2026‑12‑04: `toffee-cli dsu` aus dem lokalen Build, Toffee‑App zu, GamePad ohne Bild. Zwei Läufe zu 20 s, je 1251 Pakete. Erster Lauf nur waagerecht: LeftX 9 bis 255, 180 verschiedene Werte, nahe der Mitte alle von 116 bis 140. Zweiter Lauf waagerecht und senkrecht: LeftX 8 bis 255, 159 Werte, LeftY 10 bis 255, 165 Werte. Nahe der Mitte fehlen nur einzelne Werte, die der Stick beim Durchfahren übersprungen hat. Toffee#7 gibt die Sticks also ohne Deadzone weiter.
+  - Der rechte Stick ruhte dabei bei 122 und 131, passend zur Mitte aus der Kalibrierung.
 
 Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), die Kalibrierung mit den Werten.
 
