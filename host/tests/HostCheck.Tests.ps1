@@ -28,15 +28,21 @@
             ApolloApps            = @(
                 New-TestApp
             )
+            # Player 1 as Handheld, as Set-LichiiGamepadInputProfile sets it: the mapping lies under player_8_.
             LichiiConfig          = @{
                 Controls = @{
                     'enable_udp_controller\default' = 'false'; enable_udp_controller = 'true'
                     'udp_input_servers\default' = 'false'; udp_input_servers = '192.168.0.50:26760'
-                    'player_0_button_a\default' = 'false'
-                    player_0_button_a = 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,button:8192'
+                    'player_0_type\default' = 'false'; player_0_type = '4'
+                    'player_0_connected\default' = 'false'; player_0_connected = 'false'
+                    'player_8_type\default' = 'false'; player_8_type = '4'
+                    'player_8_connected\default' = 'false'; player_8_connected = 'true'
+                    'player_8_button_a\default' = 'false'
+                    player_8_button_a = 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,button:8192'
                 }
                 Audio    = @{ 'output_device\default' = 'false'; output_device = 'CABLE Input (VB-Audio Virtual Cable)' }
                 Renderer = @{ 'resolution_setup\default' = 'false'; resolution_setup = '3' }
+                System   = @{ 'use_docked_mode\default' = 'false'; use_docked_mode = '0' }
             }
             QtConfig              = @{
                 Controls = @{ 'player_0_button_a\default' = 'false'; player_0_button_a = 'engine:keyboard,code:67,toggle:0' }
@@ -231,7 +237,7 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Status | Should -Be 'Warn'
             $check.Fix | Should -Match 'Set-LichiiGamepadLichiiConfig'
             $check.Fix | Should -Not -Match 'starten und beenden'
-            $configIds = @('gamepad-config-current', 'lichii-dsu-enabled', 'lichii-dsu-server', 'lichii-input-profile', 'audio-isolated')
+            $configIds = @('gamepad-config-current', 'lichii-dsu-enabled', 'lichii-dsu-server', 'lichii-input-profile', 'lichii-handheld', 'audio-isolated')
             $checks | Where-Object { $_.Id -in $configIds } | Should -BeNullOrEmpty
         }
 
@@ -249,6 +255,12 @@ Describe 'Get-LichiiGamepadHostCheck' {
 
         It 'ignores [UI], [Controls] and its own output device when comparing with qt-config.ini' {
             (Get-Check (New-TestState) 'gamepad-config-current').Status | Should -Be 'Pass'
+        }
+
+        It 'ignores its own console mode, which stays handheld while Lichii at the PC is docked' {
+            $state = New-TestState
+            $state.QtConfig['System'] = @{ 'use_docked_mode\default' = 'false'; use_docked_mode = '1' }
+            (Get-Check $state 'gamepad-config-current').Status | Should -Be 'Pass'
         }
 
         It 'warns when a section it took over differs from qt-config.ini, naming the section' {
@@ -455,14 +467,14 @@ Describe 'Get-LichiiGamepadHostCheck' {
         It 'passes for a pad of the second DSU server' {
             $state = New-TestState
             $state.LichiiConfig['Controls']['udp_input_servers'] = '127.0.0.1:26760,192.168.0.50:26760'
-            $state.LichiiConfig['Controls']['player_0_button_a'] =
+            $state.LichiiConfig['Controls']['player_8_button_a'] =
             'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:4,button:8192'
             (Get-Check $state 'lichii-input-profile').Status | Should -Be 'Pass'
         }
 
         It 'warns when player 1 still uses the keyboard, pointing to Set-LichiiGamepadInputProfile' {
             $state = New-TestState
-            $state.LichiiConfig['Controls']['player_0_button_a'] = 'engine:keyboard,code:67,toggle:0'
+            $state.LichiiConfig['Controls']['player_8_button_a'] = 'engine:keyboard,code:67,toggle:0'
             $check = Get-Check $state 'lichii-input-profile'
             $check.Status | Should -Be 'Warn'
             $check.Fix | Should -Match 'Set-LichiiGamepadInputProfile'
@@ -470,15 +482,63 @@ Describe 'Get-LichiiGamepadHostCheck' {
 
         It 'warns when player 1 uses a DSU server that Lichii does not poll' {
             $state = New-TestState
-            $state.LichiiConfig['Controls']['player_0_button_a'] =
+            $state.LichiiConfig['Controls']['player_8_button_a'] =
             'engine:cemuhookudp,guid:0000000000000000000000007f000001,port:26760,pad:0,button:8192'
             (Get-Check $state 'lichii-input-profile').Status | Should -Be 'Warn'
         }
 
         It 'warns when the marker is missing, because Lichii then uses its keyboard default' {
             $state = New-TestState
-            $state.LichiiConfig['Controls'].Remove('player_0_button_a\default')
+            $state.LichiiConfig['Controls'].Remove('player_8_button_a\default')
             (Get-Check $state 'lichii-input-profile').Status | Should -Be 'Warn'
+        }
+
+        It 'reads the mapping of player 1 itself when it is no Handheld' {
+            $state = New-TestState
+            $controls = $state.LichiiConfig['Controls']
+            foreach ($key in @($controls.Keys | Where-Object { $_ -like 'player_*' })) { $controls.Remove($key) }
+            $controls['player_0_button_a\default'] = 'false'
+            $controls['player_0_button_a'] = 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,button:8192'
+            (Get-Check $state 'lichii-input-profile').Status | Should -Be 'Pass'
+        }
+
+        It 'passes when player 1 is a connected Handheld in handheld mode' {
+            (Get-Check (New-TestState) 'lichii-handheld').Status | Should -Be 'Pass'
+        }
+
+        It 'warns when player 1 is a Pro Controller, as older versions set it (#105)' {
+            $state = New-TestState
+            $state.LichiiConfig['Controls']['player_0_type'] = '0'
+            $check = Get-Check $state 'lichii-handheld'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'kein Handheld'
+            $check.Fix | Should -Match 'Set-LichiiGamepadInputProfile'
+        }
+
+        It 'warns when the type of player 1 has no marker, because Lichii then uses the Pro Controller' {
+            $state = New-TestState
+            $state.LichiiConfig['Controls'].Remove('player_0_type\default')
+            (Get-Check $state 'lichii-handheld').Status | Should -Be 'Warn'
+        }
+
+        It 'warns when the Handheld controller is not connected' {
+            $state = New-TestState
+            $state.LichiiConfig['Controls']['player_8_connected'] = 'false'
+            (Get-Check $state 'lichii-handheld').Status | Should -Be 'Warn'
+        }
+
+        It 'warns when Lichii runs docked on the GamePad, where no game takes the Handheld' {
+            $state = New-TestState
+            $state.LichiiConfig['System']['use_docked_mode'] = '1'
+            $check = Get-Check $state 'lichii-handheld'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Docked'
+        }
+
+        It 'counts a missing console mode as handheld, Lichii''s default' {
+            $state = New-TestState
+            $state.LichiiConfig.Remove('System')
+            (Get-Check $state 'lichii-handheld').Status | Should -Be 'Pass'
         }
 
         It 'warns without failing when a DSU server is no IPv4 address' {

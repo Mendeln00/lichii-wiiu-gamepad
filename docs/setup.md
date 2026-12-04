@@ -67,7 +67,7 @@ New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -RestartService
 
 ## Einstellungen fürs GamePad
 
-Fürs GamePad hat Lichii eigene Einstellungen, die **GamePad‑Konfiguration** `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini` ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). Von Lichiis Einstellungen schreibt das Host‑Modul nur in diese. Lichiis `qt-config.ini` liest es bloß, dein Lichii am PC behält also seine Einstellungen, auch Spieler 1 und das Tongerät. Zwei Ausnahmen: Das Eingabeprofil (unten) legt es in Lichiis Ordner ab, und wer `-LichiiConfigPath` ausdrücklich auf eine `qt-config.ini` richtet, bekommt diese beschrieben. Die GamePad‑Konfiguration übernimmt alle Abschnitte aus `qt-config.ini` außer `[UI]` und `[Controls]`. Außerdem stellt sie `microphone_volume` auf 0, sonst könnte ein Spiel am GamePad das Mikrofon des PCs aufnehmen. Laut Lichii‑Code bekommt das Spiel so Stille, ausprobiert ist das nicht. Die Spielprofile geben die Datei mit `--config` an `eden-cli.exe` weiter ([oben](#spielprofile-anlegen)).
+Fürs GamePad hat Lichii eigene Einstellungen, die **GamePad‑Konfiguration** `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini` ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). Von Lichiis Einstellungen schreibt das Host‑Modul nur in diese. Lichiis `qt-config.ini` liest es bloß, dein Lichii am PC behält also seine Einstellungen, auch Spieler 1 und das Tongerät. Zwei Ausnahmen: Das Eingabeprofil (unten) legt es in Lichiis Ordner ab, und wer `-LichiiConfigPath` ausdrücklich auf eine `qt-config.ini` richtet, bekommt diese beschrieben. Die GamePad‑Konfiguration übernimmt alle Abschnitte aus `qt-config.ini` außer `[UI]` und `[Controls]`. Außerdem stellt sie `microphone_volume` auf 0, sonst könnte ein Spiel am GamePad das Mikrofon des PCs aufnehmen. Laut Lichii‑Code bekommt das Spiel so Stille, ausprobiert ist das nicht. Und sie stellt `use_docked_mode` auf 0: Am GamePad läuft Lichii im Handheld‑Modus, auch wenn es am PC angedockt läuft. Nur so wirkt Touch in Spielen, und nur so nehmen sie Spieler 1 als Handheld an (unten). Die Spielprofile geben die Datei mit `--config` an `eden-cli.exe` weiter ([oben](#spielprofile-anlegen)).
 
 Lichii muss einmal gelaufen sein, damit es `qt-config.ini` gibt. Die folgenden Befehle legen die GamePad‑Konfiguration an, falls sie fehlt. Sie sichern sie vor jeder Änderung, `-WhatIf` geht auch hier, und sie brechen ab, solange `eden-cli` läuft, also ein Spiel am GamePad. Bei einem portablen Lichii zeigt man mit `-QtConfigPath` auf dessen `user\config\qt-config.ini`.
 
@@ -81,11 +81,15 @@ Set-LichiiGamepadLichiiConfig
 
 ### Spieler 1 auf das GamePad legen
 
-Der Befehl legt in Lichii das Eingabeprofil `WiiU GamePad` an und belegt Spieler 1 in der GamePad‑Konfiguration damit: das DSU‑Pad der Brücke als Pro Controller, belegt wie Lichii einen UDP‑Controller selbst belegt. Die rechte Taste ist A, die untere B. Von Hand muss man nichts belegen. Am PC bleibt Spieler 1, wie er ist; wer will, kann das Profil dort unter „Steuerung“ wählen. Ein anderes Profil mit gleichem Namen überschreibt der Befehl nur mit `-Force`. Die ganze Belegung steht in [input-mapping.md](input-mapping.md):
+Der Befehl legt in Lichii das Eingabeprofil `WiiU GamePad` an und belegt Spieler 1 in der GamePad‑Konfiguration damit: das DSU‑Pad der Brücke als Handheld, belegt wie Lichii einen UDP‑Controller selbst belegt. Die rechte Taste ist A, die untere B. Von Hand muss man nichts belegen. Am PC bleibt Spieler 1, wie er ist; wer will, kann das Profil dort unter „Steuerung“ wählen. Ein anderes Profil mit gleichem Namen überschreibt der Befehl nur mit `-Force`. Die ganze Belegung steht in [input-mapping.md](input-mapping.md):
 
 ```powershell
 Set-LichiiGamepadInputProfile
 ```
+
+Handheld statt Pro Controller, weil manche Spiele den Pro Controller abmelden. Dann wirkt keine Taste und kein Stick, nur Touch. Ein Spiel, das im Handheld‑Modus läuft, nimmt den Handheld an. Lichii legt Handheld bei einem anderen Platz ab als Spieler 1, beim Handheld‑Controller (`player_8_…`), und der Befehl macht es genauso ([input-mapping.md](input-mapping.md#spieler-1-als-handheld)). Ältere Fassungen des Befehls haben Spieler 1 als Pro Controller angelegt ([#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105)); `Test-LichiiGamepadHost` warnt dann. Ein erneuter Lauf stellt ihn um und nimmt eine Stick‑Kalibrierung mit.
+
+Richtet man `-LichiiConfigPath` auf `qt-config.ini`, läuft danach auch Lichii am PC im Handheld‑Modus. Das tut Lichii selbst auch, wenn man dort für Spieler 1 Handheld wählt.
 
 ### Sticks kalibrieren
 
@@ -112,7 +116,7 @@ So rechnet er:
 
 Die Deadzone bleibt ein Kreis, eine pro Stick. Eine Form nach den Ruhelagen würde das Verhalten im Spiel verändern. Liegen die Ruhelagen ungleich verteilt, ist die Deadzone deshalb in manchen Richtungen größer als nötig.
 
-Die Werte stehen da, wo Lichii sie selbst ablegt: an den Stick‑Einträgen von Spieler 1 in der GamePad‑Konfiguration und im Eingabeprofil, etwa `…,axis_x:0,axis_y:1,deadzone:0.056192,range:0.970697,offset_x:-0.007874,offset_y:-0.007874`. `Set-LichiiGamepadInputProfile` behält sie bei einem erneuten Lauf. Die Kalibrierung gilt für ein GamePad. Für ein anderes, oder wenn die Drift mit der Zeit zunimmt, misst man neu. `-WhatIf` misst und zeigt nur an, `-Reset` stellt Lichiis Standard wieder her:
+Die Werte stehen da, wo Lichii sie selbst ablegt: an den Stick‑Einträgen von Spieler 1 in der GamePad‑Konfiguration (als Handheld `player_8_lstick` und `player_8_rstick`) und im Eingabeprofil, etwa `…,axis_x:0,axis_y:1,deadzone:0.056192,range:0.970697,offset_x:-0.007874,offset_y:-0.007874`. `Set-LichiiGamepadInputProfile` behält sie bei einem erneuten Lauf. Die Kalibrierung gilt für ein GamePad. Für ein anderes, oder wenn die Drift mit der Zeit zunimmt, misst man neu. `-WhatIf` misst und zeigt nur an, `-Reset` stellt Lichiis Standard wieder her:
 
 ```powershell
 Set-LichiiGamepadStickCalibration -Reset

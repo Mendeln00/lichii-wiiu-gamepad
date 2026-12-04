@@ -40,15 +40,25 @@
 }
 
 Describe 'ConvertTo-LichiiGamepadConfig' {
-    It 'takes every section of qt-config.ini except [UI] and [Controls], and mutes the microphone' {
+    It 'takes every section of qt-config.ini except [UI] and [Controls], mutes the microphone and plays handheld' {
         $expected = Join-IniLine @(
             '[Renderer]', 'resolution_setup\default=false', 'resolution_setup=3', ''
             '[Controls]', 'microphone_volume\default=false', 'microphone_volume=0', ''
             '[Data%20Storage]', 'nand_directory\default=true', 'nand_directory=C:/Lichii/nand', ''
             '[Audio]', 'output_device\default=false', 'output_device=Lautsprecher (Realtek(R) Audio)'
-            'volume\default=false', 'volume=80'
+            'volume\default=false', 'volume=80', ''
+            '[System]', 'use_docked_mode\default=false', 'use_docked_mode=0'
         )
         ConvertTo-LichiiGamepadConfig -QtConfigText $QtText | Should -BeExactly $expected
+    }
+
+    It 'plays handheld also when Lichii at the PC is docked, and keeps the rest of [System] (#105)' {
+        $qt = $QtText + (Join-IniLine @('', '[System]', 'language_index\default=false', 'language_index=2'
+                'use_docked_mode\default=false', 'use_docked_mode=1'))
+        $system = (ConvertFrom-LichiiConfig -Text (ConvertTo-LichiiGamepadConfig -QtConfigText $qt))['System']
+        $system['use_docked_mode'] | Should -Be '0'
+        $system['use_docked_mode\default'] | Should -Be 'false'
+        $system['language_index'] | Should -Be '2'
     }
 
     It 'keeps its own [Controls] and output_device when it takes the sections over again' {
@@ -65,7 +75,8 @@ Describe 'ConvertTo-LichiiGamepadConfig' {
             'player_0_button_a="engine:cemuhookudp,button:8192"', 'microphone_volume\default=false', 'microphone_volume=0', ''
             '[Data%20Storage]', 'nand_directory\default=true', 'nand_directory=C:/Lichii/nand', ''
             '[Audio]', 'output_device\default=false', 'output_device=CABLE Input (VB-Audio Virtual Cable)'
-            'volume\default=false', 'volume=80'
+            'volume\default=false', 'volume=80', ''
+            '[System]', 'use_docked_mode\default=false', 'use_docked_mode=0'
         )
         ConvertTo-LichiiGamepadConfig -QtConfigText $QtText -CurrentText $current | Should -BeExactly $expected
     }
@@ -89,7 +100,8 @@ Describe 'ConvertTo-LichiiGamepadConfig' {
         $expected = Join-IniLine @(
             '[Renderer]', 'resolution_setup=3', ''
             '[Controls]', 'other=1', 'microphone_volume\default=false', 'microphone_volume=0', ''
-            '[Audio]', 'output_device\default=false', 'output_device=CABLE'
+            '[Audio]', 'output_device\default=false', 'output_device=CABLE', ''
+            '[System]', 'use_docked_mode\default=false', 'use_docked_mode=0'
         )
         ConvertTo-LichiiGamepadConfig -QtConfigText "[Renderer]`nresolution_setup=3`n" -CurrentText $current | Should -BeExactly $expected
     }
@@ -205,7 +217,10 @@ Describe 'Setup commands write the GamePad config, not qt-config.ini' {
         $ini = Read-Gamepad
         $ini['Controls']['enable_udp_controller'] | Should -Be 'true'
         $ini['Controls']['player_0_profile_name'] | Should -Be 'WiiU GamePad'
+        $ini['Controls']['player_0_type'] | Should -Be '4'
+        $ini['Controls']['player_8_button_a'] | Should -Match '^engine:cemuhookudp,'
         $ini['Controls']['microphone_volume'] | Should -Be '0'
+        $ini['System']['use_docked_mode'] | Should -Be '0'
         $ini['Audio']['output_device'] | Should -Be 'CABLE Input (VB-Audio Virtual Cable)'
         $ini['Renderer']['resolution_setup'] | Should -Be '3'
         $ini.ContainsKey('UI') | Should -BeFalse
@@ -222,13 +237,14 @@ Describe 'Setup commands write the GamePad config, not qt-config.ini' {
             @(Get-ChildItem -LiteralPath $GamepadDir -Filter '*.bak').Count | Should -Be 0
         }
 
-        It 'mutes the microphone in a GamePad config that lacks it, and takes no sections over again' {
+        It 'mutes the microphone and plays handheld in a GamePad config that lacks it, and takes no sections over again' {
             New-Item -ItemType Directory -Path $GamepadDir | Out-Null
-            [System.IO.File]::WriteAllText($GamepadFile, "[Renderer]`r`nresolution_setup=2`r`n`r`n[Controls]`r`n")
+            [System.IO.File]::WriteAllText($GamepadFile, "[Renderer]`r`nresolution_setup=2`r`n`r`n[Controls]`r`n`r`n[System]`r`nuse_docked_mode\default=false`r`nuse_docked_mode=1`r`n")
             Set-LichiiGamepadLichiiConfig -Confirm:$false
             $ini = Read-Gamepad
             $ini['Controls']['microphone_volume'] | Should -Be '0'
             $ini['Controls']['microphone_volume\default'] | Should -Be 'false'
+            $ini['System']['use_docked_mode'] | Should -Be '0'
             $ini['Renderer']['resolution_setup'] | Should -Be '2' -Because 'only Update-LichiiGamepadConfig takes sections over again'
             @(Get-ChildItem -LiteralPath $GamepadDir -Filter '*.bak').Count | Should -Be 1
         }
@@ -273,7 +289,7 @@ Describe 'Setup commands write the GamePad config, not qt-config.ini' {
             Test-Path -LiteralPath (Join-Path $GamepadDir 'input') | Should -BeFalse
             $controls = (Read-Gamepad)['Controls']
             $controls['player_0_profile_name'] | Should -Be 'WiiU GamePad'
-            $controls['player_0_button_a'] | Should -Match '^engine:cemuhookudp,'
+            $controls['player_8_button_a'] | Should -Match '^engine:cemuhookudp,'
             $controls['microphone_volume'] | Should -Be '0'
             [System.IO.File]::ReadAllBytes($QtFile) | Should -Be $QtBytes
         }
@@ -281,7 +297,7 @@ Describe 'Setup commands write the GamePad config, not qt-config.ini' {
         It 'takes the DSU server from the GamePad config' {
             Set-LichiiGamepadLichiiConfig -DsuServer '192.168.0.50:26760' -Confirm:$false
             Set-LichiiGamepadInputProfile -Confirm:$false
-            (Read-Gamepad)['Controls']['player_0_button_a'] | Should -Match 'guid:000000000000000000000000c0a80032'
+            (Read-Gamepad)['Controls']['player_8_button_a'] | Should -Match 'guid:000000000000000000000000c0a80032'
         }
 
         It 'refuses to write while eden-cli is running' {

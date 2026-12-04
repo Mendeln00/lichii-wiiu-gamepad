@@ -11,7 +11,8 @@
         they are released from. The deadzone has to hold every one of these rest positions, so the
         command releases from every direction, twice.
         The values go into the stick entries of player 1 in the GamePad config and of the input profile
-        (deadzone, range, offset_x, offset_y), where Lichii keeps them itself. Set-LichiiGamepadInputProfile
+        (deadzone, range, offset_x, offset_y), where Lichii keeps them itself. For player 1 as Handheld
+        these are the entries of the Handheld controller (player_8_). Set-LichiiGamepadInputProfile
         keeps them. The deadzone is a circle, one per stick, as in Lichii.
         Needs: the bridge runs, the GamePad is connected, the bridge's own deadzone is 0 (Toffee:
         "Inputs" > "Sticks" > "Dead zone"), player 1 is on the DSU pad (Set-LichiiGamepadInputProfile),
@@ -48,12 +49,14 @@
     $config = Read-LichiiTargetConfig -Path $LichiiConfigPath -QtConfigPath $QtConfigPath
     $controls = Get-ConfigValue -Table (ConvertFrom-LichiiConfig -Text $config.Text) -Key 'Controls'
 
-    # Player 1 must be on the DSU pad, otherwise there is nothing to calibrate.
+    # Player 1 must be on the DSU pad, otherwise there is nothing to calibrate. As Handheld its mapping
+    # lies under player_8_, as a Pro Controller of older versions under player_0_.
+    $prefix = Get-LichiiPlayerOnePrefix -Section $controls
     $sticks = [ordered]@{ lstick = 'Left'; rstick = 'Right' }
     $entry = @{}
     $current = @{}
     foreach ($key in $sticks.Keys) {
-        $entry[$key] = Get-LichiiSetting -Section $controls -Key "player_0_$key" -Default ''
+        $entry[$key] = Get-LichiiSetting -Section $controls -Key "$prefix$key" -Default ''
         $current[$key] = Get-LichiiStickCalibration -Value $entry[$key]
         if ($null -eq $current[$key]) {
             throw ('Spieler 1 nutzt für die Sticks nicht das DSU-Pad der Brücke. ' +
@@ -142,7 +145,7 @@
     # Only the calibration values of the stick entries change.
     $playerSetting = @{}
     foreach ($key in $sticks.Keys) {
-        $playerSetting["player_0_$key"] = Merge-LichiiStickCalibration -Value $entry[$key] -Calibration $new[$key]
+        $playerSetting["$prefix$key"] = Merge-LichiiStickCalibration -Value $entry[$key] -Calibration $new[$key]
     }
     $configAfter = Merge-LichiiConfig -Text $config.Text -Section 'Controls' -Setting $playerSetting
     $configChanged = -not $config.Exists -or $configAfter -cne $config.Text
