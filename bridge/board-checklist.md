@@ -81,14 +81,16 @@ Ablauf nach [Toffee setup.md L39-L67](https://github.com/Gavwalsh15/toffee_wiiu/
 
 Prüfen:
 
-- [ ] Firmware ist auf dem Board, die App erkennt es.
+- [x] Firmware ist auf dem Board, die App erkennt es. Stand 2026‑12‑04: C5‑Zero mit Toffee v0.1.2 aus dem Release geflasht.
 - [ ] GamePad ist gekoppelt. Nach Aus und An des GamePads und nach Ab‑ und Anstecken des Boards verbindet es sich von selbst.
-- [ ] Desktop und Ton erscheinen auf dem GamePad („Display capture“, Ton noch vom Standardgerät).
+- [x] Desktop und Ton erscheinen auf dem GamePad („Display capture“, Ton noch vom Standardgerät). Stand 2026‑12‑04: Desktop und Ton da. Der Lautstärkeregler des GamePads wirkt auf die eingebauten Lautsprecher und auf eingesteckte Kopfhörer.
 - [ ] Tasten und Sticks erscheinen auf der Seite „Inputs“.
 - [ ] Latenz grob: Stoppuhr auf PC und GamePad zusammen filmen. Reichweite: Ab wo stockt das Bild?
 - [ ] **Kanal**: Auf welchem Kanal ist das GamePad gekoppelt? Die Firmware schreibt ihn ins Log („holding channel“, „OPERATIONAL AP … channel=“). Notieren, ob die Zeilen im Sitzungslog von Toffee stehen. Funkt der Router auf 36 bis 48: zwei, drei Mal „Pair new GamePad“, bis verschiedene Kanäle dabei sind, und Ruckeln und Abbrüche vergleichen ([research/funkregion-und-kanal.md](../research/funkregion-und-kanal.md#offene-punkte)).
+  - Stand 2026‑12‑04, erste Kopplung: Beide Zeilen stehen im Sitzungslog von Toffee („holding channel 36“, „OPERATIONAL AP … channel=36“). Kanal 36, 20 MHz, 802.11an, RSSI −43 dBm, SNR 53. Fünf Minuten Desktop: 59,9 fps, 0 recovery requests, ACK max 46 ms, 0 Frames ausgelassen. Die FRITZ!Box lief dabei auf 52 mit bis zu 160 MHz. Der Vergleich über mehrere Kanäle steht noch aus.
 - [ ] **TV‑Taste**: Öffnet das GamePad sein eigenes TV‑Menü? Zeigt „Inputs“ trotzdem TV, oder `toffee-cli input` `buttons=0x200000` ([gamepad_buttons.h L9](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L9))? Läuft das Bild nach dem Schließen des TV‑Menüs weiter? Davon hängt ab, ob TV das Menü der Brücke öffnen kann ([input-mapping.md](../docs/input-mapping.md#tv)).
 - [ ] **Helligkeit**: Ist das GamePad nach der Kopplung dunkel, mit der Stufe von der Wii U? Bleibt es nach Aus und An dunkel? Ergebnis auch in [Toffee#5](https://github.com/Gavwalsh15/toffee_wiiu/issues/5).
+  - Stand 2026‑12‑04: „relativ dunkel“, ohne Vergleich zu einer hellen Stufe. Offen: Bleibt es nach Aus und An so? Einen Vergleichswert gibt der optionale Punkt unten: an der Wii U neu koppeln, Stufe 5 setzen, wieder mit Toffee koppeln. Ist das GamePad dann hell, übernimmt es die Stufe von der Wii U. Kostet zwei Kopplungen, deshalb ans Ende.
 - [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) anlegen, ohne MAC‑Adressen und Seriennummern. Einen je Board.
 - [ ] Optional, nur mit Wii U zur Hand: Kennt die Wii U das GamePad noch? Koppelt man es dort neu, braucht Toffee danach vermutlich „Pair new GamePad“ (oder `toffee-cli pair`).
 
