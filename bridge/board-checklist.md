@@ -215,11 +215,7 @@ Die Release‑Firmware ist für das C5‑Zero gebaut und getestet. Sie zieht GPI
 
 Vorher, ohne Mini:
 
-- [ ] **Mini‑Firmware bauen** (Schluss, nicht geprüft):
-  - In `local\toffee` einen eigenen Branch ab `v0.1.2` anlegen, nicht den Branch von Toffee#7.
-  - In `firmware/sdkconfig.defaults` die Zeile `CONFIG_ZERO_BOARD=y` entfernen. Ohne sie ist die Option aus ([Kconfig.projbuild L13-L18](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/firmware/main/Kconfig.projbuild#L13-L18)).
-  - `tools\package-firmware.ps1` über das `subst`‑Laufwerk ausführen wie in [research/toffee-local-build.md](../research/toffee-local-build.md#bauen). Der erste Lauf lädt das ESP‑IDF‑Submodul und die Werkzeuge für den ESP32‑C5, beides groß. Das Bündel liegt danach in `build\firmware-app`.
-  - Die App in einen eigenen Ordner bauen, etwa `build\pc-mini`, mit `-DTOFFEE_FIRMWARE_BUNDLE_DIR=W:/toffee/build/firmware-app` statt der Platzhalter.
+- [x] **Mini‑Firmware bauen**, wie in [research/toffee-local-build.md](../research/toffee-local-build.md#firmware-fürs-mini). Stand 2026‑12‑04: gebaut auf Toffee `v0.1.2` mit `CONFIG_ZERO_BOARD` aus. Das Bündel liegt in `local\toffee-firmware-mini`, die App damit in `local\toffee\build\pc-mini`. Die Firmware nicht über das `subst`‑Laufwerk bauen, die App schon.
   - Das ESP‑IDF reicht danach auch für die Versuche mit eigener Firmware unter [Danach](#danach).
 
 Am Mini, wenn es da ist:

@@ -59,6 +59,39 @@ subst W: /D
 - Die Ergebnisse liegen in `local\toffee\build\pc-w`. Der erste Build dauert einige Minuten (x264), danach nur Sekunden.
 - `clang-format` aus `local/tools/llvm` (22.1.8) meldet auch an unverändertem Toffee‑Code Abweichungen. Nur die eigenen Zeilen prüfen.
 
+## Firmware fürs Mini
+
+Die Release‑Firmware ist für das Waveshare ESP32‑C5‑Zero gebaut. Ein Board mit anderer Antennenanordnung, hier das Mini, braucht sie mit `CONFIG_ZERO_BOARD` aus ([bridge/board-checklist.md](../bridge/board-checklist.md#7-zweites-board-mini-mit-eigener-firmware), Schritt 7). Für dieses Board gilt also nicht das offizielle Release, sondern ein eigener Build. Am 2026‑12‑04 so gebaut, auf Toffee `v0.1.2` (belegt):
+
+```powershell
+git -C local\toffee switch -c mini-kit-firmware v0.1.2
+# in local\toffee\firmware\sdkconfig.defaults die Zeile CONFIG_ZERO_BOARD=y löschen und committen
+powershell -NoProfile -ExecutionPolicy Bypass -File "$PWD\local\toffee\tools\package-firmware.ps1"
+Move-Item local\toffee\build\firmware-app local\toffee-firmware-mini
+```
+
+- **Die Firmware nicht über `subst` bauen.** `idf.py` löst das Laufwerk zum echten Pfad auf. Toffees `firmware/CMakeLists.txt` vergleicht dann `W:/toffee/third_party/esp-idf` mit dem echten Pfad und bricht ab: „IDF_PATH is W:/toffee/third_party/esp-idf, but the firmware builds against the patched third_party/esp-idf“. Über den echten Pfad mit Leerzeichen läuft der Bau durch.
+- Der erste Lauf holt das ESP‑IDF‑Submodul (v5.5.5) mit seinen Untermodulen und installiert die Werkzeuge für den ESP32‑C5 nach `local\toffee\.tools\idf-tools`. Das vorhandene Python 3.10 reichte. Der Bau selbst dauert danach wenige Minuten.
+- Toffee wendet beim Konfigurieren seine zwei Patches auf das Submodul an („Applied esp-idf-nintendo-pairing.patch“, „Applied esp-idf-usb-backpressure.patch“).
+- Ergebnis: `bootloader.bin`, `partition-table.bin`, `firmware.bin`, `manifest.json` (`esp32c5`, 4 MB, `dio`, 80 MHz) und `esptool.exe`. In `build\firmware-config\release.sdkconfig` steht `# CONFIG_ZERO_BOARD is not set`.
+- **Das Bündel aus `build\firmware-app` wegschieben.** Liegt dort ein `manifest.json`, packt Toffees `build.ps1` dieses Bündel in jede App, auch in eine fürs C5‑Zero.
+
+Dann die App mit diesem Bündel bauen, über `subst` wie oben, aber in einen eigenen Ordner:
+
+```powershell
+subst W: "$PWD\local"
+$env:PATH = "W:\tools\Qt\Tools\mingw1310_64\bin;W:\tools\venv\Scripts;$env:PATH"
+cmake -S W:\toffee -B W:\toffee\build\pc-mini -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_CXX_COMPILER=W:/tools/Qt/Tools/mingw1310_64/bin/g++.exe -DCMAKE_C_COMPILER=W:/tools/Qt/Tools/mingw1310_64/bin/gcc.exe `
+  -DCMAKE_PREFIX_PATH=W:/tools/qt-static -DTOFFEE_FIRMWARE_BUNDLE_DIR=W:/toffee-firmware-mini
+cmake --build W:\toffee\build\pc-mini --target toffee-cli toffee --parallel
+subst W: /D
+```
+
+- CMake meldet „Bundling ESP32-C5 firmware and esptool from W:/toffee-firmware-mini“. Ein Stück aus `firmware.bin` steckt danach byte‑gleich in `build\pc-mini\toffee.exe`, in `build\pc-w\toffee.exe` nicht.
+- `build\pc-mini\toffee.exe` flasht nur das Mini. Ob die Firmware dort läuft, ist offen, bis das Board da ist.
+- Danach `local\toffee` wieder auf den Branch von Toffee#7 stellen. Der Branch `mini-kit-firmware` bleibt nur lokal.
+
 ## Prüfen ohne Board
 
 `toffee-cli dsu --simulate` sendet per DSU einen Controller, dessen linker Stick kreist, mit etwa 87 % Ausschlag. `tools/Measure-DsuSticks.ps1` liest acht Sekunden mit und zeigt je Achse, welche Werte nahe der Mitte (116 bis 140) ankommen:
