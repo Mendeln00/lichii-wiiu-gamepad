@@ -86,6 +86,7 @@ Prüfen:
   - Stand 2026‑12‑04: Nach „Connect“ genügt ein kurzer Druck auf Power, das GamePad verbindet sofort. Nach Aus und An verbindet es sich von selbst, den Stream muss man in der App neu starten.
   - Board abgezogen: Das Bild friert etwa 2 s ein, dann meldet das GamePad, die Wii U sei zu weit weg. Nach dem Wiedereinstecken erscheint das Board nach etwa 6 s in Toffee. Dann „Connect“ und „Start stream“ von Hand, das GamePad verbindet ohne Zutun.
 - [x] Desktop und Ton erscheinen auf dem GamePad („Display capture“, Ton noch vom Standardgerät). Stand 2026‑12‑04: Desktop und Ton da. Der Lautstärkeregler des GamePads wirkt auf die eingebauten Lautsprecher und auf eingesteckte Kopfhörer.
+  - Stand 2026‑12‑04, später: Der Ton aus den Lautsprechern des GamePads klingt kratzig, bei jeder Stellung des Lautstärkereglers und auch bei leisem Ton. In Toffee steht „Audio volume“ auf 200 %, das ist der Standard ([stream_controller.h L182](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/stream/stream_controller.h#L182)). Toffee verstärkt dann jedes Sample und begrenzt über 75 % Aussteuerung weich ([audio_capture.cpp L31-L39](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/audio/audio_capture.cpp#L31-L39)). (belegt) Offen: Kratzt es auch mit Kopfhörern und mit „Audio volume“ auf 100 %? Die Gegenprobe mit dem Ton der Wii U steht im optionalen Punkt unten.
 - [x] Tasten und Sticks erscheinen auf der Seite „Inputs“. Stand 2026‑12‑04: alle Tasten und alle Stickwege.
   - Touch: Die Seite zeigt den Punkt an der berührten Stelle. Es gibt nur einen Punkt. Bei zwei Fingern zeigt sie einen Punkt in der Mitte zwischen beiden. So verhält sich ein resistives Panel, Mehrfingergesten gehen damit nicht. (Schluss)
 - [x] Latenz grob: Stoppuhr auf PC und GamePad zusammen filmen. Reichweite: Ab wo stockt das Bild?
@@ -108,7 +109,7 @@ Prüfen:
 - [ ] **Helligkeit**: Ist das GamePad nach der Kopplung dunkel, mit der Stufe von der Wii U? Bleibt es nach Aus und An dunkel? Ergebnis auch in [Toffee#5](https://github.com/Gavwalsh15/toffee_wiiu/issues/5).
   - Stand 2026‑12‑04: „relativ dunkel“, ohne Vergleich zu einer hellen Stufe. Nach Aus und An gleich hell wie vorher. Einen Vergleichswert gibt der optionale Punkt unten: an der Wii U neu koppeln, Stufe 5 setzen, wieder mit Toffee koppeln. Ist das GamePad dann hell, übernimmt es die Stufe von der Wii U. Kostet zwei Kopplungen, deshalb ans Ende.
 - [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) anlegen, ohne MAC‑Adressen und Seriennummern. Einen je Board.
-- [ ] Optional, nur mit Wii U zur Hand: Kennt die Wii U das GamePad noch? Koppelt man es dort neu, braucht Toffee danach vermutlich „Pair new GamePad“ (oder `toffee-cli pair`).
+- [ ] Optional, nur mit Wii U zur Hand: Kennt die Wii U das GamePad noch? Koppelt man es dort neu, braucht Toffee danach vermutlich „Pair new GamePad“ (oder `toffee-cli pair`). Bei dieser Kopplung auch den Ton der Wii U über die Lautsprecher des GamePads anhören: Kratzt er ebenso, sind eher die Lautsprecher defekt als der Ton von Toffee.
 
 Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), Router, Kanal und Ruckeln auch nach [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98).
 
