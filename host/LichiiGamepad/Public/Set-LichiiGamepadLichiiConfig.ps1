@@ -8,13 +8,14 @@
         missing. qt-config.ini is only read, so Lichii at the PC keeps its settings.
         Sets enable_udp_controller, udp_input_servers and touch_device in the [Controls] section and, with
         -AudioDevice, output_device in [Audio], each with its Qt marker "\default=false". Also sets
-        microphone_volume=0 in [Controls], so a game on the GamePad does not record the PC's microphone.
+        microphone_volume=0 in [Controls], so a game on the GamePad does not record the PC's microphone,
+        and use_docked_mode=0 in [System], so the GamePad plays in handheld mode.
         Writes a timestamped backup first.
         eden-cli must not be running: it rewrites the GamePad config when it exits.
     .PARAMETER LichiiConfigPath
         Path to the GamePad config. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
         A file named qt-config.ini is taken as Lichii's own config: it is written as before, without the
-        microphone setting, and Lichii must not be running.
+        microphone and console mode settings, and Lichii must not be running.
     .PARAMETER QtConfigPath
         Path to Lichii's qt-config.ini, read when the GamePad config is still missing.
         Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
@@ -83,6 +84,9 @@
     $controls = $dsu
     if (-not $config.IsQtConfig) { $controls += $script:GamepadControlSetting }
     $after = Merge-LichiiConfig -Text $config.Text -Section 'Controls' -Setting $controls
+    if (-not $config.IsQtConfig) {
+        $after = Merge-LichiiConfig -Text $after -Section 'System' -Setting $script:GamepadSystemSetting
+    }
     if ($AudioDevice) {
         $after = Merge-LichiiConfig -Text $after -Section 'Audio' -Setting @{ output_device = $AudioDevice }
     }

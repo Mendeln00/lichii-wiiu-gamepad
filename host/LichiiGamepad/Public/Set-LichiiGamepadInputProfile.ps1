@@ -5,19 +5,25 @@
     .DESCRIPTION
         Writes the input profile config\input\<ProfileName>.ini into Lichii's folder, next to qt-config.ini,
         and sets player 1 in the GamePad config (ADR 0007) to the same mapping: the DSU pad of the bridge as
-        a Pro Controller, with Lichii's own mapping for UDP controllers (ConvertTo-LichiiInputProfile).
+        Handheld, with Lichii's own mapping for UDP controllers (ConvertTo-LichiiInputProfile).
         Nothing needs to be mapped by hand. Lichii at the PC keeps its player 1; there the profile can be
         chosen under Controls > Player 1. eden-cli does not read the profile.
+        Handheld is stored as Lichii's own window stores it: player_0_type=4 and player_0_connected=false,
+        the mapping under player_8_ (the Handheld controller) with player_8_type=4 and
+        player_8_connected=true. A game that runs in handheld mode must accept it; some refuse a Pro
+        Controller (issue #105). Handheld needs handheld mode, so use_docked_mode=0 goes into [System].
         Creates the GamePad config first from qt-config.ini when it is missing; qt-config.ini is only read.
         Also sets microphone_volume=0 there, so a game on the GamePad does not record the PC's microphone.
-        A stick calibration from Set-LichiiGamepadStickCalibration stays: it is read from player 1 in the
-        GamePad config, or else from the existing profile.
+        A stick calibration from Set-LichiiGamepadStickCalibration stays: it is read from player 1's
+        mapping in the GamePad config, also from the Pro Controller of older versions, or else from the
+        existing profile.
         Writes a timestamped backup of every file it changes. eden-cli must not be running: it rewrites
         the GamePad config when it exits.
     .PARAMETER LichiiConfigPath
         Path to the GamePad config. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
         A file named qt-config.ini is taken as Lichii's own config: it is written as before, without the
-        microphone setting, the profile goes next to it, and Lichii must not be running.
+        microphone setting, the profile goes next to it, and Lichii must not be running. Lichii at the PC
+        then runs in handheld mode too.
     .PARAMETER QtConfigPath
         Path to Lichii's qt-config.ini, whose folder gets the input profile.
         Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
@@ -78,10 +84,12 @@
         $existing = Get-ConfigValue -Table (ConvertFrom-LichiiConfig -Text ([System.IO.File]::ReadAllText($profileFile))) -Key 'Controls'
     }
 
-    # A stick calibration (Set-LichiiGamepadStickCalibration) stays: from player 1, else from the profile.
+    # A stick calibration (Set-LichiiGamepadStickCalibration) stays: from player 1's mapping as it lies
+    # now, also as a Pro Controller under player_0_, else from the profile.
+    $prefix = Get-LichiiPlayerOnePrefix -Section $controls
     $calibration = @{}
     foreach ($stick in 'lstick', 'rstick') {
-        $found = Get-LichiiStickCalibration -Value (Get-LichiiSetting -Section $controls -Key "player_0_$stick" -Default '')
+        $found = Get-LichiiStickCalibration -Value (Get-LichiiSetting -Section $controls -Key "$prefix$stick" -Default '')
         if ($null -eq $found -or $found.Count -eq 0) {
             $found = Get-LichiiStickCalibration -Value (Get-LichiiSetting -Section $existing -Key $stick -Default '')
         }
@@ -102,13 +110,21 @@
         }
     }
 
+    # Player 1 as Handheld: Lichii then plays the Handheld controller (player_8_) and leaves player 1
+    # itself unconnected. The mapping of player_0_ stays as it is, as in Lichii's own window.
     $player = @{
         player_0_profile_name = $ProfileName
-        player_0_connected    = 'true'
+        player_0_type         = $script:HandheldControllerType
+        player_0_connected    = 'false'
+        player_8_type         = $script:HandheldControllerType
+        player_8_connected    = 'true'
     }
-    foreach ($key in $settings.Keys) { $player["player_0_$key"] = $settings[$key] }
+    foreach ($key in $settings.Keys) { $player["player_8_$key"] = $settings[$key] }
     if (-not $config.IsQtConfig) { $player += $script:GamepadControlSetting }
     $after = Merge-LichiiConfig -Text $before -Section 'Controls' -Setting $player
+    # Lichii takes a Handheld controller only in handheld mode. Its window switches there for a Handheld
+    # player 1, and so does this command, also in qt-config.ini.
+    $after = Merge-LichiiConfig -Text $after -Section 'System' -Setting $script:GamepadSystemSetting
     $configChanged = -not $config.Exists -or $after -cne $before
 
     if (-not $profileChanged -and -not $configChanged) {

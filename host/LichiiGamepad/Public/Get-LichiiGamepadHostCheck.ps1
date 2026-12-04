@@ -175,9 +175,11 @@
 
         # --- Eingabe: Spieler 1 auf dem DSU-Pad --------------------------------
         # Lichii names the server of a UDP pad by guid and port (ConvertTo-DsuPadIdentifier). Without the
-        # "\default=false" marker it ignores the mapping and uses its keyboard default.
+        # "\default=false" marker it ignores the mapping and uses its keyboard default. As Handheld,
+        # player 1's mapping lies with the Handheld controller (player_8_).
+        $prefix = Get-LichiiPlayerOnePrefix -Section $controls
         $buttonA = @{}
-        foreach ($pair in ((Get-LichiiSetting -Section $controls -Key 'player_0_button_a' -Default '') -split ',')) {
+        foreach ($pair in ((Get-LichiiSetting -Section $controls -Key "${prefix}button_a" -Default '') -split ',')) {
             $separator = $pair.IndexOf(':')
             if ($separator -gt 0) { $buttonA[$pair.Substring(0, $separator)] = $pair.Substring($separator + 1) }
         }
@@ -199,6 +201,29 @@
             New-HostCheck -Id 'lichii-input-profile' -Area Eingabe -Status Warn `
                 -Message 'Spieler 1 nutzt nicht das DSU-Pad der Brücke. Tasten und Sticks vom GamePad kommen dann nicht im Spiel an.' `
                 -Fix 'Set-LichiiGamepadInputProfile ausführen (das Spiel am GamePad vorher beenden).'
+        }
+
+        # --- Eingabe: Spieler 1 als Handheld (#105) ----------------------------
+        # A game in handheld mode must accept Handheld; a Pro Controller some games refuse. Lichii takes
+        # Handheld only in handheld mode, and use_docked_mode in [System] decides it after [Controls].
+        $handheld = $prefix -eq 'player_8_' -and
+        (Get-LichiiSetting -Section $controls -Key 'player_8_type' -Default '0') -eq $script:HandheldControllerType -and
+        (Get-LichiiSetting -Section $controls -Key 'player_8_connected' -Default 'false') -eq 'true'
+        $system = Get-ConfigValue -Table $State.LichiiConfig -Key 'System' -Default @{}
+        $docked = (Get-LichiiSetting -Section $system -Key 'use_docked_mode' -Default '0') -ne '0'
+        $handheldFix = 'Set-LichiiGamepadInputProfile ausführen (das Spiel am GamePad vorher beenden).'
+        if (-not $handheld) {
+            New-HostCheck -Id 'lichii-handheld' -Area Eingabe -Status Warn `
+                -Message 'Spieler 1 ist am GamePad kein Handheld. Spiele, die seinen Controller nicht annehmen, trennen ihn. Dann wirkt keine Taste und kein Stick, nur Touch.' `
+                -Fix $handheldFix
+        }
+        elseif ($docked) {
+            New-HostCheck -Id 'lichii-handheld' -Area Eingabe -Status Warn `
+                -Message 'Lichii läuft am GamePad im Docked-Modus. Dort nimmt kein Spiel den Handheld an, und Touch wirkt nicht.' `
+                -Fix $handheldFix
+        }
+        else {
+            New-HostCheck -Id 'lichii-handheld' -Area Eingabe -Status Pass -Message 'Spieler 1 ist am GamePad ein Handheld, Lichii läuft im Handheld-Modus.'
         }
 
         # --- Eingabe: HOME darf Windows nicht als Guide-Taste erreichen ------

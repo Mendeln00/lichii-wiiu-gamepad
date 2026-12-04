@@ -77,11 +77,15 @@ Ein Hintergrundprogramm auf dem Host, das Lichii am GamePad startet, sobald das 
 _Avoid_: Watcher, Launcher, Autostart
 
 **Eingabeprofil**:
-Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an, das DSU‑Pad der Brücke als Pro Controller, und belegt damit Spieler 1 in der GamePad‑Konfiguration.
+Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an, die Belegung des DSU‑Pads der Brücke, und belegt damit Spieler 1 in der GamePad‑Konfiguration als Handheld.
 _Avoid_: Spielprofil (das ist Apollo), Controller‑Profil
 
+**Handheld**:
+Lichiis Controller‑Typ für die an der Konsole angesteckten Joy‑Cons. Am GamePad ist Spieler 1 ein Handheld. Seine Belegung legt Lichii beim Handheld‑Controller ab (`player_8_…`), nicht bei Spieler 1 selbst. Ein Handheld braucht den Handheld‑Modus, die Betriebsart ohne Dock (`use_docked_mode=0`).
+_Avoid_: Pro Controller (manche Spiele melden ihn ab), Handheld‑Modus für den Controller‑Typ
+
 **Stick‑Kalibrierung**:
-Mitte, Deadzone und Bereich der beiden Sticks für genau ein GamePad, gemessen mit `Set-LichiiGamepadStickCalibration`. Sie steht an den Stick‑Einträgen des Eingabeprofils und von Spieler 1 in der GamePad‑Konfiguration. Ohne sie gilt Lichiis Standard. Die Deadzone setzt Lichii, nicht die Brücke.
+Mitte, Deadzone und Bereich der beiden Sticks für genau ein GamePad, gemessen mit `Set-LichiiGamepadStickCalibration`. Sie steht an den Stick‑Einträgen des Eingabeprofils und von Spieler 1 in der GamePad‑Konfiguration, dort beim Handheld‑Controller. Ohne sie gilt Lichiis Standard. Die Deadzone setzt Lichii, nicht die Brücke.
 _Avoid_: Stick‑Profil, Deadzone der Brücke
 
 **Rückstellfehler**:
