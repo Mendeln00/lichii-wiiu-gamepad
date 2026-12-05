@@ -33,6 +33,9 @@ function Register-LichiiGamepadWatcher {
         First pause before toffee-cli starts again after it ended. Doubles each time. Default 2.
     .PARAMETER RestartMaxSeconds
         Longest such pause. Default 60.
+    .PARAMETER DisconnectedSeconds
+        How long a run of toffee-cli that never was ready may say Disconnected before the watcher ends it
+        and starts it again after the same growing pause. Default 15.
     .PARAMETER Start
         Start the watcher right away, not only at the next logon.
     .PARAMETER ConfigPath
@@ -54,6 +57,7 @@ function Register-LichiiGamepadWatcher {
         [ValidateRange(0, 3600)][double]$KillSeconds,
         [ValidateRange(0.1, 3600)][double]$RestartMinSeconds,
         [ValidateRange(0.1, 3600)][double]$RestartMaxSeconds,
+        [ValidateRange(0, 3600)][double]$DisconnectedSeconds,
         [switch]$Start,
         [string]$ConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json')
     )
