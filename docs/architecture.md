@@ -11,36 +11,38 @@
 | Baustein | Läuft auf | Aufgabe | Basis |
 | --- | --- | --- | --- |
 | Lichii | Host | Emulator. Liest Eingaben per DSU. Fürs GamePad starten die Spielprofile `eden-cli.exe` mit der **GamePad‑Konfiguration** ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). | upstream, unverändert |
-| Apollo | Host | Erzeugt pro Stream die **Spielanzeige**, kodiert Bild und Ton und spricht das Moonlight‑Protokoll. | upstream, nur konfiguriert |
-| `host/LichiiGamepad` | Host | PowerShell‑Modul: prüft Voraussetzungen, richtet Apollo und Lichii ein. | eigen |
-| **Brücke** | je nach Spike: Windows‑App mit ESP32‑C5 am USB oder Linux mit USB‑WLAN‑Dongle | Gibt sich dem GamePad gegenüber als Konsole aus: Kopplung, eigener Access Point, GamePad‑Protokoll für Bild, Ton und Eingabe. Kodiert das Bild eigens für das GamePad und stellt den DSU‑Server bereit. | Fork von [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) oder [Barista](https://github.com/BetaZay/Barista), siehe [ADR 0005](adr/0005-direktmodus-als-ziel.md) |
-| Client für die Konsole | Wii U | Nur Plan B (Relay) | Fork von [moonlight‑wiiu](https://github.com/GaryOderNichts/moonlight-wiiu) |
+| `host/LichiiGamepad` | Host | PowerShell‑Modul: prüft Voraussetzungen, richtet Lichii und die Spielprofile ein. Sein **Wächter** startet `toffee-cli` und Lichii, sobald das GamePad eingeschaltet ist. | eigen |
+| **Brücke** | Board mit ESP32‑C5 am USB des Hosts, dazu `toffee-cli` auf dem Host | Gibt sich dem GamePad gegenüber als Konsole aus: Kopplung, eigener Access Point, GamePad‑Protokoll für Bild, Ton und Eingabe. `toffee-cli` nimmt Spielanzeige und Spielton auf, kodiert das Bild für das GamePad und stellt den DSU‑Server bereit. | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu), upstream, nur konfiguriert ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)) |
+| Apollo, Client für die Konsole | Host bzw. Wii U | Nur Plan B (Relay) | Apollo upstream, Fork von [moonlight‑wiiu](https://github.com/GaryOderNichts/moonlight-wiiu) |
 
-Im Linux‑Weg ist die Brücke **Client** im Sinne von Apollo: Sie meldet sich per Moonlight‑Pairing an wie jede andere Moonlight‑App. Im Toffee‑Weg liest die Windows‑App die Spielanzeige selbst, Apollo ist dann nicht im Bildpfad. Welcher Weg es wird, entscheidet ein ADR nach den Spikes. Das Diagramm zeigt den Linux‑Weg.
+Apollo ist im Direktmodus nicht dabei ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). `toffee-cli` liest die Spielanzeige selbst und kodiert nur einmal, für das GamePad.
 
 ## Datenflüsse
 
 ```mermaid
 sequenceDiagram
   participant GP as GamePad
-  participant B as Brücke
-  participant A as Apollo (Host)
+  participant B as Board (Brücke)
+  participant T as toffee-cli (Host)
+  participant W as Wächter (Host)
   participant L as Lichii (Host)
   Note over GP,B: einmalig: Kopplung ohne Konsole
-  GP->>B: verbindet sich mit dem Access Point der Brücke
-  B->>A: Moonlight: Spielprofil starten
-  A->>A: Spielanzeige anlegen, isoliert
-  A->>L: Lichii mit Spiel auf der Spielanzeige starten
+  W->>T: starten
+  GP->>B: verbindet sich mit dem Access Point des Boards
+  T-->>W: GamePad bereit
+  W->>L: eden-cli mit dem Spiel auf der Spielanzeige starten
   loop jedes Frame
-    L-->>A: Bild (Spielanzeige) + Ton (Spielton)
-    A-->>B: Stream
-    B-->>GP: umkodiertes Bild + Ton im GamePad‑Format
+    L-->>T: Bild (Spielanzeige) + Ton (Spielton)
+    T->>B: Bild und Ton im GamePad‑Format (USB)
+    B-->>GP: Funk
   end
   loop laufend
     GP-->>B: Tasten, Sticks, Gyro, Touch
-    L->>B: DSU‑Anfrage (UDP 26760)
-    B-->>L: DSU‑Pad‑Daten
+    B-->>T: Eingaben (USB)
+    L->>T: DSU‑Anfrage (UDP 26760)
+    T-->>L: DSU‑Pad‑Daten
   end
+  Note over GP,L: GamePad aus: Nach dem Nachlauf beendet der Wächter Lichii.
 ```
 
 Welche Taste des GamePads als welche Switch‑Taste ankommt, steht in [input-mapping.md](input-mapping.md).
@@ -49,9 +51,9 @@ Welche Taste des GamePads als welche Switch‑Taste ankommt, steht in [input-map
 
 | Kanal | Maßnahme | Ergebnis |
 | --- | --- | --- |
-| Bild | Apollo „Virtual Display“ pro Spielprofil, `dd_configuration_option = ensure_active` (**nicht** `ensure_primary`) und „isolated virtual display“ | Der Hauptbildschirm bleibt primär. Die Maus gerät nicht versehentlich auf die Spielanzeige. |
-| Ton | Lichii gibt auf ein eigenes Gerät aus, die Brücke nimmt genau dieses Gerät auf. Toffee kann das seit v0.1.2, am GamePad ist es noch nicht geprüft. Apollo kann es nicht ([ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)) | Ziel: Host‑Ton (Musik, Calls) bleibt am PC. Nur der Spielton geht zum GamePad. |
-| Eingabe | DSU: Lichii fragt die Brücke direkt per UDP ab. Apollo nimmt keine Maus‑ und Tastatureingaben an (`mouse = disabled`, `keyboard = disabled`). | Keine globalen Eingaben auf dem Host. Gyro und Touch kommen nativ an. |
+| Bild | Die Spielanzeige ist Toffees virtuelle Anzeige. Sie ist nicht primär und berührt den Hauptbildschirm nur an einer Ecke. `toffee-cli` nimmt nur sie auf ([ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md)). | Der Hauptbildschirm bleibt primär. Die Maus gerät nicht versehentlich auf die Spielanzeige. Am GamePad geprüft ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16)). |
+| Ton | Lichii gibt auf ein eigenes Gerät aus, `toffee-cli` nimmt genau dieses Gerät auf ([ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)). | Host‑Ton (Musik, Calls) bleibt am PC. Nur der Spielton geht zum GamePad. Am GamePad geprüft. |
+| Eingabe | DSU: Lichii fragt die Brücke direkt per UDP ab. Die Brücke legt keinen virtuellen Xbox‑Controller an ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). | Keine globalen Eingaben auf dem Host. Gyro und Touch kommen nativ an. |
 | Mikrofon | `microphone_volume=0` in der GamePad‑Konfiguration | Laut Lichii‑Code bekommt ein Spiel am GamePad Stille statt des PC‑Mikrofons. Nicht ausprobiert. |
 | Einstellungen | Das Host‑Modul schreibt in die GamePad‑Konfiguration statt in `qt-config.ini`. Die Spielprofile starten damit `eden-cli.exe` statt `lichii.exe` | Spieler 1 und das Tongerät des normalen Lichii bleiben, wie sie sind. Spielstände teilen beide. |
 | Funk | Die Brücke betreibt ihr eigenes WLAN nur für das GamePad, über eigene Funk‑Hardware am USB | Das WLAN und das Netz des PCs bleiben unberührt. |

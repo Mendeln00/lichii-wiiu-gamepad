@@ -2,16 +2,16 @@
 
 Die Brücke gibt sich dem GamePad gegenüber als Konsole aus. Sie koppelt das GamePad ohne Wii U, zeigt Bild und Ton darauf und schickt die Eingaben per DSU an Lichii ([ADR 0005](../docs/adr/0005-direktmodus-als-ziel.md)).
 
-Welche Software die Brücke wird, klären zwei Spikes in Meilenstein M2:
+Die Brücke ist Toffee mit einem ESP32‑C5‑Board am USB‑Port des Hosts, ohne Apollo ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Geprüft ist das Waveshare ESP32‑C5‑Zero mit der Firmware aus Toffees Release. Spike B ruht als Rückfall:
 
 | Spike | Hardware | Software |
 | --- | --- | --- |
-| A, zuerst | ESP32‑C5‑Board am USB‑Port des Hosts, z. B. Waveshare ESP32‑C5‑Zero | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) |
-| B, Rückfall | USB‑WLAN‑Dongle mit RTL8811AU, z. B. der TP‑Link „Nano AC600“, mit dem Barista testet | [Barista](https://github.com/BetaZay/Barista) unter Linux (Live‑USB, dann WSL2 oder Mini‑PC) |
+| A, gewählt | ESP32‑C5‑Board am USB‑Port des Hosts, z. B. Waveshare ESP32‑C5‑Zero | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) |
+| B, Rückfall, ruht | USB‑WLAN‑Dongle mit RTL8811AU, z. B. der TP‑Link „Nano AC600“, mit dem Barista testet | [Barista](https://github.com/BetaZay/Barista) unter Linux (Live‑USB, dann WSL2 oder Mini‑PC) |
 
 Was am ESP32‑C5‑Board in welcher Reihenfolge zu prüfen ist, steht in der [Prüfliste](board-checklist.md).
 
-Bevor du einen Dongle kaufst: Hersteller wechseln den Chipsatz manchmal zwischen Revisionen. Prüfe die USB‑ID mit `lsusb`. Erfahrungen bitte als [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml).
+Nur für den Rückfall: Bevor du einen Dongle kaufst: Hersteller wechseln den Chipsatz manchmal zwischen Revisionen. Prüfe die USB‑ID mit `lsusb`. Erfahrungen bitte als [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml).
 
 Welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und was HOME und TV auslösen, steht in [docs/input-mapping.md](../docs/input-mapping.md).
 
@@ -54,4 +54,4 @@ Lichii bis Build 410 ließ nichts los ([zortos293/Lichii#2753](https://github.co
 
 ## Forks
 
-Nach den Spikes landen in diesem Ordner Einrichtung, Konfiguration und Verweise auf unsere Forks. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo, sondern bleibt in eigenen Forks.
+Toffee nutzen wir unverändert aus dem Release. Was fehlt, geht als Issue oder PR an Toffee. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo. Braucht es doch einmal einen Fork, bleibt er neben diesem Repo.
