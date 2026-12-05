@@ -19,14 +19,36 @@ jobs:
     defaults:
       run:
         shell: ${{ matrix.shell }}
+    # The job is a required check, so it always runs. For a pull request with nothing but Markdown that no
+    # test reads, it leaves out its steps (tools/ci/Set-HostJobOutput.ps1).
     steps:
       - uses: actions/checkout@v7
-      - name: Install Pester and PSScriptAnalyzer
+        with:
+          # The merge commit of a pull request and its first parent, the tip of the base branch.
+          fetch-depth: 2
+      - name: Changes
+        id: changes
+        run: ./tools/ci/Set-HostJobOutput.ps1
+      - name: Install missing modules
+        if: steps.changes.outputs.host == 'true'
         run: |
-          Set-PSRepository PSGallery -InstallationPolicy Trusted
-          Install-Module Pester -MinimumVersion 5.6 -Scope CurrentUser -Force -SkipPublisherCheck
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          # The runner image brings Pester 5 and PSScriptAnalyzer. Installing them anew took up to
+          # four minutes under Windows PowerShell, so only what is missing or too old is installed.
+          $modules = @{ Pester = '5.6' }
+          if ('${{ matrix.shell }}' -eq 'pwsh') { $modules.PSScriptAnalyzer = '1.18' }
+          foreach ($name in $modules.Keys) {
+            $minimum = [version]$modules[$name]
+            $found = Get-Module $name -ListAvailable | Sort-Object Version -Descending | Select-Object -First 1
+            if (-not $found -or $found.Version -lt $minimum) {
+              Set-PSRepository PSGallery -InstallationPolicy Trusted
+              Install-Module $name -MinimumVersion $minimum -Scope CurrentUser -Force -SkipPublisherCheck
+              $found = Get-Module $name -ListAvailable | Sort-Object Version -Descending | Select-Object -First 1
+            }
+            Write-Output "$name $($found.Version): $($found.ModuleBase)"
+          }
+      # The findings do not depend on the shell, so the lint runs once.
       - name: Lint
+        if: steps.changes.outputs.host == 'true' && matrix.shell == 'pwsh'
         run: |
           $findings = 'host', 'tools' | ForEach-Object {
             Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings host/PSScriptAnalyzerSettings.psd1
@@ -34,9 +56,10 @@ jobs:
           $findings | Format-Table -AutoSize | Out-String | Write-Output
           if ($findings) { exit 1 }
       - name: Test
+        if: steps.changes.outputs.host == 'true'
         run: ./host/tests/Invoke-Tests.ps1 -CI
       - name: Upload test results
-        if: always()
+        if: always() && steps.changes.outputs.host == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: test-results-${{ matrix.shell }}
