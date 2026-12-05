@@ -63,8 +63,10 @@ Die Konventionen für Agents stehen in [CLAUDE.md](CLAUDE.md), die Begriffe in [
 
 ```powershell
 ./host/tests/Invoke-Tests.ps1
-Invoke-ScriptAnalyzer -Path host -Recurse -Settings host/PSScriptAnalyzerSettings.psd1
+'host', 'tools' | ForEach-Object { Invoke-ScriptAnalyzer -Path $_ -Recurse -Settings host/PSScriptAnalyzerSettings.psd1 }
 ```
+
+Der Bericht zeigt eine Zeile pro Testdatei, die Fehlschläge und die Summe. Einzelne Dateien laufen mit `-Path`, etwa `./host/tests/Invoke-Tests.ps1 -Path host/tests/Watcher.Tests.ps1`. Die CI listet jeden Test einzeln (`-CI`) und prüft unter PowerShell 7 und Windows PowerShell 5.1. Bei einem Pull Request, der nur Markdown ändert, lässt sie Lint und Tests aus, außer ein Test liest die Datei.
 
 Benötigt [Pester](https://pester.dev) ≥ 5.6 und PSScriptAnalyzer:
 

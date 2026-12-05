@@ -58,12 +58,14 @@ function Step-Watcher {
     .DESCRIPTION
         Pure function: reads no clock and starts nothing. Events are hashtables with Kind and Time
         (milliseconds):
-        - Status: a status line of toffee-cli, with Ready and Blocker (lichii.exe or eden-cli that runs, or '').
+        - Status: a status line of toffee-cli, with Ready, Message (its text, such as Disconnected) and
+          Blocker (lichii.exe or eden-cli that runs, or '').
         - ToffeeExited: toffee-cli ended by itself, with ExitCode.
         - GameExited: eden-cli ended, by itself or after CloseGame or KillGame.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
-        running toffee-cli, start a new one), StartGame, CloseGame, KillGame and Log (with Message).
+        running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
+        StartGame, CloseGame, KillGame and Log (with Message).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -107,6 +109,16 @@ function Step-Watcher {
             # Only a change from true to false within one run is a fall. A new run starts with no value.
             if (-not $State.RunReady) {
                 $State.RunReady = $false
+                # Disconnected ends a run for good: after 8 s without an answer from the bridge, or after
+                # 60 tries to reconnect, toffee-cli 0.1.2 stops trying (stream_session.cpp L309-L320, L351-L357).
+                if ($WatcherEvent['Message'] -ne 'Disconnected') { break }
+                # Mostly the bridge is there and was still starting: try again soon, not after the grown pause.
+                # If it is away, the next run ends with no bridge and the pause grows again.
+                $State.ToffeeRunning = $false
+                $State.RestartPause = $setting.RestartMinSeconds * 1000
+                $State.RestartAt = $now + $State.RestartPause
+                $actions.Add(@{ Kind = 'Log'; Message = "toffee-cli erreicht die Brücke nicht. Neuer Versuch in $($State.RestartPause / 1000) s." })
+                $actions.Add(@{ Kind = 'StopToffee' })
                 break
             }
             $State.RunReady = $null

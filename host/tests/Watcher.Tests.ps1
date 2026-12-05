@@ -8,9 +8,24 @@
     $script:JoinArgument = & $module { Get-Command Join-CommandLineArgument }
     $script:SplitCommand = & $module { Get-Command Split-CommandLine }
 
+    # The tests may run while the watcher of this logon session runs. Its mutex and stop signal belong to it,
+    # so the tests give the module names of their own and leave its alone (#113). FakeToffee.exe and a watcher
+    # in a process of its own get them from the test.
+    $script:SessionStopName = 'Local\LichiiGamepadWatcherStop'
+    $id = [guid]::NewGuid().ToString('n')
+    $script:TestMutexName = "Local\LichiiGamepadWatcherTest-$id"
+    $script:TestStopName = "Local\LichiiGamepadWatcherTestStop-$id"
+    & $module { param($Mutex, $Stop) $script:WatcherMutexName = $Mutex; $script:WatcherStopName = $Stop } $script:TestMutexName $script:TestStopName
+    # Opens the stop signal of the session's watcher, or creates it. The last Describe checks nobody set it.
+    $script:SessionStop = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $script:SessionStopName)
+
     # Times in the tests are seconds since the watcher started; the state machine takes milliseconds.
     function Get-Status([double]$At, [bool]$Ready, [string]$Blocker = '') {
         @{ Kind = 'Status'; Time = $At * 1000; Ready = $Ready; Blocker = $Blocker }
+    }
+    # A status line of a toffee-cli that does not reach the bridge, as toffee-cli 0.1.2 writes it.
+    function Get-Disconnected([double]$At) {
+        @{ Kind = 'Status'; Time = $At * 1000; Ready = $false; Message = 'Disconnected'; Blocker = '' }
     }
     function Get-Tick([double]$At) { @{ Kind = 'Tick'; Time = $At * 1000 } }
     function Get-ToffeeExit([double]$At, [int]$Code) { @{ Kind = 'ToffeeExited'; Time = $At * 1000; ExitCode = $Code } }
@@ -41,6 +56,10 @@
         $state = & $script:NewWatcher -Setting $Setting
         & $script:StepWatcher -State $state -WatcherEvent (Get-Tick 0)
     }
+}
+
+AfterAll {
+    $script:SessionStop.Dispose()
 }
 
 Describe 'ConvertFrom-ToffeeLine' {
@@ -294,6 +313,54 @@ Describe 'Step-Watcher' {
         }
     }
 
+    Context 'toffee-cli does not reach the bridge' {
+        It 'restarts toffee-cli at the first Disconnected of a run that never was ready' {
+            # The board plugged in again after 10 s: toffee-cli met it while it started. After 8 s without hello
+            # it wrote "The bridge did not answer" and disconnected for good (stream_delivery.cpp L128-L135,
+            # stream_session.cpp L309-L320 of Toffee 0.1.2; #85).
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Disconnected 1
+                Get-Tick 2
+                Get-Tick 3
+            ) | Should -Be @('1 StopToffee', '3 StartToffee')
+        }
+
+        It 'keeps toffee-cli while it waits for the GamePad' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                foreach ($second in 1..120) {
+                    @{ Kind = 'Status'; Time = $second * 1000; Ready = $false; Message = 'Port open · waiting for GamePad'; Blocker = '' }
+                }
+            ) | Should -BeNullOrEmpty
+        }
+
+        It 'says in the log why toffee-cli starts anew' {
+            $state = Get-RunningWatcher
+
+            Get-WatcherLog $state @(
+                Get-Disconnected 1
+            ) | Should -Be @('toffee-cli erreicht die Brücke nicht. Neuer Versuch in 2 s.')
+        }
+
+        It 'starts toffee-cli again after the shortest pause, even after runs without a bridge' {
+            # While the board was away, runs without a bridge let the pause grow. The run that says
+            # Disconnected found the port, so the bridge is back (#85).
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-Tick 8
+                Get-Disconnected 17
+                Get-Tick 19
+            ) | Should -Be @('3 StartToffee', '8 StartToffee', '17 StopToffee', '19 StartToffee')
+        }
+    }
+
     Context 'the game ends by itself' {
         It 'starts no game until ready was false once' {
             $state = Get-RunningWatcher
@@ -501,13 +568,14 @@ Describe 'Start-LichiiGamepadWatcher' {
             Remove-Item -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue
 
             $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenarioFile
-            $safety = Start-Process -FilePath $script:FakeToffee -ArgumentList 'stop-after', '30' -PassThru -WindowStyle Hidden
+            $env:LICHII_FAKE_TOFFEE_STOP = $script:TestStopName
+            $safety = Start-Process -FilePath $script:FakeToffee -ArgumentList 'stop-after', $script:TestStopName, '30' -PassThru -WindowStyle Hidden
             try {
                 Start-LichiiGamepadWatcher -ConfigPath $config -InformationAction SilentlyContinue
             }
             finally {
                 Stop-Process -Id $safety.Id -Force -ErrorAction SilentlyContinue
-                Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO
+                Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO, Env:\LICHII_FAKE_TOFFEE_STOP
             }
             [pscustomobject]@{
                 Log         = @(Get-Content -LiteralPath (Join-Path $run 'watcher.log') -Encoding UTF8)
@@ -594,11 +662,26 @@ stop
         $result.GameTrace | Should -BeNullOrEmpty
     }
 
+    It 'starts toffee-cli anew when it stays at Disconnected' {
+        # Like toffee-cli that met the bridge while it started: Disconnected, and no end.
+        $disconnected = '{"dsuClients":0,"event":"status","message":"Disconnected","ready":false,"streaming":false}'
+        $result = Invoke-WatcherRun @"
+print $disconnected
+---
+print $script:Off
+stop
+"@
+
+        Find-LogLine $result.Log '*toffee-cli erreicht die Brücke nicht. Neuer Versuch in 0.2 s.*' |
+            Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+        $result.ToffeeTrace | Should -Be @('run 1: stream --json --dsu', 'run 2: stream --json --dsu')
+    }
+
     It 'does nothing when the watcher already runs' {
-        $holder = Start-Process -FilePath $script:FakeToffee -ArgumentList 'hold-mutex', '20' -PassThru -WindowStyle Hidden
+        $holder = Start-Process -FilePath $script:FakeToffee -ArgumentList 'hold-mutex', $script:TestMutexName, '20' -PassThru -WindowStyle Hidden
         try {
             $mutex = $null
-            for ($i = 0; $i -lt 50 -and -not [System.Threading.Mutex]::TryOpenExisting('Local\LichiiGamepadWatcher', [ref]$mutex); $i++) {
+            for ($i = 0; $i -lt 50 -and -not [System.Threading.Mutex]::TryOpenExisting($script:TestMutexName, [ref]$mutex); $i++) {
                 Start-Sleep -Milliseconds 100
             }
             if ($mutex) { $mutex.Dispose() }
@@ -644,6 +727,13 @@ Describe 'Register-LichiiGamepadWatcher' {
         $script:Toffee = Join-Path $TestDrive 'Toffee\toffee-cli.exe'
         $null = New-Item -ItemType File -Path $script:Toffee -Force
         $script:User = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        # The GamePad config after Set-LichiiGamepadLichiiConfig -AudioDevice.
+        $script:GamepadConfig = Join-Path $TestDrive 'lichii-gamepad.ini'
+        Set-Content -LiteralPath $script:GamepadConfig -Encoding UTF8 -Value @(
+            '[Audio]'
+            'output_device\default=false'
+            'output_device=CABLE Input (VB-Audio Virtual Cable)'
+        )
     }
 
     BeforeEach {
@@ -655,7 +745,7 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'writes watcher.json and builds the starter' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -LichiiConfigPath (Join-Path $TestDrive 'fehlt.ini') -ConfigPath $script:Config
 
         $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
         $setting.GameProfile | Should -Be '<Spiel>'
@@ -667,8 +757,29 @@ Describe 'Register-LichiiGamepadWatcher' {
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
     }
 
+    It 'streams the game display with the game audio of the GamePad config by default' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+
+        $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
+        # "VDD by MTT" is how toffee-cli 0.1.2 names the virtual display of Toffee ("toffee-cli sources").
+        $setting.ToffeeArguments | Should -Be @('--dsu', '--display', 'VDD by MTT', '--audio-device', 'CABLE Input (VB-Audio Virtual Cable)')
+    }
+
+    It 'refuses a GamePad config whose game audio <Name>, and writes nothing' -ForEach @(
+        @{ Name = 'follows Windows'; Lines = @('[Audio]', 'output_device\default=true', 'output_device=auto') }
+        @{ Name = 'is not set'; Lines = @('[System]', 'use_docked_mode=false') }
+        @{ Name = 'has no file'; Lines = $null }
+    ) {
+        $gamepadConfig = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).ini"
+        if ($Lines) { Set-Content -LiteralPath $gamepadConfig -Value $Lines -Encoding UTF8 }
+
+        { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $gamepadConfig -ConfigPath $script:Config } |
+            Should -Throw -ExpectedMessage '*Set-LichiiGamepadLichiiConfig -AudioDevice*'
+        $script:Config | Should -Not -Exist
+    }
+
     It 'registers a task at logon of the own account that needs no admin and runs without end' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
 
         $starter = Join-Path $script:Folder 'LichiiGamepadWatcher.exe'
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
@@ -686,7 +797,7 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'starts the task right away with -Start' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config -Start
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -Start
 
         Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
     }
@@ -698,14 +809,14 @@ Describe 'Register-LichiiGamepadWatcher' {
     ) {
         $toffeePath = if ($Toffee) { $Toffee } else { $script:Toffee }
 
-        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -ApolloPath $script:ApolloDir -ConfigPath $script:Config } |
+        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
             Should -Throw -ExpectedMessage $Message
         $script:Config | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
     }
 
     It 'changes nothing with -WhatIf' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config -WhatIf
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WhatIf
 
         $script:Config | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
@@ -758,8 +869,12 @@ Describe 'Stop-LichiiGamepadWatcher' {
         $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenario
         $watcher = $null
         try {
+            # The watcher in its own process takes the names of the tests too.
+            $command = "Import-Module '$module'; " +
+            "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName' }; " +
+            "Start-LichiiGamepadWatcher -ConfigPath '$config'"
             $watcher = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
-                '-NoProfile', '-NonInteractive', '-Command', "`"Import-Module '$module'; Start-LichiiGamepadWatcher -ConfigPath '$config'`"")
+                '-NoProfile', '-NonInteractive', '-Command', "`"$command`"")
             for ($i = 0; $i -lt 150 -and -not (Test-Path -LiteralPath "$scenario.trace"); $i++) { Start-Sleep -Milliseconds 100 }
             "$scenario.trace" | Should -Exist -Because 'the watcher should have started toffee-cli'
 
@@ -780,5 +895,19 @@ Describe 'Stop-LichiiGamepadWatcher' {
         Stop-LichiiGamepadWatcher -InformationVariable info -InformationAction SilentlyContinue
 
         "$info" | Should -BeLike '*läuft nicht*'
+    }
+}
+
+Describe 'The watcher of this session' {
+    # Runs last, after every test that runs a watcher of its own.
+    It 'is not the watcher the tests run' {
+        & (Get-Module LichiiGamepad) { $script:WatcherMutexName, $script:WatcherStopName } |
+            Should -Be @($script:TestMutexName, $script:TestStopName)
+        $script:TestMutexName | Should -Not -Be 'Local\LichiiGamepadWatcher'
+        $script:TestStopName | Should -Not -Be $script:SessionStopName
+    }
+
+    It 'got no stop signal from the tests' {
+        $script:SessionStop.WaitOne(0) | Should -BeFalse
     }
 }
