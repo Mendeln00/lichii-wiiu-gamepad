@@ -55,7 +55,7 @@
         throw "StartLines in den Einstellungen des Wächters muss eine ganze Zahl ab 1 sein, nicht $($setting.StartLines)."
     }
     $setting.StartLines = [int]$setting.StartLines
-    foreach ($key in 'GraceSeconds', 'KillSeconds') {
+    foreach ($key in 'GraceSeconds', 'KillSeconds', 'DisconnectedSeconds') {
         if ($setting[$key] -lt 0) { throw "$key in den Einstellungen des Wächters darf nicht unter 0 liegen." }
     }
     if ($setting.RestartMinSeconds -le 0) {

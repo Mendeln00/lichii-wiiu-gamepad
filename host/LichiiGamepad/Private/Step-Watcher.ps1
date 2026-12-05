@@ -1,14 +1,18 @@
 ﻿# Times of the watcher (issue #82). Reasoned in research/gamepad-power-start.md, not measured: #85 checks them.
 $script:WatcherDefault = [ordered]@{
     # Status lines with ready in a row before the game starts. toffee-cli writes one per second.
-    StartLines        = 2
+    StartLines          = 2
     # How long the GamePad may stay away before the game closes.
-    GraceSeconds      = 60
+    GraceSeconds        = 60
     # How long the game may take to close before it is ended hard.
-    KillSeconds       = 20
+    KillSeconds         = 20
     # Pause before toffee-cli starts again after it ended: doubles from Min up to Max.
-    RestartMinSeconds = 2
-    RestartMaxSeconds = 60
+    RestartMinSeconds   = 2
+    RestartMaxSeconds   = 60
+    # How long a run of toffee-cli that never was ready may say Disconnected before it starts anew.
+    # Measured on the board (#85): a run reached the bridge again by itself within 7 s; a run that met
+    # the bridge while it started stayed at Disconnected for good.
+    DisconnectedSeconds = 15
 }
 
 function New-WatcherState {
@@ -31,23 +35,25 @@ function New-WatcherState {
         $merged[$key] = if ($Setting.Contains($key)) { $Setting[$key] } else { $script:WatcherDefault[$key] }
     }
     @{
-        Setting       = $merged
-        Phase         = 'Waiting'
-        Actions       = @()
-        ToffeeRunning = $false
-        RestartAt     = 0.0
-        RestartPause  = $merged.RestartMinSeconds * 1000
+        Setting           = $merged
+        Phase             = 'Waiting'
+        Actions           = @()
+        ToffeeRunning     = $false
+        RestartAt         = 0.0
+        RestartPause      = $merged.RestartMinSeconds * 1000
         # Status lines with ready in a row, and the last ready, in the current run of toffee-cli.
-        ReadyLines    = 0
-        RunReady      = $null
+        ReadyLines        = 0
+        RunReady          = $null
+        # Since when the current run says Disconnected without a break, or $null.
+        DisconnectedSince = $null
         # False after the game ended by itself, until a status line says ready false.
-        Armed         = $true
+        Armed             = $true
         # The program that kept the game from starting last time, so the log says it once.
-        Blocker       = ''
+        Blocker           = ''
         # Since when the GamePad is away (Grace) and since when the game was asked to close (Closing).
-        GraceSince    = 0.0
-        CloseSince    = 0.0
-        Killed        = $false
+        GraceSince        = 0.0
+        CloseSince        = 0.0
+        Killed            = $false
     }
 }
 
@@ -58,12 +64,14 @@ function Step-Watcher {
     .DESCRIPTION
         Pure function: reads no clock and starts nothing. Events are hashtables with Kind and Time
         (milliseconds):
-        - Status: a status line of toffee-cli, with Ready and Blocker (lichii.exe or eden-cli that runs, or '').
+        - Status: a status line of toffee-cli, with Ready, Message (its text, such as Disconnected) and
+          Blocker (lichii.exe or eden-cli that runs, or '').
         - ToffeeExited: toffee-cli ended by itself, with ExitCode.
         - GameExited: eden-cli ended, by itself or after CloseGame or KillGame.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
-        running toffee-cli, start a new one), StartGame, CloseGame, KillGame and Log (with Message).
+        running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
+        StartGame, CloseGame, KillGame and Log (with Message).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -78,6 +86,7 @@ function Step-Watcher {
 
     switch ($WatcherEvent.Kind) {
         'Status' {
+            if ($WatcherEvent['Message'] -ne 'Disconnected') { $State.DisconnectedSince = $null }
             if ($WatcherEvent.Ready) {
                 $State.ReadyLines++
                 $State.RunReady = $true
@@ -107,6 +116,16 @@ function Step-Watcher {
             # Only a change from true to false within one run is a fall. A new run starts with no value.
             if (-not $State.RunReady) {
                 $State.RunReady = $false
+                # A run that met the bridge while it started keeps saying Disconnected and never reaches it.
+                if ($WatcherEvent['Message'] -ne 'Disconnected') { break }
+                if ($null -eq $State.DisconnectedSince) { $State.DisconnectedSince = $now }
+                if ($now - $State.DisconnectedSince -lt $setting.DisconnectedSeconds * 1000) { break }
+                $State.DisconnectedSince = $null
+                $State.ToffeeRunning = $false
+                $State.RestartAt = $now + $State.RestartPause
+                $actions.Add(@{ Kind = 'Log'; Message = "toffee-cli erreicht die Brücke seit $($setting.DisconnectedSeconds) s nicht. Neuer Versuch in $($State.RestartPause / 1000) s." })
+                $State.RestartPause = [Math]::Min($State.RestartPause * 2, $setting.RestartMaxSeconds * 1000)
+                $actions.Add(@{ Kind = 'StopToffee' })
                 break
             }
             $State.RunReady = $null
@@ -123,6 +142,7 @@ function Step-Watcher {
             $State.ToffeeRunning = $false
             $State.ReadyLines = 0
             $State.RunReady = $null
+            $State.DisconnectedSince = $null
             $State.RestartAt = $now + $State.RestartPause
             $reason = @{ 0 = 'beendet'; 1 = 'Fehler'; 2 = 'falscher Aufruf'; 3 = 'keine Brücke'; 4 = 'keine Quelle' }
             $message = 'toffee-cli läuft nicht.'

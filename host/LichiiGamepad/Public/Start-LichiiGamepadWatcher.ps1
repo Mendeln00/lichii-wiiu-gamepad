@@ -11,7 +11,9 @@ function Start-LichiiGamepadWatcher {
         When ready is true in two lines in a row, it starts the game profile (Spielprofil) from watcher.json.
         When ready stays false for the grace time (60 s), it closes the game like its window, and ends it
         hard after another 20 s. When ready falls it starts toffee-cli again, because toffee-cli streams
-        only once per run. It starts no game while lichii.exe or eden-cli runs.
+        only once per run. When a run that never was ready says Disconnected for 15 s, it ends toffee-cli
+        and starts it again after a growing pause: such a run met the bridge while it started and does not
+        reach it anymore. It starts no game while lichii.exe or eden-cli runs.
         Runs until Stop-LichiiGamepadWatcher or the end of the session. A second watcher in the same
         session does nothing. Writes its log next to watcher.json (watcher.log).
         The scheduled task of Register-LichiiGamepadWatcher starts it at logon, without a window.
@@ -91,6 +93,7 @@ function Start-LichiiGamepadWatcher {
                                     Kind    = 'Status'
                                     Time    = $clock.Elapsed.TotalMilliseconds
                                     Ready   = $toffeeEvent.Ready
+                                    Message = $toffeeEvent.Message
                                     Blocker = Get-WatcherBlocker
                                 })
                         }
@@ -115,6 +118,12 @@ function Start-LichiiGamepadWatcher {
                 foreach ($action in $state.Actions) {
                     switch ($action.Kind) {
                         'Log' { Write-WatcherLog -Path $LogPath -Message $action.Message }
+                        'StopToffee' {
+                            if ($toffee) {
+                                Close-ToffeeCli -Toffee $toffee
+                                $toffee = $null
+                            }
+                        }
                         { $_ -in 'StartToffee', 'RestartToffee' } {
                             if ($toffee) {
                                 Close-ToffeeCli -Toffee $toffee
