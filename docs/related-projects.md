@@ -7,15 +7,15 @@ Lizenzen laut Lizenzdatei, Stand 2026-11-25. Details und Belege stehen in [resea
 | Projekt | Lizenz | Was es macht | Nutzen für uns |
 | --- | --- | --- | --- |
 | [zortos293/Lichii](https://github.com/zortos293/Lichii) | GPL‑3.0 | Switch/Switch‑2‑Emulator (yuzu/Eden‑Erbe) | Ziel‑App. Hat einen DSU‑Client mit Touch und Gyro und lässt Hintergrundeingaben zu. |
-| [ClassicOldSong/Apollo](https://github.com/ClassicOldSong/Apollo) | GPL‑3.0 | Sunshine‑Fork mit virtueller Anzeige pro App | Host. Liefert Spielanzeige, Encoding und Ton. |
+| [ClassicOldSong/Apollo](https://github.com/ClassicOldSong/Apollo) | GPL‑3.0 | Sunshine‑Fork mit virtueller Anzeige pro App | Nur Plan B. Im Direktmodus nicht genutzt ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). |
 | [v1993/cemuhook-protocol](https://github.com/v1993/cemuhook-protocol) | — | Beschreibung des DSU‑Protokolls | Referenz für den DSU‑Server |
 
 ## Brücke (Direktmodus)
 
 | Projekt | Lizenz | Was es macht | Nutzen für uns |
 | --- | --- | --- | --- |
-| [Gavwalsh15/toffee_wiiu](https://github.com/Gavwalsh15/toffee_wiiu) | GPL‑3.0‑only | Windows‑App und ESP32‑C5‑Firmware: Desktop auf das GamePad, Kopplung ohne Wii U, DSU‑Server | Spike A. Eigener Fork neben diesem Repo, Verbesserungen upstream. |
-| [BetaZay/Barista](https://github.com/BetaZay/Barista) | GPL‑2.0 (Version offen) | Komplette Linux‑Brücke: Kopplung, Bild, Ton, Eingabe | Spike B. Als eigenes Programm nutzen, Code nicht einmischen. |
+| [Gavwalsh15/toffee_wiiu](https://github.com/Gavwalsh15/toffee_wiiu) | GPL‑3.0‑only | Windows‑App und ESP32‑C5‑Firmware: Desktop auf das GamePad, Kopplung ohne Wii U, DSU‑Server | Die Brücke ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). Unverändert aus dem Release, Verbesserungen als Issue oder PR upstream. |
+| [BetaZay/Barista](https://github.com/BetaZay/Barista) | GPL‑2.0 (Version offen) | Komplette Linux‑Brücke: Kopplung, Bild, Ton, Eingabe | Rückfall, falls Toffee scheitert. Als eigenes Programm nutzen, Code nicht einmischen. |
 | [wozt/rtw88_TSF](https://github.com/wozt/rtw88_TSF) | GPL‑2.0 OR BSD‑3‑Clause (Dateiköpfe) | RTL8821CU‑Treiber mit TSF, Anleitung mit Messwerten | Treiber und Protokoll‑Stolpersteine |
 | [libdrc](https://bitbucket.org/memahaxx/libdrc), Spiegel [opencma/libdrc](https://github.com/opencma/libdrc) | BSD‑2‑Clause | GamePad‑Protokoll mit Doku | Protokollwissen, Code übernehmbar |
 | [memahaxx auf Bitbucket](https://bitbucket.org/memahaxx/workspace/repositories/) | je Repo verschieden | Originale von libdrc, drc‑hostap, drc‑x264 und den Kernel‑Patches (drc‑mac80211), dazu Wireshark‑Plugins für das GamePad‑Protokoll und drc‑sim | Ursprung des Protokollwissens, Werkzeuge zum Untersuchen von Mitschnitten |
