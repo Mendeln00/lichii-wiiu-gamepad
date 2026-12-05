@@ -30,6 +30,8 @@ Die Schritte oben sind nach Tickets geordnet. Am Board geht es schneller in sech
 | E | 5, dann 6 | `toffee-cli` über den Wächter | 60–90 min |
 | F | 7 (Mini) | eigener Toffee‑Build mit Mini‑Firmware | 45 min |
 
+Stand 2026‑12‑05: A bis D sind durch, offen sind E und F und einzelne Punkte, die unten als offen markiert sind.
+
 B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Danach das C5‑Zero neu koppeln (Regel 7).
 
 Regeln für die Reihenfolge:
@@ -65,6 +67,7 @@ Geht schon jetzt.
   - In der Toffee‑App unter „Settings“ → „GamePad as a monitor“ → „Install the driver“ den Treiber installieren. Das ist der [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver), Windows fragt einmal. Den Schalter „Extra monitor“ braucht es dafür nicht ([SettingsPage.qml L86-L91](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/ui/qml/SettingsPage.qml#L86-L91)).
   - Die App schaltet die Anzeige beim Beenden wieder ab, wenn sie sie selbst eingeschaltet hat. Das merkt sie sich, sobald „Extra monitor“ an ist und die Anzeige läuft ([virtual_display.cpp L213](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L213), [L221-L234](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L221-L234), [L260-L271](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L260-L271)). (belegt) `toffee-cli` braucht die Anzeige aber ohne App. Deshalb „Extra monitor“ aus lassen und die Anzeige in den Windows‑Anzeigeeinstellungen erweitern. Dann bleibt sie auch nach dem Beenden der App. (Schluss, nicht geprüft)
   - Auflösung in Windows wählen. Toffee selbst nimmt 854 × 480 (1:1 zum GamePad), 1280 × 720 oder 1920 × 1080 ([virtual_display.cpp L15](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L15)).
+  - Die Anzeige so legen, dass sie den Hauptbildschirm nur an einer Ecke berührt. Mit gemeinsamer Kante kommt die Maus hinüber ([Schritt 4](#4-spielanzeige-und-spielton)).
   - Prüfen: App schließen, ist die Anzeige noch da? Nach einem Neustart von Windows? Zeigt `toffee-cli sources` sie, mit welcher Nummer und welchem Namen?
   - Stand 2026‑12‑04: Der Treiber ist installiert und läuft nach dem Neustart („Virtual Display Driver“, Status OK). Eingeschaltet über Windows (`ChangeDisplaySettingsEx`, wie `local\display-test\Set-ToffeeDisplay.ps1 -On`) listet `toffee-cli sources` sie als `display 1  VDD by MTT · 854 × 480`. Offen ist nur noch, ob sie nach dem Beenden der App bleibt. Das lässt sich in Block B nebenbei prüfen.
   - Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31).
@@ -119,7 +122,7 @@ Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30),
 Voraussetzung: In Toffee ist „Settings“ → „Input sharing“ an und „Show the GamePad to Windows as an Xbox 360 controller“ aus ([bridge/README.md](README.md#eingabe-im-direktmodus-nur-dsu)). DSU, Eingabeprofil und Spieler 1 sind eingerichtet ([setup.md](../docs/setup.md#einstellungen-fürs-gamepad)).
 
 - [ ] **Tasten** wie in [input-mapping.md](../docs/input-mapping.md): rechte Taste A, untere B, HOME ist Switch‑HOME.
-  - Stand 2026‑12‑04, World of Goo: Keine Taste wirkt. Lichii meldet „SetSupportedNpadStyleTag: Controller type 3 is not supported. Disconnecting controller“. Typ 3 ist der Pro Controller, als den das Host‑Modul Spieler 1 anlegt. Testweise auf Handheld umgestellt (Spieler 1 Typ 4, die DSU‑Belegung im Handheld‑Platz `player_8_*`, wie in Lichiis eigener `qt-config.ini`): World of Goo lehnt auch Typ 4 ab. Im Handheld‑Modus wird es wohl nur per Touch gespielt. (Schluss) Die GamePad‑Konfiguration bleibt bis zu einer Änderung im Host‑Modul von Hand auf Handheld, mit Backup `lichii-gamepad.ini.<Zeit>.handheld-test.bak` daneben. Ein erneuter Lauf von `Set-LichiiGamepadInputProfile` legt Spieler 1 wieder als Pro Controller an. Die Änderung im Host‑Modul: [#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105).
+  - Stand 2026‑12‑04, World of Goo: Keine Taste wirkt. Lichii meldet „SetSupportedNpadStyleTag: Controller type 3 is not supported. Disconnecting controller“. Typ 3 ist der Pro Controller, als den das Host‑Modul Spieler 1 anlegt. Testweise auf Handheld umgestellt (Spieler 1 Typ 4, die DSU‑Belegung im Handheld‑Platz `player_8_*`, wie in Lichiis eigener `qt-config.ini`): World of Goo lehnt auch Typ 4 ab. Im Handheld‑Modus wird es wohl nur per Touch gespielt. (Schluss) Seit [#107](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/107) legt das Host‑Modul Spieler 1 als Handheld an, geprüft im [Nachtest](#nachtest-spieler-1-als-handheld) unten ([#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105)).
   - Let's Go mit Handheld: kein Fehler im Log, der linke Stick wirkt. HOME bewirkt weder kurz noch lang etwas. Im Menü (X) kommen A, B, X, Y und das Steuerkreuz an. Draußen läuft die Figur nur mit dem Stick, nicht mit dem Steuerkreuz. Das liegt wohl am Spiel. (Schluss)
   - Live‑Anzeige der DSU‑Daten von Toffee: L, R, ZL, ZR, Plus, Minus, beide Stick‑Klicks und HOME kommen mit dem richtigen Bit an. HOME kommt also bei Lichii an, nur reagiert `eden-cli` nicht darauf. Ein HOME‑Menü hat es wohl nicht. (Schluss)
 - [ ] **Sticks**: Richtung stimmt auf beiden Achsen. Stand 2026‑12‑04, Let's Go: Der linke Stick wirkt in alle Richtungen. Der rechte bewirkt nichts, vielleicht nutzt Let's Go ihn nicht.
@@ -128,7 +131,7 @@ Voraussetzung: In Toffee ist „Settings“ → „Input sharing“ an und „Sh
   - Live‑Anzeige der DSU‑Daten: Nicken (obere Kante weg und zurück) schlägt bei pitch aus, Drehen um die Achse durch den Bildschirm bei yaw, seitliches Kippen bei roll. Die Drehraten stehen also in den richtigen Feldern. Obere Kante weg gab zuerst pitch negativ.
   - Beschleunigung in Ruhe: flach, Bildschirm oben: x −0,17, y −0,01, z −1,05. Aufrecht: x −0,02, y −1,04, z −0,17. Auf der Kante: x −0,99, y −0,07, z −0,21. Beim GamePad zeigt z also durch den Bildschirm und y zur oberen Kante. Lichii nimmt DSU‑y als Hochachse eines flach liegenden Controllers (Switch‑z = DSU‑y, Switch‑y = −DSU‑z, [udp_client.cpp L254-L269](https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/input_common/drivers/udp_client.cpp#L254-L269)). (belegt) Für Lichii steht das GamePad also aufrecht, wenn es flach liegt, und liegt flach, wenn man es aufrecht hält. Lichii gleicht die Drehung mit der Schwerkraft ab. Das passt zum vertauschten und halbierten Hoch und Runter. (Schluss)
   - Gemeldet als [Toffee#9](https://github.com/Gavwalsh15/toffee_wiiu/issues/9), Stand in [#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106).
-- [ ] **Touch**: In einem Spiel mit Touch‑Bedienung trifft ein Tippen die Stelle, auch in den Ecken. Stand 2026‑12‑04, World of Goo: Touch trifft „sehr gut“. Die Ecken nicht eigens geprüft.
+- [x] **Touch**: In einem Spiel mit Touch‑Bedienung trifft ein Tippen die Stelle, auch in den Ecken. Stand 2026‑12‑04, World of Goo: Touch trifft „sehr gut“. Die Ecken nicht eigens geprüft. Stand 2026‑12‑05, auf der Spielanzeige: trifft auch in den Ecken ([Schritt 4](#4-spielanzeige-und-spielton)).
 - [x] **Gehaltene Taste**: Eine Taste länger als 5 s halten, GamePad ruhig. Sie bleibt in Lichii gedrückt ([research/dsu-release.md](../research/dsu-release.md), bisher nur aus dem Code). Stand 2026‑12‑04, Let's Go, Pokédex: Steuerkreuz länger als 10 s gehalten, GamePad ruhig. Die Auswahl lief die ganze Zeit weiter.
 - [x] **GamePad weg**: GamePad ausschalten, während ein Stick ausgelenkt ist. Lichii lässt los ([bridge/README.md](README.md#wenn-die-brücke-ausfällt)). Stand 2026‑12‑04, Let's Go: Stick ausgelenkt, GamePad aus, die Figur bleibt stehen.
 - [x] **Namenseingabe** ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), Punkt 4): Stand 2026‑12‑04, Let's Go über `eden-cli`: Es erscheint keine Bildschirmtastatur, jeder Name wird „Eden“, wie in [ADR 0007](../docs/adr/0007-eden-cli-mit-eigener-konfiguration.md#folgen) erwartet. Im normalen Lichii kam beim Test mit Maus und Tastatur die Bildschirmtastatur. Gespeichert wurde in Let's Go. Ob der Stand im normalen Lichii da ist (Punkt 3), ist noch offen.
@@ -189,7 +192,9 @@ Am PC schon geprüft, auf Kopien der echten Dateien (2026‑12‑04): Aus dem St
 
    - Stand 2026‑12‑04, nach rund 4 min Spiel, das Spiel lief noch: kein Treffer. Lichii fragt den Handheld ab (`npad_id=32` in `SetNpadJoyAssignmentModeSingleByDefault`).
 
-4. [ ] **Gegenprobe World of Goo** (wenn Zeit ist): Touch trifft wie bisher. Lichii meldet hier `Controller type 4 is not supported`, auch das ist bekannt: World of Goo nimmt im Handheld‑Modus wohl gar keinen Controller an und wird per Touch gespielt. Am 2026‑12‑04 nicht gemacht.
+4. [x] **Gegenprobe World of Goo** (wenn Zeit ist): Touch trifft wie bisher. Lichii meldet hier `Controller type 4 is not supported`, auch das ist bekannt: World of Goo nimmt im Handheld‑Modus wohl gar keinen Controller an und wird per Touch gespielt. Am 2026‑12‑04 nicht gemacht.
+
+   - Stand 2026‑12‑05, auf der Spielanzeige in Block D: Touch trifft, auch in den Ecken. Im Log steht `Controller type 4 is not supported`, wie erwartet.
 
 Ergebnis in [#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105). Stimmen Punkt 2 und 3, ist das Ticket erledigt. Kommt doch ein `Controller type … not supported` bei Let's Go, die Zeile mit Zeitstempel ins Ticket, dazu die Ausgabe von Punkt 1.
 
@@ -204,15 +209,23 @@ toffee-cli sources
 toffee-cli stream --window 'Eden' --dsu --audio-device 'CABLE Input (VB-Audio Virtual Cable)'
 ```
 
-Der Fenstertitel von `eden-cli` beginnt mit „Eden“ ([emu_window_sdl3_vk.cpp L24-L27](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/lichii_cmd/emu_window/emu_window_sdl3_vk.cpp#L24-L27)). Mit `toffee-cli sources` bestätigen.
+Der Fenstertitel von `eden-cli` beginnt beim Anlegen mit „Eden“ ([emu_window_sdl3_vk.cpp L24-L27](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/lichii_cmd/emu_window/emu_window_sdl3_vk.cpp#L24-L27)). Nach 2 s setzt `eden-cli` alle 2 s einen Titel mit der Bildrate, der mit dem Namen des Builds beginnt ([emu_window_sdl3.cpp L41-L44](https://github.com/zortos293/Lichii/blob/7593367e026e7505d5d73c5a8e212b74b1725971/src/lichii_cmd/emu_window/emu_window_sdl3.cpp#L41-L44)). (belegt) Mit `toffee-cli sources` bestätigen.
 
-- [ ] `toffee-cli stream --window` findet das Fenster.
-- [ ] Bild und Spielton am GamePad, Tasten und Sticks im Spiel.
-- [ ] Notiert: Bildqualität und Seitenverhältnis.
-- [ ] Notiert: was passiert, wenn ein anderes Fenster darüber liegt, das Fenster verschoben oder minimiert wird.
-- [ ] Notiert: Latenz grob, im Vergleich zum Desktop aus Schritt 1.
+Stand 2026‑12‑05, `toffee-cli` v0.1.2 aus dem Release, `eden-cli` aus [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) (`7593367`), Let's Go: `toffee-cli sources` zeigt `Lichii 7593367e02-pr-2923  | pr-2923-7593367e02-pr-2923 | FPS: 23 (100%)`. Gestreamt mit `--window 'Lichii'`. „Lichii“ passt auch auf das Fenster des normalen Lichii, wenn es offen ist. (Schluss)
+
+- [x] `toffee-cli stream --window` findet das Fenster. Stand 2026‑12‑05: ja, das GamePad verbindet und der Stream läuft mit 60 fps.
+- [x] Bild und Spielton am GamePad, Tasten und Sticks im Spiel. Stand 2026‑12‑05: ja.
+- [x] Notiert: Bildqualität und Seitenverhältnis. Stand 2026‑12‑05: gleiche Qualität wie auf der Spielanzeige. Links und rechts schwarze Ränder, oben die Titelleiste von Lichii mit den Knöpfen zum Minimieren und Schließen. Toffee nimmt 864 × 480 auf.
+- [x] Notiert: was passiert, wenn ein anderes Fenster darüber liegt, das Fenster verschoben oder minimiert wird. Stand 2026‑12‑05:
+  - Darüber liegt ein anderes Fenster: Das GamePad zeigt dieses Fenster.
+  - Verschieben: Das Bild läuft weiter und wackelt am GamePad, solange das Fenster gezogen wird.
+  - Minimieren: Das Bild friert ein. Tasten und Ton gehen weiter, das Spiel läuft weiter.
+  - `eden-cli` beendet: `toffee-cli` streamt weiter und endet nicht von selbst.
+- [x] Notiert: Latenz grob, im Vergleich zum Desktop aus Schritt 1. Stand 2026‑12‑05: fühlt sich gleich an wie auf der Spielanzeige.
 
 Ergebnis nach [#78](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/78), mit Urteil: taugt Weg D als Rückfall oder nur zum Testen?
+
+- Urteil 2026‑12‑05: **nur zum Testen**. Titelleiste und Ränder sind im Bild, jedes Fenster darüber landet am GamePad, Minimieren friert das Bild ein, und das Spiel liegt auf dem Hauptbildschirm. Als Rückfall nur, wenn die Spielanzeige ausfällt.
 
 ## 4. Spielanzeige und Spielton
 
@@ -228,12 +241,29 @@ toffee-cli stream --display '<Nummer oder Name aus sources>' --dsu --audio-devic
   - Idee dazu: Mit `EDEN_NX2_HIDE_WINDOW=1` legt `eden-cli` sein Fenster versteckt und ohne Fokus an ([emu_window_sdl3.h L31-L37](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/lichii_cmd/emu_window/emu_window_sdl3.h#L31-L37)). Versteckt starten, verschieben, dann zeigen, würde das Aufblitzen vermeiden. Ob Lichii ein von außen gezeigtes Fenster weiter zeichnet und ob `-f` mitgeht, ist offen. (Schluss, nicht geprüft)
 - **Weg B, direkt dort starten**: braucht eine Option in Lichii, angefragt in [zortos293/Lichii#2840](https://github.com/zortos293/Lichii/issues/2840) ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Gibt es schon einen Build damit, hier prüfen. Seit 2026‑12‑03 ist `--display` in nx2 (`ae941e715`), noch in keinem Release (neuestes: 457). Mit einem eigenen Build entfällt Weg A: `eden-cli --display <SDL‑Index> -f`. Der SDL‑Index kann von Toffees Nummer abweichen und wechselt zwischen Starts. Er steht in `eden_log` („Placing the window on display N“).
 
+Stand 2026‑12‑05, Weg B, `toffee-cli` v0.1.2 aus dem Release, `eden-cli` aus [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) (`7593367`, `local\eden-cli-2923-bin`):
+
+```powershell
+Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)'
+toffee-cli stream --display 1 --dsu --audio-device 'CABLE Input (VB-Audio Virtual Cable)'
+& '<Ordner mit eden-cli aus Lichii#2923>\eden-cli.exe' --config "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini" --display 1 -f -g '<Spiel>'
+```
+
+- Der SDL‑Index war diesmal gleich Toffees Nummer, beide 1. `eden_log`: „Placing the window on display 1“, „Display is smaller than the 1280x720 window; using 768x432“. Mit `-f` deckt das Fenster die Spielanzeige genau ab (2560,0 bis 3414,480).
+- `toffee-cli` startet den Stream von selbst, sobald das GamePad verbunden ist. Auf der Spielanzeige 56 bis 60 fps, 2,8 bis 3,8 Mbit/s.
+- **Brücke antwortet nicht**: Am Morgen, das Board hatte über Nacht gesteckt, meldete `toffee-cli` 8 s nach dem Öffnen von COM3 „The bridge did not answer. Flash the current firmware from the Flash ESP page, or pick another port.“ Es versuchte es alle paar Sekunden neu, ohne Erfolg, auch nachdem das Board ab‑ und wieder angesteckt war. Erst ein Neustart von `toffee-cli` half. Ob das Board hing oder nur `toffee-cli`, lässt sich nicht trennen. Folgen für den Wächter in [Schritt 5](#5-wächter).
+- **Lage der Spielanzeige**: `Set-ToffeeDisplay.ps1 -On` legt sie wie Toffee rechts neben den Hauptbildschirm, mit gemeinsamer Kante. Über diese Kante kommt die Maus auf die Spielanzeige. Klicken bewirkt dort nichts, aber man sucht die Maus. Abhilfe: Die Spielanzeige liegt jetzt bei (2560,1440) und berührt den Hauptbildschirm (2560 × 1440) nur an seiner Ecke unten rechts. Die Maus kommt dann weder über den rechten noch über den unteren Rand noch über die Ecke hinüber. Lichii wandert mit der Anzeige mit.
+- **Anzeigen umordnen**: Beim Verschieben der Spielanzeige endet `toffee-cli stream` mit „Desktop capture was lost; reselect the capture source“ und fängt sich nicht von selbst. Nach einem Neustart von `toffee-cli` kommt das Bild ohne Zutun am GamePad zurück.
+- **„Desktop anzeigen“** (Klick in die Ecke unten rechts der Taskleiste) minimiert auch Lichii auf der Spielanzeige. Das GamePad zeigt dann den leeren Desktop der Spielanzeige. Das Spiel kommt erst mit einem zweiten Klick zurück, läuft aber weiter, und die Tasten wirken danach wie vorher.
+
 Prüfen, Abnahme aus [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31):
 
-- [ ] Lichii läuft auf der Spielanzeige, und das GamePad zeigt nur diese.
-- [ ] Am GamePad ist nur Lichiis Ton zu hören. Musik am PC bleibt am PC ([#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)).
+- [x] Lichii läuft auf der Spielanzeige, und das GamePad zeigt nur diese. Stand 2026‑12‑05: Let's Go und World of Goo im Vollbild, kein Desktop am GamePad.
+- [x] Am GamePad ist nur Lichiis Ton zu hören. Musik am PC bleibt am PC ([#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)). Stand 2026‑12‑05: Spielton nur am GamePad, der PC bleibt still. Musik am PC bleibt am PC.
 - [ ] Tasten, Sticks, Gyro und Touch kommen auch so richtig an. Der Touch‑Bereich passt zur Spielanzeige.
-- [ ] Am PC lässt sich parallel arbeiten: Maus, Tastatur, Hauptbildschirm.
+  - Stand 2026‑12‑05: Tasten und linker Stick in Let's Go wirken. World of Goo: Touch trifft, auch in den Ecken, eine Goo‑Kugel bleibt bis an jeden Rand unter dem Stift.
+  - Offen: rechter Stick im Spiel, Gyro hoch und runter ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106), Fix bei Toffee angekündigt).
+- [x] Am PC lässt sich parallel arbeiten: Maus, Tastatur, Hauptbildschirm. Stand 2026‑12‑05: Tippen und Maus am PC, das Spiel läuft weiter und bekommt nichts davon ab. Die Maus bleibt auf dem Hauptbildschirm, seit die Spielanzeige nur an der Ecke liegt.
 - [ ] Lücken in Toffee als Liste in [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), je mit Vorschlag: eigener Fork oder PR upstream.
 
 Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31) und [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15). Der endgültige Aufruf von `toffee-cli` und der Weg zur Spielanzeige stehen dann fest. Beides braucht Schritt 5.
@@ -247,6 +277,11 @@ Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toff
 ```
 
 Was passiert, steht mit Zeitstempeln in `%LOCALAPPDATA%\LichiiGamepad\watcher.log`. Zum Zusehen den Wächter mit `Stop-LichiiGamepadWatcher` beenden und mit `Start-LichiiGamepadWatcher -InformationAction Continue` im Vordergrund starten.
+
+Aus Block D bekannt (2026‑12‑05, ohne Wächter, [Schritt 4](#4-spielanzeige-und-spielton)):
+
+- Antwortet die Brücke beim Start nicht, bleibt `toffee-cli` dabei, auch nach Ab‑ und Anstecken des Boards. Der Wächter startet `toffee-cli` nur neu, wenn ein Lauf erst `ready: true` und dann `ready: false` meldet ([Step-Watcher.ps1 L105-L121](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/92ea1960dd8d9a8149e1bb8c42c2c3e4e666a173/host/LichiiGamepad/Private/Step-Watcher.ps1#L105-L121)). (belegt) Ein Lauf, der nie bereit wird, hängt also auch mit Wächter fest. (Schluss) Beim Test „Brücke ab‑ und wieder angesteckt“ darauf achten.
+- Ändert sich die Anordnung der Anzeigen, endet `toffee-cli stream`. Das fängt der Wächter über `ToffeeExited` ab. (Schluss, nicht geprüft)
 
 Messen, für [research/gamepad-power-start.md](../research/gamepad-power-start.md#offene-punkte):
 
@@ -281,7 +316,7 @@ Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom
 Während ein Spiel auf dem GamePad läuft, aus [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16):
 
 - [ ] Der Hauptbildschirm bleibt primär, Fenster und Taskleiste bleiben, wo sie sind.
-- [ ] Die Maus erreicht die Spielanzeige nicht versehentlich.
+- [ ] Die Maus erreicht die Spielanzeige nicht versehentlich. Stand 2026‑12‑05 aus Schritt 4: nur, wenn die Spielanzeige den Hauptbildschirm bloß an einer Ecke berührt. Dazu: „Desktop anzeigen“ minimiert auch Lichii auf der Spielanzeige.
 - [ ] Tippen im Browser oder Editor kommt nicht im Spiel an, GamePad‑Eingaben kommen nicht am PC an.
 - [ ] Ton vom PC (etwa ein Video) bleibt am PC, der Spielton nur auf dem GamePad.
 - [ ] Lichii läuft ohne Fokus weiter.
