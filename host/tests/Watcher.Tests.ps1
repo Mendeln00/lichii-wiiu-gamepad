@@ -8,6 +8,17 @@
     $script:JoinArgument = & $module { Get-Command Join-CommandLineArgument }
     $script:SplitCommand = & $module { Get-Command Split-CommandLine }
 
+    # The tests may run while the watcher of this logon session runs. Its mutex and stop signal belong to it,
+    # so the tests give the module names of their own and leave its alone (#113). FakeToffee.exe and a watcher
+    # in a process of its own get them from the test.
+    $script:SessionStopName = 'Local\LichiiGamepadWatcherStop'
+    $id = [guid]::NewGuid().ToString('n')
+    $script:TestMutexName = "Local\LichiiGamepadWatcherTest-$id"
+    $script:TestStopName = "Local\LichiiGamepadWatcherTestStop-$id"
+    & $module { param($Mutex, $Stop) $script:WatcherMutexName = $Mutex; $script:WatcherStopName = $Stop } $script:TestMutexName $script:TestStopName
+    # Opens the stop signal of the session's watcher, or creates it. The last Describe checks nobody set it.
+    $script:SessionStop = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $script:SessionStopName)
+
     # Times in the tests are seconds since the watcher started; the state machine takes milliseconds.
     function Get-Status([double]$At, [bool]$Ready, [string]$Blocker = '') {
         @{ Kind = 'Status'; Time = $At * 1000; Ready = $Ready; Blocker = $Blocker }
@@ -45,6 +56,10 @@
         $state = & $script:NewWatcher -Setting $Setting
         & $script:StepWatcher -State $state -WatcherEvent (Get-Tick 0)
     }
+}
+
+AfterAll {
+    $script:SessionStop.Dispose()
 }
 
 Describe 'ConvertFrom-ToffeeLine' {
@@ -553,13 +568,14 @@ Describe 'Start-LichiiGamepadWatcher' {
             Remove-Item -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue
 
             $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenarioFile
-            $safety = Start-Process -FilePath $script:FakeToffee -ArgumentList 'stop-after', '30' -PassThru -WindowStyle Hidden
+            $env:LICHII_FAKE_TOFFEE_STOP = $script:TestStopName
+            $safety = Start-Process -FilePath $script:FakeToffee -ArgumentList 'stop-after', $script:TestStopName, '30' -PassThru -WindowStyle Hidden
             try {
                 Start-LichiiGamepadWatcher -ConfigPath $config -InformationAction SilentlyContinue
             }
             finally {
                 Stop-Process -Id $safety.Id -Force -ErrorAction SilentlyContinue
-                Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO
+                Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO, Env:\LICHII_FAKE_TOFFEE_STOP
             }
             [pscustomobject]@{
                 Log         = @(Get-Content -LiteralPath (Join-Path $run 'watcher.log') -Encoding UTF8)
@@ -662,10 +678,10 @@ stop
     }
 
     It 'does nothing when the watcher already runs' {
-        $holder = Start-Process -FilePath $script:FakeToffee -ArgumentList 'hold-mutex', '20' -PassThru -WindowStyle Hidden
+        $holder = Start-Process -FilePath $script:FakeToffee -ArgumentList 'hold-mutex', $script:TestMutexName, '20' -PassThru -WindowStyle Hidden
         try {
             $mutex = $null
-            for ($i = 0; $i -lt 50 -and -not [System.Threading.Mutex]::TryOpenExisting('Local\LichiiGamepadWatcher', [ref]$mutex); $i++) {
+            for ($i = 0; $i -lt 50 -and -not [System.Threading.Mutex]::TryOpenExisting($script:TestMutexName, [ref]$mutex); $i++) {
                 Start-Sleep -Milliseconds 100
             }
             if ($mutex) { $mutex.Dispose() }
@@ -853,8 +869,12 @@ Describe 'Stop-LichiiGamepadWatcher' {
         $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenario
         $watcher = $null
         try {
+            # The watcher in its own process takes the names of the tests too.
+            $command = "Import-Module '$module'; " +
+            "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName' }; " +
+            "Start-LichiiGamepadWatcher -ConfigPath '$config'"
             $watcher = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
-                '-NoProfile', '-NonInteractive', '-Command', "`"Import-Module '$module'; Start-LichiiGamepadWatcher -ConfigPath '$config'`"")
+                '-NoProfile', '-NonInteractive', '-Command', "`"$command`"")
             for ($i = 0; $i -lt 150 -and -not (Test-Path -LiteralPath "$scenario.trace"); $i++) { Start-Sleep -Milliseconds 100 }
             "$scenario.trace" | Should -Exist -Because 'the watcher should have started toffee-cli'
 
@@ -875,5 +895,19 @@ Describe 'Stop-LichiiGamepadWatcher' {
         Stop-LichiiGamepadWatcher -InformationVariable info -InformationAction SilentlyContinue
 
         "$info" | Should -BeLike '*läuft nicht*'
+    }
+}
+
+Describe 'The watcher of this session' {
+    # Runs last, after every test that runs a watcher of its own.
+    It 'is not the watcher the tests run' {
+        & (Get-Module LichiiGamepad) { $script:WatcherMutexName, $script:WatcherStopName } |
+            Should -Be @($script:TestMutexName, $script:TestStopName)
+        $script:TestMutexName | Should -Not -Be 'Local\LichiiGamepadWatcher'
+        $script:TestStopName | Should -Not -Be $script:SessionStopName
+    }
+
+    It 'got no stop signal from the tests' {
+        $script:SessionStop.WaitOne(0) | Should -BeFalse
     }
 }

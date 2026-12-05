@@ -6,13 +6,14 @@
 //   sleep <ms>       wait
 //   wait-log <text>  wait until watcher.log next to the scenario file holds the text
 //   exit <code>      end with this exit code
-//   stop             signal the watcher's stop event (Local\LichiiGamepadWatcherStop)
+//   stop             signal the stop event of the test's watcher, named in LICHII_FAKE_TOFFEE_STOP
 // After the last command the run waits until it is ended. Every start appends "run <n>: <arguments>"
 // to <scenario>.trace. Without LICHII_FAKE_TOFFEE_SCENARIO it ends at once with exit code 3, like toffee-cli
 // without a bridge.
 //
-// "FakeToffee.exe hold-mutex <seconds>" holds the watcher's mutex instead.
-// "FakeToffee.exe stop-after <seconds>" signals the stop event after that time, as a safety net.
+// "FakeToffee.exe hold-mutex <name> <seconds>" holds that mutex instead, like a running watcher.
+// "FakeToffee.exe stop-after <name> <seconds>" signals that stop event after that time, as a safety net.
+// The tests give names of their own, never those of the watcher of the session (#113), so there is no default.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,18 +24,18 @@ static class FakeToffee
 {
     static int Main(string[] args)
     {
-        if (args.Length == 2 && args[0] == "hold-mutex")
+        if (args.Length == 3 && args[0] == "hold-mutex")
         {
-            using (var mutex = new Mutex(true, @"Local\LichiiGamepadWatcher"))
+            using (var mutex = new Mutex(true, args[1]))
             {
-                Thread.Sleep(int.Parse(args[1]) * 1000);
+                Thread.Sleep(int.Parse(args[2]) * 1000);
             }
             return 0;
         }
-        if (args.Length == 2 && args[0] == "stop-after")
+        if (args.Length == 3 && args[0] == "stop-after")
         {
-            Thread.Sleep(int.Parse(args[1]) * 1000);
-            Stop();
+            Thread.Sleep(int.Parse(args[2]) * 1000);
+            Stop(args[1]);
             return 0;
         }
 
@@ -68,7 +69,17 @@ static class FakeToffee
                     case "print": Console.Out.WriteLine(rest); Console.Out.Flush(); break;
                     case "sleep": Thread.Sleep(int.Parse(rest)); break;
                     case "exit": return int.Parse(rest);
-                    case "stop": Stop(); break;
+                    case "stop":
+                        {
+                            string name = Environment.GetEnvironmentVariable("LICHII_FAKE_TOFFEE_STOP");
+                            if (string.IsNullOrEmpty(name))
+                            {
+                                Console.Error.WriteLine("stop needs the name of the stop event in LICHII_FAKE_TOFFEE_STOP.");
+                                return 4;
+                            }
+                            Stop(name);
+                            break;
+                        }
                     case "wait-log": WaitForLog(Path.Combine(Path.GetDirectoryName(scenario), "watcher.log"), rest); break;
                 }
             }
@@ -95,10 +106,10 @@ static class FakeToffee
         }
     }
 
-    static void Stop()
+    static void Stop(string name)
     {
         EventWaitHandle stop;
-        if (EventWaitHandle.TryOpenExisting(@"Local\LichiiGamepadWatcherStop", out stop))
+        if (EventWaitHandle.TryOpenExisting(name, out stop))
         {
             stop.Set();
             stop.Dispose();
