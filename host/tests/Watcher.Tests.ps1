@@ -299,16 +299,17 @@ Describe 'Step-Watcher' {
     }
 
     Context 'toffee-cli does not reach the bridge' {
-        It 'restarts toffee-cli when a run says Disconnected for 15 s without being ready' {
-            # The board plugged in again after 3 s: toffee-cli met it while it started, wrote "The bridge did
-            # not answer" and stayed at Disconnected (bridge/board-checklist.md, step 5).
+        It 'restarts toffee-cli at the first Disconnected of a run that never was ready' {
+            # The board plugged in again after 10 s: toffee-cli met it while it started. After 8 s without hello
+            # it wrote "The bridge did not answer" and disconnected for good (stream_delivery.cpp L128-L135,
+            # stream_session.cpp L309-L320 of Toffee 0.1.2; #85).
             $state = Get-RunningWatcher
 
             Invoke-Watcher $state @(
-                foreach ($second in 1..16) { Get-Disconnected $second }
-                Get-Tick 17
-                Get-Tick 18
-            ) | Should -Be @('16 StopToffee', '18 StartToffee')
+                Get-Disconnected 1
+                Get-Tick 2
+                Get-Tick 3
+            ) | Should -Be @('1 StopToffee', '3 StartToffee')
         }
 
         It 'keeps toffee-cli while it waits for the GamePad' {
@@ -321,46 +322,27 @@ Describe 'Step-Watcher' {
             ) | Should -BeNullOrEmpty
         }
 
-        It 'counts the 15 s anew after a line that is not Disconnected' {
-            $state = Get-RunningWatcher
-
-            Invoke-Watcher $state @(
-                foreach ($second in 1..10) { Get-Disconnected $second }
-                Get-Status 11 $false
-                foreach ($second in 12..27) { Get-Disconnected $second }
-            ) | Should -Be @('27 StopToffee')
-        }
-
-        It 'counts the 15 s anew in the run after toffee-cli ended' {
-            $state = Get-RunningWatcher
-
-            Invoke-Watcher $state @(
-                foreach ($second in 1..10) { Get-Disconnected $second }
-                Get-ToffeeExit 11 1
-                Get-Tick 13
-                foreach ($second in 14..29) { Get-Disconnected $second }
-            ) | Should -Be @('13 StartToffee', '29 StopToffee')
-        }
-
-        It 'waits longer each time a run does not reach the bridge' {
-            $state = Get-RunningWatcher
-
-            Invoke-Watcher $state @(
-                foreach ($second in 1..16) { Get-Disconnected $second }
-                Get-Tick 18
-                foreach ($second in 19..34) { Get-Disconnected $second }
-                Get-Tick 36
-                Get-Tick 37
-                Get-Tick 38
-            ) | Should -Be @('16 StopToffee', '18 StartToffee', '34 StopToffee', '38 StartToffee')
-        }
-
         It 'says in the log why toffee-cli starts anew' {
             $state = Get-RunningWatcher
 
             Get-WatcherLog $state @(
-                foreach ($second in 1..16) { Get-Disconnected $second }
-            ) | Should -Be @('toffee-cli erreicht die Brücke seit 15 s nicht. Neuer Versuch in 2 s.')
+                Get-Disconnected 1
+            ) | Should -Be @('toffee-cli erreicht die Brücke nicht. Neuer Versuch in 2 s.')
+        }
+
+        It 'starts toffee-cli again after the shortest pause, even after runs without a bridge' {
+            # While the board was away, runs without a bridge let the pause grow. The run that says
+            # Disconnected found the port, so the bridge is back (#85).
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-Tick 8
+                Get-Disconnected 17
+                Get-Tick 19
+            ) | Should -Be @('3 StartToffee', '8 StartToffee', '17 StopToffee', '19 StartToffee')
         }
     }
 
@@ -442,7 +424,6 @@ Describe 'ConvertFrom-WatcherConfig' {
         $setting.KillSeconds | Should -Be 20
         $setting.RestartMinSeconds | Should -Be 2
         $setting.RestartMaxSeconds | Should -Be 60
-        $setting.DisconnectedSeconds | Should -Be 15
     }
 
     It 'takes what watcher.json sets' {
@@ -456,8 +437,7 @@ Describe 'ConvertFrom-WatcherConfig' {
   "GraceSeconds": 90,
   "KillSeconds": 10,
   "RestartMinSeconds": 1,
-  "RestartMaxSeconds": 30,
-  "DisconnectedSeconds": 25
+  "RestartMaxSeconds": 30
 }
 '@
 
@@ -470,7 +450,6 @@ Describe 'ConvertFrom-WatcherConfig' {
         $setting.KillSeconds | Should -Be 10
         $setting.RestartMinSeconds | Should -Be 1
         $setting.RestartMaxSeconds | Should -Be 30
-        $setting.DisconnectedSeconds | Should -Be 25
     }
 
     It 'takes an empty list of toffee-cli arguments' {
@@ -486,7 +465,6 @@ Describe 'ConvertFrom-WatcherConfig' {
         @{ Name = 'a missing game profile'; Json = '{ "ToffeeCliPath": "toffee-cli.exe" }'; Message = '*GameProfile*' }
         @{ Name = 'a missing toffee-cli'; Json = '{ "GameProfile": "x" }'; Message = '*ToffeeCliPath*' }
         @{ Name = 'a time below zero'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "GraceSeconds": -1 }'; Message = '*GraceSeconds*' }
-        @{ Name = 'a negative time for Disconnected'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "DisconnectedSeconds": -1 }'; Message = '*DisconnectedSeconds*' }
         @{ Name = 'a time as text'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "KillSeconds": "viel" }'; Message = '*KillSeconds*' }
         @{ Name = 'no ready line'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "StartLines": 0 }'; Message = '*StartLines*' }
         @{ Name = 'a longest pause below the shortest'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "RestartMinSeconds": 10, "RestartMaxSeconds": 5 }'; Message = '*RestartMaxSeconds*' }
@@ -563,15 +541,14 @@ Describe 'Start-LichiiGamepadWatcher' {
             Set-Content -LiteralPath $scenarioFile -Value $Scenario -Encoding ASCII
             $config = Join-Path $run 'watcher.json'
             @{
-                GameProfile         = '<Spiel>'
-                ToffeeCliPath       = $script:FakeToffee
-                ApolloPath          = $script:ApolloDir
-                StartLines          = 2
-                GraceSeconds        = 1
-                KillSeconds         = 2
-                RestartMinSeconds   = 0.2
-                RestartMaxSeconds   = 1
-                DisconnectedSeconds = 0.5
+                GameProfile       = '<Spiel>'
+                ToffeeCliPath     = $script:FakeToffee
+                ApolloPath        = $script:ApolloDir
+                StartLines        = 2
+                GraceSeconds      = 1
+                KillSeconds       = 2
+                RestartMinSeconds = 0.2
+                RestartMaxSeconds = 1
             } | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
             Remove-Item -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue
 
@@ -670,22 +647,16 @@ stop
     }
 
     It 'starts toffee-cli anew when it stays at Disconnected' {
-        # Like toffee-cli that met the bridge while it started: Disconnected every second, and no end.
+        # Like toffee-cli that met the bridge while it started: Disconnected, and no end.
         $disconnected = '{"dsuClients":0,"event":"status","message":"Disconnected","ready":false,"streaming":false}'
         $result = Invoke-WatcherRun @"
-print $disconnected
-sleep 300
-print $disconnected
-sleep 300
-print $disconnected
-sleep 300
 print $disconnected
 ---
 print $script:Off
 stop
 "@
 
-        Find-LogLine $result.Log '*toffee-cli erreicht die Brücke seit 0.5 s nicht. Neuer Versuch in 0.2 s.*' |
+        Find-LogLine $result.Log '*toffee-cli erreicht die Brücke nicht. Neuer Versuch in 0.2 s.*' |
             Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
         $result.ToffeeTrace | Should -Be @('run 1: stream --json --dsu', 'run 2: stream --json --dsu')
     }
@@ -751,7 +722,7 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'writes watcher.json and builds the starter' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -DisconnectedSeconds 25 -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -ConfigPath $script:Config
 
         $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
         $setting.GameProfile | Should -Be '<Spiel>'
@@ -760,7 +731,6 @@ Describe 'Register-LichiiGamepadWatcher' {
         $setting.ApolloPath | Should -Be $script:ApolloDir
         $setting.GraceSeconds | Should -Be 90
         $setting.KillSeconds | Should -Be 20
-        $setting.DisconnectedSeconds | Should -Be 25
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
     }
 
