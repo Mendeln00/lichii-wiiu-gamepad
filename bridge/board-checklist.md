@@ -28,11 +28,11 @@ Die Schritte oben sind nach Tickets geordnet. Am Board geht es schneller in sech
 | C | 2 | Toffee‑App, am Ende lokales `toffee-cli` | 45 min |
 | D | 4, dann 3 | `toffee-cli` | 45 min |
 | E | 5, dann 6 | `toffee-cli` über den Wächter | 60–90 min |
-| F | 7 (Mini) | eigener Toffee‑Build mit Mini‑Firmware | 45 min |
+| F | Gegenprobe an der Wii U, dann 7 (Mini) | Wii U, eigener Toffee‑Build mit Mini‑Firmware | 60–75 min |
 
 Stand 2026‑12‑05: A bis E sind durch. Offen sind F und einzelne Punkte, die unten als offen markiert sind.
 
-B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Danach das C5‑Zero neu koppeln (Regel 7).
+B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Jeder Wechsel des Boards braucht eine neue Kopplung (Regel 7). F nimmt deshalb die Gegenprobe an der Wii U mit ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): C5‑Zero → Wii U → Mini → C5‑Zero. Das spart eine Kopplung gegenüber zwei getrennten Runden.
 
 Regeln für die Reihenfolge:
 
@@ -349,8 +349,16 @@ Die Release‑Firmware ist für das C5‑Zero gebaut und getestet. Sie zieht GPI
 
 Vorher, ohne Mini:
 
+- [ ] **Auf derselben Version wie das C5‑Zero.** Ist bis zum Test ein neues Toffee‑Release da und läuft das C5‑Zero damit, die Mini‑Firmware und `pc-mini` auf dieser Version neu bauen. Sonst vergleicht F zwei Versionen statt zwei Boards.
 - [x] **Mini‑Firmware bauen**, wie in [research/toffee-local-build.md](../research/toffee-local-build.md#firmware-fürs-mini). Stand 2026‑12‑04: gebaut auf Toffee `v0.1.2` mit `CONFIG_ZERO_BOARD` aus. Das Bündel liegt in `local\toffee-firmware-mini`, die App damit in `local\toffee\build\pc-mini`. Die Firmware nicht über das `subst`‑Laufwerk bauen, die App schon.
   - Das ESP‑IDF reicht danach auch für die Versuche mit eigener Firmware unter [Danach](#danach).
+
+Zuerst an der Wii U ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), solange das C5‑Zero noch gekoppelt ist:
+
+1. Werte des C5‑Zero für den Vergleich unten notieren, falls seit Schritt 1 neue dazugekommen sind.
+2. GamePad an der Wii U koppeln (SYNC an Konsole und GamePad).
+3. **Ton**: über Lautsprecher und Kopfhörer anhören, im Menü und in einem Spiel. Kratzt er auch hier, ist der Tonteil des GamePads defekt.
+4. **Helligkeit**: an der Wii U auf Stufe 5 stellen. Ob das GamePad sie mitnimmt, zeigt die Kopplung mit dem Mini (Schritt 1, Helligkeit).
 
 Am Mini, wenn es da ist:
 
@@ -361,13 +369,26 @@ Am Mini, wenn es da ist:
 Prüfen, am selben Platz wie das C5‑Zero in Schritt 1:
 
 - [ ] Desktop und Ton am GamePad, Tasten und Sticks auf der Seite „Inputs“.
+- [ ] Helligkeit gleich nach der Kopplung: hell wie Stufe 5 an der Wii U, oder dunkel wie bisher?
 - [ ] Nach Aus und An des GamePads verbindet es sich von selbst.
 - [ ] Latenz mit der Stoppuhr wie in Schritt 1. Reichweite: Ab wo stockt das Bild, im Vergleich zum C5‑Zero?
 - [ ] Kanal aus dem Sitzungslog, Ruckeln im Vergleich zum C5‑Zero.
 - [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) fürs Mini, mit dem Hinweis auf die eigene Firmware.
 - [ ] Danach das C5‑Zero mit „Pair new GamePad“ neu koppeln, wenn mit ihm weitergetestet wird.
 
-Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), mit Urteil, welches Board in den Alltag geht. Kanal und Ruckeln auch nach [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98). Läuft das Mini, ist das für Toffee eine Rückmeldung zu einem ungetesteten Board. Gepostet wird sie erst nach Freigabe.
+Vergleich, die Werte des C5‑Zero aus Schritt 1:
+
+| Punkt | C5‑Zero, Release‑Firmware | Mini, eigene Firmware |
+| --- | --- | --- |
+| Windows zeigt | „Serielles USB‑Gerät (COM3)“, `303A:1001` | offen |
+| Desktop und Ton | da, Ton kratzt ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | offen |
+| Nach Aus und An | verbindet sich von selbst, Stream in der App neu starten | offen |
+| Board ab und wieder an | nach etwa 6 s in Toffee, dann „Connect“ und „Start stream“ | offen |
+| Latenz, Stoppuhr | 194–205 ms in drei von vier Fotos | offen |
+| Reichweite | im Zimmer stabil bis etwa 5 m, durch die Steinwand Abriss bei etwa 6 m | offen |
+| Kanal und Bild | 36, 44, 40, 40: 57,8–58,5 fps, 0–2 Recovery Requests, kein Ruckeln | offen |
+
+Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), mit Urteil, welches Board in den Alltag geht. Ein Board kommt erst in die Stückliste, wenn es geprüft ist ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Kanal und Region sind entschieden ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)). Ruckelt das Mini trotz neuer Kopplung, gibt es dafür ein neues Ticket. Läuft das Mini, ist das für Toffee eine Rückmeldung zu einem ungetesteten Board. Gepostet wird sie erst nach Freigabe.
 
 ## Danach
 
