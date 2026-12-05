@@ -264,7 +264,7 @@ Prüfen, Abnahme aus [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issu
   - Stand 2026‑12‑05: Tasten und linker Stick in Let's Go wirken. World of Goo: Touch trifft, auch in den Ecken, eine Goo‑Kugel bleibt bis an jeden Rand unter dem Stift.
   - Offen: rechter Stick im Spiel, Gyro hoch und runter ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106), Fix bei Toffee angekündigt).
 - [x] Am PC lässt sich parallel arbeiten: Maus, Tastatur, Hauptbildschirm. Stand 2026‑12‑05: Tippen und Maus am PC, das Spiel läuft weiter und bekommt nichts davon ab. Die Maus bleibt auf dem Hauptbildschirm, seit die Spielanzeige nur an der Ecke liegt.
-- [ ] Lücken in Toffee als Liste in [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), je mit Vorschlag: eigener Fork oder PR upstream.
+- [ ] Lücken in Toffee als Liste in [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), je mit Vorschlag: eigener Fork oder PR upstream. Stand 2026‑12‑05: erste Liste nach Block D im Ticket, Ton, Helligkeit und Ein‑ und Ausschalten sind noch offen.
 
 Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31) und [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15). Der endgültige Aufruf von `toffee-cli` und der Weg zur Spielanzeige stehen dann fest. Beides braucht Schritt 5.
 
