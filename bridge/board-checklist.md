@@ -30,7 +30,7 @@ Die Schritte oben sind nach Tickets geordnet. Am Board geht es schneller in sech
 | E | 5, dann 6 | `toffee-cli` über den Wächter | 60–90 min |
 | F | 7 (Mini) | eigener Toffee‑Build mit Mini‑Firmware | 45 min |
 
-Stand 2026‑12‑05: A bis D sind durch, offen sind E und F und einzelne Punkte, die unten als offen markiert sind.
+Stand 2026‑12‑05: A bis E sind durch. Offen sind F und einzelne Punkte, die unten als offen markiert sind.
 
 B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Danach das C5‑Zero neu koppeln (Regel 7).
 
@@ -278,55 +278,66 @@ Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toff
 
 Was passiert, steht mit Zeitstempeln in `%LOCALAPPDATA%\LichiiGamepad\watcher.log`. Zum Zusehen den Wächter mit `Stop-LichiiGamepadWatcher` beenden und mit `Start-LichiiGamepadWatcher -InformationAction Continue` im Vordergrund starten.
 
+Stand 2026‑12‑05, Block E: Der Wächter las das Spielprofil aus einer eigenen App‑Liste unter `local\apollo-test\config\apps.json` (`-ApolloPath`). So blieb Apollos Liste unberührt, und es brauchte keine Administratorrechte. Das Profil startet `eden-cli` aus [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) (`7593367`) mit `--config <GamePad-Konfiguration> --display 1 -f -g <Let's Go>`. `toffee-cli` v0.1.2 aus dem Release mit `--dsu --display 1 --audio-device 'CABLE Input (VB-Audio Virtual Cable)'`, die Spielanzeige an der Ecke wie in Schritt 4.
+
 Aus Block D bekannt (2026‑12‑05, ohne Wächter, [Schritt 4](#4-spielanzeige-und-spielton)):
 
-- Antwortet die Brücke beim Start nicht, bleibt `toffee-cli` dabei, auch nach Ab‑ und Anstecken des Boards. Der Wächter startet `toffee-cli` nur neu, wenn ein Lauf erst `ready: true` und dann `ready: false` meldet ([Step-Watcher.ps1 L105-L121](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/92ea1960dd8d9a8149e1bb8c42c2c3e4e666a173/host/LichiiGamepad/Private/Step-Watcher.ps1#L105-L121)). (belegt) Ein Lauf, der nie bereit wird, hängt also auch mit Wächter fest. (Schluss) Beim Test „Brücke ab‑ und wieder angesteckt“ darauf achten.
+- Antwortet die Brücke beim Start nicht, bleibt `toffee-cli` dabei, auch nach Ab‑ und Anstecken des Boards. Der Wächter startet `toffee-cli` nur neu, wenn ein Lauf erst `ready: true` und dann `ready: false` meldet ([Step-Watcher.ps1 L105-L121](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/92ea1960dd8d9a8149e1bb8c42c2c3e4e666a173/host/LichiiGamepad/Private/Step-Watcher.ps1#L105-L121)). (belegt) Ein Lauf, der nie bereit wird, hängt also auch mit Wächter fest. (Schluss) In Block E so eingetreten, siehe Abnahme unten.
 - Ändert sich die Anordnung der Anzeigen, endet `toffee-cli stream`. Das fängt der Wächter über `ToffeeExited` ab. (Schluss, nicht geprüft)
 
 Messen, für [research/gamepad-power-start.md](../research/gamepad-power-start.md#offene-punkte):
 
-- [ ] Zeit vom Einschalten des GamePads bis `ready: true`, fünfmal.
-- [ ] Zeit vom Ausschalten bis `ready: false`. Im Sitzungslog von Toffee steht, ob sich das GamePad abgemeldet hat („Wi‑Fi peer absent“) oder der 3‑s‑Timeout griff.
-- [ ] Power kurz drücken bei bestehender Verbindung: Passiert am GamePad etwas?
-- [ ] Power halten: Geht das GamePad nach 1 s oder erst nach etwa 4 s aus?
-- [ ] Neustart der Brücke 30 s nach dem Ausschalten: Bleibt der COM‑Port, oder fällt er weg?
-- [ ] `toffee-cli stream` nach Aus und wieder An: Kommt der Stream von selbst wieder? Laut Code nicht.
-- [ ] `toffee-cli` hart beenden: Endet der Encoder‑Prozess mit? Zeigt die Brücke ihren Clip?
-- [ ] `eden-cli` auf der Spielanzeige über `CloseMainWindow` schließen: Log „Window close requested“, Spielstand danach da.
+- [x] Zeit vom Einschalten des GamePads bis `ready: true`, fünfmal.
+  - Stand 2026‑12‑05, Stoppuhr vom Druck auf Power bis zum ersten gestreamten Bild: 4,8 s, 4,6 s, 4,6 s, 4,5 s. Nach etwa 2 s zeigt das GamePad sein eigenes Nintendo‑Logo. Der Stream beginnt in derselben Sekunde wie `ready` (`watcher.log`), Einschalten bis `ready` dauert also gut 4 s. (Schluss)
+  - Erster Start: 9 s bis Let's Go zu sehen war. Laut Logs startet der Wächter das Spiel 1 bis 2 s nach `ready` (`-StartLines 2`), Lichii zeigt sein erstes Bild rund 4,5 s nach dem Start (`eden_log`).
+- [x] Zeit vom Ausschalten bis `ready: false`. Im Sitzungslog von Toffee steht, ob sich das GamePad abgemeldet hat („Wi‑Fi peer absent“) oder der 3‑s‑Timeout griff. Stand 2026‑12‑05: Das GamePad meldet sich ab (`station … leave, AID = 1, reason = 8`, dann „Wi‑Fi peer absent“). `ready: false` und die Meldung des Wächters kommen in derselben Sekunde.
+- [x] Power kurz drücken bei bestehender Verbindung: Passiert am GamePad etwas? Stand 2026‑12‑05: nichts. Ob dabei ein Bit im Eingabebericht ankommt, ist nicht geprüft.
+- [x] Power halten: Geht das GamePad nach 1 s oder erst nach etwa 4 s aus? Stand 2026‑12‑05: nach etwa 4 s.
+- [x] Neustart der Brücke 30 s nach dem Ausschalten: Bleibt der COM‑Port, oder fällt er weg? Stand 2026‑12‑05: 30 s nach dem Abmelden startet die Brücke sich neu („No GamePad input/control for 30 seconds; restarting into pairing“, `rst:0xc (SW_CPU)`). Sie kommt mit „PAIRED AP … channel=40 … no pairing needed“ zurück, einmal je Abwesenheit. Der COM‑Port bleibt, `toffee-cli` läuft weiter, und das GamePad verbindet sich danach ohne neue Kopplung.
+- [x] `toffee-cli stream` nach Aus und wieder An: Kommt der Stream von selbst wieder? Laut Code nicht. Stand 2026‑12‑05, ohne Wächter: Nach dem Wiedereinschalten meldet `toffee-cli` `ready: true`, `streaming: false`. Das GamePad zeigt das Bild der Brücke, der Stream kommt nicht wieder.
+- [x] `toffee-cli` hart beenden: Endet der Encoder‑Prozess mit? Zeigt die Brücke ihren Clip? Stand 2026‑12‑05, mitten im Spiel: `encoder.exe` endet mit, danach läuft nur der neue. Das GamePad zeigt das Bild der Brücke kürzer als 1 s. Der Wächter startet `toffee-cli` nach 2 s neu, und Bild, Ton und Steuerung sind wieder da.
+- [x] `eden-cli` auf der Spielanzeige über `CloseMainWindow` schließen: Log „Window close requested“, Spielstand danach da. Stand 2026‑12‑05: beides.
 - [ ] Meldet die Brücke im Gerätemanager Remote Wake‑up? Liefert der USB‑Port im Schlaf Strom?
+  - Stand 2026‑12‑05: Windows führt die Brücke nicht unter `powercfg /devicequery wake_programmable`. Ihre Stromdaten (`DEVPKEY_Device_PowerData`) nennen D0 und D3, Wecken nur aus D0 und als tiefsten Systemzustand zum Wecken S0. Die Brücke kann den PC also nicht aus dem Schlaf wecken. (Schluss)
+  - Strom im Schlaf ist nicht geprüft.
 
 Abnahme aus [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85):
 
-- [ ] GamePad einschalten: Lichii läuft auf dem GamePad, ohne Eingriff am PC.
-- [ ] GamePad ausschalten: Lichii beendet sich nach dem Nachlauf, ein Spielstand von vorher ist danach noch da.
-- [ ] GamePad aus und innerhalb des Nachlaufs wieder an: dasselbe Spiel läuft weiter, Bild und Eingaben kommen zurück.
+- [x] GamePad einschalten: Lichii läuft auf dem GamePad, ohne Eingriff am PC. Stand 2026‑12‑05: viermal.
+- [x] GamePad ausschalten: Lichii beendet sich nach dem Nachlauf, ein Spielstand von vorher ist danach noch da. Stand 2026‑12‑05: Nach 60 s „Nachlauf vorbei. Das Spiel wird geschlossen.“, in derselben Sekunde beendet. Gespeichert nach einem Fang vor dem ersten Dorf, beim nächsten Start ging es dort weiter.
+- [x] GamePad aus und innerhalb des Nachlaufs wieder an: dasselbe Spiel läuft weiter, Bild und Eingaben kommen zurück. Stand 2026‑12‑05: an derselben Stelle, Bild, Ton und Tasten da. Viermal.
 - [ ] Brücke ab‑ und wieder angesteckt: Der Wächter fängt sich ohne Eingriff.
-- [ ] Nach der Anmeldung läuft der Wächter, ohne dass ein Fenster aufblitzt.
-- [ ] Notiert: ob und wie lange das Spiel auf dem Hauptbildschirm erscheint.
-- [ ] Zeiten des Wächters nach den Messwerten angepasst (`-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds`, `-RestartMaxSeconds`).
+  - Stand 2026‑12‑05, Board 10 s abgezogen: `toffee-cli` endet mit Exit‑Code 3 (keine Brücke), der Wächter versucht es nach 2, 4 und 8 s erneut. Gleich nach dem Wiedereinstecken kommt `ready`, das Spiel läuft weiter. Am GamePad etwa 10 s nach dem Einstecken.
+  - Board nur 3 s abgezogen: `toffee-cli` öffnet COM3 4 s nach dem Einstecken, meldet 8 s später „The bridge did not answer“ und bleibt bei `Disconnected`. Der Wächter startet nicht neu, nach 60 s schließt er das Spiel. Das GamePad zeigt das Bild der Brücke. Erst als `toffee-cli` von Hand beendet war, startete der Wächter es neu, `ready` kam sofort, und das Spiel startete von vorn.
+- [ ] Nach der Anmeldung läuft der Wächter, ohne dass ein Fenster aufblitzt. Nicht geprüft, braucht eine Abmeldung.
+- [x] Notiert: ob und wie lange das Spiel auf dem Hauptbildschirm erscheint. Stand 2026‑12‑05: gar nicht. Auf der Spielanzeige blitzt kurz der Rand des Fensters auf, bevor `eden-cli` ins Vollbild geht.
+- [x] Zeiten des Wächters nach den Messwerten angepasst (`-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds`, `-RestartMaxSeconds`). Stand 2026‑12‑05: keine Anpassung nötig. Das Spiel startet 1 bis 2 s nach `ready`, Aus und An dauert keine 20 s und passt in 60 s Nachlauf, Lichii schließt in unter 1 s, die Pausen von 2 bis 8 s reichen für ein umgestecktes Board.
 
 Für [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), den Feature Request an Toffee zum Ein‑ und Ausschalten: Reicht der Neustart von `toffee-cli` im Alltag? Dann ist der Request nur Komfort. Was ein kurzer Druck auf Power auslöst, entscheidet, ob die Wege zur Power‑Taste im Entwurf bleiben.
+
+- Stand 2026‑12‑05: Ja, der Neustart reicht, außer wenn die Brücke beim Start nicht antwortet (oben). Ohne Neustart kommt der Stream nach Aus und An nicht wieder. Ein kurzer Druck auf Power bewirkt am GamePad nichts Sichtbares.
 
 Ergebnis nach [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) und [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), Messwerte in die Recherche.
 
 ## 6. Abnahme: Isolation und GamePad‑Konfiguration
 
-Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom` festhalten, etwa mit `Get-FileHash`.
+Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom` festhalten, etwa mit `Get-FileHash`. Stand 2026‑12‑05: Hashes nicht festgehalten. Stattdessen die Zeiten der letzten Änderung: `qt-config.ini` 2026‑12‑04 13:53, `config\input` zuletzt 2026‑12‑04 21:43, `config\custom` zuletzt 2026‑12‑03. Alle liegen vor dem ersten Start von `eden-cli` am 2026‑12‑05 und waren nach Block E unverändert.
 
 Während ein Spiel auf dem GamePad läuft, aus [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16):
 
-- [ ] Der Hauptbildschirm bleibt primär, Fenster und Taskleiste bleiben, wo sie sind.
-- [ ] Die Maus erreicht die Spielanzeige nicht versehentlich. Stand 2026‑12‑05 aus Schritt 4: nur, wenn die Spielanzeige den Hauptbildschirm bloß an einer Ecke berührt. Dazu: „Desktop anzeigen“ minimiert auch Lichii auf der Spielanzeige.
-- [ ] Tippen im Browser oder Editor kommt nicht im Spiel an, GamePad‑Eingaben kommen nicht am PC an.
-- [ ] Ton vom PC (etwa ein Video) bleibt am PC, der Spielton nur auf dem GamePad.
-- [ ] Lichii läuft ohne Fokus weiter.
-- [ ] `Test-LichiiGamepadHost` besteht `virtual-xbox-pad`, solange die Brücke läuft.
+- [x] Der Hauptbildschirm bleibt primär, Fenster und Taskleiste bleiben, wo sie sind. Stand 2026‑12‑05: ja. „Desktop anzeigen“ minimiert aber auch Lichii auf der Spielanzeige ([Schritt 4](#4-spielanzeige-und-spielton)).
+- [x] Die Maus erreicht die Spielanzeige nicht versehentlich. Stand 2026‑12‑05 aus Schritt 4: nur, wenn die Spielanzeige den Hauptbildschirm bloß an einer Ecke berührt.
+- [x] Tippen im Browser oder Editor kommt nicht im Spiel an, GamePad‑Eingaben kommen nicht am PC an. Stand 2026‑12‑05: Tasten, Sticks und Touch am GamePad bewirken am PC nichts.
+- [x] Ton vom PC (etwa ein Video) bleibt am PC, der Spielton nur auf dem GamePad. Stand 2026‑12‑05, Schritt 4.
+- [x] Lichii läuft ohne Fokus weiter. Stand 2026‑12‑05, Schritt 4.
+- [x] `Test-LichiiGamepadHost` besteht `virtual-xbox-pad`, solange die Brücke läuft. Stand 2026‑12‑05: 0 Fehler, `virtual-xbox-pad` und `audio-isolated` „Pass“. `display-isolated` und `display-not-primary` lesen nur Apollos Einstellungen und sagen über Toffees Anzeige nichts.
 
 Aus [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), Lichii als `eden-cli` mit der GamePad‑Konfiguration:
 
-- [ ] Das Spielprofil startet das Spiel auf der Spielanzeige, im Vollbild, mit Ton auf dem eingestellten Gerät.
-- [ ] Alle Tasten, beide Sticks, Gyro und Touch kommen an. Spieler 1 ist das GamePad.
-- [ ] Danach sind die Hashes von oben unverändert. Das normale Lichii hat Spieler 1 und sein Tongerät behalten.
+- [x] Das Spielprofil startet das Spiel auf der Spielanzeige, im Vollbild, mit Ton auf dem eingestellten Gerät. Stand 2026‑12‑05: über den Wächter, mit der eigenen App‑Liste aus Schritt 5.
+- [ ] Alle Tasten, beide Sticks, Gyro und Touch kommen an. Spieler 1 ist das GamePad. Stand 2026‑12‑05: Tasten, linker Stick und Touch ja, Spieler 1 ist das GamePad. Offen: rechter Stick im Spiel und Gyro ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)).
+- [x] Danach sind die Hashes von oben unverändert. Das normale Lichii hat Spieler 1 und sein Tongerät behalten. Stand 2026‑12‑05: Zeiten der letzten Änderung wie oben. In `qt-config.ini` stehen weiter `output_device=Soundbar (Optical) (Realtek(R) Audio)` und Spieler 1 als Handheld wie vorher.
+- [x] Spielstand ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), Punkt 3): Am GamePad gespeichert, vom Wächter beendet, im normalen Lichii geladen. Der neue Stand ist da. Die GamePad‑Konfiguration nutzt Lichiis normalen Ordner für Spielstände (`nand_directory`).
 
 Ergebnis nach [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) und [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59).
 

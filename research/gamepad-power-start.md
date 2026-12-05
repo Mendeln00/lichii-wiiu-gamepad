@@ -272,16 +272,16 @@ Nur als Entwurf, nicht gestellt. Vermerk mit den Prüfpunkten vor dem Stellen: [
 
 Am Board und am GamePad zu prüfen:
 
-- [ ] Zeit vom Einschalten des GamePads bis `ready: true` in `status`, fünfmal messen
-- [ ] Zeit vom Ausschalten bis `ready: false`. Im Sitzungslog von Toffee steht, ob sich das GamePad abgemeldet hat („Wi‑Fi peer absent“) oder der 3‑s‑Timeout griff
-- [ ] Power kurz drücken bei bestehender Verbindung: passiert am GamePad etwas?
-- [ ] Power halten: geht das GamePad nach 1 s oder erst nach etwa 4 s aus?
-- [ ] Neustart der Brücke 30 s nach dem Ausschalten: bleibt der COM‑Port, oder fällt er weg?
-- [ ] `toffee-cli stream` nach Aus und wieder An: bestätigen, dass der Stream nicht von selbst wiederkommt
-- [ ] `toffee-cli` hart beenden: endet der Encoder‑Prozess mit, zeigt die Brücke ihren Clip?
-- [ ] `eden-cli` auf der Spielanzeige mit `CloseMainWindow` schließen: Log „Window close requested“, Spielstand danach vorhanden
-- [ ] Welcher Fenstertitel oder welche Anzeige für `--window` oder `--display` (#31)
-- [ ] Meldet die Brücke im Gerätemanager Remote Wake‑up? Liefert der USB‑Port im Schlaf Strom?
+- [x] Zeit vom Einschalten des GamePads bis `ready: true` in `status`, fünfmal messen. Stand 2026‑12‑05 (`bridge/board-checklist.md`, Block E): vom Druck auf Power bis zum ersten gestreamten Bild 4,8 s, 4,6 s, 4,6 s, 4,5 s. Der Stream beginnt in derselben Sekunde wie `ready`, Einschalten bis `ready` dauert also gut 4 s. (Schluss) Bis Let's Go zu sehen ist, beim ersten Start 9 s.
+- [x] Zeit vom Ausschalten bis `ready: false`. Im Sitzungslog von Toffee steht, ob sich das GamePad abgemeldet hat („Wi‑Fi peer absent“) oder der 3‑s‑Timeout griff. Stand 2026‑12‑05: Das GamePad meldet sich ab (`station … leave, reason = 8`, dann „Wi‑Fi peer absent“), `ready: false` in derselben Sekunde.
+- [x] Power kurz drücken bei bestehender Verbindung: passiert am GamePad etwas? Stand 2026‑12‑05: nichts Sichtbares. Ob ein Bit in Byte 4 des Eingabeberichts ankommt, ist nicht geprüft.
+- [x] Power halten: geht das GamePad nach 1 s oder erst nach etwa 4 s aus? Stand 2026‑12‑05: nach etwa 4 s.
+- [x] Neustart der Brücke 30 s nach dem Ausschalten: bleibt der COM‑Port, oder fällt er weg? Stand 2026‑12‑05: Die Brücke startet sich 30 s nach dem Abmelden einmal neu („No GamePad input/control for 30 seconds; restarting into pairing“) und kommt ohne neue Kopplung zurück. Der COM‑Port bleibt, `toffee-cli` läuft weiter.
+- [x] `toffee-cli stream` nach Aus und wieder An: bestätigen, dass der Stream nicht von selbst wiederkommt. Stand 2026‑12‑05: bestätigt, `ready: true` mit `streaming: false`.
+- [x] `toffee-cli` hart beenden: endet der Encoder‑Prozess mit, zeigt die Brücke ihren Clip? Stand 2026‑12‑05: `encoder.exe` endet mit. Das Bild der Brücke ist kürzer als 1 s zu sehen, bis der Wächter neu gestartet hat.
+- [x] `eden-cli` auf der Spielanzeige mit `CloseMainWindow` schließen: Log „Window close requested“, Spielstand danach vorhanden. Stand 2026‑12‑05: beides.
+- [x] Welcher Fenstertitel oder welche Anzeige für `--window` oder `--display` (#31). Stand 2026‑12‑05: `--display 1`, Toffees Nummer der Spielanzeige, bei `eden-cli` derselbe SDL‑Index. `--window` nur zum Testen (#78).
+- [ ] Meldet die Brücke im Gerätemanager Remote Wake‑up? Liefert der USB‑Port im Schlaf Strom? Stand 2026‑12‑05: nicht unter `powercfg /devicequery wake_programmable`, Wecken laut `DEVPKEY_Device_PowerData` nur aus D0 und S0. Die Brücke weckt den PC also nicht. (Schluss) Strom im Schlaf nicht geprüft.
 
 ## Quellen
 
