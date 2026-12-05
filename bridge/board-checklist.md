@@ -8,7 +8,7 @@ Die Tickets behalten ihre Abnahme. Diese Liste sagt, wie man dahin kommt. Ergebn
 | --- | --- | --- |
 | [0](#0-vorher-ohne-board) | Vorher, ohne Board | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31) |
 | [1](#1-board-flashen-und-gamepad-koppeln) | Board flashen und GamePad koppeln | [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98) |
-| [2](#2-eingabe-per-dsu-in-lichii) | Eingabe per DSU in Lichii | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74) |
+| [2](#2-eingabe-per-dsu-in-lichii) | Eingabe per DSU in Lichii | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), [#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105) |
 | [3](#3-lichii-im-fenster-streamen-weg-d) | Lichii im Fenster streamen (Weg D) | [#78](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/78) |
 | [4](#4-spielanzeige-und-spielton) | Spielanzeige und Spielton | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
 | [5](#5-wächter) | Wächter | [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85), [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) |
@@ -142,6 +142,56 @@ Voraussetzung: In Toffee ist „Settings“ → „Input sharing“ an und „Sh
   - Der rechte Stick ruhte dabei bei 122 und 131, passend zur Mitte aus der Kalibrierung.
 
 Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), die Kalibrierung mit den Werten.
+
+### Nachtest: Spieler 1 als Handheld
+
+Seit [#107](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/107) legt `Set-LichiiGamepadInputProfile` Spieler 1 als Handheld an und setzt den Handheld‑Modus ([input-mapping.md](../docs/input-mapping.md#spieler-1-als-handheld)). Der Nachtest schließt [#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105) ab. Etwa 15 min, am besten vor Schritt 4. Voraussetzung wie oben, dazu: Brücke läuft (App oder `toffee-cli`), GamePad verbunden, kein Spiel am GamePad, PowerShell im Repo auf aktuellem `main`.
+
+Am PC schon geprüft, auf Kopien der echten Dateien (2026‑12‑04): Aus dem Stand vor der Umstellung von Hand (`lichii-gamepad.ini.<Zeit>.handheld-test.bak`) macht der Befehl genau die Einstellung, die von Hand gesetzt wurde. Spieler 1 und der Handheld‑Platz stimmen in jedem Schlüssel überein, die Stick‑Kalibrierung kommt mit. Auf die Einstellung von Hand angewendet ändert er nur `use_docked_mode\default` von `true` auf `false`. Ein zweiter Lauf ändert nichts.
+
+1. [x] **Befehl an der echten GamePad‑Konfiguration.**
+
+   ```powershell
+   Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1 -Force
+   Set-LichiiGamepadInputProfile
+   $dir = "$env:LOCALAPPDATA\LichiiGamepad"
+   $bak = Get-ChildItem $dir -Filter 'lichii-gamepad.ini.*.bak' | Sort-Object LastWriteTime | Select-Object -Last 1
+   Compare-Object (Get-Content $bak.FullName) (Get-Content "$dir\lichii-gamepad.ini")
+   Test-LichiiGamepadHost | Where-Object Id -in 'lichii-input-profile', 'lichii-handheld', 'gamepad-config-current'
+   ```
+
+   Erwartet: Der Vergleich zeigt nur `use_docked_mode\default=true` (alt) und `use_docked_mode\default=false` (neu). Das Eingabeprofil bleibt, wie es ist (kein Backup unter `%APPDATA%\lichii\config\input`). Alle drei Prüfungen zeigen „Pass“, `lichii-handheld` mit „Spieler 1 ist am GamePad ein Handheld, Lichii läuft im Handheld‑Modus“.
+
+   - Stand 2026‑12‑04, 23:27: wie erwartet. Der Vergleich zeigt nur die beiden Zeilen zu `use_docked_mode\default`, kein neues Profil‑Backup, alle drei Prüfungen „Pass“.
+
+2. [x] **Let's Go am GamePad.** Wie am 2026‑12‑04 mit `eden-cli` und der GamePad‑Konfiguration starten:
+
+   ```powershell
+   & '<Lichii-Ordner>\eden-cli.exe' --config "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini" -f -g '<Pfad zu Let''s Go>'
+   ```
+
+   Am GamePad prüfen:
+   - Im Menü (X) kommen A, B, X, Y und das Steuerkreuz an.
+   - Der linke Stick bewegt die Figur in alle Richtungen. Drift nach dem Loslassen? Voller Ausschlag? Das ist zugleich der offene Rest der Stick‑Kalibrierung oben.
+   - Gyro beim Zielen: Links und rechts stimmen. Hoch und runter sind vertauscht, das ist bekannt und liegt bei Toffee ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)). Das zählt hier nicht als Fehler.
+
+   - Stand 2026‑12‑04, 23:30, Toffee‑App v0.1.2: A, B, X, Y und das Steuerkreuz kommen an. Der linke Stick läuft in alle Richtungen, ohne Drift nach dem Loslassen und mit vollem Ausschlag. Für den linken Stick ist damit auch der Spielteil der Stick‑Kalibrierung oben geprüft.
+   - Gyro: Dreht man das GamePad wie ein Lenkrad, bewegt sich das Ziel hoch und runter. Gemeldet in [#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106).
+   - Der Spielpfad im Apollo‑Spielprofil für Let's Go war veraltet (`v-pokemon_lets_go_eevee.xci`), `eden-cli` brach mit „Failed to obtain loader“ ab. Gestartet mit dem Pfad der Datei, wie sie heute heißt.
+
+3. [x] **Log.** Gleich nach dem Spiel, vor dem nächsten Start, denn jeder Start schiebt das Log nach `eden_log.txt.old.txt`:
+
+   ```powershell
+   Select-String -Path "$env:APPDATA\lichii\log\eden_log.txt" -Pattern 'Controller type'
+   ```
+
+   Erwartet: kein Treffer. Nach `not supported` allein zu suchen hilft nicht, das trifft auch eine harmlose Zeile von Vulkan.
+
+   - Stand 2026‑12‑04, nach rund 4 min Spiel, das Spiel lief noch: kein Treffer. Lichii fragt den Handheld ab (`npad_id=32` in `SetNpadJoyAssignmentModeSingleByDefault`).
+
+4. [ ] **Gegenprobe World of Goo** (wenn Zeit ist): Touch trifft wie bisher. Lichii meldet hier `Controller type 4 is not supported`, auch das ist bekannt: World of Goo nimmt im Handheld‑Modus wohl gar keinen Controller an und wird per Touch gespielt. Am 2026‑12‑04 nicht gemacht.
+
+Ergebnis in [#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105). Stimmen Punkt 2 und 3, ist das Ticket erledigt. Kommt doch ein `Controller type … not supported` bei Let's Go, die Zeile mit Zeitstempel ins Ticket, dazu die Ausgabe von Punkt 1.
 
 ## 3. Lichii im Fenster streamen (Weg D)
 

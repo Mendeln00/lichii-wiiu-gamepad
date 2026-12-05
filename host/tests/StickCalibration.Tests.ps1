@@ -420,11 +420,11 @@ Describe 'Set-LichiiGamepadStickCalibration' {
         Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null
 
         $player = Read-Control $Gamepad
-        $player['player_0_lstick'] | Should -Match ('^engine:cemuhookudp,.*,axis_x:0,axis_y:1' + $CalibrationPattern)
-        $player['player_0_rstick'] | Should -Match ('^engine:cemuhookudp,.*,axis_x:2,axis_y:3' + $CalibrationPattern)
-        (Read-Control $ProfileFile)['lstick'] | Should -BeExactly $player['player_0_lstick']
-        (Read-Control $ProfileFile)['rstick'] | Should -BeExactly $player['player_0_rstick']
-        $player['player_0_lstick'] -match 'deadzone:(\S+?),' | Should -BeTrue
+        $player['player_8_lstick'] | Should -Match ('^engine:cemuhookudp,.*,axis_x:0,axis_y:1' + $CalibrationPattern)
+        $player['player_8_rstick'] | Should -Match ('^engine:cemuhookudp,.*,axis_x:2,axis_y:3' + $CalibrationPattern)
+        (Read-Control $ProfileFile)['lstick'] | Should -BeExactly $player['player_8_lstick']
+        (Read-Control $ProfileFile)['rstick'] | Should -BeExactly $player['player_8_rstick']
+        $player['player_8_lstick'] -match 'deadzone:(\S+?),' | Should -BeTrue
         [double]::Parse($Matches[1], [cultureinfo]::InvariantCulture) | Should -BeGreaterThan 0.04
         @(Get-ChildItem -LiteralPath $Dir -Filter '*.bak' -Recurse).Count | Should -Be 2
         Should -Invoke Open-DsuClient -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $DsuServer -eq '127.0.0.1:26760' }
@@ -432,12 +432,28 @@ Describe 'Set-LichiiGamepadStickCalibration' {
         Should -Invoke Close-DsuClient -ModuleName LichiiGamepad -Times 1 -Exactly
     }
 
+    It 'calibrates player 1 where its mapping lies, also as the Pro Controller of older versions' {
+        # The layout before #105: player 1 itself on the DSU pad, as a Pro Controller.
+        $controls = Read-Control $Gamepad
+        $old = @{ player_0_type = '0'; player_0_connected = 'true' }
+        foreach ($stick in 'lstick', 'rstick') { $old["player_0_$stick"] = $controls["player_8_$stick"] }
+        $text = Merge-LichiiConfig -Text (Get-Content -LiteralPath $Gamepad -Raw) -Section 'Controls' -Setting $old
+        Set-Content -LiteralPath $Gamepad -NoNewline -Value $text
+
+        Use-Sample @(Get-RunSeries)
+        Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null
+
+        $after = Read-Control $Gamepad
+        $after['player_0_lstick'] | Should -Match ('^engine:cemuhookudp,.*,axis_x:0,axis_y:1' + $CalibrationPattern)
+        $after['player_8_lstick'] | Should -BeExactly $controls['player_8_lstick']
+    }
+
     It 'keeps the calibration when the input profile is set up again' {
         Use-Sample @(Get-RunSeries)
         Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null
-        $calibrated = (Read-Control $Gamepad)['player_0_lstick']
+        $calibrated = (Read-Control $Gamepad)['player_8_lstick']
         { Set-LichiiGamepadInputProfile -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null } | Should -Not -Throw
-        (Read-Control $Gamepad)['player_0_lstick'] | Should -BeExactly $calibrated
+        (Read-Control $Gamepad)['player_8_lstick'] | Should -BeExactly $calibrated
         (Read-Control $ProfileFile)['lstick'] | Should -BeExactly $calibrated
     }
 
@@ -468,8 +484,8 @@ Describe 'Set-LichiiGamepadStickCalibration' {
         Get-ChildItem -LiteralPath $Dir -Filter '*.bak' -Recurse | Remove-Item
 
         Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Reset -Confirm:$false 6>$null
-        (Read-Control $Gamepad)['player_0_lstick'] | Should -Match ',axis_x:0,axis_y:1$'
-        (Read-Control $Gamepad)['player_0_rstick'] | Should -Match ',axis_x:2,axis_y:3$'
+        (Read-Control $Gamepad)['player_8_lstick'] | Should -Match ',axis_x:0,axis_y:1$'
+        (Read-Control $Gamepad)['player_8_rstick'] | Should -Match ',axis_x:2,axis_y:3$'
         (Read-Control $ProfileFile)['lstick'] | Should -Match ',axis_x:0,axis_y:1$'
         @(Get-ChildItem -LiteralPath $Dir -Filter '*.bak' -Recurse).Count | Should -Be 2
         Should -Invoke Open-DsuClient -ModuleName LichiiGamepad -Times 1 -Exactly

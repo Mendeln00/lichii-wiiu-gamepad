@@ -1,11 +1,14 @@
 ﻿function ConvertTo-LichiiInputProfile {
     <#
     .SYNOPSIS
-        Builds the settings of a Lichii input profile that plays a DSU pad as a Pro Controller.
+        Builds the settings of a Lichii input profile that maps a DSU pad.
     .DESCRIPTION
         Pure function. Returns an ordered hashtable with the keys of an input profile (config\input\<name>.ini,
-        section [Controls], no player prefix) in Lichii's order. Prefixed with "player_0_" the same keys set
-        player 1 in [Controls] of the GamePad config.
+        section [Controls], no player prefix) in Lichii's order. Prefixed with "player_8_" the same keys set
+        the Handheld controller in [Controls] of the GamePad config, which Set-LichiiGamepadInputProfile
+        makes player 1.
+        The profile has no controller type: in its global settings Lichii takes the type from a profile
+        only for a single Joy-Con (frontend_common/config.cpp, ReadPlayerValues), so the player keeps its own.
         Without -ButtonMap every button follows Lichii's own mapping for a UDP controller
         (UDPClient::GetButtonMappingForDevice): the face buttons by position, so the right one (Circle) is A.
         Sticks and motion follow GetAnalogMappingForDevice and GetMotionMappingForDevice.
@@ -85,7 +88,5 @@
     $result['rstick'] = Merge-LichiiStickCalibration -Value "$device,axis_x:2,axis_y:3" -Calibration $StickCalibration['rstick']
     $result['motionleft'] = "$device,motion:0"
     $result['motionright'] = "$device,motion:0"
-    # Settings::ControllerType::ProController: every button, both sticks and motion.
-    $result['type'] = '0'
     $result
 }

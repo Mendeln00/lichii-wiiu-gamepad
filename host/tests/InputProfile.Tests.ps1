@@ -47,16 +47,16 @@ Describe 'ConvertTo-LichiiInputProfile' {
         $result['motionright'] | Should -BeExactly "$LocalPad,motion:0"
     }
 
-    It 'makes the controller a Pro Controller' {
-        (ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760')['type'] | Should -BeExactly '0'
+    It 'leaves the controller type to the player' {
+        (ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760').Contains('type') | Should -BeFalse
     }
 
     It 'returns the keys in Lichii''s order' {
         $keys = @((ConvertTo-LichiiInputProfile -DsuServer '127.0.0.1:26760').Keys)
-        $keys.Count | Should -Be 27
+        $keys.Count | Should -Be 26
         $keys[0] | Should -Be 'button_a'
         $keys[21] | Should -Be 'button_srright'
-        $keys[22..26] | Should -Be @('lstick', 'rstick', 'motionleft', 'motionright', 'type')
+        $keys[22..25] | Should -Be @('lstick', 'rstick', 'motionleft', 'motionright')
     }
 
     It 'derives the guid from the IPv4 address of the server, as Lichii does' {
@@ -156,7 +156,7 @@ Describe 'Set-LichiiGamepadInputProfile' {
         $controls['button_a'] | Should -BeExactly 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,button:8192'
         $controls['button_a\default'] | Should -Be 'false'
         $controls['motionright\default'] | Should -Be 'false'
-        $controls['type'] | Should -Be '0'
+        $controls.ContainsKey('type') | Should -BeFalse
     }
 
     It 'quotes the values in the profile, as Lichii does for values with commas' {
@@ -164,16 +164,34 @@ Describe 'Set-LichiiGamepadInputProfile' {
         Get-Content -LiteralPath $ProfileFile | Should -Contain 'button_a="engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,button:8192"'
     }
 
-    It 'assigns the profile to player 1' {
+    It 'assigns the profile to player 1 as Handheld, the way Lichii stores it (#105)' {
         Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
         $controls = Read-ControlSection $Ini
-        $controls['player_0_button_a'] | Should -BeExactly 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,button:8192'
-        $controls['player_0_button_a\default'] | Should -Be 'false'
-        $controls['player_0_lstick'] | Should -Match 'axis_x:0,axis_y:1$'
-        $controls['player_0_motionleft'] | Should -Match 'motion:0$'
+        $controls['player_8_button_a'] | Should -BeExactly 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,button:8192'
+        $controls['player_8_button_a\default'] | Should -Be 'false'
+        $controls['player_8_lstick'] | Should -Match 'axis_x:0,axis_y:1$'
+        $controls['player_8_motionleft'] | Should -Match 'motion:0$'
+        $controls['player_8_type'] | Should -Be '4'
+        $controls['player_8_type\default'] | Should -Be 'false'
+        $controls['player_8_connected'] | Should -Be 'true'
         $controls['player_0_profile_name'] | Should -BeExactly 'WiiU GamePad'
-        $controls['player_0_connected'] | Should -Be 'true'
-        $controls['player_0_type'] | Should -Be '0'
+        $controls['player_0_type'] | Should -Be '4'
+        $controls['player_0_connected'] | Should -Be 'false'
+        $controls['player_0_connected\default'] | Should -Be 'false'
+    }
+
+    It 'leaves the mapping of player 1 itself alone, as Lichii does for Handheld' {
+        Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+        (Read-ControlSection $Ini)['player_0_button_a'] | Should -BeExactly 'engine:keyboard,code:67,toggle:0'
+    }
+
+    It 'switches to handheld mode, which Lichii needs for a Handheld, also when Lichii was docked' {
+        $text = Merge-LichiiConfig -Text (Get-Content -LiteralPath $Ini -Raw) -Section 'System' -Setting @{ use_docked_mode = '1' }
+        Set-Content -LiteralPath $Ini -NoNewline -Value $text
+        Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+        $system = (ConvertFrom-LichiiConfig -Text (Get-Content -LiteralPath $Ini -Raw))['System']
+        $system['use_docked_mode'] | Should -Be '0'
+        $system['use_docked_mode\default'] | Should -Be 'false'
     }
 
     It 'leaves the other settings in qt-config.ini alone' {
@@ -185,14 +203,14 @@ Describe 'Set-LichiiGamepadInputProfile' {
 
     It 'uses pad 4 for the second DSU server, as Lichii counts four pads per server' {
         Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -DsuServer '127.0.0.1:26760' -Confirm:$false
-        (Read-ControlSection $Ini)['player_0_button_a'] |
+        (Read-ControlSection $Ini)['player_8_button_a'] |
             Should -BeExactly 'engine:cemuhookudp,guid:0000000000000000000000007f000001,port:26760,pad:4,button:8192'
     }
 
     It 'uses Lichii''s default server 127.0.0.1:26760 when qt-config.ini sets none' {
         Set-Content -LiteralPath $Ini -Value "[Controls]`r`nudp_input_servers\default=true`r`nudp_input_servers=192.168.0.50:26760`r`n"
         Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
-        (Read-ControlSection $Ini)['player_0_button_a'] | Should -BeExactly "$LocalPad,button:8192"
+        (Read-ControlSection $Ini)['player_8_button_a'] | Should -BeExactly "$LocalPad,button:8192"
     }
 
     It 'refuses a DSU server that Lichii does not poll' {
@@ -260,12 +278,34 @@ Describe 'Set-LichiiGamepadInputProfile' {
             }
         }
 
-        It 'keeps the calibration of player 1 in the profile and for player 1' {
+        It 'takes the calibration of a Pro Controller player 1 over to the Handheld and the profile' {
             Add-ControlSetting $Ini @{ player_0_lstick = $Calibrated }
             Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
-            (Read-ControlSection $Ini)['player_0_lstick'] | Should -BeExactly $Calibrated
+            (Read-ControlSection $Ini)['player_8_lstick'] | Should -BeExactly $Calibrated
             (Read-ControlSection $ProfileFile)['lstick'] | Should -BeExactly $Calibrated
             (Read-ControlSection $ProfileFile)['rstick'] | Should -Match 'axis_y:3$'
+        }
+
+        It 'keeps the calibration of the Handheld' {
+            Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+            # As Set-LichiiGamepadStickCalibration leaves it: the same values for the Handheld and in the profile.
+            Add-ControlSetting $Ini @{ player_8_lstick = $Calibrated }
+            Add-ControlSetting $ProfileFile @{ lstick = $Calibrated }
+            Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+            (Read-ControlSection $Ini)['player_8_lstick'] | Should -BeExactly $Calibrated
+            (Read-ControlSection $ProfileFile)['lstick'] | Should -BeExactly $Calibrated
+        }
+
+        It 'does not bring back the calibration of a former Pro Controller once the Handheld has none' {
+            Add-ControlSetting $Ini @{ player_0_lstick = $Calibrated }
+            Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+            # As Set-LichiiGamepadStickCalibration -Reset leaves it: the calibration gone from Handheld and profile.
+            $plain = 'engine:cemuhookudp,guid:000000000000000000000000c0a80032,port:26760,pad:0,axis_x:0,axis_y:1'
+            Add-ControlSetting $Ini @{ player_8_lstick = $plain }
+            Add-ControlSetting $ProfileFile @{ lstick = $plain }
+            Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
+            (Read-ControlSection $Ini)['player_8_lstick'] | Should -BeExactly $plain
+            (Read-ControlSection $Ini)['player_0_lstick'] | Should -BeExactly $Calibrated -Because 'player 1 itself is left alone'
         }
 
         It 'runs again without -Force and without changes' {
@@ -279,15 +319,15 @@ Describe 'Set-LichiiGamepadInputProfile' {
         It 'takes the calibration from the profile when player 1 has none' {
             Add-ControlSetting $Ini @{ player_0_lstick = $Calibrated }
             Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
-            Add-ControlSetting $Ini @{ player_0_lstick = 'engine:keyboard,code:87,toggle:0' }
+            Add-ControlSetting $Ini @{ player_8_lstick = 'engine:keyboard,code:87,toggle:0' }
             { Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false } | Should -Not -Throw
-            (Read-ControlSection $Ini)['player_0_lstick'] | Should -BeExactly $Calibrated
+            (Read-ControlSection $Ini)['player_8_lstick'] | Should -BeExactly $Calibrated
         }
 
         It 'ignores the values of a stick that is not the DSU pad' {
             Add-ControlSetting $Ini @{ player_0_lstick = 'engine:sdl,port:0,guid:030000005e040000,axis_x:0,axis_y:1,deadzone:0.200000' }
             Set-LichiiGamepadInputProfile -LichiiConfigPath $Ini -Confirm:$false
-            (Read-ControlSection $Ini)['player_0_lstick'] | Should -Match 'axis_x:0,axis_y:1$'
+            (Read-ControlSection $Ini)['player_8_lstick'] | Should -Match 'axis_x:0,axis_y:1$'
         }
     }
 

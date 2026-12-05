@@ -2,7 +2,7 @@
 
 Diese Seite legt fest, welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und welche Switch‑Taste Lichii daraus macht. Sie gilt für jeden DSU‑Server des Projekts: im Direktmodus die Brücke, im Relay den Client. Das Host‑Modul baut das Eingabeprofil `WiiU GamePad` nach dieser Tabelle (`ConvertTo-LichiiInputProfile`, [#52](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/52)).
 
-Stand: 2026-11-30. Die Belege zeigen auf feste Commits: [DSU‑Spezifikation][dsu] `82bf8a8`, Lichii `fdc7cdaf`, Toffee `26c483c` (v0.1.2, zugleich `master`), libdrc `eb53344`.
+Stand: 2026-12-04. Die Belege zeigen auf feste Commits: [DSU‑Spezifikation][dsu] `82bf8a8`, Lichii `fdc7cdaf`, Toffee `26c483c` (v0.1.2, zugleich `master`), libdrc `eb53344`.
 
 Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(Schluss)** heißt, das ist unsere Ableitung, nicht getestet. Ob jede Eingabe auf echter Hardware richtig ankommt, prüft [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31).
 
@@ -22,6 +22,21 @@ flowchart LR
 - DSU benennt die Haupttasten nach ihrer Lage. Die Spezifikation nutzt dafür Nintendos Namen Y, B, A, X ([DSU L141-L144][dsu-buttons]), Lichii die von PlayStation: Square, Cross, Circle, Triangle ([udp_client.h L69-L91][li-padbutton]). Gemeint sind dieselben Bits. (belegt)
 - **Toffee braucht mindestens v0.1.2.** Bis v0.1.1 schrieb es das zweite Tastenbyte in falscher Reihenfolge, acht Tasten kamen in Lichii vertauscht an, siehe [Fehler in Toffee bis 0.1.1](#fehler-in-toffee-bis-011). Das Eingabeprofil gleicht das nicht aus, es folgt der Spezifikation.
 - Ohne Gegenstück sind TV, POWER und SYNC am GamePad und Capture an der Switch. Was HOME und TV auslösen und ein Vorschlag für Capture stehen [unten](#tasten-ohne-gegenstück).
+- Spieler 1 ist am GamePad ein **Handheld**, kein Pro Controller. Manche Spiele lehnen den Pro Controller ab, siehe [Spieler 1 als Handheld](#spieler-1-als-handheld).
+
+## Spieler 1 als Handheld
+
+`Set-LichiiGamepadInputProfile` legt Spieler 1 in der GamePad‑Konfiguration als Handheld an ([#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105)). Es legt ihn so ab wie Lichiis eigene Oberfläche:
+
+- `player_0_type=4` und `player_0_connected=false`: Spieler 1 selbst ist nicht verbunden. Seine übrigen Einträge bleiben, wie sie sind.
+- Die Belegung aus dem Eingabeprofil steht beim Handheld‑Controller, in Lichiis Spielerliste der neunte Platz ([hid_util.h L71-L96][li-npad-index]): `player_8_button_a` und so weiter, dazu `player_8_type=4` und `player_8_connected=true`. Dort steht auch die Stick‑Kalibrierung.
+- `[System]` bekommt `use_docked_mode=0`. Lichii nimmt einen Handheld nur außerhalb des Docked‑Modus an ([controller.cpp L48][li-applet]). (belegt)
+
+**Warum Handheld:** Die GamePad‑Konfiguration läuft im Handheld‑Modus, sonst wirkt Touch in Spielen nicht. Jedes Spiel, das den Handheld‑Modus kann, muss die angesteckten Joy‑Cons annehmen, also den Stil Handheld. Einen Pro Controller muss es nicht annehmen. (Schluss) Am GamePad am 2026‑12‑04 beobachtet: World of Goo trennt den Pro Controller (`Controller type 3 is not supported`), danach wirkt nur noch Touch. Let's Go, Evoli! nimmt den Handheld an, Tasten, Stick und Gyro kommen an.
+
+**Warum `use_docked_mode` eigens:** Für einen Handheld als Spieler 1 schaltet Lichii zwar selbst in den Handheld‑Modus, aber nur beim Lesen von `[Controls]`. `[System]` liest es danach, und dort gewinnt `use_docked_mode` ([config.cpp L412-L417][li-handheld-read], [L613-L630][li-read-order]). (belegt) Das gilt auch für `eden-cli`, es liest die Datei mit demselben Code ([sdl_config.cpp L51-L55][li-cli-config], [config.cpp L75-L83][li-config-init]). (belegt) Die GamePad‑Konfiguration übernimmt `[System]` sonst aus `qt-config.ini`. Ein Lichii, das am PC angedockt läuft, würde das GamePad also mit angedockt machen. Deshalb setzt das Host‑Modul `use_docked_mode=0` bei jedem Schreiben ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). Lichiis Oberfläche sperrt den Docked‑Modus bei einem Handheld ebenso ([configure_input.cpp L299-L311][li-docked-ui]). (belegt)
+
+Das Eingabeprofil selbst hat keinen Controller‑Typ. In den globalen Einstellungen übernimmt Lichii den Typ aus einem Profil nur für einzelne Joy‑Cons ([config.cpp L341-L349][li-profile-type]). (belegt) Wer das Profil am PC für Spieler 1 wählt, behält dort seinen Controller‑Typ.
 
 ## Tasten
 
@@ -56,7 +71,7 @@ Spalten:
 | SYNC | Tasten `0x0001` | – | – | wird nicht gesendet | [libdrc][drc-buttons], [Toffee][tf-masks]; [unten](#power-und-sync) |
 | – (keine Taste) | – | Touch Button, Byte 19, `1` | Capture, `button_screenshot` | immer 0 | [DSU][dsu-buttons], [Lichii][li-map], [Toffee][tf-bytes]; Vorschlag [unten](#screenshot-capture) |
 
-SL und SR gibt es nur an Joy‑Cons. Lichii legt sie auf L2 und R2 ([udp_client.cpp L427-L430][li-map]), das Eingabeprofil übernimmt das. Für den Pro Controller spielen sie keine Rolle. (belegt)
+SL und SR gibt es nur an Joy‑Cons. Lichii legt sie auf L2 und R2 ([udp_client.cpp L427-L430][li-map]), das Eingabeprofil übernimmt das. (belegt) Spieler 1 ist ein [Handheld](#spieler-1-als-handheld). Dort stecken die Joy‑Cons an der Konsole, und SL und SR liegen verdeckt an der Schiene. Ein Spiel im Handheld‑Modus rechnet also nicht mit ihnen. (Schluss)
 
 ## Sticks, Gyro und Touch
 
@@ -151,6 +166,7 @@ Das Eingabeprofil hat den Fehler nie ausgeglichen. Es bleibt, wie es ist.
 | Stelle | Was | Stand |
 | --- | --- | --- |
 | `ConvertTo-LichiiInputProfile` im Host‑Modul | Eingabeprofil nach der Spalte „Switch“, einzelne Tasten per `-ButtonMap` | umgesetzt ([#52](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/52)) |
+| `Set-LichiiGamepadInputProfile` im Host‑Modul | Spieler 1 als Handheld mit dieser Belegung, Handheld‑Modus | umgesetzt ([#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105)), am GamePad offen |
 | `research/tools/Start-DsuTestServer.ps1` | sendet DSU‑Tasten direkt mit ihrem Namen, ohne GamePad | umgesetzt ([#60](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/60)) |
 | Brücke, Toffee‑Weg | sendet nach der Spalte „DSU“, ab Toffee 0.1.2 | umgesetzt in Toffee ([Gavwalsh15/toffee_wiiu#2](https://github.com/Gavwalsh15/toffee_wiiu/issues/2)), am GamePad offen ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)) |
 | Brücke, Linux‑Weg | Barista hat keinen DSU‑Server. Unserer folgt dieser Tabelle | offen ([#32](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/32)) |
@@ -179,6 +195,14 @@ Das Eingabeprofil hat den Fehler nie ausgeglichen. Es bleibt, wie es ist.
 [li-poller]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/core/hle/service/am/button_poller.cpp#L20-L115
 [li-window]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/core/hle/service/am/window_system.cpp#L210-L268
 [li-hotkeys]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/qt_common/config/uisettings.cpp#L34-L62
+[li-npad-index]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/hid_core/hid_util.h#L71-L96
+[li-applet]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/core/frontend/applets/controller.cpp#L48
+[li-handheld-read]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/frontend_common/config.cpp#L412-L417
+[li-read-order]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/frontend_common/config.cpp#L613-L630
+[li-cli-config]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/lichii_cmd/sdl_config.cpp#L51-L55
+[li-config-init]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/frontend_common/config.cpp#L75-L83
+[li-docked-ui]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/lichii/configuration/configure_input.cpp#L299-L311
+[li-profile-type]: https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/frontend_common/config.cpp#L341-L349
 [tf-masks]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L5-L9
 [tf-bytes]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/dsu/dsu_server.cpp#L224-L231
 [tf-bytes-011]: https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/dsu/dsu_server.cpp#L228-L229
