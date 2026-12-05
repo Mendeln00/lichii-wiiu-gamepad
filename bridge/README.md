@@ -40,7 +40,7 @@ Lichii spielt am GamePad auf ein eigenes Gerät, etwa „CABLE Input (VB-Audio V
 - Fehlt das gewählte Gerät beim Start der Aufnahme, nimmt Toffee das Windows‑Standardgerät und meldet das ([audio_capture.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/audio/audio_capture.cpp#L124-L137)). Am GamePad ist dann wieder der ganze PC zu hören.
 - Die App liest die Liste der Geräte nur beim Start ([stream_controller.h](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/stream/stream_controller.h#L55)). Ein später eingerichtetes Gerät erscheint erst nach einem Neustart von Toffee.
 
-Am PC geprüft am 2026‑11‑30: `toffee-cli sources` zeigt „CABLE Input (VB-Audio Virtual Cable)“ mit ID. Ob am GamePad nur der Spielton ankommt, ist noch offen ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)).
+Am PC geprüft am 2026‑11‑30: `toffee-cli sources` zeigt „CABLE Input (VB-Audio Virtual Cable)“ mit ID. Am GamePad geprüft am 2026‑12‑05: Nur der Spielton kommt an, Musik am PC bleibt am PC ([Prüfliste, Schritt 4](board-checklist.md#4-spielanzeige-und-spielton), [ADR 0004](../docs/adr/0004-isolation-durch-eigene-kanaele.md#nachtrag-2026-12-05-direktmodus)).
 
 ## Wenn die Brücke ausfällt
 
