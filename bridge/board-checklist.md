@@ -1,6 +1,6 @@
 # Prüfliste: Das Board ist da
 
-Für den Tag, an dem das ESP32‑C5‑Board (Waveshare ESP32‑C5‑Zero) ankommt, erwartet um den 2026‑12‑15. Die Liste sammelt, was die Tickets von M2 bis M5 am Board prüfen wollen, in einer Reihenfolge, in der jeder Schritt auf dem vorigen aufbaut. Ein Abschnitt pro Sitzung ist realistisch, nicht alles an einem Tag.
+Für die Tests mit zwei ESP32‑C5‑Boards: dem Waveshare ESP32‑C5‑Zero, angekommen am 2026‑12‑04, und einem Mini, das noch unterwegs ist (Schritt 7). Die Liste sammelt, was die Tickets von M2 bis M5 am Board prüfen wollen, in einer Reihenfolge, in der jeder Schritt auf dem vorigen aufbaut. Ein Abschnitt pro Sitzung ist realistisch, nicht alles an einem Tag.
 
 Die Tickets behalten ihre Abnahme. Diese Liste sagt, wie man dahin kommt. Ergebnisse gehören als Kommentar in das Ticket, das am Ende jedes Abschnitts steht, Messwerte zusätzlich in die genannte Recherche. Was nicht klappt, ist auch ein Ergebnis.
 
@@ -13,48 +13,107 @@ Die Tickets behalten ihre Abnahme. Diese Liste sagt, wie man dahin kommt. Ergebn
 | [4](#4-spielanzeige-und-spielton) | Spielanzeige und Spielton | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
 | [5](#5-wächter) | Wächter | [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85), [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) |
 | [6](#6-abnahme-isolation-und-gamepadkonfiguration) | Abnahme: Isolation und GamePad‑Konfiguration | [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16), [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) |
+| [7](#7-zweites-board-mini-mit-eigener-firmware) | Zweites Board: Mini mit eigener Firmware | [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98) |
 
 Den COM‑Port der Brücke kann nur ein Programm öffnen. Vor jedem Aufruf von `toffee-cli` die Toffee‑App schließen, und umgekehrt. Toffee schreibt pro Verbindung ein Sitzungslog nach `%LOCALAPPDATA%\Toffee\Toffee\logs` ([Toffee setup.md L123-L126](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L123-L126)).
+
+## Ablauf in Blöcken
+
+Die Schritte oben sind nach Tickets geordnet. Am Board geht es schneller in sechs Blöcken, in denen jeder Handgriff am GamePad nur einmal vorkommt. Wer am GamePad sitzt, sagt im Chat, was er sieht. Claude startet die Programme, liest die Sitzungslogs, notiert und schreibt die Ergebnisse in die Tickets.
+
+| Block | Schritte | Werkzeug | Dauer (geschätzt) |
+| --- | --- | --- | --- |
+| A | Rest von 0 | – | 15 min |
+| B | 1 (C5‑Zero) | Toffee‑App aus dem Release | 60 min |
+| C | 2 | Toffee‑App, am Ende lokales `toffee-cli` | 45 min |
+| D | 4, dann 3 | `toffee-cli` | 45 min |
+| E | 5, dann 6 | `toffee-cli` über den Wächter | 60–90 min |
+| F | 7 (Mini) | eigener Toffee‑Build mit Mini‑Firmware | 45 min |
+
+Stand 2026‑12‑05: A bis E sind durch. Offen sind F und einzelne Punkte, die unten als offen markiert sind.
+
+B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Danach das C5‑Zero neu koppeln (Regel 7).
+
+Regeln für die Reihenfolge:
+
+1. **Erst die App, dann die CLI.** Weil nur ein Programm den COM‑Port öffnet, in B und C alles in der App prüfen, auch TV‑Taste und Tasten auf der Seite „Inputs“. Erst ab D auf `toffee-cli` wechseln. Ausnahme ist die Messung für Toffee#7 am Ende von C.
+2. **Helligkeit vor der ersten Kopplung.** Die Stufe kommt von der Wii U. Nach der Kopplung mit Toffee lässt sich der Test nur mit einer neuen Kopplung an der Wii U wiederholen.
+3. **Ein Aus und An für drei Punkte.** Das erste Aus und An des GamePads nach der Kopplung prüft Wiederverbindung, Helligkeit und ob die Stufe bleibt.
+4. **Neu koppeln zuletzt.** Der Kanalvergleich braucht je Durchgang „Pair new GamePad“ und SYNC. Er steht am Ende von B.
+5. **Weg B vor Weg D.** Kennt `eden-cli` `--display`, startet das Spiel gleich auf der Spielanzeige. Weg A (Fenster schieben) entfällt dann, Weg D ([#78](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/78)) ist ein kurzer Vergleich nach Schritt 4.
+6. **Zeiten aus den Logs.** In E die Zeiten aus den Zeitstempeln in `watcher.log` und im Sitzungslog von Toffee lesen. Die Stoppuhr braucht es nur für die Latenz in B und F.
+7. **Ein Board je Kopplung.** Das GamePad behält vermutlich nur eine Kopplung, wie bei der Wii U. Jeder Wechsel zwischen C5‑Zero und Mini braucht deshalb SYNC und „Pair new GamePad“. Das Mini in F am Stück testen und danach das C5‑Zero neu koppeln.
+
+Was vorher stehen muss:
+
+- **Nie mit dem lokalen Toffee‑Build flashen.** `local\toffee` ist mit Platzhaltern statt Firmware gebaut ([research/toffee-local-build.md](../research/toffee-local-build.md#bauen)). Flashen nur mit `toffee-<Version>-windows-x64.exe` aus dem Release. Den lokalen Build nur als `toffee-cli dsu` für Toffee#7 starten. Ausnahme ist der eigene Build mit Mini‑Firmware für F, und der nur fürs Mini.
+- **`eden-cli` mit `--display`** fehlt in Build 457. Es ist in nx2 ab `ae941e715`. Für D also ein neueres Release oder ein eigener Build, am besten vom Kopf von [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923), der das Fenster in 854 × 480 einpasst. Mit `-f` reicht auch nx2 ohne #2923 ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), Kommentar vom 2026‑12‑02).
+- **Für E ein Spielprofil mit `--display`.** Der Wächter startet das Spiel über den Befehl im Spielprofil von Apollo, und das Host‑Modul schreibt dort heute kein `--display` hinein ([Merge-ApolloAppList.ps1](../host/LichiiGamepad/Public/Merge-ApolloAppList.ps1), Abnahmepunkt 5 in [#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Sonst öffnet das Spiel auf dem Hauptbildschirm, und das GamePad zeigt die leere Spielanzeige. Bis das Host‑Modul es kann, gibt es zwei Wege: den Befehl im Spielprofil von Hand um `--display` ergänzen, oder den Wächter mit dem Aufruf von Weg D (`--window 'Eden'`) testen.
+- **Für F eine Mini‑Firmware.** Sie lässt sich bauen, solange das Mini unterwegs ist. Wie, steht in [Schritt 7](#7-zweites-board-mini-mit-eigener-firmware).
 
 ## 0. Vorher, ohne Board
 
 Geht schon jetzt.
 
-- [ ] **Toffee laden**: `toffee-<Version>-windows-x64.exe` und `toffee-cli-<Version>-windows-x64.exe` aus den [Releases](https://github.com/Gavwalsh15/toffee_wiiu/releases), mindestens v0.1.2. Mit `Get-FileHash` gegen `SHA256SUMS.txt` prüfen. Ist eine neuere Version da: Änderungen lesen, Verweise in [bridge/README.md](README.md) nachziehen.
-- [ ] **Lichii** ab Build 457, sonst erreicht Touch den Touchscreen der Switch nicht ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)). `Test-LichiiGamepadHost -Detailed` ist grün bis auf das, was die Brücke braucht.
-- [ ] **„Async presentation“** in Lichiis erweiterten Grafik‑Einstellungen aus. Unter Windows ist das Lichiis Standard ([settings.h L805-L811](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/common/settings.h#L805-L811)), und die GamePad‑Konfiguration übernimmt den Wert aus `qt-config.ini`. Eden stürzt mit dieser Einstellung ab, wenn neben einer virtuellen Anzeige gestreamt wird ([Eden#4790](https://git.eden-emu.dev/eden-emu/eden/issues/4790)). Ob Lichii das auch tut, ist offen.
-- [ ] **Material**: USB‑Datenkabel (manche Kabel laden nur), Büroklammer für SYNC, GamePad geladen.
-- [ ] **Heimrouter**: Kanal und Kanalbreite des 5‑GHz‑WLANs notieren, aus der Oberfläche des Routers oder mit einer WLAN‑App am Handy. Gebraucht in Schritt 1 ([research/funkregion-und-kanal.md](../research/funkregion-und-kanal.md#offene-punkte)).
-- [ ] **Helligkeit an der Wii U** auf die niedrigste Stufe stellen. Das muss vor der Kopplung mit Toffee passieren, denn die neue Kopplung ersetzt vermutlich die mit der Wii U ([research/direct-mode.md](../research/direct-mode.md#offene-fragen), Frage 6). Geprüft wird in Schritt 1.
+- [x] **Toffee laden**: `toffee-<Version>-windows-x64.exe` und `toffee-cli-<Version>-windows-x64.exe` aus den [Releases](https://github.com/Gavwalsh15/toffee_wiiu/releases), mindestens v0.1.2. Mit `Get-FileHash` gegen `SHA256SUMS.txt` prüfen. Ist eine neuere Version da: Änderungen lesen, Verweise in [bridge/README.md](README.md) nachziehen. Stand 2026‑12‑04: v0.1.2 (neueste Version) ist geladen. Beide `.exe` stimmen mit `SHA256SUMS.txt` und mit den Prüfsummen, die GitHub zu den Release‑Dateien zeigt, überein. Signiert sind sie nicht.
+- [x] **Lichii** ab Build 457, sonst erreicht Touch den Touchscreen der Switch nicht ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)). `Test-LichiiGamepadHost -Detailed` ist grün bis auf das, was die Brücke braucht. Stand 2026‑12‑04: `lichii.exe` und `eden-cli.exe` im Lichii‑Ordner sind Build 457. `Test-LichiiGamepadHost -LichiiPath '<Lichii-Ordner>' -Detailed`: 0 Fehler, 2 Warnungen. Die GamePad‑Konfiguration fehlt (entsteht in Schritt 3), und die Spielprofile starten noch `lichii.exe`. Das behebt `New-LichiiGamepadGameProfile -RestartService` als Administrator, nötig vor Schritt 5.
+- [x] **„Async presentation“** in Lichiis erweiterten Grafik‑Einstellungen aus. Unter Windows ist das Lichiis Standard ([settings.h L805-L811](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/common/settings.h#L805-L811)), und die GamePad‑Konfiguration übernimmt den Wert aus `qt-config.ini`. Eden stürzt mit dieser Einstellung ab, wenn neben einer virtuellen Anzeige gestreamt wird ([Eden#4790](https://git.eden-emu.dev/eden-emu/eden/issues/4790)). Ob Lichii das auch tut, ist offen. Stand 2026‑12‑04: Erst stand in `qt-config.ini` `async_presentation=true`. Nach dem Ausschalten in Lichii steht dort `async_presentation=false`.
+- [x] **Material**: USB‑Datenkabel (manche Kabel laden nur), Büroklammer für SYNC, GamePad geladen. Stand 2026‑12‑04: GamePad geladen, Datenkabel da. SYNC geht auch mit dem Fingernagel, eine Büroklammer braucht es nicht.
+- [x] **Heimrouter**: Kanal und Kanalbreite des 5‑GHz‑WLANs notieren, aus der Oberfläche des Routers oder mit einer WLAN‑App am Handy. Gebraucht in Schritt 1 ([research/funkregion-und-kanal.md](../research/funkregion-und-kanal.md#offene-punkte)).
+  - Stand 2026‑12‑04, 13:58: FRITZ!Box mit automatischer Kanalwahl, Hauptkanal 52. Sie belegt höchstens die Kanäle 36–64, also bis 160 MHz Breite. Ein Nachbarnetz liegt auf 36–48, eines auf 116–128. Frei sind 100–112 und 132–140.
+  - Damit überlappt der Router alle vier Kanäle der Brücke (36–48), obwohl sein Hauptkanal 52 ist. Der Kanalvergleich in Schritt 1 gilt also. Weil die FRITZ!Box den Kanal selbst wechselt, ihren Kanal bei jeder Messung neu notieren.
+- [x] **Helligkeit an der Wii U** auf die niedrigste Stufe stellen. Das muss vor der Kopplung mit Toffee passieren, denn die neue Kopplung ersetzt vermutlich die mit der Wii U ([research/direct-mode.md](../research/direct-mode.md#offene-fragen), Frage 6). Geprüft wird in Schritt 1. Stand 2026‑12‑04: an der Wii U unter „Einstellungen Wii U GamePad“ Bildschirmhelligkeit 1 von 5 (Energiesparmodus aus, Rumble aus).
 - [ ] **Virtuelle Anzeige vorbereiten**, vermutlich ohne Board möglich:
   - In der Toffee‑App unter „Settings“ → „GamePad as a monitor“ → „Install the driver“ den Treiber installieren. Das ist der [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver), Windows fragt einmal. Den Schalter „Extra monitor“ braucht es dafür nicht ([SettingsPage.qml L86-L91](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/ui/qml/SettingsPage.qml#L86-L91)).
   - Die App schaltet die Anzeige beim Beenden wieder ab, wenn sie sie selbst eingeschaltet hat. Das merkt sie sich, sobald „Extra monitor“ an ist und die Anzeige läuft ([virtual_display.cpp L213](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L213), [L221-L234](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L221-L234), [L260-L271](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L260-L271)). (belegt) `toffee-cli` braucht die Anzeige aber ohne App. Deshalb „Extra monitor“ aus lassen und die Anzeige in den Windows‑Anzeigeeinstellungen erweitern. Dann bleibt sie auch nach dem Beenden der App. (Schluss, nicht geprüft)
   - Auflösung in Windows wählen. Toffee selbst nimmt 854 × 480 (1:1 zum GamePad), 1280 × 720 oder 1920 × 1080 ([virtual_display.cpp L15](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/display/virtual_display.cpp#L15)).
+  - Die Anzeige so legen, dass sie den Hauptbildschirm nur an einer Ecke berührt. Mit gemeinsamer Kante kommt die Maus hinüber ([Schritt 4](#4-spielanzeige-und-spielton)).
   - Prüfen: App schließen, ist die Anzeige noch da? Nach einem Neustart von Windows? Zeigt `toffee-cli sources` sie, mit welcher Nummer und welchem Namen?
+  - Stand 2026‑12‑04: Der Treiber ist installiert und läuft nach dem Neustart („Virtual Display Driver“, Status OK). Eingeschaltet über Windows (`ChangeDisplaySettingsEx`, wie `local\display-test\Set-ToffeeDisplay.ps1 -On`) listet `toffee-cli sources` sie als `display 1  VDD by MTT · 854 × 480`. Offen ist nur noch, ob sie nach dem Beenden der App bleibt. Das lässt sich in Block B nebenbei prüfen.
   - Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31).
-- [ ] **Toffee mit [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7)** (Sticks ohne Deadzone) gebaut bereithalten, wie in [research/toffee-local-build.md](../research/toffee-local-build.md). Gebraucht in Schritt 2, solange kein Release den PR enthält.
+- [x] **Toffee mit [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7)** (Sticks ohne Deadzone) gebaut bereithalten, wie in [research/toffee-local-build.md](../research/toffee-local-build.md). Gebraucht in Schritt 2, solange kein Release den PR enthält. Liegt unter `local\toffee\build\pc-w`, mit Platzhaltern statt Firmware.
 
 ## 1. Board flashen und GamePad koppeln
 
 Ablauf nach [Toffee setup.md L39-L67](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L39-L67):
 
-1. Board am nativen USB‑Port anstecken, Windows zeigt es als „USB Serial Device“.
-2. `Toffee.exe` → „Flash ESP“ → Port prüfen → „Flash firmware“. Kommt keine Verbindung zustande: BOOT halten, RESET tippen, BOOT loslassen, noch einmal.
+1. Board am nativen USB‑Port anstecken, Windows zeigt es als „USB Serial Device“ (deutsch: „Serielles USB‑Gerät (COMx)“). Im Infobereich erscheint zusätzlich „USB JTAG/serial debug unit“ zum Auswerfen, das ist die JTAG‑Schnittstelle desselben Ports. Stand 2026‑12‑04, C5‑Zero: COM3, USB‑ID `303A:1001`. `esptool flash_id` (nur lesen) meldet ESP32‑C5 Revision v1.2, „USB mode: USB-Serial/JTAG“, 4 MB Flash. Die vier Anforderungen aus [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) sind damit erfüllt, GPIO26 ist beim C5‑Zero der Antennenschalter.
+2. `toffee-<Version>-windows-x64.exe` aus dem Release (nie den lokalen Build) → „Flash ESP“ → Port prüfen → „Flash firmware“. Kommt keine Verbindung zustande: BOOT halten, RESET tippen, BOOT loslassen, noch einmal. Die Release‑Firmware ist fürs C5‑Zero gebaut. Das Mini bekommt sie nicht (Schritt 7).
 3. „Connect“ → Port wählen → „Connect“. Der Status wird „Port open · waiting for GamePad“.
 4. SYNC hinten am GamePad drücken, die vier Symbole aus Toffee eingeben. Der Status wird „GamePad ready“.
 
 Prüfen:
 
-- [ ] Firmware ist auf dem Board, die App erkennt es.
-- [ ] GamePad ist gekoppelt. Nach Aus und An des GamePads und nach Ab‑ und Anstecken des Boards verbindet es sich von selbst.
-- [ ] Desktop und Ton erscheinen auf dem GamePad („Display capture“, Ton noch vom Standardgerät).
-- [ ] Tasten und Sticks erscheinen auf der Seite „Inputs“.
-- [ ] Latenz grob: Stoppuhr auf PC und GamePad zusammen filmen. Reichweite: Ab wo stockt das Bild?
+- [x] Firmware ist auf dem Board, die App erkennt es. Stand 2026‑12‑04: C5‑Zero mit Toffee v0.1.2 aus dem Release geflasht.
+- [x] GamePad ist gekoppelt. Nach Aus und An des GamePads und nach Ab‑ und Anstecken des Boards verbindet es sich von selbst.
+  - Stand 2026‑12‑04: Nach „Connect“ genügt ein kurzer Druck auf Power, das GamePad verbindet sofort. Nach Aus und An verbindet es sich von selbst, den Stream muss man in der App neu starten.
+  - Board abgezogen: Das Bild friert etwa 2 s ein, dann meldet das GamePad, die Wii U sei zu weit weg. Nach dem Wiedereinstecken erscheint das Board nach etwa 6 s in Toffee. Dann „Connect“ und „Start stream“ von Hand, das GamePad verbindet ohne Zutun.
+- [x] Desktop und Ton erscheinen auf dem GamePad („Display capture“, Ton noch vom Standardgerät). Stand 2026‑12‑04: Desktop und Ton da. Der Lautstärkeregler des GamePads wirkt auf die eingebauten Lautsprecher und auf eingesteckte Kopfhörer.
+  - Stand 2026‑12‑04, später: Der Ton aus den Lautsprechern des GamePads klingt kratzig, bei jeder Stellung des Lautstärkereglers und auch bei leisem Ton. In Toffee steht „Audio volume“ auf 200 %, das ist der Standard ([stream_controller.h L182](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/stream/stream_controller.h#L182)). Toffee verstärkt dann jedes Sample und begrenzt über 75 % Aussteuerung weich ([audio_capture.cpp L31-L39](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/audio/audio_capture.cpp#L31-L39)). (belegt)
+  - Kopfhörer kratzen genauso. Mit „Audio volume“ auf 100 % oder 50 % und bei jeder Windows‑Lautstärke kratzt es weiter. Die Lautsprecher und Toffees Verstärkung sind es also nicht. Toffee nimmt den Ton mit 24 kHz auf ([audio_capture.cpp L113](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/audio/audio_capture.cpp#L113)), schickt ihn als 4‑Bit‑IMA‑ADPCM über USB, und die Brücke packt ihn wieder zu PCM aus ([usb_stream.cpp L163](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/firmware/src/transport/usb_stream.cpp#L163)). (belegt) Im Log der Brücke gab es in den ersten 20 s 9 Underruns, danach keine mehr. Durchgehendes Kratzen erklären sie also nicht. (Schluss) Offen bleibt, ob der Tonteil des GamePads defekt ist oder der Weg über ADPCM kratzt. Das klärt die Gegenprobe mit dem Ton der Wii U im optionalen Punkt unten.
+- [x] Tasten und Sticks erscheinen auf der Seite „Inputs“. Stand 2026‑12‑04: alle Tasten und alle Stickwege.
+  - Touch: Die Seite zeigt den Punkt an der berührten Stelle. Es gibt nur einen Punkt. Bei zwei Fingern zeigt sie einen Punkt in der Mitte zwischen beiden. So verhält sich ein resistives Panel, Mehrfingergesten gehen damit nicht. (Schluss)
+- [x] Latenz grob: Stoppuhr auf PC und GamePad zusammen filmen. Reichweite: Ab wo stockt das Bild?
+  - Stand 2026‑12‑04, Latenz: GamePad 50 cm vom Board, Desktop mit der Online‑Stoppuhr von timeanddate, vier Fotos. Die große Zahl am PC gegen die große Zahl am GamePad: 194–205 ms in drei Fotos, 65 ms in einem. Die Seite taugt als Messuhr nur grob: Am GamePad liegen ihre große und ihre orange Zahl im selben Bild 60–125 ms auseinander. Genauer in Block D mit einem Spiel: Tastendruck und Reaktion zusammen in Zeitlupe filmen.
+  - Stand 2026‑12‑04, Reichweite: Board frei, etwa 1 m vom PC, interne Keramikantenne. Im Zimmer stabil bis etwa 5 m (Ende des Zimmers). Durch eine Steinwand reißt der Stream bei insgesamt etwa 6 m ab. Das GamePad bleibt verbunden, den Stream muss man in Toffee neu starten.
+  - Externe Antenne (8 dBi, unterwegs): Die Release‑Firmware zieht GPIO26 auf low und schaltet damit die eingebaute Antenne ein ([Toffee setup.md L30-L34](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L30-L34)). Im [Schaltplan von Waveshare](https://github.com/waveshareteam/ESP32-C5-Zero/blob/b7a7a9e7dcacf1ad5f5d75c583e5524d30845c81/hardware/schematics/ESP32-C5-Zero.pdf) hängt GPIO26 über R16 am einzigen Steuereingang V1 des Antennenschalters U3. U3 schaltet zwischen der Keramikantenne J2 und der IPEX‑Buchse J3 um. R17 (200 kΩ) führt von der Steuerleitung nach GND. Ohne Firmware liegt die Leitung also auf low, und high wählt die IPEX‑Buchse. (Schluss) Für die externe Antenne braucht es deshalb eine Firmware, die GPIO26 auf high setzt. Toffee hat dafür keine Option.
+  - Sendeleistung: Sie bleibt auch mit externer Antenne bei 20 dBm. Entscheidung 2026‑12‑04: Welche Antennen Nutzer anstecken, ist nicht absehbar. Grenzwerte stehen in [research/funkregion-und-kanal.md](../research/funkregion-und-kanal.md).
 - [ ] **Kanal**: Auf welchem Kanal ist das GamePad gekoppelt? Die Firmware schreibt ihn ins Log („holding channel“, „OPERATIONAL AP … channel=“). Notieren, ob die Zeilen im Sitzungslog von Toffee stehen. Funkt der Router auf 36 bis 48: zwei, drei Mal „Pair new GamePad“, bis verschiedene Kanäle dabei sind, und Ruckeln und Abbrüche vergleichen ([research/funkregion-und-kanal.md](../research/funkregion-und-kanal.md#offene-punkte)).
-- [ ] **TV‑Taste**: Öffnet das GamePad sein eigenes TV‑Menü? Zeigt „Inputs“ trotzdem TV, oder `toffee-cli input` `buttons=0x200000` ([gamepad_buttons.h L9](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L9))? Läuft das Bild nach dem Schließen des TV‑Menüs weiter? Davon hängt ab, ob TV das Menü der Brücke öffnen kann ([input-mapping.md](../docs/input-mapping.md#tv)).
+  - Stand 2026‑12‑04, erste Kopplung: Beide Zeilen stehen im Sitzungslog von Toffee („holding channel 36“, „OPERATIONAL AP … channel=36“). Kanal 36, 20 MHz, 802.11an, RSSI −43 dBm, SNR 53. Die FRITZ!Box lief dabei auf 52 mit bis zu 160 MHz. Werte des Streams unten.
+  - So wählt die Brücke den Kanal: Nach „Pair new GamePad“ startet sie auf 36 und wechselt alle 6 s zu 40, 44, 48 und wieder 36. Sie bleibt auf dem Kanal, auf dem sie das GamePad zuerst suchen hört, und speichert ihn mit der Kopplung ([connection.cpp L100-L139](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/firmware/src/network/connection.cpp#L100-L139)). (belegt) „Restart ESP“ wechselt den Kanal also nicht. Einen anderen Kanal bekommt man nur über eine neue Kopplung, je nachdem, wann man SYNC drückt.
+  - „Pair new GamePad“ ist nur aktiv, wenn das Board verbunden ist und kein Stream läuft ([ConnectPage.qml L172-L176](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/ui/qml/ConnectPage.qml#L172-L176)). Vorher „Stop stream“.
+  - Zeitpunkt: Die Brücke hört das GamePad erst, wenn die Symbole eingegeben sind. In Runde 1 kam das GamePad etwa 16 s nach dem Klick auf „Pair new GamePad“, das ergab 44. Ab dem Klick gerechnet: 36 bis etwa 8 s, 40 bis 14 s, 44 bis 20 s, 48 bis 26 s, danach wieder 36 bis 32 s, 40 bis 38 s und so weiter. (Schluss aus den Zeitstempeln im Log) Runde 2 passt dazu: Das GamePad kam nach etwa 37 s, das ergab 40. In Runde 3 kam das letzte Symbol beim Zählen bis 23, also im Fenster für 48. Das GamePad kam aber erst nach etwa 37 s, das ergab wieder 40. Zwischen Zählen und dem Moment, in dem die Brücke das GamePad hört, liegen also gut 10 s mehr als angenommen. Gezielt treffen lässt sich ein Kanal durch Zählen nicht.
+  - Werte je Stream aus Toffees Sitzungslog (Zeilen „HOST … fps“, „Stopped:“ und `PC_VIDEO_STATS`):
+    - Kanal 36, erste Kopplung, Desktop mit 0,95 Mbit/s: 143 s, 58,4 fps, 1 s unter 50 fps, 23 s mit ACK über 100 ms, 117 Sendewiederholungen (keine erschöpft), 0 Recovery Requests, 0 Frames ausgelassen. FRITZ!Box auf 52.
+    - Kanal 44, Runde 1, Bild mit Bewegung, 2,09 Mbit/s: 154 s, 58,0 fps, 2 s unter 50 fps, 17 s mit ACK über 100 ms, 99 Sendewiederholungen (keine erschöpft), 2 Recovery Requests (beide in derselben Sekunde kurz vor Schluss), 0 Frames ausgelassen. FRITZ!Box auf 52.
+    - Kanal 40, Runde 2, Bild mit Bewegung, 1,94 Mbit/s: 135 s, 58,5 fps, 0 s unter 50 fps, 14 s mit ACK über 100 ms, 66 Sendewiederholungen (keine erschöpft), 0 Recovery Requests, 0 Frames ausgelassen. FRITZ!Box auf 52. Kein Ruckeln gesehen.
+    - Kanal 40, Runde 3, Bild mit Bewegung, 2,70 Mbit/s: 119 s, 57,8 fps, 0 s unter 50 fps, 20 s mit ACK über 100 ms, 107 Sendewiederholungen (keine erschöpft), 0 Recovery Requests, 0 Frames ausgelassen. FRITZ!Box auf 52. Kein Ruckeln gesehen.
+- [x] **TV‑Taste**: Öffnet das GamePad sein eigenes TV‑Menü? Zeigt „Inputs“ trotzdem TV, oder `toffee-cli input` `buttons=0x200000` ([gamepad_buttons.h L9](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L9))? Läuft das Bild nach dem Schließen des TV‑Menüs weiter? Davon hängt ab, ob TV das Menü der Brücke öffnen kann ([input-mapping.md](../docs/input-mapping.md#tv)).
+  - Stand 2026‑12‑04: TV öffnet die Fernbedienung des GamePads als Overlay. Der Desktop‑Stream läuft dahinter weiter, der Ton auch, nur leiser. „Inputs“ zeigt die TV‑Taste trotzdem.
 - [ ] **Helligkeit**: Ist das GamePad nach der Kopplung dunkel, mit der Stufe von der Wii U? Bleibt es nach Aus und An dunkel? Ergebnis auch in [Toffee#5](https://github.com/Gavwalsh15/toffee_wiiu/issues/5).
-- [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) anlegen, ohne MAC‑Adressen und Seriennummern.
-- [ ] Optional, nur mit Wii U zur Hand: Kennt die Wii U das GamePad noch? Koppelt man es dort neu, braucht Toffee danach vermutlich „Pair new GamePad“ (oder `toffee-cli pair`).
+  - Stand 2026‑12‑04: „relativ dunkel“, ohne Vergleich zu einer hellen Stufe. Nach Aus und An gleich hell wie vorher. Einen Vergleichswert gibt der optionale Punkt unten: an der Wii U neu koppeln, Stufe 5 setzen, wieder mit Toffee koppeln. Ist das GamePad dann hell, übernimmt es die Stufe von der Wii U. Kostet zwei Kopplungen, deshalb ans Ende.
+- [x] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) anlegen, ohne MAC‑Adressen und Seriennummern. Einen je Board. Stand 2026‑12‑04: [#104](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/104) fürs C5‑Zero.
+- [ ] Optional, nur mit Wii U zur Hand: Kennt die Wii U das GamePad noch? Koppelt man es dort neu, braucht Toffee danach vermutlich „Pair new GamePad“ (oder `toffee-cli pair`). Bei dieser Kopplung auch den Ton der Wii U über die Lautsprecher des GamePads anhören: Kratzt er ebenso, sind eher die Lautsprecher defekt als der Ton von Toffee.
 
 Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), Router, Kanal und Ruckeln auch nach [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98).
 
@@ -63,13 +122,27 @@ Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30),
 Voraussetzung: In Toffee ist „Settings“ → „Input sharing“ an und „Show the GamePad to Windows as an Xbox 360 controller“ aus ([bridge/README.md](README.md#eingabe-im-direktmodus-nur-dsu)). DSU, Eingabeprofil und Spieler 1 sind eingerichtet ([setup.md](../docs/setup.md#einstellungen-fürs-gamepad)).
 
 - [ ] **Tasten** wie in [input-mapping.md](../docs/input-mapping.md): rechte Taste A, untere B, HOME ist Switch‑HOME.
-- [ ] **Sticks**: Richtung stimmt auf beiden Achsen.
+  - Stand 2026‑12‑04, World of Goo: Keine Taste wirkt. Lichii meldet „SetSupportedNpadStyleTag: Controller type 3 is not supported. Disconnecting controller“. Typ 3 ist der Pro Controller, als den das Host‑Modul Spieler 1 anlegt. Testweise auf Handheld umgestellt (Spieler 1 Typ 4, die DSU‑Belegung im Handheld‑Platz `player_8_*`, wie in Lichiis eigener `qt-config.ini`): World of Goo lehnt auch Typ 4 ab. Im Handheld‑Modus wird es wohl nur per Touch gespielt. (Schluss) Seit [#107](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/107) legt das Host‑Modul Spieler 1 als Handheld an, geprüft im [Nachtest](#nachtest-spieler-1-als-handheld) unten ([#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105)).
+  - Let's Go mit Handheld: kein Fehler im Log, der linke Stick wirkt. HOME bewirkt weder kurz noch lang etwas. Im Menü (X) kommen A, B, X, Y und das Steuerkreuz an. Draußen läuft die Figur nur mit dem Stick, nicht mit dem Steuerkreuz. Das liegt wohl am Spiel. (Schluss)
+  - Live‑Anzeige der DSU‑Daten von Toffee: L, R, ZL, ZR, Plus, Minus, beide Stick‑Klicks und HOME kommen mit dem richtigen Bit an. HOME kommt also bei Lichii an, nur reagiert `eden-cli` nicht darauf. Ein HOME‑Menü hat es wohl nicht. (Schluss)
+- [ ] **Sticks**: Richtung stimmt auf beiden Achsen. Stand 2026‑12‑04, Let's Go: Der linke Stick wirkt in alle Richtungen. Der rechte bewirkt nichts, vielleicht nutzt Let's Go ihn nicht.
 - [ ] **Gyro**: Kippen und Drehen bewegt die Ansicht in die richtige Richtung, auf allen drei Achsen. Toffee hat das selbst noch nicht mit einem DSU‑Client geprüft und bittet um Rückmeldung ([Toffee framework.md](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/framework.md#input-over-dsu)). Bei falschen Achsen: welche, an Toffee melden.
-- [ ] **Touch**: In einem Spiel mit Touch‑Bedienung trifft ein Tippen die Stelle, auch in den Ecken.
-- [ ] **Gehaltene Taste**: Eine Taste länger als 5 s halten, GamePad ruhig. Sie bleibt in Lichii gedrückt ([research/dsu-release.md](../research/dsu-release.md), bisher nur aus dem Code).
-- [ ] **GamePad weg**: GamePad ausschalten, während ein Stick ausgelenkt ist. Lichii lässt los ([bridge/README.md](README.md#wenn-die-brücke-ausfällt)).
+  - Stand 2026‑12‑04, Let's Go (Zielen im Handheld‑Modus): Links und rechts stimmen. Hoch und runter wirken vertauscht und legen nur etwa den halben Weg zurück. Toffee gibt Beschleunigung und Drehrate in Achsenfolge und Vorzeichen des GamePads weiter und skaliert nur ([input_controller.h L38-L48](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.h#L38-L48)). (belegt)
+  - Live‑Anzeige der DSU‑Daten: Nicken (obere Kante weg und zurück) schlägt bei pitch aus, Drehen um die Achse durch den Bildschirm bei yaw, seitliches Kippen bei roll. Die Drehraten stehen also in den richtigen Feldern. Obere Kante weg gab zuerst pitch negativ.
+  - Beschleunigung in Ruhe: flach, Bildschirm oben: x −0,17, y −0,01, z −1,05. Aufrecht: x −0,02, y −1,04, z −0,17. Auf der Kante: x −0,99, y −0,07, z −0,21. Beim GamePad zeigt z also durch den Bildschirm und y zur oberen Kante. Lichii nimmt DSU‑y als Hochachse eines flach liegenden Controllers (Switch‑z = DSU‑y, Switch‑y = −DSU‑z, [udp_client.cpp L254-L269](https://github.com/zortos293/Lichii/blob/fdc7cdaf8df179775685d0afb57fca178f876a51/src/input_common/drivers/udp_client.cpp#L254-L269)). (belegt) Für Lichii steht das GamePad also aufrecht, wenn es flach liegt, und liegt flach, wenn man es aufrecht hält. Lichii gleicht die Drehung mit der Schwerkraft ab. Das passt zum vertauschten und halbierten Hoch und Runter. (Schluss)
+  - Gemeldet als [Toffee#9](https://github.com/Gavwalsh15/toffee_wiiu/issues/9), Stand in [#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106).
+- [x] **Touch**: In einem Spiel mit Touch‑Bedienung trifft ein Tippen die Stelle, auch in den Ecken. Stand 2026‑12‑04, World of Goo: Touch trifft „sehr gut“. Die Ecken nicht eigens geprüft. Stand 2026‑12‑05, auf der Spielanzeige: trifft auch in den Ecken ([Schritt 4](#4-spielanzeige-und-spielton)).
+- [x] **Gehaltene Taste**: Eine Taste länger als 5 s halten, GamePad ruhig. Sie bleibt in Lichii gedrückt ([research/dsu-release.md](../research/dsu-release.md), bisher nur aus dem Code). Stand 2026‑12‑04, Let's Go, Pokédex: Steuerkreuz länger als 10 s gehalten, GamePad ruhig. Die Auswahl lief die ganze Zeit weiter.
+- [x] **GamePad weg**: GamePad ausschalten, während ein Stick ausgelenkt ist. Lichii lässt los ([bridge/README.md](README.md#wenn-die-brücke-ausfällt)). Stand 2026‑12‑04, Let's Go: Stick ausgelenkt, GamePad aus, die Figur bleibt stehen.
+- [x] **Namenseingabe** ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), Punkt 4): Stand 2026‑12‑04, Let's Go über `eden-cli`: Es erscheint keine Bildschirmtastatur, jeder Name wird „Eden“, wie in [ADR 0007](../docs/adr/0007-eden-cli-mit-eigener-konfiguration.md#folgen) erwartet. Im normalen Lichii kam beim Test mit Maus und Tastatur die Bildschirmtastatur. Gespeichert wurde in Let's Go. Ob der Stand im normalen Lichii da ist (Punkt 3), ist noch offen.
 - [ ] **Stick‑Kalibrierung**: In der Toffee‑App „Inputs“ → „Sticks“ → „Dead zone“ auf 0 %, dann `Set-LichiiGamepadStickCalibration` ([setup.md](../docs/setup.md#sticks-kalibrieren)). Werte notieren: Mitte, Deadzone, Bereich, Rückstellfehler. Im Spiel nach Loslassen aus jeder Richtung keine Drift, voller Ausschlag in alle Richtungen. Passen die Grenzwerte (70 %, 30°, 3 s)?
-- [ ] **Toffee#7 am GamePad**: Mit dem Build aus Schritt 0 einen Stick langsam durch die Mitte bewegen und `research\tools\Measure-DsuSticks.ps1` mitlaufen lassen. Ohne Deadzone kommen auch Werte zwischen 117 und 139 an. Ergebnis in [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7) und [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74).
+  - Stand 2026‑12‑04, `Set-LichiiGamepadStickCalibration`, zwei Runden, ohne Abbruch:
+    - Links: Mitte x +9,1 %, y +6,7 %. Deadzone 6,3 % (vorher 15 %), Bereich 0,92, Rückstellfehler 4,8 % (ohne Kalibrierung 13,5 %).
+    - Rechts: Mitte x −3,1 %, y +2,8 %. Deadzone 3,6 %, Bereich 0,97, Rückstellfehler 2,0 % (ohne Kalibrierung 6,1 %).
+    - Die Grenzwerte 70 %, 30° und 3 s haben keinen Pfeil wiederholt. Offen: Drift und voller Ausschlag im Spiel.
+- [x] **Toffee#7 am GamePad**: Toffee‑App schließen, `local\toffee\build\pc-w\toffee-cli.exe dsu` starten (der Build aus Schritt 0, nur als CLI). Einen Stick langsam durch die Mitte bewegen und `research\tools\Measure-DsuSticks.ps1` mitlaufen lassen. Ohne Deadzone kommen auch Werte zwischen 117 und 139 an. Ergebnis in [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7) und [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74).
+  - Stand 2026‑12‑04: `toffee-cli dsu` aus dem lokalen Build, Toffee‑App zu, GamePad ohne Bild. Zwei Läufe zu 20 s, je 1251 Pakete. Erster Lauf nur waagerecht: LeftX 9 bis 255, 180 verschiedene Werte, nahe der Mitte alle von 116 bis 140. Zweiter Lauf waagerecht und senkrecht: LeftX 8 bis 255, 159 Werte, LeftY 10 bis 255, 165 Werte. Nahe der Mitte fehlen nur einzelne Werte, die der Stick beim Durchfahren übersprungen hat. Toffee#7 gibt die Sticks also ohne Deadzone weiter.
+  - Der rechte Stick ruhte dabei bei 122 und 131, passend zur Mitte aus der Kalibrierung.
 
 Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), die Kalibrierung mit den Werten.
 
@@ -119,7 +192,9 @@ Am PC schon geprüft, auf Kopien der echten Dateien (2026‑12‑04): Aus dem St
 
    - Stand 2026‑12‑04, nach rund 4 min Spiel, das Spiel lief noch: kein Treffer. Lichii fragt den Handheld ab (`npad_id=32` in `SetNpadJoyAssignmentModeSingleByDefault`).
 
-4. [ ] **Gegenprobe World of Goo** (wenn Zeit ist): Touch trifft wie bisher. Lichii meldet hier `Controller type 4 is not supported`, auch das ist bekannt: World of Goo nimmt im Handheld‑Modus wohl gar keinen Controller an und wird per Touch gespielt. Am 2026‑12‑04 nicht gemacht.
+4. [x] **Gegenprobe World of Goo** (wenn Zeit ist): Touch trifft wie bisher. Lichii meldet hier `Controller type 4 is not supported`, auch das ist bekannt: World of Goo nimmt im Handheld‑Modus wohl gar keinen Controller an und wird per Touch gespielt. Am 2026‑12‑04 nicht gemacht.
+
+   - Stand 2026‑12‑05, auf der Spielanzeige in Block D: Touch trifft, auch in den Ecken. Im Log steht `Controller type 4 is not supported`, wie erwartet.
 
 Ergebnis in [#105](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/105). Stimmen Punkt 2 und 3, ist das Ticket erledigt. Kommt doch ein `Controller type … not supported` bei Let's Go, die Zeile mit Zeitstempel ins Ticket, dazu die Ausgabe von Punkt 1.
 
@@ -134,15 +209,23 @@ toffee-cli sources
 toffee-cli stream --window 'Eden' --dsu --audio-device 'CABLE Input (VB-Audio Virtual Cable)'
 ```
 
-Der Fenstertitel von `eden-cli` beginnt mit „Eden“ ([emu_window_sdl3_vk.cpp L24-L27](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/lichii_cmd/emu_window/emu_window_sdl3_vk.cpp#L24-L27)). Mit `toffee-cli sources` bestätigen.
+Der Fenstertitel von `eden-cli` beginnt beim Anlegen mit „Eden“ ([emu_window_sdl3_vk.cpp L24-L27](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/lichii_cmd/emu_window/emu_window_sdl3_vk.cpp#L24-L27)). Nach 2 s setzt `eden-cli` alle 2 s einen Titel mit der Bildrate, der mit dem Namen des Builds beginnt ([emu_window_sdl3.cpp L41-L44](https://github.com/zortos293/Lichii/blob/7593367e026e7505d5d73c5a8e212b74b1725971/src/lichii_cmd/emu_window/emu_window_sdl3.cpp#L41-L44)). (belegt) Mit `toffee-cli sources` bestätigen.
 
-- [ ] `toffee-cli stream --window` findet das Fenster.
-- [ ] Bild und Spielton am GamePad, Tasten und Sticks im Spiel.
-- [ ] Notiert: Bildqualität und Seitenverhältnis.
-- [ ] Notiert: was passiert, wenn ein anderes Fenster darüber liegt, das Fenster verschoben oder minimiert wird.
-- [ ] Notiert: Latenz grob, im Vergleich zum Desktop aus Schritt 1.
+Stand 2026‑12‑05, `toffee-cli` v0.1.2 aus dem Release, `eden-cli` aus [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) (`7593367`), Let's Go: `toffee-cli sources` zeigt `Lichii 7593367e02-pr-2923  | pr-2923-7593367e02-pr-2923 | FPS: 23 (100%)`. Gestreamt mit `--window 'Lichii'`. „Lichii“ passt auch auf das Fenster des normalen Lichii, wenn es offen ist. (Schluss)
+
+- [x] `toffee-cli stream --window` findet das Fenster. Stand 2026‑12‑05: ja, das GamePad verbindet und der Stream läuft mit 60 fps.
+- [x] Bild und Spielton am GamePad, Tasten und Sticks im Spiel. Stand 2026‑12‑05: ja.
+- [x] Notiert: Bildqualität und Seitenverhältnis. Stand 2026‑12‑05: gleiche Qualität wie auf der Spielanzeige. Links und rechts schwarze Ränder, oben die Titelleiste von Lichii mit den Knöpfen zum Minimieren und Schließen. Toffee nimmt 864 × 480 auf.
+- [x] Notiert: was passiert, wenn ein anderes Fenster darüber liegt, das Fenster verschoben oder minimiert wird. Stand 2026‑12‑05:
+  - Darüber liegt ein anderes Fenster: Das GamePad zeigt dieses Fenster.
+  - Verschieben: Das Bild läuft weiter und wackelt am GamePad, solange das Fenster gezogen wird.
+  - Minimieren: Das Bild friert ein. Tasten und Ton gehen weiter, das Spiel läuft weiter.
+  - `eden-cli` beendet: `toffee-cli` streamt weiter und endet nicht von selbst.
+- [x] Notiert: Latenz grob, im Vergleich zum Desktop aus Schritt 1. Stand 2026‑12‑05: fühlt sich gleich an wie auf der Spielanzeige.
 
 Ergebnis nach [#78](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/78), mit Urteil: taugt Weg D als Rückfall oder nur zum Testen?
+
+- Urteil 2026‑12‑05: **nur zum Testen**. Titelleiste und Ränder sind im Bild, jedes Fenster darüber landet am GamePad, Minimieren friert das Bild ein, und das Spiel liegt auf dem Hauptbildschirm. Als Rückfall nur, wenn die Spielanzeige ausfällt.
 
 ## 4. Spielanzeige und Spielton
 
@@ -156,15 +239,32 @@ toffee-cli stream --display '<Nummer oder Name aus sources>' --dsu --audio-devic
 
 - **Weg A, Fenster verschieben**: `eden-cli` starten und das Fenster auf die Spielanzeige schieben, im Fenster und mit `-f`. Notieren: Blitzt das Spiel auf dem Hauptbildschirm auf, wie lange, nimmt es den Fokus? Übersteht Vollbild das Verschieben?
   - Idee dazu: Mit `EDEN_NX2_HIDE_WINDOW=1` legt `eden-cli` sein Fenster versteckt und ohne Fokus an ([emu_window_sdl3.h L31-L37](https://github.com/zortos293/Lichii/blob/b56d97670022338ff3aa9604cf062adcb6256c28/src/lichii_cmd/emu_window/emu_window_sdl3.h#L31-L37)). Versteckt starten, verschieben, dann zeigen, würde das Aufblitzen vermeiden. Ob Lichii ein von außen gezeigtes Fenster weiter zeichnet und ob `-f` mitgeht, ist offen. (Schluss, nicht geprüft)
-- **Weg B, direkt dort starten**: braucht eine Option in Lichii, angefragt in [zortos293/Lichii#2840](https://github.com/zortos293/Lichii/issues/2840) ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Gibt es schon einen Build damit, hier prüfen.
+- **Weg B, direkt dort starten**: braucht eine Option in Lichii, angefragt in [zortos293/Lichii#2840](https://github.com/zortos293/Lichii/issues/2840) ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Gibt es schon einen Build damit, hier prüfen. Seit 2026‑12‑03 ist `--display` in nx2 (`ae941e715`), noch in keinem Release (neuestes: 457). Mit einem eigenen Build entfällt Weg A: `eden-cli --display <SDL‑Index> -f`. Der SDL‑Index kann von Toffees Nummer abweichen und wechselt zwischen Starts. Er steht in `eden_log` („Placing the window on display N“).
+
+Stand 2026‑12‑05, Weg B, `toffee-cli` v0.1.2 aus dem Release, `eden-cli` aus [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) (`7593367`, `local\eden-cli-2923-bin`):
+
+```powershell
+Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)'
+toffee-cli stream --display 1 --dsu --audio-device 'CABLE Input (VB-Audio Virtual Cable)'
+& '<Ordner mit eden-cli aus Lichii#2923>\eden-cli.exe' --config "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini" --display 1 -f -g '<Spiel>'
+```
+
+- Der SDL‑Index war diesmal gleich Toffees Nummer, beide 1. `eden_log`: „Placing the window on display 1“, „Display is smaller than the 1280x720 window; using 768x432“. Mit `-f` deckt das Fenster die Spielanzeige genau ab (2560,0 bis 3414,480).
+- `toffee-cli` startet den Stream von selbst, sobald das GamePad verbunden ist. Auf der Spielanzeige 56 bis 60 fps, 2,8 bis 3,8 Mbit/s.
+- **Brücke antwortet nicht**: Am Morgen, das Board hatte über Nacht gesteckt, meldete `toffee-cli` 8 s nach dem Öffnen von COM3 „The bridge did not answer. Flash the current firmware from the Flash ESP page, or pick another port.“ Es versuchte es alle paar Sekunden neu, ohne Erfolg, auch nachdem das Board ab‑ und wieder angesteckt war. Erst ein Neustart von `toffee-cli` half. Ob das Board hing oder nur `toffee-cli`, lässt sich nicht trennen. Folgen für den Wächter in [Schritt 5](#5-wächter). Die wiederholte Meldung ist kein neuer Versuch, `toffee-cli` gibt nur den alten Fehler jede Sekunde erneut aus. Seit [#112](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/112) startet der Wächter `toffee-cli` in diesem Fall selbst neu.
+- **Lage der Spielanzeige**: `Set-ToffeeDisplay.ps1 -On` legt sie wie Toffee rechts neben den Hauptbildschirm, mit gemeinsamer Kante. Über diese Kante kommt die Maus auf die Spielanzeige. Klicken bewirkt dort nichts, aber man sucht die Maus. Abhilfe: Die Spielanzeige liegt jetzt bei (2560,1440) und berührt den Hauptbildschirm (2560 × 1440) nur an seiner Ecke unten rechts. Die Maus kommt dann weder über den rechten noch über den unteren Rand noch über die Ecke hinüber. Lichii wandert mit der Anzeige mit.
+- **Anzeigen umordnen**: Beim Verschieben der Spielanzeige endet `toffee-cli stream` mit „Desktop capture was lost; reselect the capture source“ und fängt sich nicht von selbst. Nach einem Neustart von `toffee-cli` kommt das Bild ohne Zutun am GamePad zurück.
+- **„Desktop anzeigen“** (Klick in die Ecke unten rechts der Taskleiste) minimiert auch Lichii auf der Spielanzeige. Das GamePad zeigt dann den leeren Desktop der Spielanzeige. Das Spiel kommt erst mit einem zweiten Klick zurück, läuft aber weiter, und die Tasten wirken danach wie vorher.
 
 Prüfen, Abnahme aus [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31):
 
-- [ ] Lichii läuft auf der Spielanzeige, und das GamePad zeigt nur diese.
-- [ ] Am GamePad ist nur Lichiis Ton zu hören. Musik am PC bleibt am PC ([#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)).
+- [x] Lichii läuft auf der Spielanzeige, und das GamePad zeigt nur diese. Stand 2026‑12‑05: Let's Go und World of Goo im Vollbild, kein Desktop am GamePad.
+- [x] Am GamePad ist nur Lichiis Ton zu hören. Musik am PC bleibt am PC ([#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)). Stand 2026‑12‑05: Spielton nur am GamePad, der PC bleibt still. Musik am PC bleibt am PC.
 - [ ] Tasten, Sticks, Gyro und Touch kommen auch so richtig an. Der Touch‑Bereich passt zur Spielanzeige.
-- [ ] Am PC lässt sich parallel arbeiten: Maus, Tastatur, Hauptbildschirm.
-- [ ] Lücken in Toffee als Liste in [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), je mit Vorschlag: eigener Fork oder PR upstream.
+  - Stand 2026‑12‑05: Tasten und linker Stick in Let's Go wirken. World of Goo: Touch trifft, auch in den Ecken, eine Goo‑Kugel bleibt bis an jeden Rand unter dem Stift.
+  - Offen: rechter Stick im Spiel, Gyro hoch und runter ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106), Fix bei Toffee angekündigt).
+- [x] Am PC lässt sich parallel arbeiten: Maus, Tastatur, Hauptbildschirm. Stand 2026‑12‑05: Tippen und Maus am PC, das Spiel läuft weiter und bekommt nichts davon ab. Die Maus bleibt auf dem Hauptbildschirm, seit die Spielanzeige nur an der Ecke liegt.
+- [ ] Lücken in Toffee als Liste in [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), je mit Vorschlag: eigener Fork oder PR upstream. Stand 2026‑12‑05: erste Liste nach Block D im Ticket, Ton, Helligkeit und Ein‑ und Ausschalten sind noch offen.
 
 Ergebnis nach [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31) und [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15). Der endgültige Aufruf von `toffee-cli` und der Weg zur Spielanzeige stehen dann fest. Beides braucht Schritt 5.
 
@@ -178,52 +278,96 @@ Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toff
 
 Was passiert, steht mit Zeitstempeln in `%LOCALAPPDATA%\LichiiGamepad\watcher.log`. Zum Zusehen den Wächter mit `Stop-LichiiGamepadWatcher` beenden und mit `Start-LichiiGamepadWatcher -InformationAction Continue` im Vordergrund starten.
 
+Stand 2026‑12‑05, Block E: Der Wächter las das Spielprofil aus einer eigenen App‑Liste unter `local\apollo-test\config\apps.json` (`-ApolloPath`). So blieb Apollos Liste unberührt, und es brauchte keine Administratorrechte. Das Profil startet `eden-cli` aus [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) (`7593367`) mit `--config <GamePad-Konfiguration> --display 1 -f -g <Let's Go>`. `toffee-cli` v0.1.2 aus dem Release mit `--dsu --display 1 --audio-device 'CABLE Input (VB-Audio Virtual Cable)'`, die Spielanzeige an der Ecke wie in Schritt 4.
+
+Aus Block D bekannt (2026‑12‑05, ohne Wächter, [Schritt 4](#4-spielanzeige-und-spielton)):
+
+- Antwortet die Brücke beim Start nicht, bleibt `toffee-cli` dabei, auch nach Ab‑ und Anstecken des Boards. Der Wächter startet `toffee-cli` nur neu, wenn ein Lauf erst `ready: true` und dann `ready: false` meldet ([Step-Watcher.ps1 L105-L121](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/92ea1960dd8d9a8149e1bb8c42c2c3e4e666a173/host/LichiiGamepad/Private/Step-Watcher.ps1#L105-L121)). (belegt) Ein Lauf, der nie bereit wird, hängt also auch mit Wächter fest. (Schluss) In Block E so eingetreten, siehe Abnahme unten.
+- Ändert sich die Anordnung der Anzeigen, endet `toffee-cli stream`. Das fängt der Wächter über `ToffeeExited` ab. (Schluss, nicht geprüft)
+
 Messen, für [research/gamepad-power-start.md](../research/gamepad-power-start.md#offene-punkte):
 
-- [ ] Zeit vom Einschalten des GamePads bis `ready: true`, fünfmal.
-- [ ] Zeit vom Ausschalten bis `ready: false`. Im Sitzungslog von Toffee steht, ob sich das GamePad abgemeldet hat („Wi‑Fi peer absent“) oder der 3‑s‑Timeout griff.
-- [ ] Power kurz drücken bei bestehender Verbindung: Passiert am GamePad etwas?
-- [ ] Power halten: Geht das GamePad nach 1 s oder erst nach etwa 4 s aus?
-- [ ] Neustart der Brücke 30 s nach dem Ausschalten: Bleibt der COM‑Port, oder fällt er weg?
-- [ ] `toffee-cli stream` nach Aus und wieder An: Kommt der Stream von selbst wieder? Laut Code nicht.
-- [ ] `toffee-cli` hart beenden: Endet der Encoder‑Prozess mit? Zeigt die Brücke ihren Clip?
-- [ ] `eden-cli` auf der Spielanzeige über `CloseMainWindow` schließen: Log „Window close requested“, Spielstand danach da.
+- [x] Zeit vom Einschalten des GamePads bis `ready: true`, fünfmal.
+  - Stand 2026‑12‑05, Stoppuhr vom Druck auf Power bis zum ersten gestreamten Bild: 4,8 s, 4,6 s, 4,6 s, 4,5 s. Nach etwa 2 s zeigt das GamePad sein eigenes Nintendo‑Logo. Der Stream beginnt in derselben Sekunde wie `ready` (`watcher.log`), Einschalten bis `ready` dauert also gut 4 s. (Schluss)
+  - Erster Start: 9 s bis Let's Go zu sehen war. Laut Logs startet der Wächter das Spiel 1 bis 2 s nach `ready` (`-StartLines 2`), Lichii zeigt sein erstes Bild rund 4,5 s nach dem Start (`eden_log`).
+- [x] Zeit vom Ausschalten bis `ready: false`. Im Sitzungslog von Toffee steht, ob sich das GamePad abgemeldet hat („Wi‑Fi peer absent“) oder der 3‑s‑Timeout griff. Stand 2026‑12‑05: Das GamePad meldet sich ab (`station … leave, AID = 1, reason = 8`, dann „Wi‑Fi peer absent“). `ready: false` und die Meldung des Wächters kommen in derselben Sekunde.
+- [x] Power kurz drücken bei bestehender Verbindung: Passiert am GamePad etwas? Stand 2026‑12‑05: nichts. Ob dabei ein Bit im Eingabebericht ankommt, ist nicht geprüft.
+- [x] Power halten: Geht das GamePad nach 1 s oder erst nach etwa 4 s aus? Stand 2026‑12‑05: nach etwa 4 s.
+- [x] Neustart der Brücke 30 s nach dem Ausschalten: Bleibt der COM‑Port, oder fällt er weg? Stand 2026‑12‑05: 30 s nach dem Abmelden startet die Brücke sich neu („No GamePad input/control for 30 seconds; restarting into pairing“, `rst:0xc (SW_CPU)`). Sie kommt mit „PAIRED AP … channel=40 … no pairing needed“ zurück, einmal je Abwesenheit. Der COM‑Port bleibt, `toffee-cli` läuft weiter, und das GamePad verbindet sich danach ohne neue Kopplung.
+- [x] `toffee-cli stream` nach Aus und wieder An: Kommt der Stream von selbst wieder? Laut Code nicht. Stand 2026‑12‑05, ohne Wächter: Nach dem Wiedereinschalten meldet `toffee-cli` `ready: true`, `streaming: false`. Das GamePad zeigt das Bild der Brücke, der Stream kommt nicht wieder.
+- [x] `toffee-cli` hart beenden: Endet der Encoder‑Prozess mit? Zeigt die Brücke ihren Clip? Stand 2026‑12‑05, mitten im Spiel: `encoder.exe` endet mit, danach läuft nur der neue. Das GamePad zeigt das Bild der Brücke kürzer als 1 s. Der Wächter startet `toffee-cli` nach 2 s neu, und Bild, Ton und Steuerung sind wieder da.
+- [x] `eden-cli` auf der Spielanzeige über `CloseMainWindow` schließen: Log „Window close requested“, Spielstand danach da. Stand 2026‑12‑05: beides.
 - [ ] Meldet die Brücke im Gerätemanager Remote Wake‑up? Liefert der USB‑Port im Schlaf Strom?
+  - Stand 2026‑12‑05: Windows führt die Brücke nicht unter `powercfg /devicequery wake_programmable`. Ihre Stromdaten (`DEVPKEY_Device_PowerData`) nennen D0 und D3, Wecken nur aus D0 und als tiefsten Systemzustand zum Wecken S0. Die Brücke kann den PC also nicht aus dem Schlaf wecken. (Schluss)
+  - Strom im Schlaf ist nicht geprüft.
 
 Abnahme aus [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85):
 
-- [ ] GamePad einschalten: Lichii läuft auf dem GamePad, ohne Eingriff am PC.
-- [ ] GamePad ausschalten: Lichii beendet sich nach dem Nachlauf, ein Spielstand von vorher ist danach noch da.
-- [ ] GamePad aus und innerhalb des Nachlaufs wieder an: dasselbe Spiel läuft weiter, Bild und Eingaben kommen zurück.
-- [ ] Brücke ab‑ und wieder angesteckt: Der Wächter fängt sich ohne Eingriff.
-- [ ] Nach der Anmeldung läuft der Wächter, ohne dass ein Fenster aufblitzt.
-- [ ] Notiert: ob und wie lange das Spiel auf dem Hauptbildschirm erscheint.
-- [ ] Zeiten des Wächters nach den Messwerten angepasst (`-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds`, `-RestartMaxSeconds`).
+- [x] GamePad einschalten: Lichii läuft auf dem GamePad, ohne Eingriff am PC. Stand 2026‑12‑05: viermal.
+- [x] GamePad ausschalten: Lichii beendet sich nach dem Nachlauf, ein Spielstand von vorher ist danach noch da. Stand 2026‑12‑05: Nach 60 s „Nachlauf vorbei. Das Spiel wird geschlossen.“, in derselben Sekunde beendet. Gespeichert nach einem Fang vor dem ersten Dorf, beim nächsten Start ging es dort weiter.
+- [x] GamePad aus und innerhalb des Nachlaufs wieder an: dasselbe Spiel läuft weiter, Bild und Eingaben kommen zurück. Stand 2026‑12‑05: an derselben Stelle, Bild, Ton und Tasten da. Viermal.
+- [x] Brücke ab‑ und wieder angesteckt: Der Wächter fängt sich ohne Eingriff. Stand 2026‑12‑05 nach [#111](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/111) und [#112](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/112): ja, Bild, Ton und Steuerung kommen zurück.
+  - Vor den Fixes, Board 10 s abgezogen: `toffee-cli` endet mit Exit‑Code 3 (keine Brücke), der Wächter versucht es nach 2, 4 und 8 s erneut. Gleich nach dem Wiedereinstecken kommt `ready`, das Spiel läuft weiter. Am GamePad etwa 10 s nach dem Einstecken.
+  - Vor den Fixes, Board nur 3 s abgezogen: `toffee-cli` öffnet COM3 4 s nach dem Einstecken, meldet 8 s später „The bridge did not answer“ und bleibt bei `Disconnected`. Der Wächter startet nicht neu, nach 60 s schließt er das Spiel. Das GamePad zeigt das Bild der Brücke. Erst als `toffee-cli` von Hand beendet war, startete der Wächter es neu, `ready` kam sofort, und das Spiel startete von vorn.
+  - Nach #111 (Neustart nach 15 s `Disconnected`), Board 10 s abgezogen: Der erste Lauf nach dem Einstecken hing. Das Spiel kam etwa 48 s nach dem Einstecken zurück, 2 s vor dem Ende des Nachlaufs. Laut Toffee‑Quelltext ist `Disconnected` für einen Lauf endgültig: Antwortet die Brücke 8 s nach dem Öffnen des Ports nicht, versucht `toffee-cli` es nicht mehr. Dazu übernahm der Neustart die Pause, die ohne Board auf 16 s gewachsen war.
+  - Nach #112 (Neustart beim ersten `Disconnected`, dann 2 s Pause): Board 3 s abgezogen: Spiel nach 7,0 s wieder da, kein Hänger. Board 10 s abgezogen, zweimal: Spiel 35 s und 32 s nach dem Abziehen wieder da, also etwa 25 s und 22 s nach dem Einstecken. Beide Male hing der erste Lauf nach dem Einstecken. Nach 9 s stand „toffee-cli erreicht die Brücke nicht“ im Log, der nächste Lauf war nach 2 s bereit. Davor lagen bis zu 8 s Pause aus der Zeit ohne Board.
+- [x] Nach der Anmeldung läuft der Wächter, ohne dass ein Fenster aufblitzt. Stand 2026‑12‑05: Abgemeldet und wieder angemeldet um 12:06:39, kein Fenster blitzte auf. „Wächter gestartet“ kam um 12:06:41, also vor dem Explorer (12:06:42). Der erste Lauf von `toffee-cli` endete um 12:06:44 mit „Desktop duplication failed“ (Exit‑Code 1), weil der Desktop noch nicht bereit war. Der Lauf 2 s danach hielt. Nach dem Einschalten des GamePads kam `ready` um 12:08:02 und das Spiel um 12:08:03 auf das GamePad, am Hauptbildschirm war nichts. Die Spielanzeige stand weiter bei (2560,1440).
+- [x] Notiert: ob und wie lange das Spiel auf dem Hauptbildschirm erscheint. Stand 2026‑12‑05: gar nicht. Auf der Spielanzeige blitzt kurz der Rand des Fensters auf, bevor `eden-cli` ins Vollbild geht.
+- [x] Zeiten des Wächters nach den Messwerten angepasst (`-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds`, `-RestartMaxSeconds`). Stand 2026‑12‑05: keine Anpassung nötig. Das Spiel startet 1 bis 2 s nach `ready`, Aus und An dauert keine 20 s und passt in 60 s Nachlauf, Lichii schließt in unter 1 s, die Pausen von 2 bis 8 s reichen für ein umgestecktes Board.
 
 Für [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), den Feature Request an Toffee zum Ein‑ und Ausschalten: Reicht der Neustart von `toffee-cli` im Alltag? Dann ist der Request nur Komfort. Was ein kurzer Druck auf Power auslöst, entscheidet, ob die Wege zur Power‑Taste im Entwurf bleiben.
+
+- Stand 2026‑12‑05: Ja, der Neustart reicht. Auch wenn die Brücke beim Start nicht antwortet (oben), hilft ein Neustart, und den macht der Wächter seit #112 selbst. Ohne Neustart kommt der Stream nach Aus und An nicht wieder. Ein kurzer Druck auf Power bewirkt am GamePad nichts Sichtbares.
 
 Ergebnis nach [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) und [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), Messwerte in die Recherche.
 
 ## 6. Abnahme: Isolation und GamePad‑Konfiguration
 
-Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom` festhalten, etwa mit `Get-FileHash`.
+Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom` festhalten, etwa mit `Get-FileHash`. Stand 2026‑12‑05: Hashes nicht festgehalten. Stattdessen die Zeiten der letzten Änderung: `qt-config.ini` 2026‑12‑04 13:53, `config\input` zuletzt 2026‑12‑04 21:43, `config\custom` zuletzt 2026‑12‑03. Alle liegen vor dem ersten Start von `eden-cli` am 2026‑12‑05 und waren nach Block E unverändert.
 
 Während ein Spiel auf dem GamePad läuft, aus [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16):
 
-- [ ] Der Hauptbildschirm bleibt primär, Fenster und Taskleiste bleiben, wo sie sind.
-- [ ] Die Maus erreicht die Spielanzeige nicht versehentlich.
-- [ ] Tippen im Browser oder Editor kommt nicht im Spiel an, GamePad‑Eingaben kommen nicht am PC an.
-- [ ] Ton vom PC (etwa ein Video) bleibt am PC, der Spielton nur auf dem GamePad.
-- [ ] Lichii läuft ohne Fokus weiter.
-- [ ] `Test-LichiiGamepadHost` besteht `virtual-xbox-pad`, solange die Brücke läuft.
+- [x] Der Hauptbildschirm bleibt primär, Fenster und Taskleiste bleiben, wo sie sind. Stand 2026‑12‑05: ja. „Desktop anzeigen“ minimiert aber auch Lichii auf der Spielanzeige ([Schritt 4](#4-spielanzeige-und-spielton)).
+- [x] Die Maus erreicht die Spielanzeige nicht versehentlich. Stand 2026‑12‑05 aus Schritt 4: nur, wenn die Spielanzeige den Hauptbildschirm bloß an einer Ecke berührt.
+- [x] Tippen im Browser oder Editor kommt nicht im Spiel an, GamePad‑Eingaben kommen nicht am PC an. Stand 2026‑12‑05: Tasten, Sticks und Touch am GamePad bewirken am PC nichts.
+- [x] Ton vom PC (etwa ein Video) bleibt am PC, der Spielton nur auf dem GamePad. Stand 2026‑12‑05, Schritt 4.
+- [x] Lichii läuft ohne Fokus weiter. Stand 2026‑12‑05, Schritt 4.
+- [x] `Test-LichiiGamepadHost` besteht `virtual-xbox-pad`, solange die Brücke läuft. Stand 2026‑12‑05: 0 Fehler, `virtual-xbox-pad` und `audio-isolated` „Pass“. `display-isolated` und `display-not-primary` lesen nur Apollos Einstellungen und sagen über Toffees Anzeige nichts.
 
 Aus [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), Lichii als `eden-cli` mit der GamePad‑Konfiguration:
 
-- [ ] Das Spielprofil startet das Spiel auf der Spielanzeige, im Vollbild, mit Ton auf dem eingestellten Gerät.
-- [ ] Alle Tasten, beide Sticks, Gyro und Touch kommen an. Spieler 1 ist das GamePad.
-- [ ] Danach sind die Hashes von oben unverändert. Das normale Lichii hat Spieler 1 und sein Tongerät behalten.
+- [x] Das Spielprofil startet das Spiel auf der Spielanzeige, im Vollbild, mit Ton auf dem eingestellten Gerät. Stand 2026‑12‑05: über den Wächter, mit der eigenen App‑Liste aus Schritt 5.
+- [ ] Alle Tasten, beide Sticks, Gyro und Touch kommen an. Spieler 1 ist das GamePad. Stand 2026‑12‑05: Tasten, linker Stick und Touch ja, Spieler 1 ist das GamePad. Offen: rechter Stick im Spiel und Gyro ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)).
+- [x] Danach sind die Hashes von oben unverändert. Das normale Lichii hat Spieler 1 und sein Tongerät behalten. Stand 2026‑12‑05: Zeiten der letzten Änderung wie oben. In `qt-config.ini` stehen weiter `output_device=Soundbar (Optical) (Realtek(R) Audio)` und Spieler 1 als Handheld wie vorher.
+- [x] Spielstand ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), Punkt 3): Am GamePad gespeichert, vom Wächter beendet, im normalen Lichii geladen. Der neue Stand ist da. Die GamePad‑Konfiguration nutzt Lichiis normalen Ordner für Spielstände (`nand_directory`).
 
 Ergebnis nach [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) und [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59).
+
+## 7. Zweites Board: Mini mit eigener Firmware
+
+Die Release‑Firmware ist für das C5‑Zero gebaut und getestet. Sie zieht GPIO26 auf low, beim C5‑Zero der Antennenschalter ([wifi_setup.cpp L14-L18](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/firmware/src/network/wifi_setup.cpp#L14-L18)). Für ein Board mit anderer Antennenanordnung, laut Toffee etwa das „ESP32‑C5 mini kit“, soll die Firmware mit `CONFIG_ZERO_BOARD` aus gebaut werden. Andere ESP32‑C5‑Boards sind bei Toffee ungetestet ([setup.md L28-L34](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L28-L34), [building.md L66-L77](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/building.md?plain=1#L66-L77)). (belegt)
+
+Vorher, ohne Mini:
+
+- [x] **Mini‑Firmware bauen**, wie in [research/toffee-local-build.md](../research/toffee-local-build.md#firmware-fürs-mini). Stand 2026‑12‑04: gebaut auf Toffee `v0.1.2` mit `CONFIG_ZERO_BOARD` aus. Das Bündel liegt in `local\toffee-firmware-mini`, die App damit in `local\toffee\build\pc-mini`. Die Firmware nicht über das `subst`‑Laufwerk bauen, die App schon.
+  - Das ESP‑IDF reicht danach auch für die Versuche mit eigener Firmware unter [Danach](#danach).
+
+Am Mini, wenn es da ist:
+
+1. Mini am nativen USB‑Port anstecken. Windows muss es als „USB Serial Device“ zeigen, nicht als CH340 oder CP210x. Auf der Produktseite prüfen: mindestens 4 MB Flash ([#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), Anforderungen 2 und 3).
+2. Mit `build\pc-mini\toffee.exe` flashen, nie mit der Release‑App. Umgekehrt das C5‑Zero nie mit `pc-mini` flashen.
+3. Koppeln wie in Schritt 1. Die Kopplung mit dem C5‑Zero ist danach vermutlich weg.
+
+Prüfen, am selben Platz wie das C5‑Zero in Schritt 1:
+
+- [ ] Desktop und Ton am GamePad, Tasten und Sticks auf der Seite „Inputs“.
+- [ ] Nach Aus und An des GamePads verbindet es sich von selbst.
+- [ ] Latenz mit der Stoppuhr wie in Schritt 1. Reichweite: Ab wo stockt das Bild, im Vergleich zum C5‑Zero?
+- [ ] Kanal aus dem Sitzungslog, Ruckeln im Vergleich zum C5‑Zero.
+- [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) fürs Mini, mit dem Hinweis auf die eigene Firmware.
+- [ ] Danach das C5‑Zero mit „Pair new GamePad“ neu koppeln, wenn mit ihm weitergetestet wird.
+
+Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), mit Urteil, welches Board in den Alltag geht. Kanal und Ruckeln auch nach [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98). Läuft das Mini, ist das für Toffee eine Rückmeldung zu einem ungetesteten Board. Gepostet wird sie erst nach Freigabe.
 
 ## Danach
 
