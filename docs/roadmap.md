@@ -5,7 +5,7 @@ Ziel ist der **Direktmodus**: Das GamePad wird ohne Wii U gekoppelt und von der 
 | # | Meilenstein | Ergebnis | Hängt ab von |
 | --- | --- | --- | --- |
 | M0 | **Fundament** ✅ | Repo, Skills, Doku, CI, Host‑Modul mit Diagnose | — |
-| M1 | **Host bereit** | Die Spielanzeige ist isoliert, Lichii nimmt DSU an, der Spielton ist getrennt | M0 |
+| M1 | **Host bereit** ✅ | Die Spielanzeige ist isoliert, Lichii nimmt DSU an, der Spielton ist getrennt | M0 |
 | M2 | **GamePad koppeln ohne Wii U** | Die Brücke koppelt das GamePad ohne Konsole und zeigt ein Testbild. Das ist der riskanteste Teil und kommt deshalb zuerst. | M0 |
 | M3 | **Bild und Ton zum GamePad** | Toffee bringt Spielanzeige und Spielton ohne Bild‑ und Tonfehler zum GamePad. Lichii läuft mit Ton auf dem GamePad. | M1, M2 |
 | M4 | **Eingabe an Lichii** | Tasten, Sticks, Gyro und Touch gehen von der Brücke per DSU an Lichii | M2 |
