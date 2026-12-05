@@ -204,7 +204,7 @@ Ohne `-ToffeeArgument` ruft der Wächter `toffee-cli` so auf:
 toffee-cli stream --json --dsu --display "VDD by MTT" --audio-device "<Spielton-Gerät>"
 ```
 
-Das heißt: Eingabe per DSU, Bild von der virtuellen Anzeige von Toffee und Ton von dem Gerät, das die GamePad‑Konfiguration dem Spielton gibt. So bekommt das GamePad nur Bild und Ton des Spiels. Den Teil des Namens nimmt `toffee-cli` statt der Nummer, die Windows der Anzeige gibt. In [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) lief am GamePad derselbe Aufruf mit `--display 1`, der Nummer dieser Anzeige. Mit dem Namen ist er am GamePad noch nicht gelaufen. Das Gerät liest `Register-LichiiGamepadWatcher` beim Einrichten aus `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini`, eine andere Datei nennt `-LichiiConfigPath`. Wer das Gerät später ändert, ruft `Register-LichiiGamepadWatcher` erneut auf.
+Das heißt: Eingabe per DSU, Bild von der virtuellen Anzeige von Toffee und Ton von dem Gerät, das die GamePad‑Konfiguration dem Spielton gibt. So bekommt das GamePad nur Bild und Ton des Spiels. Den Teil des Namens nimmt `toffee-cli` statt der Nummer, die Windows der Anzeige gibt. Am GamePad geprüft am 2026‑12‑05 ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)): Das Spiel erschien 7 s nach dem Einschalten, der Ton kam nur aus dem GamePad, Tasten und Sticks gingen. Das Gerät liest `Register-LichiiGamepadWatcher` beim Einrichten aus `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini`, eine andere Datei nennt `-LichiiConfigPath`. Wer das Gerät später ändert, ruft `Register-LichiiGamepadWatcher` erneut auf.
 
 `-ToffeeArgument` ersetzt die Vorgabe ganz, etwa für ein Fenster statt der Anzeige:
 

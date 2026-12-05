@@ -20,8 +20,8 @@ function Register-LichiiGamepadWatcher {
         Path to toffee-cli.exe. Defaults to toffee-cli.exe from PATH.
     .PARAMETER ToffeeArgument
         Arguments after "toffee-cli stream --json". Default: --dsu, the virtual display of Toffee as the game display
-        (--display "VDD by MTT") and the game audio device of the GamePad config (--audio-device). The board test of #85 ran
-        this call with the number of the display (--display 1).
+        (--display "VDD by MTT") and the game audio device of the GamePad config (--audio-device). Tested on the board
+        in #85.
     .PARAMETER LichiiConfigPath
         Path to the GamePad config, read for the game audio device when -ToffeeArgument is not given.
         Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
