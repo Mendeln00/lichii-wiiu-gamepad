@@ -19,8 +19,12 @@ function Register-LichiiGamepadWatcher {
     .PARAMETER ToffeeCliPath
         Path to toffee-cli.exe. Defaults to toffee-cli.exe from PATH.
     .PARAMETER ToffeeArgument
-        Arguments after "toffee-cli stream --json". Default "--dsu". Display or window and audio device
-        follow from the test on the board (#85).
+        Arguments after "toffee-cli stream --json". Default: --dsu, the virtual display of Toffee as the game display
+        (--display "VDD by MTT") and the game audio device of the GamePad config (--audio-device), as tested
+        on the board (#85).
+    .PARAMETER LichiiConfigPath
+        Path to the GamePad config, read for the game audio device when -ToffeeArgument is not given.
+        Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
     .PARAMETER ApolloPath
         Apollo installation folder. Defaults to "Apollo" under Program Files.
     .PARAMETER StartLines
@@ -47,7 +51,8 @@ function Register-LichiiGamepadWatcher {
     param(
         [Parameter(Mandatory)][string]$GameProfile,
         [string]$ToffeeCliPath,
-        [AllowEmptyCollection()][string[]]$ToffeeArgument = @('--dsu'),
+        [AllowEmptyCollection()][string[]]$ToffeeArgument,
+        [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
         [ValidateRange(1, 100)][int]$StartLines,
         [ValidateRange(0, 86400)][double]$GraceSeconds,
@@ -72,6 +77,11 @@ function Register-LichiiGamepadWatcher {
         throw "toffee-cli gibt es hier nicht: $ToffeeCliPath"
     }
     $null = Get-WatcherGameCommand -ApolloPath $ApolloPath -GameProfile $GameProfile
+    if (-not $PSBoundParameters.ContainsKey('ToffeeArgument')) {
+        $LichiiConfigPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LichiiConfigPath)
+        $lichiiConfig = if (Test-Path -LiteralPath $LichiiConfigPath -PathType Leaf) { [System.IO.File]::ReadAllText($LichiiConfigPath) } else { '' }
+        $ToffeeArgument = Get-WatcherToffeeArgument -LichiiConfig $lichiiConfig
+    }
 
     $document = [ordered]@{
         GameProfile     = $GameProfile
