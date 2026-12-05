@@ -150,9 +150,16 @@ Einstellungen pro Spiel aus Lichiis „Game settings“ (Rechtsklick aufs Spiel 
 
 ## GamePad einschalten startet das Spiel
 
-Der **Wächter** startet ein Spielprofil, sobald das GamePad eingeschaltet ist, und beendet das Spiel, wenn das GamePad aus bleibt. Am PC ist dafür nichts zu tun. Er läuft im Hintergrund ohne Fenster, startet bei der Anmeldung und braucht keine Administratorrechte. Gebaut ist er ohne Brücke. Am GamePad prüft ihn [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85), dort stehen auch noch die Argumente für die Spielanzeige aus. Hintergrund: [research/gamepad-power-start.md](../research/gamepad-power-start.md).
+Der **Wächter** startet ein Spielprofil, sobald das GamePad eingeschaltet ist, und beendet das Spiel, wenn das GamePad aus bleibt. Am PC ist dafür nichts zu tun. Er läuft im Hintergrund ohne Fenster, startet bei der Anmeldung und braucht keine Administratorrechte. Gebaut ist er ohne Brücke. Am GamePad geprüft ist er in [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85). Hintergrund: [research/gamepad-power-start.md](../research/gamepad-power-start.md).
 
-Voraussetzungen: ein Spielprofil, das `eden-cli` startet ([oben](#spielprofile-anlegen)), und `toffee-cli` von Toffee ab v0.1.2. Die Toffee‑App darf nicht gleichzeitig laufen, denn den COM‑Port der Brücke kann nur ein Programm öffnen. Der PC muss wach sein, das GamePad weckt ihn nicht.
+Voraussetzungen:
+
+- ein Spielprofil, das `eden-cli` startet ([oben](#spielprofile-anlegen))
+- `toffee-cli` von Toffee ab v0.1.2. Die Toffee‑App darf nicht gleichzeitig laufen, denn den COM‑Port der Brücke kann nur ein Programm öffnen.
+- die virtuelle Anzeige von Toffee als Spielanzeige: den Treiber in der Toffee‑App installieren und die Anzeige in den Windows‑Anzeigeeinstellungen erweitern ([bridge/board-checklist.md](../bridge/board-checklist.md#0-vorher-ohne-board)). `toffee-cli sources` listet sie als `VDD by MTT`.
+- ein eigenes Gerät für den Spielton ([oben](#spielton-auf-ein-eigenes-gerät-legen)). Ohne bricht `Register-LichiiGamepadWatcher` ab, denn das GamePad bekäme sonst den ganzen Ton des PCs.
+
+Der PC muss wach sein, das GamePad weckt ihn nicht.
 
 ```powershell
 Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toffee-Ordner>\toffee-cli.exe' -Start
@@ -168,13 +175,13 @@ Dazu kommt die Aufgabe `LichiiGamepadWatcher` in der Aufgabenplanung. Sie starte
 
 So arbeitet der Wächter:
 
-1. Er führt `toffee-cli stream --json --dsu` aus und liest jede Sekunde die Statuszeile. Das GamePad zählt als da, sobald `ready` in zwei Zeilen hintereinander stimmt. Dann startet er das Spielprofil.
+1. Er führt `toffee-cli stream --json` mit den Argumenten aus `watcher.json` aus ([unten](#argumente-für-toffee-cli)) und liest jede Sekunde die Statuszeile. Das GamePad zählt als da, sobald `ready` in zwei Zeilen hintereinander stimmt. Dann startet er das Spielprofil.
 2. Geht das GamePad aus, meldet die Brücke das nach höchstens etwa 4 s. Der Wächter startet `toffee-cli` neu, denn ein Lauf von `toffee-cli` streamt nur einmal. Dann wartet er den **Nachlauf** ab: 60 s.
 3. Kommt das GamePad im Nachlauf zurück, läuft das Spiel weiter. Sonst schließt er das Spiel wie über sein Fenster. Ist es nach 20 s noch da, beendet er es hart.
 4. Endet `toffee-cli` von selbst, etwa weil die Brücke fehlt, startet er es wieder: erst nach 2 s, dann mit doppelter Pause bis höchstens 60 s. Läuft dabei ein Spiel, beginnt der Nachlauf. Meldet ein Lauf `Disconnected`, ohne je bereit gewesen zu sein, beendet er ihn und startet ihn nach 2 s neu. So ein Lauf hat die Brücke beim Hochfahren erwischt, etwa nach kurzem Ab‑ und Anstecken: Sie antwortete 8 s lang nicht, und `toffee-cli` versucht es danach nicht mehr. Wartet `toffee-cli` dagegen nur auf das GamePad, bleibt der Lauf.
 5. Solange `lichii.exe` oder schon ein `eden-cli` läuft, startet er kein Spiel und schreibt das ins Log. Beendest du das Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
 
-Die Zeiten sind Annahmen und noch nicht am GamePad gemessen. Ändern lassen sich die Zeiten mit `-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds` und `-RestartMaxSeconds`. Die Argumente für `toffee-cli` nach `stream --json` setzt `-ToffeeArgument`, Vorgabe ist `--dsu`. Ein erneuter Aufruf ersetzt alle Einstellungen. Was er nicht nennt, gilt wieder ab Werk. Ein laufender Wächter startet dabei mit den neuen Einstellungen neu.
+Die Zeiten sind Annahmen und noch nicht am GamePad gemessen. Ändern lassen sich die Zeiten mit `-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds` und `-RestartMaxSeconds`. Ein erneuter Aufruf ersetzt alle Einstellungen. Was er nicht nennt, gilt wieder ab Werk. Ein laufender Wächter startet dabei mit den neuen Einstellungen neu.
 
 Anhalten bis zur nächsten Anmeldung, und ganz entfernen. Ein laufendes Spiel bleibt dabei offen. Beim Entfernen bleiben `watcher.json` und das Log liegen:
 
@@ -187,4 +194,20 @@ Zum Ausprobieren im Vordergrund, mit dem Log im Fenster:
 
 ```powershell
 Start-LichiiGamepadWatcher -InformationAction Continue
+```
+
+### Argumente für toffee-cli
+
+Ohne `-ToffeeArgument` ruft der Wächter `toffee-cli` so auf:
+
+```text
+toffee-cli stream --json --dsu --display "VDD by MTT" --audio-device "<Spielton-Gerät>"
+```
+
+Das heißt: Eingabe per DSU, Bild von der virtuellen Anzeige von Toffee und Ton von dem Gerät, das die GamePad‑Konfiguration dem Spielton gibt. So bekommt das GamePad nur Bild und Ton des Spiels. Den Teil des Namens nimmt `toffee-cli` statt der Nummer, die Windows der Anzeige gibt. In [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) lief am GamePad derselbe Aufruf mit `--display 1`, der Nummer dieser Anzeige. Mit dem Namen ist er am GamePad noch nicht gelaufen. Das Gerät liest `Register-LichiiGamepadWatcher` beim Einrichten aus `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini`, eine andere Datei nennt `-LichiiConfigPath`. Wer das Gerät später ändert, ruft `Register-LichiiGamepadWatcher` erneut auf.
+
+`-ToffeeArgument` ersetzt die Vorgabe ganz, etwa für ein Fenster statt der Anzeige:
+
+```powershell
+Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeArgument '--dsu', '--window', '<Fenstertitel>', '--audio-device', '<Spielton-Gerät>'
 ```

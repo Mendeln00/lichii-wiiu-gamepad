@@ -711,6 +711,13 @@ Describe 'Register-LichiiGamepadWatcher' {
         $script:Toffee = Join-Path $TestDrive 'Toffee\toffee-cli.exe'
         $null = New-Item -ItemType File -Path $script:Toffee -Force
         $script:User = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        # The GamePad config after Set-LichiiGamepadLichiiConfig -AudioDevice.
+        $script:GamepadConfig = Join-Path $TestDrive 'lichii-gamepad.ini'
+        Set-Content -LiteralPath $script:GamepadConfig -Encoding UTF8 -Value @(
+            '[Audio]'
+            'output_device\default=false'
+            'output_device=CABLE Input (VB-Audio Virtual Cable)'
+        )
     }
 
     BeforeEach {
@@ -722,7 +729,7 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'writes watcher.json and builds the starter' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -LichiiConfigPath (Join-Path $TestDrive 'fehlt.ini') -ConfigPath $script:Config
 
         $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
         $setting.GameProfile | Should -Be '<Spiel>'
@@ -734,8 +741,29 @@ Describe 'Register-LichiiGamepadWatcher' {
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
     }
 
+    It 'streams the game display with the game audio of the GamePad config by default' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+
+        $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
+        # "VDD by MTT" is how toffee-cli 0.1.2 names the virtual display of Toffee ("toffee-cli sources").
+        $setting.ToffeeArguments | Should -Be @('--dsu', '--display', 'VDD by MTT', '--audio-device', 'CABLE Input (VB-Audio Virtual Cable)')
+    }
+
+    It 'refuses a GamePad config whose game audio <Name>, and writes nothing' -ForEach @(
+        @{ Name = 'follows Windows'; Lines = @('[Audio]', 'output_device\default=true', 'output_device=auto') }
+        @{ Name = 'is not set'; Lines = @('[System]', 'use_docked_mode=false') }
+        @{ Name = 'has no file'; Lines = $null }
+    ) {
+        $gamepadConfig = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).ini"
+        if ($Lines) { Set-Content -LiteralPath $gamepadConfig -Value $Lines -Encoding UTF8 }
+
+        { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $gamepadConfig -ConfigPath $script:Config } |
+            Should -Throw -ExpectedMessage '*Set-LichiiGamepadLichiiConfig -AudioDevice*'
+        $script:Config | Should -Not -Exist
+    }
+
     It 'registers a task at logon of the own account that needs no admin and runs without end' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
 
         $starter = Join-Path $script:Folder 'LichiiGamepadWatcher.exe'
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
@@ -753,7 +781,7 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'starts the task right away with -Start' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config -Start
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -Start
 
         Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
     }
@@ -765,14 +793,14 @@ Describe 'Register-LichiiGamepadWatcher' {
     ) {
         $toffeePath = if ($Toffee) { $Toffee } else { $script:Toffee }
 
-        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -ApolloPath $script:ApolloDir -ConfigPath $script:Config } |
+        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
             Should -Throw -ExpectedMessage $Message
         $script:Config | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
     }
 
     It 'changes nothing with -WhatIf' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -ConfigPath $script:Config -WhatIf
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WhatIf
 
         $script:Config | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
