@@ -59,11 +59,11 @@ Die Brücke ist ein ESP32‑C5‑Board am USB‑Port mit [Toffee](https://github
 | ✅ | Tasten, Sticks und Touch per DSU, eigene Lichii‑Einstellungen fürs GamePad | am GamePad geprüft, nur der rechte Stick fehlt noch ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)) |
 | 🚧 | Gyro | Achsen passen nicht zu Lichii, Fix bei Toffee angekündigt ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) |
 | 🚧 | Bild und Ton ohne Fehler | Ton kratzt ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), Blockfehler im Bild ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) |
-| ✅ | Spiel gleich auf der Spielanzeige starten | am GamePad geprüft mit Lichii Build 596, `--display` vorerst von Hand ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
+| ✅ | Spiel gleich auf der Spielanzeige starten | am GamePad geprüft mit Lichii Build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Die Anzeige wählt der Wächter, ein Spiel auf einer anderen beendet er ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
 | 🚧 | Einrichtung ohne Apollo | Spielprofile fertig ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122)), es fehlen Spielanzeige per Befehl und Aufräumen ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120), [#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
 | 🔜 | Tester‑Vorschau | Pre‑Release nach der Zeile darüber ([Roadmap](docs/roadmap.md)) |
 
-Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die Sticks mit [eigener Deadzone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), bis v0.1.1 [vertauschen sie zudem acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). `--display` für die Spielanzeige trägt man vorerst [von Hand](docs/setup.md#spiel-auf-der-spielanzeige-starten) ins Spielprofil ein, bis der Wächter es selbst tut ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
+Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die Sticks mit [eigener Deadzone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), bis v0.1.1 [vertauschen sie zudem acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
 
 ### Schnellstart
 
@@ -160,11 +160,11 @@ The bridge is an ESP32-C5 board on a USB port running [Toffee](https://github.co
 | ✅ | Buttons, sticks and touch over DSU, separate Lichii settings for the GamePad | tested on the GamePad, only the right stick is still missing ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)) |
 | 🚧 | Gyro | axes don't match Lichii, fix announced by Toffee ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) |
 | 🚧 | Clean video and audio | audio crackles ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), block artifacts in the picture ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) |
-| ✅ | Start the game right on the game display | tested on the GamePad with Lichii build 596, `--display` by hand for now ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
+| ✅ | Start the game right on the game display | tested on the GamePad with Lichii build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). The watcher picks the display and ends a game that opens on another one ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
 | 🚧 | Setup without Apollo | game profiles done ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122)), game display by command and cleanup still missing ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120), [#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
 | 🔜 | Tester preview | pre-release after the row above ([roadmap](docs/roadmap.md)) |
 
-Known snags: Toffee needs v0.2.0 or later. Older versions send the sticks with [their own dead zone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), and up to v0.1.1 they also [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). For now, `--display` for the game display goes into the game profile [by hand](docs/setup.md#spiel-auf-der-spielanzeige-starten), until the watcher sets it itself ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
+Known snags: Toffee needs v0.2.0 or later. Older versions send the sticks with [their own dead zone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), and up to v0.1.1 they also [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
 
 ### Quick start
 

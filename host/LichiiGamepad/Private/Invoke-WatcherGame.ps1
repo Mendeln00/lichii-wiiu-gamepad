@@ -32,15 +32,25 @@ function Invoke-WatcherGame {
         Starts the game of a game profile (Spielprofil) and returns its process.
     .DESCRIPTION
         Thin wrapper. Reads the list of game profiles anew on each start, so a changed profile counts.
+    .PARAMETER DisplayIndex
+        Lichii's number of the game display (Select-GameDisplay). It replaces any --display in the
+        profile. Below 0 the command stays as it is.
     #>
     [CmdletBinding()]
     [OutputType([System.Diagnostics.Process])]
     param(
         [Parameter(Mandatory)][string]$GameProfilePath,
-        [Parameter(Mandatory)][string]$GameProfile
+        [Parameter(Mandatory)][string]$GameProfile,
+        [int]$DisplayIndex = -1
     )
 
     $command = Get-WatcherGameCommand -GameProfilePath $GameProfilePath -GameProfile $GameProfile
+    if ($DisplayIndex -ge 0) {
+        $command = [pscustomobject]@{
+            FilePath  = $command.FilePath
+            Arguments = Merge-DisplayArgument -Arguments $command.Arguments -Index $DisplayIndex
+        }
+    }
     $start = @{
         FilePath         = $command.FilePath
         WorkingDirectory = Split-Path -Parent $command.FilePath
