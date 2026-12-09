@@ -11,6 +11,9 @@ $script:WatcherDefault = [ordered]@{
     RestartMaxSeconds = 60
 }
 
+# How long the watcher waits for the window of the game before it gives up checking its display (#120).
+$script:WatcherWindowSeconds = 30
+
 function New-WatcherState {
     <#
     .SYNOPSIS
@@ -48,6 +51,9 @@ function New-WatcherState {
         GraceSince    = 0.0
         CloseSince    = 0.0
         Killed        = $false
+        # The game display (GDI name) the window of the running game has to lie on, while it is unchecked.
+        WindowDisplay = $null
+        WindowSince   = 0.0
     }
 }
 
@@ -62,6 +68,11 @@ function Step-Watcher {
           Blocker (lichii.exe or eden-cli that runs, or '').
         - ToffeeExited: toffee-cli ended by itself, with ExitCode.
         - GameExited: eden-cli ended, by itself or after CloseGame or KillGame.
+        - GameStarted: StartGame started eden-cli, with Display (the GDI name of the game display it was
+          started on) and Index (its --display), both missing when the watcher knows no game display.
+        - GameFailed: StartGame did not start it, with Message.
+        - GameWindow: where the window of the game lies, with Display (a GDI name, or nothing while there
+          is no window). The caller sends it while State.WindowDisplay is set.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
@@ -154,7 +165,44 @@ function Step-Watcher {
             }
             $actions.Add(@{ Kind = 'Log'; Message = $message })
         }
+        'GameStarted' {
+            if ($WatcherEvent['Display']) {
+                $State.WindowDisplay = [string]$WatcherEvent.Display
+                $State.WindowSince = $now
+                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel startet auf der Spielanzeige $($WatcherEvent.Display) (--display $($WatcherEvent.Index))." })
+            }
+        }
+        'GameFailed' {
+            # Like a game that ended by itself: no new start until the GamePad was away once.
+            $State.Phase = 'Waiting'
+            $State.Armed = $false
+            $actions.Add(@{ Kind = 'Log'; Message = "Spiel nicht gestartet: $($WatcherEvent.Message) Neuer Versuch, wenn das GamePad einmal weg war." })
+        }
+        'GameWindow' {
+            if (-not $State.WindowDisplay) { break }
+            if (-not $WatcherEvent['Display']) {
+                if ($now - $State.WindowSince -ge $script:WatcherWindowSeconds * 1000) {
+                    $State.WindowDisplay = $null
+                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel zeigte nach $script:WatcherWindowSeconds s kein Fenster. Ob es auf der Spielanzeige liegt, ist nicht geprüft." })
+                }
+                break
+            }
+            $expected = $State.WindowDisplay
+            $State.WindowDisplay = $null
+            if ([string]$WatcherEvent.Display -eq $expected) {
+                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt auf der Spielanzeige.' })
+                break
+            }
+            # On the PC's screen the game takes it over: end it before anyone plays there.
+            $State.Phase = 'Closing'
+            $State.CloseSince = $now
+            $State.Killed = $true
+            $State.Armed = $false
+            $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel öffnete auf $($WatcherEvent.Display) statt auf der Spielanzeige $expected. Es wird beendet. Neuer Start erst, wenn das GamePad einmal weg war." })
+            $actions.Add(@{ Kind = 'KillGame' })
+        }
         'GameExited' {
+            $State.WindowDisplay = $null
             if ($State.Phase -eq 'Closing') {
                 $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist beendet.' })
             }

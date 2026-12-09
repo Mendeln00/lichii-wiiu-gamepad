@@ -77,13 +77,13 @@ Cover gibt es nicht mehr, ohne Apollo zeigt sie niemand. Kommt ein Menü am Game
 
 ### Spiel auf der Spielanzeige starten
 
-Ab Lichii Build 596 öffnet `eden-cli` sein Fenster mit `--display <Nummer>` auf einer bestimmten Anzeige ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Die Spielprofile tragen das noch nicht ein: Die Nummer hängt davon ab, welche Anzeigen gerade da sind. Bestimmen soll sie der Wächter bei jedem Start ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)). Bis dahin ergänzt man sie von Hand im Befehl des Spielprofils, vor `-f`:
+Ab Lichii Build 596 öffnet `eden-cli` sein Fenster mit `--display <Nummer>` auf einer bestimmten Anzeige ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Die Nummer hängt davon ab, welche Anzeigen gerade da sind. Deshalb steht sie nicht im Spielprofil, sondern der [Wächter](#gamepad-einschalten-startet-das-spiel) setzt sie bei jedem Start selbst ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)). Ein `--display` im Spielprofil ersetzt er. Von Hand braucht man die Nummer nur, wenn man `eden-cli` ohne Wächter startet:
 
 ```text
 "<Lichii-Ordner>\eden-cli.exe" --config "<GamePad-Konfiguration>" --display <Nummer> -f -g "<Spiel>"
 ```
 
-Die Nummer ist nicht die aus den Windows‑Anzeigeeinstellungen. Lichii zählt wie die Bibliothek SDL: 0 ist die Hauptanzeige, danach folgen die übrigen in der Reihenfolge, in der Windows sie aufzählt. Mit Hauptanzeige und Toffees Anzeige ist es also 1, bei mehr Anzeigen hilft Ausprobieren. Eine Nummer, die es nicht gibt, öffnet das Spiel auf der Hauptanzeige. Am GamePad geprüft am 2026‑12‑09 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)): Build 596 mit `--display 1 -f`, gestartet vom Wächter, mit Hauptanzeige und Toffees Anzeige (854 × 480). Das Spiel startete auf Toffees Anzeige und erschien am GamePad. [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) braucht es dafür nicht.
+Die Nummer ist nicht die aus den Windows‑Anzeigeeinstellungen. Lichii zählt wie die Bibliothek SDL: 0 ist die Hauptanzeige, danach folgen die übrigen in der Reihenfolge, in der Windows sie aufzählt. Mit Hauptanzeige und Toffees Anzeige ist es also 1. Eine Nummer, die es nicht gibt, öffnet das Spiel auf der Hauptanzeige. Am GamePad geprüft am 2026‑12‑09 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)): Build 596 mit `--display 1 -f`, gestartet vom Wächter, mit Hauptanzeige und Toffees Anzeige (854 × 480). Das Spiel startete auf Toffees Anzeige und erschien am GamePad. [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) braucht es dafür nicht.
 
 ## Einstellungen fürs GamePad
 
@@ -199,7 +199,8 @@ So arbeitet der Wächter:
 2. Geht das GamePad aus, meldet die Brücke das nach höchstens etwa 4 s. Der Wächter startet `toffee-cli` neu, denn ein Lauf von `toffee-cli` streamt nur einmal. Dann wartet er den **Nachlauf** ab: 60 s.
 3. Kommt das GamePad im Nachlauf zurück, läuft das Spiel weiter. Sonst schließt er das Spiel wie über sein Fenster. Ist es nach 20 s noch da, beendet er es hart.
 4. Endet `toffee-cli` von selbst, etwa weil die Brücke fehlt, startet er es wieder: erst nach 2 s, dann mit doppelter Pause bis höchstens 60 s. Läuft dabei ein Spiel, beginnt der Nachlauf. Meldet ein Lauf `Disconnected`, ohne je bereit gewesen zu sein, beendet er ihn und startet ihn nach 2 s neu. So ein Lauf hat die Brücke beim Hochfahren erwischt, etwa nach kurzem Ab‑ und Anstecken: Sie antwortete 8 s lang nicht, und `toffee-cli` versucht es danach nicht mehr. Wartet `toffee-cli` dagegen nur auf das GamePad, bleibt der Lauf.
-5. Solange `lichii.exe` oder schon ein `eden-cli` läuft, startet er kein Spiel und schreibt das ins Log. Beendest du das Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
+5. Vor jedem Start sucht er die **Spielanzeige**: die aktive Anzeige, deren Name die Angabe nach `--display` in den Argumenten für `toffee-cli` enthält, also `VDD by MTT`. So liegen Spiel und Bild auf derselben Anzeige. Er gibt `eden-cli` ihre Nummer mit `--display` ([oben](#spiel-auf-der-spielanzeige-starten)). Fehlt sie, passen mehrere Anzeigen oder ist sie die Hauptanzeige, startet er kein Spiel und schreibt den Grund ins Log. Öffnet das Fenster des Spiels trotzdem auf einer anderen Anzeige, beendet er das Spiel sofort. In beiden Fällen startet er es erst wieder, nachdem das GamePad einmal aus war. Zeigt das Spiel nach 30 s kein Fenster, schreibt er ins Log, dass die Lage nicht geprüft ist.
+6. Solange `lichii.exe` oder schon ein `eden-cli` läuft, startet er kein Spiel und schreibt das ins Log. Beendest du das Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
 
 Die Zeiten sind Annahmen und noch nicht am GamePad gemessen. Ändern lassen sich die Zeiten mit `-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds` und `-RestartMaxSeconds`. Ein erneuter Aufruf ersetzt alle Einstellungen. Was er nicht nennt, gilt wieder ab Werk. Ein laufender Wächter startet dabei mit den neuen Einstellungen neu.
 
@@ -226,7 +227,7 @@ toffee-cli stream --json --dsu --display "VDD by MTT" --audio-device "<Spielton-
 
 Das heißt: Eingabe per DSU, Bild von der virtuellen Anzeige von Toffee und Ton von dem Gerät, das die GamePad‑Konfiguration dem Spielton gibt. So bekommt das GamePad nur Bild und Ton des Spiels. Den Teil des Namens nimmt `toffee-cli` statt der Nummer, die Windows der Anzeige gibt. Am GamePad geprüft am 2026‑12‑05 ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)): Das Spiel erschien 7 s nach dem Einschalten, der Ton kam nur aus dem GamePad, Tasten und Sticks gingen. Das Gerät liest `Register-LichiiGamepadWatcher` beim Einrichten aus `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini`, eine andere Datei nennt `-LichiiConfigPath`. Wer das Gerät später ändert, ruft `Register-LichiiGamepadWatcher` erneut auf.
 
-`-ToffeeArgument` ersetzt die Vorgabe ganz, etwa für ein Fenster statt der Anzeige:
+`-ToffeeArgument` ersetzt die Vorgabe ganz. Die Spielanzeige nennt man dort mit ihrem Namen aus `toffee-cli sources`, nicht mit ihrer Nummer: Die Nummer lehnt der Wächter ab, denn `toffee-cli` und Lichii zählen die Anzeigen verschieden. Mit `--window` statt `--display` streamt `toffee-cli` ein Fenster. Dann kennt der Wächter keine Spielanzeige, startet das Spielprofil unverändert und prüft nicht, wo das Spiel öffnet:
 
 ```powershell
 Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeArgument '--dsu', '--window', '<Fenstertitel>', '--audio-device', '<Spielton-Gerät>'

@@ -14,6 +14,10 @@ function Start-LichiiGamepadWatcher {
         only once per run. When a run that never was ready says Disconnected, it ends toffee-cli and starts
         it again after the shortest pause: such a run met the bridge while it started, and toffee-cli does not
         try again. It starts no game while lichii.exe or eden-cli runs.
+        When toffee-cli streams a display by its name (--display), that is the game display (Spielanzeige):
+        before each start the watcher looks it up among the active displays and gives eden-cli its number
+        with --display. It starts no game when the game display is missing, ambiguous or the primary
+        display, and ends the game at once when its window opens on another display (#120).
         Runs until Stop-LichiiGamepadWatcher or the end of the session. A second watcher in the same
         session does nothing. Writes its log next to watcher.json (watcher.log).
         The scheduled task of Register-LichiiGamepadWatcher starts it at logon, without a window.
@@ -111,6 +115,15 @@ function Start-LichiiGamepadWatcher {
                 $game = $null
                 $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
             }
+            elseif ($game -and $state.WindowDisplay) {
+                $windowDisplay = $null
+                try {
+                    $game.Refresh()
+                    if ($game.MainWindowHandle -ne [IntPtr]::Zero) { $windowDisplay = Get-WindowDisplay -Handle $game.MainWindowHandle }
+                }
+                catch { $windowDisplay = $null }
+                $queue.Enqueue(@{ Kind = 'GameWindow'; Time = $clock.Elapsed.TotalMilliseconds; Display = $windowDisplay })
+            }
             $queue.Enqueue(@{ Kind = 'Tick'; Time = $clock.Elapsed.TotalMilliseconds })
 
             while ($queue.Count -gt 0) {
@@ -139,11 +152,20 @@ function Start-LichiiGamepadWatcher {
                         }
                         'StartGame' {
                             try {
-                                $game = Invoke-WatcherGame -GameProfilePath $setting.GameProfilePath -GameProfile $setting.GameProfile
+                                $started = @{ Kind = 'GameStarted' }
+                                $index = -1
+                                if ($setting.GameDisplay) {
+                                    $display = Select-GameDisplay -Display @(Get-DisplayLayout) -Name $setting.GameDisplay
+                                    $index = $display.SdlIndex
+                                    $started.Display = $display.GdiName
+                                    $started.Index = $index
+                                }
+                                $game = Invoke-WatcherGame -GameProfilePath $setting.GameProfilePath -GameProfile $setting.GameProfile -DisplayIndex $index
+                                $started.Time = $clock.Elapsed.TotalMilliseconds
+                                $queue.Enqueue($started)
                             }
                             catch {
-                                Write-WatcherLog -Path $LogPath -Message "Spiel nicht gestartet: $($_.Exception.Message)"
-                                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
+                                $queue.Enqueue(@{ Kind = 'GameFailed'; Time = $clock.Elapsed.TotalMilliseconds; Message = $_.Exception.Message })
                             }
                         }
                         'CloseGame' {

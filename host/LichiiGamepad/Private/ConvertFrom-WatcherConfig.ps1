@@ -6,7 +6,9 @@
         Pure function. GameProfile (name of the game profile) and ToffeeCliPath are needed.
         ToffeeArguments come after "stream --json", default "--dsu". Times missing from the file take the
         defaults of the watcher ($script:WatcherDefault). Throws on what the watcher could not use.
-        ApolloPath, which older versions wrote, is ignored.
+        ApolloPath, which older versions wrote, is ignored. GameDisplay is not read from the file: it is the
+        name of the game display (Spielanzeige) after --display in ToffeeArguments (Get-ToffeeDisplayName),
+        or nothing.
     .PARAMETER Json
         Text of watcher.json.
     .PARAMETER GameProfilePath
@@ -37,6 +39,7 @@
     if ($names -contains 'ToffeeArguments' -and $null -ne $document.ToffeeArguments) {
         $setting['ToffeeArguments'] = [string[]]@($document.ToffeeArguments | ForEach-Object { [string]$_ })
     }
+    $setting['GameDisplay'] = Get-ToffeeDisplayName -Argument $setting.ToffeeArguments
     $setting['GameProfilePath'] = $GameProfilePath
     if ($names -contains 'GameProfilePath' -and -not [string]::IsNullOrWhiteSpace([string]$document.GameProfilePath)) {
         $setting['GameProfilePath'] = [string]$document.GameProfilePath
