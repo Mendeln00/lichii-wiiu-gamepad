@@ -1,6 +1,6 @@
 # Verbreitung der fertigen Lösung
 
-Stand: 2026-12-02, Antwort von FxSound nachgetragen am 2026‑12‑09. Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
+Stand: 2026-12-02. Am 2026‑12‑09 nachgetragen: die Antwort von FxSound, die Prüfung der Lizenzen von `fxvad` gegen SignPaths Bedingungen und die Anfrage an SignPath. Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
 
 Bezug: [ADR 0008](../docs/adr/0008-verbreitung-ueber-github-releases.md) (Entscheidung), [#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18) (Ein‑Klick‑Einrichtung), [#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46) und [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) (Treiber von FxSound), [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) (Plattform der Brücke), [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) (Abnahmetest Isolation).
 
@@ -22,14 +22,15 @@ Die Entscheidungen stehen in ADR 0008. Kurz:
 | Was im Release liegt | Nur eigener Code. Fremde Teile holt die Einrichtung aus ihrer offiziellen Quelle oder führt den Nutzer hin. |
 | Wie man weiß, was zusammenpasst | eine Stückliste je Release |
 | Signatur | SignPath Foundation, kostenlos für Open Source |
-| Tongerät | Treiber von FxSound, zugesagt am 08.12., wenn er SignPaths Bedingungen erfüllt (#47). Sonst VB‑CABLE von der Seite des Herstellers |
+| Tongerät | Treiber von FxSound, Mitliefern zugesagt am 08.12. Im signierten Setup verbietet der Wortlaut von SignPaths Bedingungen das Bündeln. Ein Teil des Treibers steht unter der MS‑LPL, und die ist keine OSI‑Lizenz (Abschnitt 6). Deshalb lädt die Einrichtung das Paket an einem festen Commit aus dem Repo von FxSound. SignPath ist gefragt, ob es auch gebündelt sein darf. Rückfall: VB‑CABLE von der Seite des Herstellers |
 | Hardware | Einkaufsliste, kein Verkauf |
 
 Was vor 1.0 noch zu tun ist:
 
 1. Den `header_key` aus dem Host‑Modul entfernen oder ersetzen (Abschnitt 6). Sonst kollidiert das Modul mit SignPaths Bedingungen.
-2. Klären, ob SignPath PowerShell‑Skripte signiert und welches Werkzeug das Setup baut (Abschnitt 5).
+2. Klären, ob SignPath PowerShell‑Skripte signiert (am 2026‑12‑09 gefragt, Abschnitt 6) und welches Werkzeug das Setup baut (Abschnitt 5).
 3. Die Plattform der Brücke festlegen ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)). Davon hängt ab, ob Apollo dabeibleibt.
+4. Die Antwort von SignPath zum Treiber von FxSound abwarten (Abschnitt 6). Bis dahin baut [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) das Laden.
 
 ## 1. Woraus die fertige Lösung besteht
 
@@ -57,7 +58,7 @@ Was vor 1.0 noch zu tun ist:
 Gründe:
 
 - **Lizenzen:**
-  - FxSound erlaubt das Mitliefern seines Treibers nur nach Anfrage. Für dieses Projekt hat FxSound es am 08.12. zugesagt, für den unveränderten, von Microsoft signierten Treiber und zu den Bedingungen aus fxsound‑app#668 ([fxsound‑app#701][fx-701-answer]). (belegt)
+  - FxSound erlaubt das Mitliefern seines Treibers nur nach Anfrage. Für dieses Projekt hat FxSound es am 08.12. zugesagt, für den unveränderten, von Microsoft signierten Treiber und zu den Bedingungen aus fxsound‑app#668 ([fxsound‑app#701][fx-701-answer]). (belegt) Im signierten Setup steht dem SignPaths Bedingung einer OSI‑Lizenz entgegen (Abschnitt 6, „Treiber von FxSound und SignPath“).
   - VB‑CABLE darf unverändert mit einer kostenlosen Anwendung verteilt werden, auch eingebettet und still installiert. Dafür muss das Modell der Donationware bestehen bleiben, und Herkunft und Donationware müssen genannt sein ([VB‑Audio Licensing][vb-lic]). (belegt) Im signierten Setup ginge es trotzdem nicht: SignPath signiert nichts mit proprietären Bestandteilen ([SignPath‑Bedingungen][signpath]). (belegt)
   - Liefern wir Toffee mit, verteilen wir ein Programm unter GPL. Dann schulden wir den vollständigen Quellcode dieser Version ([GPL‑3.0 § 6][gpl3]). Dazu gehören statisches Qt, x264 und esptool ([THIRD_PARTY_NOTICES][tf-notices]). (belegt)
 - **Recht:** Lichii gehört nie ins Release (Abschnitt 6).
@@ -120,7 +121,12 @@ Jedes Release nennt die geprüfte Kombination. `Test-LichiiGamepadHost` vergleic
     "asset": "toffee-v0.1.2-windows-x64.exe",
     "sha256": "<aus SHA256SUMS.txt>"
   },
-  "audio": { "device": "<fxsound | vb-cable>", "version": "<Treiberversion>" },
+  "audio": {
+    "device": "<fxsound | vb-cable>",
+    "version": "<Treiberversion>",
+    "commit": "<Commit in fxsound-app, nur fxsound>",
+    "sha256": { "fxvad.inf": "<…>", "fxvad.sys": "<…>", "fxvadntamd64.cat": "<…>" }
+  },
   "board": "Waveshare ESP32-C5-Zero"
 }
 ```
@@ -215,7 +221,7 @@ Was daraus folgt (Schluss):
 
 - Das erste Release, die Tester‑Vorschau, erscheint unsigniert. Danach erst der Antrag.
 - Der Satz zur Datenschutzerklärung stimmt heute nicht ganz: Die Cover‑Suche lädt Namenslisten und Bilder aus dem Netz ([docs/setup.md](../docs/setup.md#spielprofile-anlegen)). Sie geschieht auf Befehl des Nutzers. Das muss in der Erklärung stehen.
-- Ob SignPath PowerShell‑Skripte signiert, steht nicht in den Bedingungen: offen. Vor dem Antrag fragen.
+- Ob SignPath PowerShell‑Skripte signiert, steht nicht in den Bedingungen: offen. Am 2026‑12‑09 gefragt (Abschnitt 6, „Anfrage an SignPath“).
 - Der `header_key` berührt den Ausschluss (Abschnitt 6).
 
 ## 6. Recht und Lizenz
@@ -255,8 +261,72 @@ GitHub lässt Meldungen nach § 1201 nach eigener Aussage technisch prüfen und 
 
 | Weg | Lage |
 | --- | --- |
-| FxSound `fxvad` | Offen, quelloffen, von Microsoft signiert. Mitliefern am 08.12. zugesagt ([#701][fx-701-answer]), zu den Bedingungen aus fxsound‑app#668. (belegt) Die Hinweise von FxSound zum Nebeneinander mit anderen Nutzern des Treibers stehen in #47. Offen: ob die Lizenzen des Treibers SignPaths Bedingung einer OSI‑Lizenz erfüllen (#47). |
+| FxSound `fxvad` | Quelloffen, von Microsoft signiert. Mitliefern am 08.12. zugesagt ([#701][fx-701-answer]), zu den Bedingungen aus fxsound‑app#668. (belegt) Die Hinweise von FxSound zum Nebeneinander mit anderen Nutzern des Treibers stehen in #47. Im signierten Setup nach dem Wortlaut von SignPaths Bedingungen nicht erlaubt (unten). (Schluss) |
 | VB‑CABLE | Donationware. Unverändertes Verteilen mit kostenloser Software ist erlaubt, mit Nennung der Herkunft ([VB‑Audio Licensing][vb-lic]). (belegt) Im signierten Setup nicht, weil es proprietär ist. Die Einrichtung lädt es deshalb von der Seite des Herstellers oder führt den Nutzer dorthin. (Schluss) |
+
+#### Treiber von FxSound und SignPath
+
+Geprüft am 2026‑12‑09 für [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47), am Tag `v14.1.0.0` des Treibers.
+
+- **Lizenzen des Treibers:**
+  - Der Treiber baut auf Microsofts Beispiel „Virtual Audio Device Driver“ (MSVAD) aus dem WDK 8.1 auf ([README L5][fx-drv-readme]). (belegt)
+  - Alle 22 C++‑Dateien tragen im Kopf „Copyright (c) 1997-2000 Microsoft Corporation“, etwa [adapter.cpp L3][fx-drv-adapter]. Keine trägt einen Hinweis auf die AGPL. (belegt)
+  - Das Beispiel steht unter der Microsoft Limited Public License 1.1 (MS‑LPL, [license.rtf des Beispiels][wdk81-lpl]). FxSound legt sie bei und nennt für die eigenen Änderungen die AGPL‑3.0 ([README L28-L31][fx-drv-readme-lic], [license.rtf][fx-drv-lpl]). (belegt)
+  - Abschnitt 3 (F) der MS‑LPL gibt die Rechte nur für Software, die direkt auf Windows oder einer anderen Plattform von Microsoft läuft ([license.rtf L22][fx-drv-lpl]). (belegt)
+- **OSI:**
+  - Die AGPL‑3.0 ist von der OSI anerkannt, die MS‑LPL nicht. Die [Liste der OSI][osi-list] führt Ms‑PL und Ms‑RL, beide anerkannt am 10.10.2007 ([Ms‑PL][osi-mspl]), aber keine MS‑LPL. `opensource.org/license/ms-lpl` antwortet mit 404. Die SPDX‑Liste 3.29.0 führt `MS-LPL` mit `isOsiApproved: false` ([SPDX][spdx-mslpl]). (belegt)
+  - Kriterium 10 der [Open Source Definition][osd] verbietet Klauseln, die an eine bestimmte Technik gebunden sind. (belegt) Abschnitt 3 (F) ist so eine Klausel. (Schluss) Ob die MS‑LPL der OSI je vorlag: offen.
+- **SignPath** ([SignPath‑Bedingungen][signpath], belegt):
+  - verlangt eine OSI‑Lizenz für alle Bestandteile und verbietet proprietäre, nicht quelloffene Bestandteile. Ausgenommen sind Systembibliotheken im Sinn von § 1 der GPL‑3.0.
+  - erlaubt unsignierte Binärdateien von Upstream‑OSS‑Projekten in signierten Paketen, etwa in MSI‑Installern. Signieren dürfen wir sie mit unserem Zugang nicht.
+  - behält sich vor, später nur noch signierte Programm‑ und Bibliotheksdateien in signierten Paketen zuzulassen.
+  - diskutiert über seine Regeln „generally“ nicht, hört aber Argumente zur Lage eines Projekts an. Ein Recht auf Aufnahme und eine Schlichtung gibt es nicht.
+
+Was daraus folgt (Schluss):
+
+- **Nach dem Wortlaut erfüllt `fxvad` SignPaths Bedingung nicht.** Der größte Teil des Codes steht unter der MS‑LPL, und die ist keine OSI‑Lizenz. Liegt der Treiber im signierten Setup oder im Repo, enthält das Projekt einen Bestandteil ohne OSI‑Lizenz.
+- **Die Ausnahmen greifen nicht sicher:**
+  - Systembibliotheken meint § 1 der GPL‑3.0 als Teile, die mit einer Hauptkomponente des Betriebssystems ausgeliefert werden ([GPL‑3.0][gpl3]). Windows bringt `fxvad` nicht mit.
+  - Die Regel für Binärdateien von Upstream‑OSS‑Projekten hilft nur, wenn SignPath „OSS“ dort weiter fasst als in der eigenen Lizenzbedingung. Das sagen die Bedingungen nicht: offen.
+- **Die Signatur ist kein Hindernis.** Katalog und `fxvad.sys` sind schon von Microsoft signiert ([audio-isolation.md, Abschnitt 4 e](audio-isolation.md)). Damit wäre auch ein späteres Verbot unsignierter Dateien erfüllt.
+- **Die Zusage von FxSound ändert daran nichts.** Sie regelt, ob wir weitergeben dürfen, nicht unter welcher Lizenz der Code steht.
+- **Nicht betroffen:** die Tester‑Vorschau, denn sie erscheint unsigniert (Abschnitt 5).
+- **Folge für #47:** Die Dateien des Treibers kommen nicht ins Repo. Die Einrichtung nimmt den Ordner mit dem Paket als Eingabe, egal woher er kommt.
+
+Wege für das signierte Setup:
+
+| Weg | Was nötig ist | Haken |
+| --- | --- | --- |
+| SignPath fragen | Vor dem Antrag fragen, ob das unveränderte, von Microsoft signierte Paket ins Setup darf. Zusammen mit der offenen Frage zu PowerShell‑Skripten (Abschnitt 5) | Bei einem Nein bleiben nur die beiden anderen Wege. Eine Schlichtung gibt es nicht. |
+| Laden statt bündeln | Die Einrichtung lädt INF, SYS und CAT des signierten Pakets aus dem Repo der App von FxSound an einem festen Commit und prüft die Prüfsummen. So sieht ADR 0008 es für fremde Teile ohnehin vor, für VB‑CABLE ausdrücklich. Repo und Setup enthalten dann keinen Code unter MS‑LPL. | Ein eigenes Release nur des Treibers gibt es nicht. Die INF liegt im Repo heute mit LF ([fxvad.inf][fx-app-inf], am 2026‑12‑09 gezählt: 164 Zeilenenden, keines CRLF). Der Katalog passt nur zur Fassung mit CRLF (#45). FxSound hat angekündigt, das zu ändern (#47). Die Zusage gilt dem Mitliefern. Ob FxSound auch das Laden aus seinem Repo recht ist: offen. Ob SignPath ein Nachladen bei der Einrichtung als Bestandteil wertet: offen. |
+| VB‑CABLE | Rückfall aus ADR 0008, von der Seite des Herstellers | Proprietär, deshalb ebenfalls nur geladen. |
+
+**Gewählt am 2026‑12‑09** ([ADR 0008, Nachtrag 2026‑12‑09](../docs/adr/0008-verbreitung-ueber-github-releases.md)): SignPath fragen und #47 so bauen, dass das Laden reicht. Dann hängt die Umsetzung nicht an SignPaths Antwort.
+
+#### Anfrage an SignPath
+
+Am 2026‑12‑09 vom Maintainer per E‑Mail an `oss-support@signpath.org` geschickt. Über diese Adresse liefen Anträge bis April 2026. Seitdem nimmt SignPath sie über ein [Formular][signpath-apply] an ([Commit 423a994][signpath-apply-commit]). (belegt) Die Antwort geht an den Maintainer, nicht ins Repo.
+
+Gefragt:
+
+1. Treiber von FxSound:
+   - a) Darf das unveränderte, von Microsoft signierte Paket als Upstream‑Binärdatei ins signierte Setup, oder schließt der Teil unter MS‑LPL das aus?
+   - b) Wenn nicht: Darf die Einrichtung das Paket beim Einrichten aus dem Repo von FxSound laden, an einem festen Commit und mit geprüfter SHA‑256? Dann enthalten weder Repo noch Setup das Paket.
+2. Darf das Zertifikat der Foundation auch die PowerShell‑Dateien (`.psm1`, `.psd1`, `.ps1`) signieren? SignPath.io kann sie als `<powershell-file>` signieren ([Dateiformate][signpath-formats]). (belegt)
+
+Die Mail nennt 14.1.0.0 als heutige Version und sagt, dass spätere Versionen nach einem Test folgen. Die Frage gilt also dem Treiber, nicht einer Version.
+
+Andere Projekte stellen ähnliche Fragen öffentlich im Repo der Website von SignPath. Sie sind unbeantwortet, etwa die zu Treiberpaketen seit dem 2026‑08‑19 ([fdn-website#27][signpath-27]). (belegt)
+
+#### Neue Versionen des Treibers
+
+- Die Zusage von FxSound nennt keine Version. Sie gilt für den Originaltreiber, unverändert und von Microsoft signiert, zu den Bedingungen aus fxsound‑app#668 ([#701][fx-701-answer]). (belegt)
+- Unsere Anfrage kündigte den Wechsel auf den reparierten Treiber an. FxSound will sich melden, sobald er erscheint ([#701][fx-701], [Antwort][fx-701-answer]). (belegt)
+- Der feste Commit ist eigene Vorsicht: Eine Prüfsumme gibt es nur für feste Dateien, und ADR 0008 nimmt eine Version erst nach dem Test auf Hardware in die Stückliste. (Schluss)
+- Ablauf bei einer neuen Version (Schluss):
+  1. Version am PC und am GamePad testen
+  2. in der Stückliste Commit, Prüfsummen und den Link zum Quellcode am neuen Tag umstellen
+  3. im nächsten Release ausliefern
 
 ## 7. Releases und Pflege
 
@@ -294,9 +364,9 @@ GitHub lässt Meldungen nach § 1201 nach eigener Aussage technisch prüfen und 
 ## Offene Punkte
 
 - Wie das Host‑Modul ohne den `header_key` an die Titel‑ID kommt ([#95](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/95))
-- Ob SignPath PowerShell‑Skripte signiert, und welches Werkzeug das Setup baut
+- Antwort von SignPath auf die Anfrage vom 2026‑12‑09: PowerShell‑Skripte, Treiber von FxSound im Setup oder geladen (Abschnitt 6)
+- Welches Werkzeug das Setup baut
 - Ob Apollo im Toffee‑Weg wegfällt (#33)
-- Ob die Lizenzen von `fxvad` SignPaths Bedingung einer OSI‑Lizenz erfüllen (#47)
 - Releases auf GitLab: Umfang des Tokens, Ablage der Dateien
 - Format der Stückliste
 
@@ -310,9 +380,14 @@ Abgerufen am 2026‑12‑02.
   - Apollo [v0.4.6][apollo-rel]
   - Lichii [Build 457][lichii-457]
   - FxSound [#701][fx-701], [Antwort vom 08.12.][fx-701-answer] (abgerufen am 2026‑12‑09)
+  - Treiber von FxSound am Tag `v14.1.0.0`: [README][fx-drv-readme], [license.rtf][fx-drv-lpl], [adapter.cpp][fx-drv-adapter]; Microsofts Beispiel MSVAD: [license.rtf][wdk81-lpl]; Repo der App: [fxvad.inf][fx-app-inf] (abgerufen am 2026‑12‑09)
   - [VB‑Audio Licensing][vb-lic]
+- **Lizenzen** (abgerufen am 2026‑12‑09):
+  - OSI: [Liste][osi-list], [Ms‑PL][osi-mspl], [Open Source Definition][osd]
+  - [SPDX: MS‑LPL][spdx-mslpl], Liste 3.29.0
 - **Signatur:**
-  - [SignPath‑Bedingungen][signpath]
+  - [SignPath‑Bedingungen][signpath] (erneut abgerufen am 2026‑12‑09)
+  - SignPath: [Antragsformular][signpath-apply], [Commit 423a994][signpath-apply-commit], [Dateiformate][signpath-formats], [fdn-website#27][signpath-27] (abgerufen am 2026‑12‑09)
   - [Certum Open Source][certum]
   - Microsoft: [Code signing options][ms-signing], [SmartScreen reputation][ms-smartscreen], [Smart App Control FAQ][ms-sac]
 - **Windows:** [about_Execution_Policies][ps-policy], [MSIX: Know your installer][msix]
@@ -348,7 +423,21 @@ Abgerufen am 2026‑12‑02.
 [fx-701]: https://github.com/fxsound2/fxsound-app/issues/701
 [fx-701-answer]: https://github.com/fxsound2/fxsound-app/issues/701#issuecomment-7509679080
 [vb-lic]: https://vb-audio.com/Services/licensing.htm
+[fx-drv-readme]: https://github.com/fxsound2/fxsound-driver/blob/2771cd2836a9dd8a3948bba9e0ecf02a8370c52c/README.md?plain=1#L5
+[fx-drv-readme-lic]: https://github.com/fxsound2/fxsound-driver/blob/2771cd2836a9dd8a3948bba9e0ecf02a8370c52c/README.md?plain=1#L28-L31
+[fx-drv-lpl]: https://github.com/fxsound2/fxsound-driver/blob/2771cd2836a9dd8a3948bba9e0ecf02a8370c52c/license.rtf#L22
+[fx-drv-adapter]: https://github.com/fxsound2/fxsound-driver/blob/2771cd2836a9dd8a3948bba9e0ecf02a8370c52c/fxvad/adapter.cpp#L3
+[wdk81-lpl]: https://github.com/uri247/wdk81/blob/5a28cfcafb45fcc7fcbb5bb1975cddfd7202f98f/Microsoft%20Virtual%20Audio%20Device%20Driver%20Sample/license.rtf
+[fx-app-inf]: https://github.com/fxsound2/fxsound-app/blob/576eb5d38895af236d7cc6e7fc8fd3f79a3be012/Installer/Drivers/Version14/win10/x64/fxvad.inf
+[osi-list]: https://opensource.org/licenses
+[osi-mspl]: https://opensource.org/license/ms-pl
+[osd]: https://opensource.org/osd
+[spdx-mslpl]: https://spdx.org/licenses/MS-LPL.html
 [signpath]: https://signpath.org/terms
+[signpath-apply]: https://signpath.org/apply
+[signpath-apply-commit]: https://github.com/SignPath/fdn-website/commit/423a99486c0f4d93c0322b8bccdce687c4948de5
+[signpath-formats]: https://docs.signpath.io/artifact-configuration/reference
+[signpath-27]: https://github.com/SignPath/fdn-website/issues/27
 [certum]: https://shop.certum.eu/open-source-code-signing-on-simplysign.html
 [ms-signing]: https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options
 [ms-smartscreen]: https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation
