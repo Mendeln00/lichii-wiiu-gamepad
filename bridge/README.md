@@ -19,7 +19,7 @@ Welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und was HOME 
 
 Die Brücke gibt die Eingaben allein per DSU an Lichii. In Toffee heißt das:
 
-- Toffee ist mindestens v0.1.2. Ältere Versionen vertauschen acht Tasten ([input-mapping.md](../docs/input-mapping.md#fehler-in-toffee-bis-011)).
+- Toffee ist mindestens v0.2.0. Ältere Versionen senden die Sticks mit eigener Deadzone ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)), bis v0.1.1 vertauschen sie zudem acht Tasten ([input-mapping.md](../docs/input-mapping.md#fehler-in-toffee-bis-011)). App, `toffee-cli` und Firmware stammen aus demselben Release, denn v0.2.0 hebt das Protokoll zwischen PC und Brücke auf Version 4 ([bridge_record.h L6](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/common/bridge_record.h#L6)).
 - Unter „Settings“ → „Input sharing“ ist DSU **an** ([framework.md](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/docs/framework.md?plain=1#L69-L75)).
 - Auf der Seite „Inputs“ ist „Show the GamePad to Windows as an Xbox 360 controller“ **aus**, und `toffee-cli` läuft ohne `--virtual-pad`. Ab Werk ist die Option aus, Toffee merkt sie sich aber ([Main.qml](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/ui/qml/Main.qml#L30-L38), [main.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/cli/main.cpp#L258)).
 

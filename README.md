@@ -63,7 +63,7 @@ Die Brücke ist ein ESP32‑C5‑Board am USB‑Port mit [Toffee](https://github
 | 🔜 | Einrichtung ohne Apollo | Spielprofile und Spielanzeige per Befehl ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
 | 🔜 | Tester‑Vorschau | Pre‑Release nach den beiden Zeilen darüber ([Roadmap](docs/roadmap.md)) |
 
-Bekannte Haken: Toffee braucht mindestens v0.1.2, ältere Versionen [vertauschen acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Lichii bis Build 457 kann `eden-cli` noch nicht auf die Spielanzeige legen ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
+Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die Sticks mit [eigener Deadzone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), bis v0.1.1 [vertauschen sie zudem acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Lichii bis Build 457 kann `eden-cli` noch nicht auf die Spielanzeige legen ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
 
 ### Schnellstart
 
@@ -164,7 +164,7 @@ The bridge is an ESP32-C5 board on a USB port running [Toffee](https://github.co
 | 🔜 | Setup without Apollo | game profiles and game display by command ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
 | 🔜 | Tester preview | pre-release after the two rows above ([roadmap](docs/roadmap.md)) |
 
-Known snags: Toffee needs v0.1.2 or later, older versions [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Lichii up to build 457 can't put `eden-cli` on the game display yet ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
+Known snags: Toffee needs v0.2.0 or later. Older versions send the sticks with [their own dead zone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), and up to v0.1.1 they also [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Lichii up to build 457 can't put `eden-cli` on the game display yet ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
 
 ### Quick start
 

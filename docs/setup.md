@@ -73,7 +73,7 @@ Lichii muss einmal gelaufen sein, damit es `qt-config.ini` gibt. Die folgenden B
 
 ### DSU einschalten
 
-Der Standard passt zu Toffee: DSU‑Server `127.0.0.1:26760`, Touch im Bereich des DS4‑Touchpads. Für eine andere Brücke gibt man `-DsuServer` und `-TouchDevice` an. Toffee muss mindestens v0.1.2 sein, ältere Versionen vertauschen acht Tasten ([input-mapping.md](input-mapping.md#fehler-in-toffee-bis-011)). In Toffee bleibt die Option für einen virtuellen Xbox‑Controller aus, sonst kann HOME die Xbox Game Bar öffnen ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Touch erreicht in Spielen den Touchscreen der Switch erst ab Lichii Build 457 ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)):
+Der Standard passt zu Toffee: DSU‑Server `127.0.0.1:26760`, Touch im Bereich des DS4‑Touchpads. Für eine andere Brücke gibt man `-DsuServer` und `-TouchDevice` an. Toffee muss mindestens v0.2.0 sein. Ältere Versionen senden die Sticks mit eigener Deadzone ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)), bis v0.1.1 vertauschen sie zudem acht Tasten ([input-mapping.md](input-mapping.md#fehler-in-toffee-bis-011)). In Toffee bleibt die Option für einen virtuellen Xbox‑Controller aus, sonst kann HOME die Xbox Game Bar öffnen ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Touch erreicht in Spielen den Touchscreen der Switch erst ab Lichii Build 457 ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)):
 
 ```powershell
 Set-LichiiGamepadLichiiConfig
@@ -95,7 +95,7 @@ Richtet man `-LichiiConfigPath` auf `qt-config.ini`, läuft danach auch Lichii a
 
 Ältere GamePads federn nicht genau in die Mitte zurück. Wo ein Stick liegen bleibt, hängt davon ab, von welchem Rand man loslässt, und schwankt von Mal zu Mal. Ohne Kalibrierung gilt Lichiis Standard: Deadzone 15 %, Bereich 0,95, Mitte nicht verschoben. Lichiis eigene Regler für Deadzone und „Center axis“ wirken am GamePad nicht, denn die GamePad‑Konfiguration übernimmt `[Controls]` nicht aus `qt-config.ini`. Die Deadzone setzt deshalb dieser Befehl in Lichii, die Brücke reicht die Sticks unverändert durch.
 
-Dafür muss die Brücke laufen und das GamePad verbunden sein, Spieler 1 auf dem GamePad liegen (oben) und kein Spiel am GamePad laufen. In der Toffee‑App steht „Inputs“ → „Sticks“ → „Dead zone“ auf 0 %. Mit `toffee-cli` geht das noch nicht ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)).
+Dafür muss die Brücke laufen und das GamePad verbunden sein, Spieler 1 auf dem GamePad liegen (oben) und kein Spiel am GamePad laufen. Toffee ist mindestens v0.2.0: Erst ab dieser Version sendet es die Sticks ohne eigene Deadzone, in der App wie mit `toffee-cli` ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)).
 
 ```powershell
 Set-LichiiGamepadStickCalibration
@@ -122,7 +122,7 @@ Die Werte stehen da, wo Lichii sie selbst ablegt: an den Stick‑Einträgen von 
 Set-LichiiGamepadStickCalibration -Reset
 ```
 
-Findet der Befehl während der Messung keinen Wert knapp neben der Mitte, schneidet die Brücke die Mitte ab. Dann bricht er mit Hinweis auf Toffees Regler ab. Eine Deadzone der Brücke unter etwa 3 % erkennt er so nicht sicher.
+Findet der Befehl während der Messung keinen Wert knapp neben der Mitte, schneidet die Brücke die Mitte ab. Dann bricht er mit dem Hinweis ab, Toffee auf v0.2.0 oder neuer zu bringen. Eine Deadzone der Brücke unter etwa 3 % erkennt er so nicht sicher.
 
 Die Grenzwerte (70 %, 30°, 300 ms Ruhe, 3 s, höchstens 25 %, zwei Runden) sind noch nicht am GamePad geprüft ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)). Wandern die Ruhelagen auch nach zwei Runden noch, misst `-Rounds 3` öfter.
 
@@ -155,7 +155,7 @@ Der **Wächter** startet ein Spielprofil, sobald das GamePad eingeschaltet ist, 
 Voraussetzungen:
 
 - ein Spielprofil, das `eden-cli` startet ([oben](#spielprofile-anlegen))
-- `toffee-cli` von Toffee ab v0.1.2. Die Toffee‑App darf nicht gleichzeitig laufen, denn den COM‑Port der Brücke kann nur ein Programm öffnen.
+- `toffee-cli` von Toffee ab v0.2.0. Die Toffee‑App darf nicht gleichzeitig laufen, denn den COM‑Port der Brücke kann nur ein Programm öffnen.
 - die virtuelle Anzeige von Toffee als Spielanzeige: den Treiber in der Toffee‑App installieren und die Anzeige in den Windows‑Anzeigeeinstellungen erweitern ([bridge/board-checklist.md](../bridge/board-checklist.md#0-vorher-ohne-board)). `toffee-cli sources` listet sie als `VDD by MTT`.
 - ein eigenes Gerät für den Spielton ([oben](#spielton-auf-ein-eigenes-gerät-legen)). Ohne bricht `Register-LichiiGamepadWatcher` ab, denn das GamePad bekäme sonst den ganzen Ton des PCs.
 
