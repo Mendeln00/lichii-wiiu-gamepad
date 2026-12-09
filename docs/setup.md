@@ -110,13 +110,13 @@ Der Befehl fragt die Brücke selbst per DSU ab, wie Lichii, und führt in etwa e
 So rechnet er:
 
 - **Mitte**: der Mittelpunkt des kleinsten Kreises um alle Ruhelagen, nicht ihr Mittelwert. Lichiis Deadzone ist ein Kreis um die Mitte, und dieser Kreis braucht die kleinste Deadzone, die jede Ruhelage fängt. Toffee sendet die Mitte als 128, in Lichii ist das schon 0,8 % neben der Mitte. Auch das gleicht die Kalibrierung aus.
-- **Deadzone**: der Radius dieses Kreises, nachgerechnet wie in Lichii, plus 2 Stufen von 127. Mindestens 3 %, höchstens 25 %.
+- **Deadzone**: der Radius dieses Kreises, nachgerechnet wie in Lichii, plus 8 Stufen von 127 (6,3 %), höchstens 25 %. Der Zuschlag fängt Ruhelagen, die in den Runden der Messung nicht vorkamen. Unter Toffee v0.2.0 lagen spätere Ruhelagen bis zu 5,3 % hinter dem gemessenen Kreis ([#131](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/131)).
 - **Bereich**: so, dass voller Ausschlag in jeder der 8 Richtungen im Spiel ganz ankommt.
 - **Rückstellfehler**: wie weit die Ruhelagen höchstens neben der Mitte liegen. Über 20 % warnt der Befehl: Kleine Bewegungen gehen dann in der Deadzone verloren. Über 25 % fängt die Deadzone nicht mehr jede Ruhelage, und im Spiel bleibt Drift.
 
 Die Deadzone bleibt ein Kreis, eine pro Stick. Eine Form nach den Ruhelagen würde das Verhalten im Spiel verändern. Liegen die Ruhelagen ungleich verteilt, ist die Deadzone deshalb in manchen Richtungen größer als nötig.
 
-Die Werte stehen da, wo Lichii sie selbst ablegt: an den Stick‑Einträgen von Spieler 1 in der GamePad‑Konfiguration (als Handheld `player_8_lstick` und `player_8_rstick`) und im Eingabeprofil, etwa `…,axis_x:0,axis_y:1,deadzone:0.056192,range:0.970697,offset_x:-0.007874,offset_y:-0.007874`. `Set-LichiiGamepadInputProfile` behält sie bei einem erneuten Lauf. Die Kalibrierung gilt für ein GamePad. Für ein anderes, oder wenn die Drift mit der Zeit zunimmt, misst man neu. `-WhatIf` misst und zeigt nur an, `-Reset` stellt Lichiis Standard wieder her:
+Die Werte stehen da, wo Lichii sie selbst ablegt: an den Stick‑Einträgen von Spieler 1 in der GamePad‑Konfiguration (als Handheld `player_8_lstick` und `player_8_rstick`) und im Eingabeprofil, etwa `…,axis_x:0,axis_y:1,deadzone:0.103436,range:0.968924,offset_x:-0.007874,offset_y:-0.007874`. `Set-LichiiGamepadInputProfile` behält sie bei einem erneuten Lauf. Die Kalibrierung gilt für ein GamePad. Für ein anderes, oder wenn die Drift mit der Zeit zunimmt, misst man neu. `-WhatIf` misst und zeigt nur an, `-Reset` stellt Lichiis Standard wieder her:
 
 ```powershell
 Set-LichiiGamepadStickCalibration -Reset
@@ -124,7 +124,7 @@ Set-LichiiGamepadStickCalibration -Reset
 
 Findet der Befehl während der Messung keinen Wert knapp neben der Mitte, schneidet die Brücke die Mitte ab. Dann bricht er mit Hinweis auf Toffees Regler ab. Eine Deadzone der Brücke unter etwa 3 % erkennt er so nicht sicher.
 
-Die Grenzwerte (70 %, 30°, 300 ms Ruhe, 3 s, 3 bis 25 %, zwei Runden) sind noch nicht am GamePad geprüft ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)). Wandern die Ruhelagen auch nach zwei Runden noch, misst `-Rounds 3` öfter.
+Die Grenzwerte (70 %, 30°, 300 ms Ruhe, 3 s, höchstens 25 %, zwei Runden) sind noch nicht am GamePad geprüft ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)). Wandern die Ruhelagen auch nach zwei Runden noch, misst `-Rounds 3` öfter.
 
 ### Spielton auf ein eigenes Gerät legen
 

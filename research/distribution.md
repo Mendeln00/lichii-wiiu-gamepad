@@ -1,6 +1,6 @@
 # Verbreitung der fertigen Lösung
 
-Stand: 2026-12-02. Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
+Stand: 2026-12-02, Antwort von FxSound nachgetragen am 2026‑12‑09. Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
 
 Bezug: [ADR 0008](../docs/adr/0008-verbreitung-ueber-github-releases.md) (Entscheidung), [#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18) (Ein‑Klick‑Einrichtung), [#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46) und [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) (Treiber von FxSound), [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) (Plattform der Brücke), [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) (Abnahmetest Isolation).
 
@@ -22,7 +22,7 @@ Die Entscheidungen stehen in ADR 0008. Kurz:
 | Was im Release liegt | Nur eigener Code. Fremde Teile holt die Einrichtung aus ihrer offiziellen Quelle oder führt den Nutzer hin. |
 | Wie man weiß, was zusammenpasst | eine Stückliste je Release |
 | Signatur | SignPath Foundation, kostenlos für Open Source |
-| Tongerät | Bis kurz vor 1.0 auf FxSound warten, sonst VB‑CABLE von der Seite des Herstellers |
+| Tongerät | Treiber von FxSound, zugesagt am 08.12., wenn er SignPaths Bedingungen erfüllt (#47). Sonst VB‑CABLE von der Seite des Herstellers |
 | Hardware | Einkaufsliste, kein Verkauf |
 
 Was vor 1.0 noch zu tun ist:
@@ -57,7 +57,7 @@ Was vor 1.0 noch zu tun ist:
 Gründe:
 
 - **Lizenzen:**
-  - FxSound erlaubt das Mitliefern seines Treibers nur nach Anfrage. Die Anfrage [fxsound‑app#701][fx-701] ist seit dem 27.11. offen, ohne Antwort (Stand 2026‑12‑02). (belegt)
+  - FxSound erlaubt das Mitliefern seines Treibers nur nach Anfrage. Für dieses Projekt hat FxSound es am 08.12. zugesagt, für den unveränderten, von Microsoft signierten Treiber und zu den Bedingungen aus fxsound‑app#668 ([fxsound‑app#701][fx-701-answer]). (belegt)
   - VB‑CABLE darf unverändert mit einer kostenlosen Anwendung verteilt werden, auch eingebettet und still installiert. Dafür muss das Modell der Donationware bestehen bleiben, und Herkunft und Donationware müssen genannt sein ([VB‑Audio Licensing][vb-lic]). (belegt) Im signierten Setup ginge es trotzdem nicht: SignPath signiert nichts mit proprietären Bestandteilen ([SignPath‑Bedingungen][signpath]). (belegt)
   - Liefern wir Toffee mit, verteilen wir ein Programm unter GPL. Dann schulden wir den vollständigen Quellcode dieser Version ([GPL‑3.0 § 6][gpl3]). Dazu gehören statisches Qt, x264 und esptool ([THIRD_PARTY_NOTICES][tf-notices]). (belegt)
 - **Recht:** Lichii gehört nie ins Release (Abschnitt 6).
@@ -255,7 +255,7 @@ GitHub lässt Meldungen nach § 1201 nach eigener Aussage technisch prüfen und 
 
 | Weg | Lage |
 | --- | --- |
-| FxSound `fxvad` | Offen, quelloffen, von Microsoft signiert. Mitliefern nur mit Zusage, die Anfrage [#701][fx-701] ist unbeantwortet. Gewartet wird bis kurz vor 1.0 (ADR 0008). |
+| FxSound `fxvad` | Offen, quelloffen, von Microsoft signiert. Mitliefern am 08.12. zugesagt ([#701][fx-701-answer]), zu den Bedingungen aus fxsound‑app#668. (belegt) Die Hinweise von FxSound zum Nebeneinander mit anderen Nutzern des Treibers stehen in #47. Offen: ob die Lizenzen des Treibers SignPaths Bedingung einer OSI‑Lizenz erfüllen (#47). |
 | VB‑CABLE | Donationware. Unverändertes Verteilen mit kostenloser Software ist erlaubt, mit Nennung der Herkunft ([VB‑Audio Licensing][vb-lic]). (belegt) Im signierten Setup nicht, weil es proprietär ist. Die Einrichtung lädt es deshalb von der Seite des Herstellers oder führt den Nutzer dorthin. (Schluss) |
 
 ## 7. Releases und Pflege
@@ -296,7 +296,7 @@ GitHub lässt Meldungen nach § 1201 nach eigener Aussage technisch prüfen und 
 - Wie das Host‑Modul ohne den `header_key` an die Titel‑ID kommt ([#95](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/95))
 - Ob SignPath PowerShell‑Skripte signiert, und welches Werkzeug das Setup baut
 - Ob Apollo im Toffee‑Weg wegfällt (#33)
-- Antwort von FxSound (#46)
+- Ob die Lizenzen von `fxvad` SignPaths Bedingung einer OSI‑Lizenz erfüllen (#47)
 - Releases auf GitLab: Umfang des Tokens, Ablage der Dateien
 - Format der Stückliste
 
@@ -309,7 +309,7 @@ Abgerufen am 2026‑12‑02.
   - Barista [`47ed208`][ba-commit]
   - Apollo [v0.4.6][apollo-rel]
   - Lichii [Build 457][lichii-457]
-  - FxSound [#701][fx-701]
+  - FxSound [#701][fx-701], [Antwort vom 08.12.][fx-701-answer] (abgerufen am 2026‑12‑09)
   - [VB‑Audio Licensing][vb-lic]
 - **Signatur:**
   - [SignPath‑Bedingungen][signpath]
@@ -346,6 +346,7 @@ Abgerufen am 2026‑12‑02.
 [lichii-453]: https://github.com/zortos293/Lichii/releases/tag/build-453
 [lichii-457]: https://github.com/zortos293/Lichii/releases/tag/build-457
 [fx-701]: https://github.com/fxsound2/fxsound-app/issues/701
+[fx-701-answer]: https://github.com/fxsound2/fxsound-app/issues/701#issuecomment-7509679080
 [vb-lic]: https://vb-audio.com/Services/licensing.htm
 [signpath]: https://signpath.org/terms
 [certum]: https://shop.certum.eu/open-source-code-signing-on-simplysign.html
