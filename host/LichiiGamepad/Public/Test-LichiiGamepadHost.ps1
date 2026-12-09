@@ -3,10 +3,12 @@
     .SYNOPSIS
         Checks whether this PC is ready to stream Lichii to the Wii U GamePad in isolation.
     .DESCRIPTION
-        Reads Apollo, SudoVDA, ViGEmBus, Lichii, Xbox controller and Game Bar settings (read-only)
-        and reports each check. Lichii's settings for the GamePad come from the GamePad config (ADR 0007),
+        Reads Apollo, SudoVDA, ViGEmBus, Lichii, the game profiles, Xbox controller and Game Bar settings
+        (read-only) and reports each check. Lichii's settings for the GamePad come from the GamePad config (ADR 0007),
         which is also compared with qt-config.ini.
         Use -Detailed to see the suggested fix for every warning or failure.
+    .PARAMETER GameProfilePath
+        Path to the list of game profiles. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\game-profiles.json".
     .PARAMETER LichiiConfigPath
         Path to the GamePad config. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
     .PARAMETER QtConfigPath
@@ -20,12 +22,13 @@
     param(
         [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
         [string]$LichiiPath,
+        [string]$GameProfilePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json'),
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
         [switch]$Detailed
     )
 
-    $stateArgs = @{ ApolloPath = $ApolloPath; LichiiConfigPath = $LichiiConfigPath; QtConfigPath = $QtConfigPath }
+    $stateArgs = @{ ApolloPath = $ApolloPath; GameProfilePath = $GameProfilePath; LichiiConfigPath = $LichiiConfigPath; QtConfigPath = $QtConfigPath }
     if ($LichiiPath) { $stateArgs.LichiiPath = $LichiiPath }
     $checks = @(Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck)
 

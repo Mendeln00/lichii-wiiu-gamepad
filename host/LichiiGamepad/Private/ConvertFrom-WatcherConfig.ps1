@@ -3,19 +3,20 @@
     .SYNOPSIS
         Reads the settings of the watcher (Wächter) from the text of watcher.json.
     .DESCRIPTION
-        Pure function. GameProfile (name of the game profile in Apollo) and ToffeeCliPath are needed.
+        Pure function. GameProfile (name of the game profile) and ToffeeCliPath are needed.
         ToffeeArguments come after "stream --json", default "--dsu". Times missing from the file take the
         defaults of the watcher ($script:WatcherDefault). Throws on what the watcher could not use.
+        ApolloPath, which older versions wrote, is ignored.
     .PARAMETER Json
         Text of watcher.json.
-    .PARAMETER ApolloPath
-        Apollo's folder when the file sets none.
+    .PARAMETER GameProfilePath
+        The list of game profiles when the file sets none.
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
     param(
         [Parameter(Mandatory)][AllowEmptyString()][string]$Json,
-        [Parameter(Mandatory)][string]$ApolloPath
+        [Parameter(Mandatory)][string]$GameProfilePath
     )
 
     try { $document = $Json | ConvertFrom-Json -ErrorAction Stop }
@@ -36,9 +37,9 @@
     if ($names -contains 'ToffeeArguments' -and $null -ne $document.ToffeeArguments) {
         $setting['ToffeeArguments'] = [string[]]@($document.ToffeeArguments | ForEach-Object { [string]$_ })
     }
-    $setting['ApolloPath'] = $ApolloPath
-    if ($names -contains 'ApolloPath' -and -not [string]::IsNullOrWhiteSpace([string]$document.ApolloPath)) {
-        $setting['ApolloPath'] = [string]$document.ApolloPath
+    $setting['GameProfilePath'] = $GameProfilePath
+    if ($names -contains 'GameProfilePath' -and -not [string]::IsNullOrWhiteSpace([string]$document.GameProfilePath)) {
+        $setting['GameProfilePath'] = [string]$document.GameProfilePath
     }
 
     foreach ($key in $script:WatcherDefault.Keys) {

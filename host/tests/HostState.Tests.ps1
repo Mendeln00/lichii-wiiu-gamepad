@@ -10,6 +10,7 @@ Describe 'Get-LichiiGamepadHostState' {
         Mock Get-GameBarState -ModuleName LichiiGamepad { }
         $script:StateArgs = @{
             ApolloPath       = (Join-Path $TestDrive 'no-apollo')
+            GameProfilePath  = (Join-Path $TestDrive 'no-list.json')
             LichiiConfigPath = (Join-Path $TestDrive 'no-config.ini')
             QtConfigPath     = (Join-Path $TestDrive 'no-qt-config.ini')
         }
@@ -46,6 +47,41 @@ Describe 'Get-LichiiGamepadHostState' {
         Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { throw 'Class not registered' }
         (Get-LichiiGamepadHostState @StateArgs).PlaybackDevices | Should -BeNullOrEmpty
         , (Get-LichiiGamepadHostState @StateArgs).PlaybackDevices | Should -Not -BeOfType [object[]]
+    }
+
+    Context 'game profiles' {
+        BeforeEach {
+            Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { }
+            $script:Lichii = Join-Path $TestDrive 'Lichii'
+            New-Item -ItemType Directory -Path $Lichii -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $Lichii 'eden-cli.exe') -Value ''
+            $script:List = Join-Path $TestDrive 'game-profiles.json'
+            $script:StateArgs.GameProfilePath = $List
+        }
+
+        It 'reads the game profiles and finds Lichii through the program they start' {
+            $command = "`"$(Join-Path $Lichii 'eden-cli.exe')`" -f -g `"C:\Spiele\a.xci`""
+            @{ profiles = @(@{ name = 'A'; game = 'C:\Spiele\a.xci'; command = $command }) } | ConvertTo-Json -Depth 4 |
+                Set-Content -LiteralPath $List -Encoding UTF8
+            $state = Get-LichiiGamepadHostState @StateArgs
+            @($state.GameProfiles | ForEach-Object { $_.Name }) | Should -Be @('A')
+            $state.GameProfileError | Should -BeNullOrEmpty
+            $state.LichiiExecutableFound | Should -BeTrue
+        }
+
+        It 'reports a list it cannot read instead of failing' {
+            Set-Content -LiteralPath $List -Value '{ "profiles": [ ' -Encoding UTF8
+            $state = Get-LichiiGamepadHostState @StateArgs
+            @($state.GameProfiles).Count | Should -Be 0
+            $state.GameProfileError | Should -Match ([regex]::Escape($List))
+        }
+
+        It 'has no game profiles and no error without a list' {
+            $script:StateArgs.GameProfilePath = Join-Path $TestDrive 'fehlt.json'
+            $state = Get-LichiiGamepadHostState @StateArgs
+            @($state.GameProfiles).Count | Should -Be 0
+            $state.GameProfileError | Should -BeNullOrEmpty
+        }
     }
 
     Context 'Lichii configs' {

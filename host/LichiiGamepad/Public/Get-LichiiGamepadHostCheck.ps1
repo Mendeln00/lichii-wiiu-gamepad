@@ -80,30 +80,27 @@
         }
 
         # --- Spielprofile -----------------------------------------------------
-        $lichiiApps = @($State.ApolloApps | Where-Object { $_.IsLichii })
-        $withoutDisplay = @($lichiiApps | Where-Object { -not $_.VirtualDisplay })
-        if ($lichiiApps.Count -eq 0) {
-            New-HostCheck -Id 'game-profile' -Area Basis -Status Warn -Message 'In Apollo gibt es kein Spielprofil, das Lichii startet.' `
-                -Fix "New-LichiiGamepadGameProfile -GamePath '<Spieleordner>' -LichiiPath '<Pfad>\lichii.exe' -RestartService als Administrator ausführen."
+        $gameProfiles = @($State.GameProfiles)
+        $create = "New-LichiiGamepadGameProfile -GamePath '<Spieleordner>' -LichiiPath '<Pfad>\lichii.exe' ausführen."
+        if ($State.GameProfileError) {
+            New-HostCheck -Id 'game-profile' -Area Basis -Status Warn -Message "Die Liste der Spielprofile lässt sich nicht lesen: $($State.GameProfileError)" `
+                -Fix "Die Datei von Hand reparieren oder aus einem Backup daneben zurückholen. Oder sie löschen und $create"
         }
-        elseif ($withoutDisplay.Count -gt 0) {
-            $names = ($withoutDisplay | ForEach-Object { $_.Name }) -join ', '
-            New-HostCheck -Id 'game-profile' -Area Bild -Status Warn -Message "Diese Spielprofile nutzen keine Spielanzeige: $names" `
-                -Fix 'In Apollo bei diesen Apps "Always use Virtual Display" aktivieren.'
+        elseif ($gameProfiles.Count -eq 0) {
+            New-HostCheck -Id 'game-profile' -Area Basis -Status Warn -Message 'Es gibt noch kein Spielprofil.' -Fix $create
         }
         else {
-            New-HostCheck -Id 'game-profile' -Area Basis -Status Pass -Message "$($lichiiApps.Count) Spielprofil(e) mit Spielanzeige gefunden."
+            New-HostCheck -Id 'game-profile' -Area Basis -Status Pass -Message "$($gameProfiles.Count) Spielprofil(e) gefunden."
         }
 
-        # The GamePad plays with eden-cli and the GamePad config (ADR 0007). lichii.exe would read the
-        # PC's qt-config.ini instead. Apps without a game are left out, the fix does not switch them.
-        if ($lichiiApps.Count -gt 0) {
-            $withQt = @($lichiiApps | Where-Object { $_.LichiiProgram -eq 'lichii' -and $_.GamePath })
-            if ($withQt.Count -gt 0) {
-                $names = ($withQt | ForEach-Object { $_.Name }) -join ', '
+        # The GamePad plays with eden-cli and the GamePad config (ADR 0007), and the watcher starts nothing else.
+        if ($gameProfiles.Count -gt 0) {
+            $other = @($gameProfiles | Where-Object { $_.LichiiProgram -ne 'eden-cli' })
+            if ($other.Count -gt 0) {
+                $names = ($other | ForEach-Object { $_.Name }) -join ', '
                 New-HostCheck -Id 'game-profile-eden-cli' -Area Basis -Status Warn `
-                    -Message "Diese Spielprofile starten noch lichii.exe und spielen damit mit Lichiis Einstellungen vom PC statt mit der GamePad-Konfiguration: $names" `
-                    -Fix "New-LichiiGamepadGameProfile -GamePath '<Spieleordner>' -RestartService als Administrator ausführen. Es stellt sie auf eden-cli.exe um."
+                    -Message "Diese Spielprofile starten nicht eden-cli mit der GamePad-Konfiguration, der Wächter startet sie nicht: $names" `
+                    -Fix "Diese Einträge aus der Liste der Spielprofile löschen und New-LichiiGamepadGameProfile erneut ausführen."
             }
             else {
                 New-HostCheck -Id 'game-profile-eden-cli' -Area Basis -Status Pass -Message 'Die Spielprofile starten eden-cli mit der GamePad-Konfiguration.'

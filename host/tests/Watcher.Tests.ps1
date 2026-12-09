@@ -428,12 +428,12 @@ Describe 'ConvertFrom-WatcherConfig' {
     It 'fills in what watcher.json leaves out' {
         $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "C:\\Toffee\\toffee-cli.exe" }'
 
-        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+        $setting = & $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json'
 
         $setting.GameProfile | Should -Be '<Spiel>'
         $setting.ToffeeCliPath | Should -Be 'C:\Toffee\toffee-cli.exe'
         $setting.ToffeeArguments | Should -Be @('--dsu')
-        $setting.ApolloPath | Should -Be 'C:\Apollo'
+        $setting.GameProfilePath | Should -Be 'C:\L\game-profiles.json'
         $setting.StartLines | Should -Be 2
         $setting.GraceSeconds | Should -Be 60
         $setting.KillSeconds | Should -Be 20
@@ -447,7 +447,7 @@ Describe 'ConvertFrom-WatcherConfig' {
   "GameProfile": "<Spiel>",
   "ToffeeCliPath": "C:\\Toffee\\toffee-cli.exe",
   "ToffeeArguments": ["--dsu", "--display", "2"],
-  "ApolloPath": "D:\\Apollo",
+  "GameProfilePath": "D:\\L\\game-profiles.json",
   "StartLines": 3,
   "GraceSeconds": 90,
   "KillSeconds": 10,
@@ -456,10 +456,10 @@ Describe 'ConvertFrom-WatcherConfig' {
 }
 '@
 
-        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+        $setting = & $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json'
 
         $setting.ToffeeArguments | Should -Be @('--dsu', '--display', '2')
-        $setting.ApolloPath | Should -Be 'D:\Apollo'
+        $setting.GameProfilePath | Should -Be 'D:\L\game-profiles.json'
         $setting.StartLines | Should -Be 3
         $setting.GraceSeconds | Should -Be 90
         $setting.KillSeconds | Should -Be 10
@@ -467,10 +467,19 @@ Describe 'ConvertFrom-WatcherConfig' {
         $setting.RestartMaxSeconds | Should -Be 30
     }
 
+    It 'ignores ApolloPath, which older versions wrote' {
+        $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "toffee-cli.exe", "ApolloPath": "C:\\Apollo" }'
+
+        $setting = & $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json'
+
+        $setting.GameProfilePath | Should -Be 'C:\L\game-profiles.json'
+        $setting.Keys | Should -Not -Contain 'ApolloPath'
+    }
+
     It 'takes an empty list of toffee-cli arguments' {
         $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "toffee-cli.exe", "ToffeeArguments": [] }'
 
-        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+        $setting = & $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json'
 
         @($setting.ToffeeArguments).Count | Should -Be 0
     }
@@ -484,7 +493,7 @@ Describe 'ConvertFrom-WatcherConfig' {
         @{ Name = 'no ready line'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "StartLines": 0 }'; Message = '*StartLines*' }
         @{ Name = 'a longest pause below the shortest'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "RestartMinSeconds": 10, "RestartMaxSeconds": 5 }'; Message = '*RestartMaxSeconds*' }
     ) {
-        { & $script:ConvertConfig -Json $Json -ApolloPath 'C:\Apollo' } | Should -Throw -ExpectedMessage $Message
+        { & $script:ConvertConfig -Json $Json -GameProfilePath 'C:\L\game-profiles.json' } | Should -Throw -ExpectedMessage $Message
     }
 }
 
@@ -530,8 +539,7 @@ Describe 'Start-LichiiGamepadWatcher' {
         $script:Bin = Join-Path $TestDrive 'bin'
         $script:LichiiDir = Join-Path $TestDrive 'Lichii'
         $script:OtherDir = Join-Path $TestDrive 'Other'
-        $script:ApolloDir = Join-Path $TestDrive 'Apollo'
-        foreach ($dir in $script:Bin, $script:LichiiDir, $script:OtherDir, (Join-Path $script:ApolloDir 'config')) {
+        foreach ($dir in $script:Bin, $script:LichiiDir, $script:OtherDir) {
             $null = New-Item -ItemType Directory -Path $dir -Force
         }
         $script:FakeToffee = Join-Path $script:Bin 'toffee-cli.exe'
@@ -542,8 +550,13 @@ Describe 'Start-LichiiGamepadWatcher' {
         Copy-Item -LiteralPath $script:FakeGame -Destination $script:FakeLichii
 
         $script:GameConfig = Join-Path $TestDrive 'lichii-gamepad.ini'
-        $apps = @{ apps = @(@{ name = '<Spiel>'; cmd = "`"$script:FakeGame`" --config `"$script:GameConfig`" -f -g `"D:\Spiele\Mein Spiel.xci`"" }) }
-        $apps | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $script:ApolloDir 'config\apps.json') -Encoding UTF8
+        $script:ProfileList = Join-Path $TestDrive 'game-profiles.json'
+        @{ profiles = @(@{
+                    name    = '<Spiel>'
+                    game    = 'D:\Spiele\Mein Spiel.xci'
+                    command = "`"$script:FakeGame`" --config `"$script:GameConfig`" -f -g `"D:\Spiele\Mein Spiel.xci`""
+                })
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:ProfileList -Encoding UTF8
 
         $script:Off = '{"dsuClients":0,"event":"status","message":"Waiting for the GamePad","ready":false,"streaming":false}'
         $script:On = '{"dsuClients":1,"event":"status","message":"GamePad ready","ready":true,"streaming":true}'
@@ -558,7 +571,7 @@ Describe 'Start-LichiiGamepadWatcher' {
             @{
                 GameProfile       = '<Spiel>'
                 ToffeeCliPath     = $script:FakeToffee
-                ApolloPath        = $script:ApolloDir
+                GameProfilePath   = $script:ProfileList
                 StartLines        = 2
                 GraceSeconds      = 1
                 KillSeconds       = 2
@@ -717,13 +730,13 @@ Describe 'Watcher starter' {
 
 Describe 'Register-LichiiGamepadWatcher' {
     BeforeAll {
-        $script:ApolloDir = Join-Path $TestDrive 'Apollo'
-        $null = New-Item -ItemType Directory -Path (Join-Path $script:ApolloDir 'config') -Force
-        @{ apps = @(
-                @{ name = '<Spiel>'; cmd = '"C:\Lichii\eden-cli.exe" --config "C:\x\lichii-gamepad.ini" -f -g "D:\Spiele\<Spiel>.xci"' }
-                @{ name = '<Spiel am PC>'; cmd = '"C:\Lichii\lichii.exe" -g "D:\Spiele\<Spiel>.xci"' }
+        $script:ProfileList = Join-Path $TestDrive 'register\game-profiles.json'
+        $null = New-Item -ItemType Directory -Path (Split-Path $script:ProfileList) -Force
+        @{ profiles = @(
+                @{ name = '<Spiel>'; game = 'D:\Spiele\<Spiel>.xci'; command = '"C:\Lichii\eden-cli.exe" --config "C:\x\lichii-gamepad.ini" -f -g "D:\Spiele\<Spiel>.xci"' }
+                @{ name = '<Spiel am PC>'; game = 'D:\Spiele\<Spiel>.xci'; command = '"C:\Lichii\lichii.exe" -g "D:\Spiele\<Spiel>.xci"' }
             )
-        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $script:ApolloDir 'config\apps.json') -Encoding UTF8
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:ProfileList -Encoding UTF8
         $script:Toffee = Join-Path $TestDrive 'Toffee\toffee-cli.exe'
         $null = New-Item -ItemType File -Path $script:Toffee -Force
         $script:User = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -745,20 +758,20 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'writes watcher.json and builds the starter' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -LichiiConfigPath (Join-Path $TestDrive 'fehlt.ini') -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -GameProfilePath $script:ProfileList -GraceSeconds 90 -LichiiConfigPath (Join-Path $TestDrive 'fehlt.ini') -ConfigPath $script:Config
 
         $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
         $setting.GameProfile | Should -Be '<Spiel>'
         $setting.ToffeeCliPath | Should -Be $script:Toffee
         $setting.ToffeeArguments | Should -Be @('--dsu', '--display', '2')
-        $setting.ApolloPath | Should -Be $script:ApolloDir
+        $setting.GameProfilePath | Should -Be $script:ProfileList
         $setting.GraceSeconds | Should -Be 90
         $setting.KillSeconds | Should -Be 20
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
     }
 
     It 'streams the game display with the game audio of the GamePad config by default' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
 
         $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
         # "VDD by MTT" is how toffee-cli 0.1.2 names the virtual display of Toffee ("toffee-cli sources").
@@ -773,13 +786,13 @@ Describe 'Register-LichiiGamepadWatcher' {
         $gamepadConfig = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).ini"
         if ($Lines) { Set-Content -LiteralPath $gamepadConfig -Value $Lines -Encoding UTF8 }
 
-        { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $gamepadConfig -ConfigPath $script:Config } |
+        { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $gamepadConfig -ConfigPath $script:Config } |
             Should -Throw -ExpectedMessage '*Set-LichiiGamepadLichiiConfig -AudioDevice*'
         $script:Config | Should -Not -Exist
     }
 
     It 'registers a task at logon of the own account that needs no admin and runs without end' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
 
         $starter = Join-Path $script:Folder 'LichiiGamepadWatcher.exe'
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
@@ -797,26 +810,32 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'starts the task right away with -Start' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -Start
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -Start
 
         Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
     }
 
     It 'refuses <Name> and writes nothing' -ForEach @(
-        @{ Name = 'a missing game profile'; Profile = '<Kein Spiel>'; Toffee = $null; Message = '*gibt es in Apollo nicht*' }
+        @{ Name = 'a missing game profile'; Profile = '<Kein Spiel>'; Toffee = $null; Message = '*<Kein Spiel>*gibt es nicht*' }
         @{ Name = 'a game profile that starts lichii.exe'; Profile = '<Spiel am PC>'; Toffee = $null; Message = '*startet nicht eden-cli*' }
         @{ Name = 'a missing toffee-cli'; Profile = '<Spiel>'; Toffee = 'C:\nirgends\toffee-cli.exe'; Message = '*toffee-cli*' }
     ) {
         $toffeePath = if ($Toffee) { $Toffee } else { $script:Toffee }
 
-        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
+        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
             Should -Throw -ExpectedMessage $Message
         $script:Config | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
     }
 
+    It 'refuses a missing list of game profiles with a hint to create it, and writes nothing' {
+        { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath (Join-Path $TestDrive 'fehlt.json') -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
+            Should -Throw -ExpectedMessage '*New-LichiiGamepadGameProfile*'
+        $script:Config | Should -Not -Exist
+    }
+
     It 'changes nothing with -WhatIf' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WhatIf
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WhatIf
 
         $script:Config | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
@@ -861,7 +880,7 @@ Describe 'Stop-LichiiGamepadWatcher' {
 
     It 'ends a running watcher, which ends its toffee-cli' {
         $config = Join-Path $script:Folder 'watcher.json'
-        @{ GameProfile = '<Spiel>'; ToffeeCliPath = $script:FakeToffee; ApolloPath = $script:Folder } |
+        @{ GameProfile = '<Spiel>'; ToffeeCliPath = $script:FakeToffee } |
             ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
         $scenario = Join-Path $script:Folder 'scenario.txt'
         Set-Content -LiteralPath $scenario -Value 'print {"event":"status","message":"x","ready":false}' -Encoding ASCII

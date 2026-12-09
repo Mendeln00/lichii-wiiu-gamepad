@@ -5,7 +5,9 @@
     .PARAMETER ApolloPath
         Apollo install folder. Defaults to "$env:ProgramFiles\Apollo".
     .PARAMETER LichiiPath
-        Path to lichii.exe. If omitted, the executables referenced by Apollo's game profiles are tried.
+        Path to lichii.exe. If omitted, the programs the game profiles start are tried.
+    .PARAMETER GameProfilePath
+        Path to the list of game profiles. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\game-profiles.json".
     .PARAMETER LichiiConfigPath
         Path to the GamePad config. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
     .PARAMETER QtConfigPath
@@ -17,6 +19,7 @@
     param(
         [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
         [string]$LichiiPath,
+        [string]$GameProfilePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json'),
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini')
     )
@@ -28,15 +31,20 @@
         $apolloConfig = ConvertFrom-ApolloConfig -Text (Get-Content -LiteralPath $confFile -Raw -Encoding UTF8)
     }
 
-    $apps = @()
-    $appsFile = Join-Path $configDir 'apps.json'
-    if (Test-Path -LiteralPath $appsFile) {
-        $apps = @(ConvertFrom-ApolloAppList -Json (Get-Content -LiteralPath $appsFile -Raw -Encoding UTF8))
+    $gameProfiles = @()
+    $gameProfileError = $null
+    if (Test-Path -LiteralPath $GameProfilePath -PathType Leaf) {
+        try {
+            $gameProfiles = @(ConvertFrom-GameProfileList -Json ([string](Get-Content -LiteralPath $GameProfilePath -Raw -Encoding UTF8)))
+        }
+        catch {
+            $gameProfileError = "$($_.Exception.Message) Datei: $GameProfilePath"
+        }
     }
 
     $lichiiCandidates = @()
     if ($LichiiPath) { $lichiiCandidates += $LichiiPath }
-    $lichiiCandidates += @($apps | Where-Object { $_.IsLichii } | ForEach-Object { $_.ExecutablePath })
+    $lichiiCandidates += @($gameProfiles | Where-Object { $_.LichiiProgram } | ForEach-Object { $_.ExecutablePath })
     $lichiiFound = @($lichiiCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) }).Count -gt 0
 
     $lichiiConfig = $null
@@ -83,7 +91,8 @@
         ViGEmBusRunning       = $vigem
         LichiiExecutableFound = $lichiiFound
         ApolloConfig          = $apolloConfig
-        ApolloApps            = $apps
+        GameProfiles          = $gameProfiles
+        GameProfileError      = $gameProfileError
         LichiiConfig          = $lichiiConfig
         QtConfig              = $qtConfig
         PlaybackDevices       = $playbackDevices

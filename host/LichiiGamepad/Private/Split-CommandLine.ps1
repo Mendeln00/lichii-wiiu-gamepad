@@ -1,7 +1,7 @@
 ﻿function Split-CommandLine {
     <#
     .SYNOPSIS
-        Splits a command line, as an Apollo game profile holds it, into the program and the rest.
+        Splits a command line, as a game profile (Spielprofil) holds it, into the program and the rest.
     .DESCRIPTION
         Pure function. The program comes first, with or without quotes (Get-CommandExecutable). The
         arguments stay as written, quotes included.
