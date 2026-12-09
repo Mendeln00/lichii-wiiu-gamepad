@@ -31,9 +31,8 @@
         "beide Sticks nach $($direction.Name) bis zum Anschlag drücken, dann loslassen."
     }
 
-    # Typographic quotes end a double-quoted string in PowerShell, so they stay in single quotes.
     Write-Information -MessageData ("Messung über den DSU-Server $DsuServer, Slot $Slot. " +
-        'In der Toffee-App muss „Inputs“ → „Sticks“ → „Dead zone“ auf 0 % stehen.') -InformationAction Continue
+        'Toffee muss mindestens v0.2.0 sein, ältere Versionen schneiden die Mitte der Sticks ab.') -InformationAction Continue
     Write-Information -MessageData 'Schritt 1 von 3: GamePad hinlegen, Sticks nicht berühren (3 s).' -InformationAction Continue
 
     $client = Open-DsuClient -DsuServer $DsuServer
@@ -103,8 +102,8 @@
     }
 
     if ($state.Phase -eq 'Failed') {
-        throw ('Die Brücke schneidet die Mitte der Sticks ab: Kein Wert lag knapp neben der Mitte. Das macht Toffees eigene Deadzone. ' +
-            'In der Toffee-App „Inputs“ → „Sticks“ → „Dead zone“ auf 0 % stellen, dann erneut. Die Deadzone setzt danach Lichii.')
+        throw ('Die Brücke schneidet die Mitte der Sticks ab: Kein Wert lag knapp neben der Mitte. Das macht eine eigene Deadzone der Brücke, ' +
+            'bei Toffee bis v0.1.2. Toffee auf v0.2.0 oder neuer bringen, dann erneut. Die Deadzone setzt danach Lichii.')
     }
     $state
 }

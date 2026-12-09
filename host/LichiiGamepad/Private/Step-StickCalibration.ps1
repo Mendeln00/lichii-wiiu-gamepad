@@ -12,7 +12,7 @@ $script:StickRunSetting = @{
     CalmMs          = 300
     CalmSteps       = 1
     SettleMs        = 3000
-    # Toffee's own deadzone cuts these steps beside 128 out: 10 % are almost 13 steps.
+    # A deadzone of the bridge cuts these steps beside 128 out. Toffee up to 0.1.2 has 10 %, almost 13 steps.
     NearCentreSteps = 12
 }
 
