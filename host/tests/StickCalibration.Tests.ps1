@@ -515,11 +515,11 @@ Describe 'Set-LichiiGamepadStickCalibration' {
         "$($warnings[0])" | Should -Match 'ckstellfehler 2\d[.,]\d %'
     }
 
-    It 'stops with a hint to Toffee''s deadzone when the bridge cuts out the centre' {
+    It 'stops with a hint to update Toffee when the bridge cuts out the centre' {
         $before = Get-Content -LiteralPath $Gamepad -Raw
         Use-Sample @(Get-RunSeries -RestAfter { @(128, 128) })
         { Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null } |
-            Should -Throw -ExpectedMessage '*Dead zone*0 %*'
+            Should -Throw -ExpectedMessage '*Toffee*v0.2.0*'
         Get-Content -LiteralPath $Gamepad -Raw | Should -BeExactly $before
         Should -Invoke Close-DsuClient -ModuleName LichiiGamepad -Times 1 -Exactly
     }

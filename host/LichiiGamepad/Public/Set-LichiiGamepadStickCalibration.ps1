@@ -14,8 +14,8 @@
         (deadzone, range, offset_x, offset_y), where Lichii keeps them itself. For player 1 as Handheld
         these are the entries of the Handheld controller (player_8_). Set-LichiiGamepadInputProfile
         keeps them. The deadzone is a circle, one per stick, as in Lichii.
-        Needs: the bridge runs, the GamePad is connected, the bridge's own deadzone is 0 (Toffee:
-        "Inputs" > "Sticks" > "Dead zone"), player 1 is on the DSU pad (Set-LichiiGamepadInputProfile),
+        Needs: the bridge runs, the GamePad is connected, the bridge sends the sticks without its own
+        deadzone (Toffee 0.2.0 or later), player 1 is on the DSU pad (Set-LichiiGamepadInputProfile),
         and eden-cli does not run. The calibration belongs to one GamePad; measure again for another one,
         or when the drift grows.
     .PARAMETER LichiiConfigPath
