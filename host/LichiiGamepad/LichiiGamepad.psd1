@@ -7,13 +7,11 @@
     PowerShellVersion = '5.1'
     FunctionsToExport = @(
         'ConvertFrom-ApolloConfig'
-        'ConvertFrom-ApolloAppList'
         'ConvertFrom-LichiiConfig'
         'ConvertTo-LichiiGamepadConfig'
         'ConvertTo-LichiiInputProfile'
         'Get-LichiiGamepadHostCheck'
         'Get-LichiiGamepadHostState'
-        'Merge-ApolloAppList'
         'Merge-ApolloConfig'
         'Merge-LichiiConfig'
         'New-LichiiGamepadGameProfile'

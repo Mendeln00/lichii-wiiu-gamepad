@@ -139,7 +139,7 @@ function Start-LichiiGamepadWatcher {
                         }
                         'StartGame' {
                             try {
-                                $game = Invoke-WatcherGame -ApolloPath $setting.ApolloPath -GameProfile $setting.GameProfile
+                                $game = Invoke-WatcherGame -GameProfilePath $setting.GameProfilePath -GameProfile $setting.GameProfile
                             }
                             catch {
                                 Write-WatcherLog -Path $LogPath -Message "Spiel nicht gestartet: $($_.Exception.Message)"

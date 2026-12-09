@@ -3,7 +3,8 @@
     .SYNOPSIS
         Reads the watcher's settings from watcher.json.
     .DESCRIPTION
-        Thin wrapper around ConvertFrom-WatcherConfig. Apollo's folder defaults to "Apollo" under Program Files.
+        Thin wrapper around ConvertFrom-WatcherConfig. The list of game profiles defaults to
+        "$env:LOCALAPPDATA\LichiiGamepad\game-profiles.json".
     #>
     [CmdletBinding()]
     [OutputType([System.Collections.Specialized.OrderedDictionary])]
@@ -13,5 +14,5 @@
         throw "Keine Einstellungen für den Wächter unter $Path. Zuerst Register-LichiiGamepadWatcher ausführen."
     }
     $json = [System.IO.File]::ReadAllText($Path)
-    ConvertFrom-WatcherConfig -Json $json -ApolloPath (Join-Path $env:ProgramFiles 'Apollo')
+    ConvertFrom-WatcherConfig -Json $json -GameProfilePath (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json')
 }

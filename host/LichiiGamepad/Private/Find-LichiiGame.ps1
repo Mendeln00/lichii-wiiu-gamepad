@@ -13,10 +13,7 @@
           profile yet. When BaseGame names a file that is an update or DLC, it is skipped with a warning.
         - A folder counts as an extracted game when it holds exefs\main. With several versions inside,
           the main with the highest number in its path wins (updates\131072 beats base).
-        - The cover is the PNG with the same name next to the file, or the first PNG inside the folder
-          of an extracted game. Apollo shows only PNG files.
-        Returns Name, Path (what Lichii starts), Root (the file or folder that is the game), ImagePath
-        and KindUnknown.
+        Returns Name, Path (what Lichii starts), Root (the file or folder that is the game) and KindUnknown.
     .PARAMETER BaseGame
         File names of .nsp and .nsz files that count as base games when nothing in them tells.
         Wildcards are allowed, a path counts by its file name.
@@ -31,7 +28,6 @@
     $patterns = @($BaseGame | Where-Object { $_ } | ForEach-Object { [System.IO.Path]::GetFileName($_) })
 
     foreach ($item in @(Get-ChildItem -LiteralPath $Path | Sort-Object Name)) {
-        $imagePath = ''
         if ($item.PSIsContainer) {
             # Depth 4 reaches updates\<version>\exefs\main without walking a whole romfs.
             $mains = @(Get-ChildItem -LiteralPath $item.FullName -Recurse -Depth 4 -File -Filter 'main' |
@@ -47,11 +43,7 @@
             $main = $mains | Sort-Object @{ Expression = $version; Descending = $true }, @{ Expression = { $_.FullName.Length } } |
                 Select-Object -First 1
 
-            $cover = @(Get-ChildItem -LiteralPath $item.FullName -File -Filter '*.png' |
-                    Where-Object { $_.Extension -eq '.png' } | Sort-Object Name)
-            if ($cover.Count -gt 0) { $imagePath = $cover[0].FullName }
-
-            [pscustomobject][ordered]@{ Name = $item.Name; Path = $main.FullName; Root = $item.FullName; ImagePath = $imagePath; KindUnknown = $false }
+            [pscustomobject][ordered]@{ Name = $item.Name; Path = $main.FullName; Root = $item.FullName; KindUnknown = $false }
             continue
         }
 
@@ -78,8 +70,6 @@
             }
         }
 
-        $cover = Join-Path $item.DirectoryName ($item.BaseName + '.png')
-        if (Test-Path -LiteralPath $cover -PathType Leaf) { $imagePath = $cover }
-        [pscustomobject][ordered]@{ Name = $item.BaseName; Path = $item.FullName; Root = $item.FullName; ImagePath = $imagePath; KindUnknown = $kindUnknown }
+        [pscustomobject][ordered]@{ Name = $item.BaseName; Path = $item.FullName; Root = $item.FullName; KindUnknown = $kindUnknown }
     }
 }

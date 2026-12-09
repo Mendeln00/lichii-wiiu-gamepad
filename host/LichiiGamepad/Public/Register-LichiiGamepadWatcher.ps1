@@ -14,7 +14,7 @@ function Register-LichiiGamepadWatcher {
         after moving the module. Running it again replaces the settings; times not given take the defaults.
         A running watcher ends and starts again with the new settings.
     .PARAMETER GameProfile
-        Name of the game profile (Spielprofil) in Apollo that the watcher starts. It has to start eden-cli
+        Name of the game profile (Spielprofil) that the watcher starts. It has to start eden-cli
         with the GamePad config (New-LichiiGamepadGameProfile).
     .PARAMETER ToffeeCliPath
         Path to toffee-cli.exe. Defaults to toffee-cli.exe from PATH.
@@ -25,8 +25,8 @@ function Register-LichiiGamepadWatcher {
     .PARAMETER LichiiConfigPath
         Path to the GamePad config, read for the game audio device when -ToffeeArgument is not given.
         Defaults to "$env:LOCALAPPDATA\LichiiGamepad\lichii-gamepad.ini".
-    .PARAMETER ApolloPath
-        Apollo installation folder. Defaults to "Apollo" under Program Files.
+    .PARAMETER GameProfilePath
+        Path to the list of game profiles. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\game-profiles.json".
     .PARAMETER StartLines
         Status lines with ready in a row before the game starts. Default 2.
     .PARAMETER GraceSeconds
@@ -53,7 +53,7 @@ function Register-LichiiGamepadWatcher {
         [string]$ToffeeCliPath,
         [AllowEmptyCollection()][string[]]$ToffeeArgument,
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
-        [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
+        [string]$GameProfilePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json'),
         [ValidateRange(1, 100)][int]$StartLines,
         [ValidateRange(0, 86400)][double]$GraceSeconds,
         [ValidateRange(0, 3600)][double]$KillSeconds,
@@ -76,7 +76,8 @@ function Register-LichiiGamepadWatcher {
     if (-not (Test-Path -LiteralPath $ToffeeCliPath -PathType Leaf)) {
         throw "toffee-cli gibt es hier nicht: $ToffeeCliPath"
     }
-    $null = Get-WatcherGameCommand -ApolloPath $ApolloPath -GameProfile $GameProfile
+    $GameProfilePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($GameProfilePath)
+    $null = Get-WatcherGameCommand -GameProfilePath $GameProfilePath -GameProfile $GameProfile
     if (-not $PSBoundParameters.ContainsKey('ToffeeArgument')) {
         $LichiiConfigPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LichiiConfigPath)
         $lichiiConfig = if (Test-Path -LiteralPath $LichiiConfigPath -PathType Leaf) { [System.IO.File]::ReadAllText($LichiiConfigPath) } else { '' }
@@ -87,14 +88,14 @@ function Register-LichiiGamepadWatcher {
         GameProfile     = $GameProfile
         ToffeeCliPath   = $ToffeeCliPath
         ToffeeArguments = @($ToffeeArgument)
-        ApolloPath      = $ApolloPath
+        GameProfilePath = $GameProfilePath
     }
     foreach ($key in $script:WatcherDefault.Keys) {
         if ($PSBoundParameters.ContainsKey($key)) { $document[$key] = $PSBoundParameters[$key] }
     }
     $json = $document | ConvertTo-Json -Depth 3
     # Throws on settings the watcher would refuse, such as a longest pause below the first.
-    $null = ConvertFrom-WatcherConfig -Json $json -ApolloPath $ApolloPath
+    $null = ConvertFrom-WatcherConfig -Json $json -GameProfilePath $GameProfilePath
 
     # A running watcher reads its settings only at start, and its starter cannot be replaced while it runs.
     $wasRunning = Test-WatcherRunning
