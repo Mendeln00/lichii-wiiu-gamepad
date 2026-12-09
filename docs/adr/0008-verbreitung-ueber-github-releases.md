@@ -1,6 +1,6 @@
 # 0008: Verbreitung über GitHub Releases, signiert über SignPath, gespiegelt auf GitLab
 
-- Status: angenommen
+- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät).
 - Datum: 2026-12-02
 
 ## Kontext
@@ -53,3 +53,13 @@ Heute richtet man die PC‑Seite per `git clone` ein. Die fertige Lösung soll a
 - **KI‑Hinweis:** Das README sagt weiter offen, dass der Code von KI stammt. GitLabs Regeln verbieten nur, KI‑Ausgaben als rein menschlich auszugeben.
 - **Barista:** Wird die Brücke Barista ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)), verweist die Einrichtung auf Baristas eigene signierte Paketquellen für Linux, statt sie nachzubauen.
 - **Neue Versionen:** Ein neuer Build von Lichii oder ein neues Release der Brücke kommt erst in die Stückliste, wenn die Kombination auf Hardware geprüft ist.
+
+## Nachtrag 2026-12-09: Tongerät
+
+- FxSound hat am 08.12. zugesagt ([fxsound-app#701](https://github.com/fxsound2/fxsound-app/issues/701#issuecomment-7509679080)). Die Bedingung oben ist erfüllt.
+- **Gebündelt wird der Treiber trotzdem nicht.** Er baut auf Microsofts Beispiel MSVAD auf, und das steht unter der Microsoft Limited Public License. Die ist keine OSI‑Lizenz, und SignPath verlangt eine für alle Bestandteile. Belege in [research/distribution.md](../../research/distribution.md), Abschnitt 6.
+- **Die Einrichtung lädt den Treiber.** Sie holt INF, SYS und CAT des signierten Pakets aus dem Repo der App von FxSound, am Commit aus der Stückliste, und prüft die Prüfsummen. Das ist derselbe Weg wie bei den anderen fremden Teilen. Die Dateien kommen nicht ins Repo.
+- **Neue Versionen** des Treibers kommen erst nach dem Test auf Hardware in die Stückliste, mit neuem Commit, neuen Prüfsummen und dem Link zum Quellcode am neuen Tag. Die Zusage von FxSound ist an keine Version gebunden.
+- **Zeilenenden:** Bis FxSound die INF mit CRLF ablegt (angekündigt in fxsound-app#701), passt die geladene INF nicht zum Katalog. Wie die Einrichtung das überbrückt, regelt [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47).
+- **SignPath gefragt:** Am 2026‑12‑09 ging eine Anfrage an SignPath: Darf das Paket doch ins Setup, darf die Einrichtung es laden, und signiert die Foundation PowerShell‑Skripte? Die Antwort wird hier nachgetragen.
+- VB‑CABLE bleibt der Rückfall.
