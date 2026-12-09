@@ -8,7 +8,7 @@ So bereitest du den Windows‑PC (den **Host**) vor. Die Kurzfassung steht im [R
 
 | Seite | Was |
 | --- | --- |
-| PC | Windows 10/11, Lichii ab Build 457, für den Start auf der Spielanzeige ab Build 596 ([unten](#spiel-auf-der-spielanzeige-starten)). Vorerst auch [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA: `Test-LichiiGamepadHost` prüft es noch ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). Erst ab diesem Build erreicht Touch in Spielen den Touchscreen der Switch ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)). Builds vor 453 lassen außerdem die Eingaben einer ausgefallenen Brücke nicht los ([bridge/README.md](../bridge/README.md#wenn-die-brücke-ausfällt)) und verderben Profilnamen mit Umlauten. [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
+| PC | Windows 10/11, Lichii ab Build 596. Erst ab diesem Build startet `eden-cli` auf der Spielanzeige ([unten](#spiel-auf-der-spielanzeige-starten)). Vor Build 457 erreicht Touch in Spielen den Touchscreen der Switch nicht ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)), und Builds vor 453 lassen die Eingaben einer ausgefallenen Brücke nicht los ([bridge/README.md](../bridge/README.md#wenn-die-brücke-ausfällt)) und verderben Profilnamen mit Umlauten. Vorerst auch [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA: `Test-LichiiGamepadHost` prüft es noch ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
 | Brücke | Wird gerade per Spike entschieden: ein ESP32‑C5‑Board am USB‑Port ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) oder Linux mit USB‑WLAN‑Dongle (RTL8811AU). Details in [research/direct-mode.md](../research/direct-mode.md) und [ADR 0005](adr/0005-direktmodus-als-ziel.md) |
 | Wii U | Nicht nötig. Nur für den Plan B (Relay) |
 
@@ -83,7 +83,7 @@ Ab Lichii Build 596 öffnet `eden-cli` sein Fenster mit `--display <Nummer>` auf
 "<Lichii-Ordner>\eden-cli.exe" --config "<GamePad-Konfiguration>" --display <Nummer> -f -g "<Spiel>"
 ```
 
-Die Nummer ist nicht die aus den Windows‑Anzeigeeinstellungen. Lichii zählt wie die Bibliothek SDL: 0 ist die Hauptanzeige, danach folgen die übrigen in der Reihenfolge, in der Windows sie aufzählt. Mit Hauptanzeige und Toffees Anzeige ist es also 1, bei mehr Anzeigen hilft Ausprobieren. Eine Nummer, die es nicht gibt, öffnet das Spiel auf der Hauptanzeige. Ob das Fenster auf Toffees Anzeige mit 854 × 480 passt, ist am PC noch nicht geprüft. [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923), der es einpasst, ist noch offen.
+Die Nummer ist nicht die aus den Windows‑Anzeigeeinstellungen. Lichii zählt wie die Bibliothek SDL: 0 ist die Hauptanzeige, danach folgen die übrigen in der Reihenfolge, in der Windows sie aufzählt. Mit Hauptanzeige und Toffees Anzeige ist es also 1, bei mehr Anzeigen hilft Ausprobieren. Eine Nummer, die es nicht gibt, öffnet das Spiel auf der Hauptanzeige. Am GamePad geprüft am 2026‑12‑09 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)): Build 596 mit `--display 1 -f`, gestartet vom Wächter, mit Hauptanzeige und Toffees Anzeige (854 × 480). Das Spiel startete auf Toffees Anzeige und erschien am GamePad. [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) braucht es dafür nicht.
 
 ## Einstellungen fürs GamePad
 
