@@ -92,12 +92,13 @@ function Restore-WindowInBackground {
     }
 }
 
-function Test-WindowTopmost {
+function Test-WindowPinned {
     <#
     .SYNOPSIS
-        Returns whether a window lies in front of all windows that are not topmost.
+        Returns whether a window is pinned to its display: topmost, without a minimize box, and uncovered.
     .DESCRIPTION
-        Thin wrapper around GetWindowLong with GWL_EXSTYLE (WS_EX_TOPMOST).
+        Thin wrapper around GetWindowLong and a walk up the z-order: no visible window of another program may
+        lie above it there.
     .PARAMETER Handle
         The window, such as MainWindowHandle of a process.
     #>
@@ -106,94 +107,32 @@ function Test-WindowTopmost {
     param([Parameter(Mandatory)][IntPtr]$Handle)
 
     Initialize-DisplayNative
-    [LichiiGamepad.DisplayNative]::IsWindowTopmost($Handle)
+    [LichiiGamepad.DisplayNative]::IsWindowPinned($Handle)
 }
 
-function Set-WindowTopmost {
+function Set-WindowPinned {
     <#
     .SYNOPSIS
-        Puts a window in front of all windows that are not topmost, or back among them.
+        Pins a window to its display, or lets it go.
     .DESCRIPTION
-        Thin wrapper around SetWindowPos with HWND_TOPMOST or HWND_NOTOPMOST. Neither moves nor activates the
-        window. Throws when Windows could not pass it on, as for a window that is gone.
+        Thin wrapper around SetWindowLong and SetWindowPos. Pinned, the window has no minimize box and lies in
+        front of all windows (HWND_TOPMOST); let go, it gets the minimize box back and lies among the others.
+        Neither moves nor activates the window. Throws when Windows could not pass it on, as for a window that
+        is gone.
     .PARAMETER Handle
         The window, such as MainWindowHandle of a process.
-    .PARAMETER Topmost
-        True puts it in front, false back among the other windows.
+    .PARAMETER Pinned
+        True pins it, false lets it go.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Thin wrapper; the watcher runs unattended.')]
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][IntPtr]$Handle,
-        [Parameter(Mandatory)][bool]$Topmost
+        [Parameter(Mandatory)][bool]$Pinned
     )
 
     Initialize-DisplayNative
-    if (-not [LichiiGamepad.DisplayNative]::SetWindowTopmost($Handle, $Topmost)) {
+    if (-not [LichiiGamepad.DisplayNative]::PinWindow($Handle, $Pinned)) {
         throw "Windows hat das Fenster $Handle nicht umgelegt."
-    }
-}
-
-function Wait-DisplayPosition {
-    <#
-    .SYNOPSIS
-        Reads the displays until Windows reports one at a position, and returns them all.
-    .DESCRIPTION
-        Thin wrapper around Get-DisplayLayout. Windows may take a moment to report a new position, or lay the
-        display out elsewhere. Returns when two reads in a row show the display at X, Y, otherwise after
-        about 3 s with the last read.
-    .PARAMETER GdiName
-        The display, such as \\.\DISPLAY19.
-    #>
-    [CmdletBinding()]
-    [OutputType([pscustomobject])]
-    param(
-        [Parameter(Mandatory)][string]$GdiName,
-        [Parameter(Mandatory)][int]$X,
-        [Parameter(Mandatory)][int]$Y
-    )
-
-    $held = 0
-    for ($read = 0; $read -lt 10; $read++) {
-        $layout = @(Get-DisplayLayout)
-        $display = @($layout | Where-Object { $_.GdiName -eq $GdiName })
-        if ($display.Count -eq 1 -and $display[0].X -eq $X -and $display[0].Y -eq $Y) { $held++ } else { $held = 0 }
-        if ($held -ge 2) { break }
-        Start-Sleep -Milliseconds 300
-    }
-    $layout
-}
-
-function Set-DisplayPosition {
-    <#
-    .SYNOPSIS
-        Moves a display to X, Y on the desktop, in physical pixels.
-    .DESCRIPTION
-        Thin wrapper around ChangeDisplaySettingsEx with DM_POSITION. Windows keeps the position for this set
-        of displays. Throws when Windows refuses.
-    .PARAMETER GdiName
-        The display, such as \\.\DISPLAY19.
-    #>
-    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Thin wrapper; Set-LichiiGamepadGameDisplay asks.')]
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$GdiName,
-        [Parameter(Mandatory)][int]$X,
-        [Parameter(Mandatory)][int]$Y
-    )
-
-    Initialize-DisplayNative
-    $result = [LichiiGamepad.DisplayNative]::SetDisplayPosition($GdiName, $X, $Y)
-    if ($result -ne 0) {
-        # DISP_CHANGE_* from winuser.h.
-        $reason = switch ($result) {
-            ([LichiiGamepad.DisplayNative]::CurrentModeUnreadable) { 'ihre aktuellen Einstellungen ließen sich nicht lesen' }
-            1 { 'erst nach einem Neustart' }
-            -1 { 'der Treiber lehnte ab' }
-            -2 { 'der Modus wird nicht unterstützt' }
-            -3 { 'die Einstellungen ließen sich nicht speichern' }
-            default { 'Windows lehnte ab' }
-        }
-        throw "Windows hat die Anzeige $GdiName nicht nach ($X, $Y) verschoben: $reason (Code $result)."
     }
 }

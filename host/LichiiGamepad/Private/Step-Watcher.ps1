@@ -64,9 +64,9 @@ function New-WatcherWindow {
         Returns what the watcher knows about the window of a game it started on the game display.
     .DESCRIPTION
         Pure function. Display is the game display (GDI name) the window has to lie on, Since when the game
-        started, Checked whether the window was seen there (#120). Topmost whether the watcher put it in front of
-        all other windows, MinimizedSince since when it is minimized there ($null while it is not) and GaveUp
-        whether the watcher stopped restoring it (#16).
+        started, Checked whether the window was seen there (#120). Pinned whether the watcher pinned it to the
+        game display, MinimizedSince since when it is minimized there ($null while it is not) and GaveUp whether
+        the watcher stopped restoring it (#16).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object only.')]
     [CmdletBinding()]
@@ -76,7 +76,7 @@ function New-WatcherWindow {
         [Parameter(Mandatory)][double]$Since
     )
 
-    @{ Display = $Display; Since = $Since; Checked = $false; Topmost = $false; MinimizedSince = $null; GaveUp = $false }
+    @{ Display = $Display; Since = $Since; Checked = $false; Pinned = $false; MinimizedSince = $null; GaveUp = $false }
 }
 
 function Step-Watcher {
@@ -94,14 +94,14 @@ function Step-Watcher {
           started on) and Index (its --display), both missing when the watcher knows no game display.
         - GameFailed: StartGame did not start it, with Message.
         - GameWindow: where the window of the game lies, with Display (a GDI name, or nothing while there
-          is no window; a minimized window lies where it was before), Minimized and Topmost (in front of all
-          windows that are not topmost). The caller sends it while State.Window is set.
+          is no window; a minimized window lies where it was before), Minimized and Pinned (in front of all
+          windows on its display and without a minimize box). The caller sends it while State.Window is set.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
         StartGame, CloseGame, KillGame, RestoreGame (show its minimized window again without activating it),
-        SetGameTopmost and ClearGameTopmost (put its window in front of all windows, or back among them,
-        without activating it) and Log (with Message).
+        PinGame and UnpinGame (pin its window to its display, or let it go, without activating it) and Log
+        (with Message).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -228,26 +228,26 @@ function Step-Watcher {
                 $window.Checked = $true
                 $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt auf der Spielanzeige.' })
             }
-            # "Show desktop" minimizes every window, the game too, and lays the desktop window over all of them:
-            # the GamePad shows the empty desktop (#16). A topmost window stays above the desktop, and on the game
-            # display it covers nothing of the PC. Nobody minimizes the game there on purpose: the mouse does not
-            # reach it. A window that Windows moved to another display goes back among the others and stays
-            # minimized, it would cover the PC's screen.
+            # "Show desktop" minimizes every window it can and lays the desktop window over the others: the GamePad
+            # shows the empty desktop (#16). Restoring the game is not enough, it lies under the desktop, and
+            # Windows may activate it, which ends "Show desktop". A topmost window without a minimize box stays
+            # untouched above the desktop, and on the game display it covers nothing of the PC. Nobody minimizes
+            # the game there on purpose: the mouse does not reach it. A window that Windows moved to another
+            # display is let go and stays minimized, it would cover the PC's screen.
             $onGameDisplay = $display -eq $window.Display
             $running = $State.Phase -in 'Playing', 'Grace'
-            if ($onGameDisplay -and $running -and -not $WatcherEvent['Topmost']) {
-                if (-not $window.Topmost) {
-                    $window.Topmost = $true
-                    $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige, damit „Desktop anzeigen“ es nicht verdeckt.' })
+            if ($onGameDisplay -and $running -and -not $WatcherEvent['Pinned']) {
+                if (-not $window.Pinned) {
+                    $window.Pinned = $true
+                    $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.' })
                 }
-                $actions.Add(@{ Kind = 'SetGameTopmost' })
+                # Again on each report while it is loose, as when SDL gave the minimize box back or a window lies above it.
+                $actions.Add(@{ Kind = 'PinGame' })
             }
-            elseif ($display -and -not $onGameDisplay -and $WatcherEvent['Topmost']) {
-                if ($window.Topmost) {
-                    $window.Topmost = $false
-                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel liegt auf $display statt auf der Spielanzeige. Der Wächter nimmt es aus dem Vordergrund." })
-                }
-                $actions.Add(@{ Kind = 'ClearGameTopmost' })
+            elseif ($display -and -not $onGameDisplay -and $window.Pinned) {
+                $window.Pinned = $false
+                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel liegt auf $display statt auf der Spielanzeige. Der Wächter löst es: nicht mehr vor allen Fenstern, wieder minimierbar." })
+                $actions.Add(@{ Kind = 'UnpinGame' })
             }
             if (-not $WatcherEvent['Minimized']) {
                 if ($display -and $null -ne $window.MinimizedSince) {
