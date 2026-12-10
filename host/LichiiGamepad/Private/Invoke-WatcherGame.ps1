@@ -1,47 +1,56 @@
 ﻿function Get-WatcherGameCommand {
     <#
     .SYNOPSIS
-        Returns program and arguments of a game profile (Spielprofil) in Apollo, for the watcher.
+        Returns program and arguments of a game profile (Spielprofil), for the watcher.
     .DESCRIPTION
-        Thin wrapper around Apollo's apps.json. Throws when the profile is missing or does not start eden-cli
-        with the GamePad config (#58, New-LichiiGamepadGameProfile).
+        Thin wrapper around the list of game profiles (New-LichiiGamepadGameProfile). Throws when the list
+        or the profile is missing, or when the profile does not start eden-cli.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][string]$ApolloPath,
+        [Parameter(Mandatory)][string]$GameProfilePath,
         [Parameter(Mandatory)][string]$GameProfile
     )
 
-    $appsFile = Join-Path $ApolloPath 'config\apps.json'
-    if (-not (Test-Path -LiteralPath $appsFile -PathType Leaf)) {
-        throw "Apollos App-Liste fehlt: $appsFile."
+    if (-not (Test-Path -LiteralPath $GameProfilePath -PathType Leaf)) {
+        throw "Die Liste der Spielprofile fehlt: $GameProfilePath. New-LichiiGamepadGameProfile legt sie an."
     }
-    $apps = @([System.IO.File]::ReadAllText($appsFile) | ConvertFrom-ApolloAppList | Where-Object { $_.Name -eq $GameProfile })
-    if ($apps.Count -eq 0) {
-        throw "Das Spielprofil `"$GameProfile`" gibt es in Apollo nicht ($appsFile)."
+    $profiles = @([System.IO.File]::ReadAllText($GameProfilePath) | ConvertFrom-GameProfileList | Where-Object { $_.Name -eq $GameProfile })
+    if ($profiles.Count -eq 0) {
+        throw "Das Spielprofil `"$GameProfile`" gibt es nicht ($GameProfilePath)."
     }
-    if ($apps[0].LichiiProgram -ne 'eden-cli') {
-        throw "Das Spielprofil `"$GameProfile`" startet nicht eden-cli mit der GamePad-Konfiguration. New-LichiiGamepadGameProfile stellt es um."
+    if ($profiles[0].LichiiProgram -ne 'eden-cli') {
+        throw "Das Spielprofil `"$GameProfile`" startet nicht eden-cli mit der GamePad-Konfiguration ($GameProfilePath)."
     }
-    Split-CommandLine -CommandLine $apps[0].Command
+    Split-CommandLine -CommandLine $profiles[0].Command
 }
 
 function Invoke-WatcherGame {
     <#
     .SYNOPSIS
-        Starts the game of a game profile (Spielprofil) in Apollo and returns its process.
+        Starts the game of a game profile (Spielprofil) and returns its process.
     .DESCRIPTION
-        Thin wrapper. Reads Apollo's apps.json anew on each start, so a changed profile counts.
+        Thin wrapper. Reads the list of game profiles anew on each start, so a changed profile counts.
+    .PARAMETER DisplayIndex
+        Lichii's number of the game display (Select-GameDisplay). It replaces any --display in the
+        profile. Below 0 the command stays as it is.
     #>
     [CmdletBinding()]
     [OutputType([System.Diagnostics.Process])]
     param(
-        [Parameter(Mandatory)][string]$ApolloPath,
-        [Parameter(Mandatory)][string]$GameProfile
+        [Parameter(Mandatory)][string]$GameProfilePath,
+        [Parameter(Mandatory)][string]$GameProfile,
+        [int]$DisplayIndex = -1
     )
 
-    $command = Get-WatcherGameCommand -ApolloPath $ApolloPath -GameProfile $GameProfile
+    $command = Get-WatcherGameCommand -GameProfilePath $GameProfilePath -GameProfile $GameProfile
+    if ($DisplayIndex -ge 0) {
+        $command = [pscustomobject]@{
+            FilePath  = $command.FilePath
+            Arguments = Merge-DisplayArgument -Arguments $command.Arguments -Index $DisplayIndex
+        }
+    }
     $start = @{
         FilePath         = $command.FilePath
         WorkingDirectory = Split-Path -Parent $command.FilePath

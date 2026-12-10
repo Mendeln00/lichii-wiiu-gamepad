@@ -8,7 +8,7 @@ So bereitest du den Windows‑PC (den **Host**) vor. Die Kurzfassung steht im [R
 
 | Seite | Was |
 | --- | --- |
-| PC | Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA, Lichii ab Build 457. Erst ab diesem Build erreicht Touch in Spielen den Touchscreen der Switch ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)). Builds vor 453 lassen außerdem die Eingaben einer ausgefallenen Brücke nicht los ([bridge/README.md](../bridge/README.md#wenn-die-brücke-ausfällt)) und verderben Profilnamen mit Umlauten. [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
+| PC | Windows 10/11, Lichii ab Build 596. Erst ab diesem Build startet `eden-cli` auf der Spielanzeige ([unten](#spiel-auf-der-spielanzeige-starten)). Vor Build 457 erreicht Touch in Spielen den Touchscreen der Switch nicht ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)), und Builds vor 453 lassen die Eingaben einer ausgefallenen Brücke nicht los ([bridge/README.md](../bridge/README.md#wenn-die-brücke-ausfällt)) und verderben Profilnamen mit Umlauten. Vorerst auch [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA: `Test-LichiiGamepadHost` prüft es noch ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
 | Brücke | Wird gerade per Spike entschieden: ein ESP32‑C5‑Board am USB‑Port ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) oder Linux mit USB‑WLAN‑Dongle (RTL8811AU). Details in [research/direct-mode.md](../research/direct-mode.md) und [ADR 0005](adr/0005-direktmodus-als-ziel.md) |
 | Wii U | Nicht nötig. Nur für den Plan B (Relay) |
 
@@ -31,15 +31,27 @@ Set-LichiiGamepadApolloConfig -RestartService
 
 ## Spielprofile anlegen
 
-Der Befehl legt für jedes Spiel im Spieleordner ein Spielprofil in Apollo an (als Administrator, mit Backup von `apps.json`, `-WhatIf` geht auch hier). Erkannt werden `.xci` und `.xcz`, `.nsp` und `.nsz` von Basisspielen und entpackte Spiele (ein Ordner mit `exefs\main`). `.xcz` und `.nsz` sind die komprimierten Fassungen, Lichii lädt sie genauso. Updates und DLC als `.nsp` oder `.nsz` bekommen kein Profil.
+Der Befehl legt für jedes Spiel im Spieleordner ein Spielprofil an, in der **Liste der Spielprofile** `%LOCALAPPDATA%\LichiiGamepad\game-profiles.json`, neben der GamePad‑Konfiguration. Administratorrechte und Apollo braucht er dafür nicht. Eine vorhandene Liste sichert er vorher daneben, `-WhatIf` zeigt, was passiert. Erkannt werden `.xci` und `.xcz`, `.nsp` und `.nsz` von Basisspielen und entpackte Spiele (ein Ordner mit `exefs\main`). `.xcz` und `.nsz` sind die komprimierten Fassungen, Lichii lädt sie genauso. Updates und DLC als `.nsp` oder `.nsz` bekommen kein Profil.
 
-Jedes Profil startet nicht `lichii.exe`, sondern `eden-cli.exe` aus Lichiis Ordner, mit der [GamePad‑Konfiguration](#einstellungen-fürs-gamepad) ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)):
-
-```text
-"<Lichii-Ordner>\eden-cli.exe" --config "<GamePad-Konfiguration>" -f -g "<Spiel>"
+```powershell
+New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii.exe'
 ```
 
-Fehlt `eden-cli.exe` neben `lichii.exe`, bricht der Befehl ab. Fehlt die GamePad‑Konfiguration noch, legt er die Profile trotzdem an und warnt: Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung. Die Befehle im nächsten Abschnitt legen sie an. Am GamePad fehlt Lichiis Oberfläche. Beenden geht über Apollo oder Alt+F4, und die Bildschirmtastatur gibt ohne Rückfrage „Eden“ ein.
+Jedes Profil hat einen Namen (`name`), das Spiel (`game`) und den Befehl, der es startet (`command`). Der Befehl startet nicht `lichii.exe`, sondern `eden-cli.exe` aus Lichiis Ordner, mit der [GamePad‑Konfiguration](#einstellungen-fürs-gamepad) ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)):
+
+```json
+{
+  "profiles": [
+    {
+      "name": "<Spiel>",
+      "game": "<Spieleordner>\\<Spiel>.xci",
+      "command": "\"<Lichii-Ordner>\\eden-cli.exe\" --config \"<GamePad-Konfiguration>\" -f -g \"<Spieleordner>\\<Spiel>.xci\""
+    }
+  ]
+}
+```
+
+Fehlt `eden-cli.exe` neben `lichii.exe`, bricht der Befehl ab. Fehlt die GamePad‑Konfiguration noch, legt er die Profile trotzdem an und warnt: Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung. Die Befehle im nächsten Abschnitt legen sie an. Am GamePad fehlt Lichiis Oberfläche. Beenden geht über Alt+F4 oder den [Wächter](#gamepad-einschalten-startet-das-spiel), wenn das GamePad aus bleibt, und die Bildschirmtastatur gibt ohne Rückfrage „Eden“ ein.
 
 Ob eine `.nsp` oder `.nsz` ein Basisspiel, ein Update oder DLC ist, erkennt der Befehl ohne Schlüssel, in dieser Reihenfolge ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)):
 
@@ -47,7 +59,7 @@ Ob eine `.nsp` oder `.nsz` ein Basisspiel, ein Update oder DLC ist, erkennt der 
 2. an einer `.cnmt.xml` im Container, wie sie nxdumptool mit der Option für AuthoringTool‑Daten beilegt,
 3. am Dateinamen: an einer Titel‑ID wie `[0100XXXXXXXXX000]` oder einer Art wie `[BASE]`, `[UPD]` oder `[DLC]`, wie nxdumptool seine Dumps benennt. Widersprechen sich beide, gilt die Titel‑ID.
 
-Sagt nichts davon etwas, bekommt die Datei kein Profil, denn sie könnte ein Update sein, und der Befehl warnt. Ausweg: In Lichii Rechtsklick auf das Spiel > „Copy title ID“ und die ID in eckigen Klammern in den Dateinamen schreiben. Den Namen des Profils kann man danach in Apollo kürzen. Oder die Datei mit `-BaseGame` als Basisspiel nennen, mit Dateinamen und Platzhaltern wie `*`:
+Sagt nichts davon etwas, bekommt die Datei kein Profil, denn sie könnte ein Update sein, und der Befehl warnt. Ausweg: In Lichii Rechtsklick auf das Spiel > „Copy title ID“ und die ID in eckigen Klammern in den Dateinamen schreiben. Den Namen des Profils kann man danach in der Liste kürzen. Oder die Datei mit `-BaseGame` als Basisspiel nennen, mit Dateinamen und Platzhaltern wie `*`:
 
 ```powershell
 New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -BaseGame 'Mein Spiel.nsp'
@@ -55,15 +67,23 @@ New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -BaseGame 'Mein Spiel.nsp'
 
 Hat die Datei danach ein Profil, warnt der Befehl nicht mehr. Erkennt er eine Datei, die `-BaseGame` nennt, doch als Update oder DLC, gilt das: Sie bekommt kein Profil, sondern eine Warnung.
 
-> **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs, Screenshots oder als Teil des `keys`‑Ordners von Lichii. Der Befehl liest keine der beiden Dateien und entschlüsselt nichts. Die Cover‑Suche lädt aus der GameDB nur Namenslisten nach den Anfangsbuchstaben des Spielnamens und dann bis zu fünf passende Einträge. Das Bild selbst kommt von `images.igdb.com`. Der Dateiname verlässt den PC nicht.
+> **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs, Screenshots oder als Teil des `keys`‑Ordners von Lichii. Der Befehl liest keine der beiden Dateien, entschlüsselt nichts und geht nicht ins Netz.
 
-Als Cover dient eine PNG‑Datei mit gleichem Namen neben dem Spiel, bei entpackten Spielen die erste PNG‑Datei im Ordner. Fehlt sie, sucht der Befehl wie „Find Cover“ in Apollo in der [GameDB](https://github.com/LizardByte/GameDB) nach dem Spiel für die Switch. Er lädt das Cover im Hochformat, mit dem Spielnamen darauf, als PNG nach `config\covers` von Apollo. Wer das nicht will, gibt `-SkipCoverDownload` an.
+Spiele, die schon ein Profil haben, bekommen kein zweites, auch wenn man das Profil umbenannt hat. Vorhandene Profile lässt der Befehl, wie sie sind, auch einen von Hand geänderten Befehl. Lichiis Ordner nimmt der Befehl aus einem vorhandenen Profil, sonst gibt man mit `-LichiiPath` den Pfad zu `lichii.exe` an. Eine andere GamePad‑Konfiguration nennt `-LichiiConfigPath`, eine andere Liste `-GameProfilePath`. Lässt sich die Liste nicht lesen, bricht der Befehl ab, ohne etwas zu ändern. Dann die Datei von Hand reparieren oder ein Backup daneben zurückholen. `Test-LichiiGamepadHost` warnt vor Profilen, die nicht `eden-cli.exe` starten, denn der Wächter startet sie nicht.
 
-Spiele, die schon ein Profil haben, bekommen kein zweites, auch wenn man das Profil umbenannt hat. Startet ein Profil noch `lichii.exe`, stellt der Befehl es auf `eden-cli.exe` um, auch wenn das Spiel nicht im Ordner liegt. Name, Cover und die übrigen Felder bleiben, weitere Argumente im alten Befehl entfallen. `Test-LichiiGamepadHost` warnt vor solchen Profilen. Lichiis Ordner nimmt der Befehl aus einem vorhandenen Profil, sonst gibt man mit `-LichiiPath` den Pfad zu `lichii.exe` an. Eine andere GamePad‑Konfiguration nennt `-LichiiConfigPath`. Der Neustart von Apollo beendet einen laufenden Stream:
+Cover gibt es nicht mehr, ohne Apollo zeigt sie niemand. Kommt ein Menü am GamePad ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19)), bringt es sie zurück.
 
-```powershell
-New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -RestartService
+**Von älteren Versionen**: Bis Dezember 2026 lagen die Spielprofile in Apollos `apps.json`. Der Befehl übernimmt sie nicht, er legt sie aus dem Spieleordner neu an. Die Einträge in Apollo bleiben, bis man sie dort löscht. Ein eingerichteter Wächter liest ab seinem nächsten Start die neue Liste, also nach der nächsten Anmeldung. Hieß das Spielprofil in Apollo anders, etwa weil man es umbenannt hat, `Register-LichiiGamepadWatcher` mit dem neuen Namen erneut aufrufen.
+
+### Spiel auf der Spielanzeige starten
+
+Ab Lichii Build 596 öffnet `eden-cli` sein Fenster mit `--display <Nummer>` auf einer bestimmten Anzeige ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Die Nummer hängt davon ab, welche Anzeigen gerade da sind. Deshalb steht sie nicht im Spielprofil, sondern der [Wächter](#gamepad-einschalten-startet-das-spiel) setzt sie bei jedem Start selbst ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)). Ein `--display` im Spielprofil ersetzt er. Von Hand braucht man die Nummer nur, wenn man `eden-cli` ohne Wächter startet:
+
+```text
+"<Lichii-Ordner>\eden-cli.exe" --config "<GamePad-Konfiguration>" --display <Nummer> -f -g "<Spiel>"
 ```
+
+Die Nummer ist nicht die aus den Windows‑Anzeigeeinstellungen. Lichii zählt wie die Bibliothek SDL: 0 ist die Hauptanzeige, danach folgen die übrigen in der Reihenfolge, in der Windows sie aufzählt. Mit Hauptanzeige und Toffees Anzeige ist es also 1. Eine Nummer, die es nicht gibt, öffnet das Spiel auf der Hauptanzeige. Am GamePad geprüft am 2026‑12‑09 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)): Build 596 mit `--display 1 -f`, gestartet vom Wächter, mit Hauptanzeige und Toffees Anzeige (854 × 480). Das Spiel startete auf Toffees Anzeige und erschien am GamePad. [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923) braucht es dafür nicht.
 
 ## Einstellungen fürs GamePad
 
@@ -73,7 +93,7 @@ Lichii muss einmal gelaufen sein, damit es `qt-config.ini` gibt. Die folgenden B
 
 ### DSU einschalten
 
-Der Standard passt zu Toffee: DSU‑Server `127.0.0.1:26760`, Touch im Bereich des DS4‑Touchpads. Für eine andere Brücke gibt man `-DsuServer` und `-TouchDevice` an. Toffee muss mindestens v0.1.2 sein, ältere Versionen vertauschen acht Tasten ([input-mapping.md](input-mapping.md#fehler-in-toffee-bis-011)). In Toffee bleibt die Option für einen virtuellen Xbox‑Controller aus, sonst kann HOME die Xbox Game Bar öffnen ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Touch erreicht in Spielen den Touchscreen der Switch erst ab Lichii Build 457 ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)):
+Der Standard passt zu Toffee: DSU‑Server `127.0.0.1:26760`, Touch im Bereich des DS4‑Touchpads. Für eine andere Brücke gibt man `-DsuServer` und `-TouchDevice` an. Toffee muss mindestens v0.2.0 sein. Ältere Versionen senden die Sticks mit eigener Deadzone ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)), bis v0.1.1 vertauschen sie zudem acht Tasten ([input-mapping.md](input-mapping.md#fehler-in-toffee-bis-011)). In Toffee bleibt die Option für einen virtuellen Xbox‑Controller aus, sonst kann HOME die Xbox Game Bar öffnen ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Touch erreicht in Spielen den Touchscreen der Switch erst ab Lichii Build 457 ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)):
 
 ```powershell
 Set-LichiiGamepadLichiiConfig
@@ -95,7 +115,7 @@ Richtet man `-LichiiConfigPath` auf `qt-config.ini`, läuft danach auch Lichii a
 
 Ältere GamePads federn nicht genau in die Mitte zurück. Wo ein Stick liegen bleibt, hängt davon ab, von welchem Rand man loslässt, und schwankt von Mal zu Mal. Ohne Kalibrierung gilt Lichiis Standard: Deadzone 15 %, Bereich 0,95, Mitte nicht verschoben. Lichiis eigene Regler für Deadzone und „Center axis“ wirken am GamePad nicht, denn die GamePad‑Konfiguration übernimmt `[Controls]` nicht aus `qt-config.ini`. Die Deadzone setzt deshalb dieser Befehl in Lichii, die Brücke reicht die Sticks unverändert durch.
 
-Dafür muss die Brücke laufen und das GamePad verbunden sein, Spieler 1 auf dem GamePad liegen (oben) und kein Spiel am GamePad laufen. In der Toffee‑App steht „Inputs“ → „Sticks“ → „Dead zone“ auf 0 %. Mit `toffee-cli` geht das noch nicht ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)).
+Dafür muss die Brücke laufen und das GamePad verbunden sein, Spieler 1 auf dem GamePad liegen (oben) und kein Spiel am GamePad laufen. Toffee ist mindestens v0.2.0: Erst ab dieser Version sendet es die Sticks ohne eigene Deadzone, in der App wie mit `toffee-cli` ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)).
 
 ```powershell
 Set-LichiiGamepadStickCalibration
@@ -110,21 +130,21 @@ Der Befehl fragt die Brücke selbst per DSU ab, wie Lichii, und führt in etwa e
 So rechnet er:
 
 - **Mitte**: der Mittelpunkt des kleinsten Kreises um alle Ruhelagen, nicht ihr Mittelwert. Lichiis Deadzone ist ein Kreis um die Mitte, und dieser Kreis braucht die kleinste Deadzone, die jede Ruhelage fängt. Toffee sendet die Mitte als 128, in Lichii ist das schon 0,8 % neben der Mitte. Auch das gleicht die Kalibrierung aus.
-- **Deadzone**: der Radius dieses Kreises, nachgerechnet wie in Lichii, plus 2 Stufen von 127. Mindestens 3 %, höchstens 25 %.
+- **Deadzone**: der Radius dieses Kreises, nachgerechnet wie in Lichii, plus 8 Stufen von 127 (6,3 %), höchstens 25 %. Der Zuschlag fängt Ruhelagen, die in den Runden der Messung nicht vorkamen. Unter Toffee v0.2.0 lagen spätere Ruhelagen bis zu 5,3 % hinter dem gemessenen Kreis ([#131](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/131)).
 - **Bereich**: so, dass voller Ausschlag in jeder der 8 Richtungen im Spiel ganz ankommt.
 - **Rückstellfehler**: wie weit die Ruhelagen höchstens neben der Mitte liegen. Über 20 % warnt der Befehl: Kleine Bewegungen gehen dann in der Deadzone verloren. Über 25 % fängt die Deadzone nicht mehr jede Ruhelage, und im Spiel bleibt Drift.
 
 Die Deadzone bleibt ein Kreis, eine pro Stick. Eine Form nach den Ruhelagen würde das Verhalten im Spiel verändern. Liegen die Ruhelagen ungleich verteilt, ist die Deadzone deshalb in manchen Richtungen größer als nötig.
 
-Die Werte stehen da, wo Lichii sie selbst ablegt: an den Stick‑Einträgen von Spieler 1 in der GamePad‑Konfiguration (als Handheld `player_8_lstick` und `player_8_rstick`) und im Eingabeprofil, etwa `…,axis_x:0,axis_y:1,deadzone:0.056192,range:0.970697,offset_x:-0.007874,offset_y:-0.007874`. `Set-LichiiGamepadInputProfile` behält sie bei einem erneuten Lauf. Die Kalibrierung gilt für ein GamePad. Für ein anderes, oder wenn die Drift mit der Zeit zunimmt, misst man neu. `-WhatIf` misst und zeigt nur an, `-Reset` stellt Lichiis Standard wieder her:
+Die Werte stehen da, wo Lichii sie selbst ablegt: an den Stick‑Einträgen von Spieler 1 in der GamePad‑Konfiguration (als Handheld `player_8_lstick` und `player_8_rstick`) und im Eingabeprofil, etwa `…,axis_x:0,axis_y:1,deadzone:0.103436,range:0.968924,offset_x:-0.007874,offset_y:-0.007874`. `Set-LichiiGamepadInputProfile` behält sie bei einem erneuten Lauf. Die Kalibrierung gilt für ein GamePad. Für ein anderes, oder wenn die Drift mit der Zeit zunimmt, misst man neu. `-WhatIf` misst und zeigt nur an, `-Reset` stellt Lichiis Standard wieder her:
 
 ```powershell
 Set-LichiiGamepadStickCalibration -Reset
 ```
 
-Findet der Befehl während der Messung keinen Wert knapp neben der Mitte, schneidet die Brücke die Mitte ab. Dann bricht er mit Hinweis auf Toffees Regler ab. Eine Deadzone der Brücke unter etwa 3 % erkennt er so nicht sicher.
+Findet der Befehl während der Messung keinen Wert knapp neben der Mitte, schneidet die Brücke die Mitte ab. Dann bricht er mit dem Hinweis ab, Toffee auf v0.2.0 oder neuer zu bringen. Eine Deadzone der Brücke unter etwa 3 % erkennt er so nicht sicher.
 
-Die Grenzwerte (70 %, 30°, 300 ms Ruhe, 3 s, 3 bis 25 %, zwei Runden) sind noch nicht am GamePad geprüft ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)). Wandern die Ruhelagen auch nach zwei Runden noch, misst `-Rounds 3` öfter.
+Die Grenzwerte (70 %, 30°, 300 ms Ruhe, 3 s, höchstens 25 %, zwei Runden) sind noch nicht am GamePad geprüft ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)). Wandern die Ruhelagen auch nach zwei Runden noch, misst `-Rounds 3` öfter.
 
 ### Spielton auf ein eigenes Gerät legen
 
@@ -148,15 +168,37 @@ Einstellungen pro Spiel aus Lichiis „Game settings“ (Rechtsklick aufs Spiel 
 
 Ältere Fassungen dieser Befehle haben `qt-config.ini` beschrieben. Wer sie benutzt hat, hat DSU, Spieler 1 und Tongerät dort noch so stehen und stellt sie in Lichii selbst zurück. Die Stände von davor liegen als `qt-config.ini.<Zeit>.bak` daneben.
 
+## Spielanzeige einrichten
+
+Die **Spielanzeige** ist die virtuelle Anzeige von Toffee. Auf ihr läuft das Spiel, und `toffee-cli` schickt ihr Bild ans GamePad ([ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md)). So richtest du sie ein:
+
+1. In der Toffee‑App den Treiber der virtuellen Anzeige installieren ([bridge/board-checklist.md](../bridge/board-checklist.md#0-vorher-ohne-board)).
+2. Die Anzeige in den Windows‑Anzeigeeinstellungen erweitern. Hauptanzeige bleibt der Bildschirm des PCs. `toffee-cli sources` listet sie als `VDD by MTT`.
+3. Sie an eine Ecke legen:
+
+```powershell
+Set-LichiiGamepadGameDisplay
+```
+
+Beim Erweitern legen Windows und Toffee die Spielanzeige meist rechts neben den Hauptbildschirm, mit gemeinsamer Kante. Über diese Kante kommt die Maus auf die Spielanzeige, und man sucht sie dort. Berührt die Spielanzeige die anderen Anzeigen nur an einer Ecke, bleibt die Maus am PC ([Prüfliste, Schritt 4](../bridge/board-checklist.md#4-spielanzeige-und-spielton)). Der Befehl legt sie deshalb an die Ecke unten rechts des Hauptbildschirms. Ist diese Ecke nicht frei, nimmt er die nächste: erst oben rechts, unten links und oben links am Hauptbildschirm, dann an den übrigen Anzeigen.
+
+Nicht frei ist eine Ecke, an der schon eine andere Anzeige liegt. Nicht frei ist auch eine Ecke neben oder unter einer anderen Anzeige, wenn eine Lücke dazwischen bleibt. Solche Lücken schließt Windows: Es schiebt die Spielanzeige heran, bis sie anstößt, und dann teilt sie doch eine Kante. Nach dem Verschieben liest der Befehl die Lage noch einmal. Liegt die Spielanzeige trotzdem an einer Kante, probiert er die nächste Ecke, höchstens vier. Hält keine, legt er sie zurück, wo sie vorher lag, und meldet das. Dann die Spielanzeige von Hand an eine Ecke ziehen.
+
+Berührt die Spielanzeige die anderen schon nur an Ecken, lässt er sie, wo sie ist. `-WhatIf` zeigt vorher, wohin sie kommt. Administratorrechte braucht er nicht.
+
+Die Spielanzeige erkennt er an ihrem Namen, wie der [Wächter](#gamepad-einschalten-startet-das-spiel): an der Angabe nach `--display` in den Argumenten für `toffee-cli`, ohne Wächter an `VDD by MTT`. Eine andere nennt `-Name`. Fehlt sie, passen mehrere Anzeigen oder ist sie die Hauptanzeige, bricht er ab.
+
+`Test-LichiiGamepadHost` prüft dasselbe: Die Spielanzeige ist aktiv, nicht die Hauptanzeige und teilt mit keiner anderen Anzeige eine Kante. Windows merkt sich die Lage für genau diese Anzeigen. Kommt eine Anzeige dazu oder fällt eine weg, kann es sie neu anordnen. Dann den Befehl erneut ausführen. Läuft gerade ein Stream, verliert `toffee-cli` beim Verschieben das Bild und endet. Der Wächter startet es wieder.
+
 ## GamePad einschalten startet das Spiel
 
 Der **Wächter** startet ein Spielprofil, sobald das GamePad eingeschaltet ist, und beendet das Spiel, wenn das GamePad aus bleibt. Am PC ist dafür nichts zu tun. Er läuft im Hintergrund ohne Fenster, startet bei der Anmeldung und braucht keine Administratorrechte. Gebaut ist er ohne Brücke. Am GamePad geprüft ist er in [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85). Hintergrund: [research/gamepad-power-start.md](../research/gamepad-power-start.md).
 
 Voraussetzungen:
 
-- ein Spielprofil, das `eden-cli` startet ([oben](#spielprofile-anlegen))
-- `toffee-cli` von Toffee ab v0.1.2. Die Toffee‑App darf nicht gleichzeitig laufen, denn den COM‑Port der Brücke kann nur ein Programm öffnen.
-- die virtuelle Anzeige von Toffee als Spielanzeige: den Treiber in der Toffee‑App installieren und die Anzeige in den Windows‑Anzeigeeinstellungen erweitern ([bridge/board-checklist.md](../bridge/board-checklist.md#0-vorher-ohne-board)). `toffee-cli sources` listet sie als `VDD by MTT`.
+- ein Spielprofil, das `eden-cli` startet, in der Liste der Spielprofile ([oben](#spielprofile-anlegen))
+- `toffee-cli` von Toffee ab v0.2.0. Die Toffee‑App darf nicht gleichzeitig laufen, denn den COM‑Port der Brücke kann nur ein Programm öffnen.
+- die virtuelle Anzeige von Toffee als Spielanzeige, eingerichtet wie [oben](#spielanzeige-einrichten)
 - ein eigenes Gerät für den Spielton ([oben](#spielton-auf-ein-eigenes-gerät-legen)). Ohne bricht `Register-LichiiGamepadWatcher` ab, denn das GamePad bekäme sonst den ganzen Ton des PCs.
 
 Der PC muss wach sein, das GamePad weckt ihn nicht.
@@ -165,7 +207,7 @@ Der PC muss wach sein, das GamePad weckt ihn nicht.
 Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toffee-Ordner>\toffee-cli.exe' -Start
 ```
 
-Ohne `-Start` läuft der Wächter ab der nächsten Anmeldung. Liegt `toffee-cli.exe` im `PATH`, kann `-ToffeeCliPath` entfallen. `-WhatIf` zeigt vorher, was passiert. Der Befehl legt in `%LOCALAPPDATA%\LichiiGamepad` drei Dateien an:
+Ohne `-Start` läuft der Wächter ab der nächsten Anmeldung. Liegt `toffee-cli.exe` im `PATH`, kann `-ToffeeCliPath` entfallen. Eine andere Liste der Spielprofile nennt `-GameProfilePath`. `-WhatIf` zeigt vorher, was passiert. Der Befehl legt in `%LOCALAPPDATA%\LichiiGamepad` drei Dateien an:
 
 - `watcher.json`: die Einstellungen
 - `LichiiGamepadWatcher.exe`: ein kleiner Starter ohne Fenster, gebaut mit dem C#‑Compiler von .NET Framework, den jedes Windows mitbringt. PowerShell selbst würde bei der Anmeldung kurz ein Konsolenfenster zeigen.
@@ -175,11 +217,13 @@ Dazu kommt die Aufgabe `LichiiGamepadWatcher` in der Aufgabenplanung. Sie starte
 
 So arbeitet der Wächter:
 
-1. Er führt `toffee-cli stream --json` mit den Argumenten aus `watcher.json` aus ([unten](#argumente-für-toffee-cli)) und liest jede Sekunde die Statuszeile. Das GamePad zählt als da, sobald `ready` in zwei Zeilen hintereinander stimmt. Dann startet er das Spielprofil.
+1. Er führt `toffee-cli stream --json` mit den Argumenten aus `watcher.json` aus ([unten](#argumente-für-toffee-cli)) und liest jede Sekunde die Statuszeile. Das GamePad zählt als da, sobald `ready` in zwei Zeilen hintereinander stimmt. Dann startet er das Spielprofil. Den Befehl liest er dafür jedes Mal neu aus der Liste, ein geänderter Befehl gilt also ab dem nächsten Einschalten.
 2. Geht das GamePad aus, meldet die Brücke das nach höchstens etwa 4 s. Der Wächter startet `toffee-cli` neu, denn ein Lauf von `toffee-cli` streamt nur einmal. Dann wartet er den **Nachlauf** ab: 60 s.
 3. Kommt das GamePad im Nachlauf zurück, läuft das Spiel weiter. Sonst schließt er das Spiel wie über sein Fenster. Ist es nach 20 s noch da, beendet er es hart.
 4. Endet `toffee-cli` von selbst, etwa weil die Brücke fehlt, startet er es wieder: erst nach 2 s, dann mit doppelter Pause bis höchstens 60 s. Läuft dabei ein Spiel, beginnt der Nachlauf. Meldet ein Lauf `Disconnected`, ohne je bereit gewesen zu sein, beendet er ihn und startet ihn nach 2 s neu. So ein Lauf hat die Brücke beim Hochfahren erwischt, etwa nach kurzem Ab‑ und Anstecken: Sie antwortete 8 s lang nicht, und `toffee-cli` versucht es danach nicht mehr. Wartet `toffee-cli` dagegen nur auf das GamePad, bleibt der Lauf.
-5. Solange `lichii.exe` oder schon ein `eden-cli` läuft, startet er kein Spiel und schreibt das ins Log. Beendest du das Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
+5. Vor jedem Start sucht er die **Spielanzeige**: die aktive Anzeige, deren Name die Angabe nach `--display` in den Argumenten für `toffee-cli` enthält, also `VDD by MTT`. So liegen Spiel und Bild auf derselben Anzeige. Er gibt `eden-cli` ihre Nummer mit `--display` ([oben](#spiel-auf-der-spielanzeige-starten)). Fehlt sie, passen mehrere Anzeigen oder ist sie die Hauptanzeige, startet er kein Spiel und schreibt den Grund ins Log. Öffnet das Fenster des Spiels trotzdem auf einer anderen Anzeige, beendet er das Spiel sofort. In beiden Fällen startet er es erst wieder, nachdem das GamePad einmal aus war. Zeigt das Spiel nach 30 s kein Fenster, schreibt er ins Log, dass die Lage nicht geprüft ist.
+6. Solange ein Spiel, das er auf der Spielanzeige gestartet hat, dort läuft, heftet er es an diese Anzeige ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16)): Es liegt vor allen Fenstern, auch vor der Taskleiste der Spielanzeige, und hat keinen Knopf zum Minimieren. Den Fokus gibt er dem Spiel dabei nicht. Grund ist „Desktop anzeigen“ in der Ecke der Taskleiste: Windows minimiert dabei alle Fenster, die sich minimieren lassen, und legt den Desktop über die übrigen. Ohne Wächter zeigt das GamePad dann bis zum zweiten Klick den leeren Desktop. Das angeheftete Spiel lässt Windows in Ruhe, und auf der Spielanzeige verdeckt es nichts vom PC. Der Wächter schaut dafür mindestens viermal je Sekunde nach und heftet das Spiel neu an, wenn es sich gelöst hat. Wird es trotzdem minimiert, holt er es zurück, ebenfalls ohne Fokus. Ist es nach 5 s noch minimiert, gibt er auf, bis es einmal wieder zu sehen war. Verschiebt Windows das Spiel auf eine andere Anzeige, löst er es und lässt es minimiert, damit es nicht den Hauptbildschirm verdeckt. Hatte das Spiel nach 30 s kein Fenster, tut er nichts davon. Am GamePad geprüft am 2026‑12‑10, mit zwei Klicks auf „Desktop anzeigen“: Das GamePad zeigte die ganze Zeit das Spiel, der zweite Klick holte die Fenster am Hauptbildschirm zurück, und die Fenster am PC ließen sich danach wie gewohnt per Klick nach vorn holen.
+7. Solange `lichii.exe` oder schon ein `eden-cli` läuft, startet er kein Spiel und schreibt das ins Log. Beendest du das Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
 
 Die Zeiten sind Annahmen und noch nicht am GamePad gemessen. Ändern lassen sich die Zeiten mit `-StartLines`, `-GraceSeconds`, `-KillSeconds`, `-RestartMinSeconds` und `-RestartMaxSeconds`. Ein erneuter Aufruf ersetzt alle Einstellungen. Was er nicht nennt, gilt wieder ab Werk. Ein laufender Wächter startet dabei mit den neuen Einstellungen neu.
 
@@ -206,7 +250,7 @@ toffee-cli stream --json --dsu --display "VDD by MTT" --audio-device "<Spielton-
 
 Das heißt: Eingabe per DSU, Bild von der virtuellen Anzeige von Toffee und Ton von dem Gerät, das die GamePad‑Konfiguration dem Spielton gibt. So bekommt das GamePad nur Bild und Ton des Spiels. Den Teil des Namens nimmt `toffee-cli` statt der Nummer, die Windows der Anzeige gibt. Am GamePad geprüft am 2026‑12‑05 ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)): Das Spiel erschien 7 s nach dem Einschalten, der Ton kam nur aus dem GamePad, Tasten und Sticks gingen. Das Gerät liest `Register-LichiiGamepadWatcher` beim Einrichten aus `%LOCALAPPDATA%\LichiiGamepad\lichii-gamepad.ini`, eine andere Datei nennt `-LichiiConfigPath`. Wer das Gerät später ändert, ruft `Register-LichiiGamepadWatcher` erneut auf.
 
-`-ToffeeArgument` ersetzt die Vorgabe ganz, etwa für ein Fenster statt der Anzeige:
+`-ToffeeArgument` ersetzt die Vorgabe ganz. Die Spielanzeige nennt man dort mit ihrem Namen aus `toffee-cli sources`, nicht mit ihrer Nummer: Die Nummer lehnt der Wächter ab, denn `toffee-cli` und Lichii zählen die Anzeigen verschieden. Mit `--window` statt `--display` streamt `toffee-cli` ein Fenster. Dann kennt der Wächter keine Spielanzeige, startet das Spielprofil unverändert und prüft nicht, wo das Spiel öffnet:
 
 ```powershell
 Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeArgument '--dsu', '--window', '<Fenstertitel>', '--audio-device', '<Spielton-Gerät>'

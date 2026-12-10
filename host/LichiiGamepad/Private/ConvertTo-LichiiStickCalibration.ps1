@@ -1,8 +1,9 @@
-﻿# Limits of the stick calibration (issue #75). Reasoned, not measured: the test on the GamePad (#31) checks them.
+﻿# Limits of the stick calibration (issue #75). Reasoned, not measured, except DeadzoneMargin (#131).
 $script:StickCalibrationLimit = @{
-    # Added to the measured return error, so noise just outside the measured rest values stays inside.
-    DeadzoneMargin  = 2 / 127
-    DeadzoneMin     = 0.03
+    # Added to the measured return error. A stick also rests where none of the releases of the run
+    # ended: under Toffee v0.2.0 up to 5.3 % (about 7 steps) beyond the measured return error (#131).
+    # 8 steps cover that with a step to spare and keep the deadzone well below Lichii's 15 %.
+    DeadzoneMargin  = 8 / 127
     DeadzoneMax     = 0.25
     # Above this return error small movements get lost in the deadzone.
     ImpreciseAbove  = 0.20
@@ -37,8 +38,8 @@ function ConvertTo-LichiiStickCalibration {
         circle around all rest values, not their mean: Lichii's deadzone is a circle around the centre,
         and this circle needs the smallest deadzone that still holds every rest value.
         The rest values then go through Lichii's centre correction (Measure-LichiiStickRadius). Their
-        largest distance is the return error; the deadzone adds DeadzoneMargin and stays within
-        DeadzoneMin and DeadzoneMax. The range comes from the presses: per direction the largest corrected
+        largest distance is the return error; the deadzone adds DeadzoneMargin and stays at most
+        DeadzoneMax. The range comes from the presses: per direction the largest corrected
         distance, of these the smallest (r_full); range = (FullShare * r_full - deadzone) / (1 - deadzone),
         within Lichii's limits. Then full deflection reaches 1 in every direction.
         Lichii uses deadzone and range of the x axis for the whole stick (input_converter.cpp L415-L429),
@@ -80,7 +81,7 @@ function ConvertTo-LichiiStickCalibration {
     $offsetY = 0.0 - $circle.Y
 
     $returnError = (Measure-LichiiStickRadius -Point $Rest -OffsetX $offsetX -OffsetY $offsetY | Measure-Object -Maximum).Maximum
-    $deadzone = [Math]::Min($limit.DeadzoneMax, [Math]::Max($limit.DeadzoneMin, $returnError + $limit.DeadzoneMargin))
+    $deadzone = [Math]::Min($limit.DeadzoneMax, $returnError + $limit.DeadzoneMargin)
 
     $fullRadius = [double]::MaxValue
     foreach ($direction in 0..7) {

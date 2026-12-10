@@ -19,7 +19,7 @@ Das GamePad liegt nur herum? Hier soll es Bild und Ton vom Switch‑Emulator [Li
 [Stand](#stand) · [Schnellstart](#schnellstart) · [Mitmachen](#mitmachen) · [Doku](#doku)
 
 > [!NOTE]
-> **Noch kann man nicht am GamePad spielen.** Die PC‑Seite steht zum großen Teil, als Nächstes muss sich die Brücke auf echter Hardware beweisen.
+> **Im Test läuft Lichii schon auf dem GamePad, ohne Wii U.** Zum Nachbauen fehlt noch eine Einrichtung ganz ohne Apollo. Danach kommt eine Tester‑Vorschau.
 
 <!-- -->
 
@@ -31,7 +31,7 @@ Das GamePad liegt nur herum? Hier soll es Bild und Ton vom Switch‑Emulator [Li
 - 🎮 **Ohne Wii U.** Die Brücke koppelt und bedient das GamePad allein.
 - 🖥️ **Dein PC bleibt frei.** Lichii läuft isoliert, mit eigener Anzeige, eigenem Ton und eigener Eingabe.
 - 🕹️ **Alles dran.** Tasten, Sticks, Gyro und Touch steuern Lichii, und nur Lichii.
-- 🧰 **Einrichten per Befehl.** PC prüfen, Apollo einstellen, Spielprofile samt Cover anlegen.
+- 🧰 **Einrichten per Befehl.** PC prüfen, Lichii fürs GamePad einstellen, Spielprofile anlegen, Wächter einrichten.
 
 ### So funktioniert's
 
@@ -46,24 +46,28 @@ flowchart TD
   B -- "DSU" --> L
 ```
 
-Für die Brücke gibt es zwei Kandidaten: ein ESP32‑C5‑Board am USB‑Port ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) oder Linux mit USB‑WLAN‑Dongle ([Barista](https://github.com/BetaZay/Barista)). Welcher es wird, entscheiden die Tests. Klappt beides nicht, bleibt als Plan B das [Relay über die Konsole](wiiu/). Mehr dazu in der [Architektur](docs/architecture.md).
+Die Brücke ist ein ESP32‑C5‑Board am USB‑Port mit [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) ([ADR 0006](docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Geprüft ist das Waveshare ESP32‑C5‑Zero. Linux mit USB‑WLAN‑Dongle ([Barista](https://github.com/BetaZay/Barista)) bleibt der Rückfall, das [Relay über die Konsole](wiiu/) Plan B. Mehr dazu in der [Architektur](docs/architecture.md).
 
 ### Stand
 
 | | Was | Wie weit |
 | :---: | --- | --- |
-| ✅ | PC prüfen, Apollo isolieren, Spielprofile mit Cover | Befehle fertig |
-| ✅ | DSU, Tastenbelegung, eigene Lichii‑Einstellungen fürs GamePad | am PC fertig, Spielprofile starten damit `eden-cli`. Am GamePad [ungetestet](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) |
-| ✅ | GamePad einschalten startet das Spiel, ausschalten beendet es | Wächter am PC fertig, am GamePad [ungetestet](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) |
-| 🚧 | Nur den Spielton aufs GamePad | Toffee kann es seit v0.1.2, am GamePad [offen](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
-| ⏳ | GamePad ohne Wii U koppeln | **als Nächstes**, [wartet auf Hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
-| 🔜 | Bild, Ton und Eingabe am GamePad | nach der Kopplung |
+| ✅ | GamePad ohne Wii U koppeln | am Board geprüft: Waveshare ESP32‑C5‑Zero mit Toffee v0.1.2 ([#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30)) |
+| ✅ | Spiel auf eigener Anzeige, nur der Spielton aufs GamePad | am GamePad geprüft ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)) |
+| ✅ | PC bleibt beim Spielen nutzbar | Abnahme am GamePad bestanden ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16)) |
+| ✅ | GamePad einschalten startet das Spiel, ausschalten beendet es | Wächter am GamePad geprüft ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)) |
+| ✅ | Tasten, Sticks und Touch per DSU, eigene Lichii‑Einstellungen fürs GamePad | am GamePad geprüft ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)) |
+| 🚧 | Gyro | Achsen passen nicht zu Lichii, Fix bei Toffee angekündigt ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) |
+| 🚧 | Bild und Ton ohne Fehler | Ton kratzt ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), Blockfehler im Bild ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) |
+| ✅ | Spiel gleich auf der Spielanzeige starten | am GamePad geprüft mit Lichii Build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Die Anzeige wählt der Wächter, ein Spiel auf einer anderen beendet er ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
+| 🚧 | Einrichtung ohne Apollo | Spielprofile und Spielanzeige per Befehl fertig ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)), es fehlt das Aufräumen ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
+| 🔜 | Tester‑Vorschau | Pre‑Release nach der Zeile darüber ([Roadmap](docs/roadmap.md)) |
 
-Bekannte Haken: Toffee braucht mindestens v0.1.2, ältere Versionen [vertauschen acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
+Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die Sticks mit [eigener Deadzone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), bis v0.1.1 [vertauschen sie zudem acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
 
 ### Schnellstart
 
-Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA und Lichii ab Build 457, das schon einmal lief. PowerShell als Administrator öffnen:
+Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief. Vorerst auch [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA: `Test-LichiiGamepadHost` prüft es noch ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). Die Spielprofile brauchen es nicht mehr. Gestreamt wird über Toffee. Die Brücke richtest du nach der [Prüfliste](bridge/board-checklist.md) ein. PowerShell als Administrator öffnen:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
@@ -81,7 +85,10 @@ Set-LichiiGamepadLichiiConfig
 Set-LichiiGamepadInputProfile
 
 # Spielprofile anlegen, sie starten eden-cli mit der GamePad-Konfiguration (Pfade anpassen)
-New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii.exe' -RestartService
+New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii.exe'
+
+# Toffees Anzeige an eine Ecke legen, damit die Maus am PC bleibt
+Set-LichiiGamepadGameDisplay
 ```
 
 Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien. Alle Optionen stehen in der [Einrichtung am PC](docs/setup.md).
@@ -93,7 +100,7 @@ Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vor
 
 Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 
-- 🔧 [Hardware‑Bericht schreiben](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): Welches Board, welcher Dongle läuft mit dem GamePad? Auch „geht nicht“ zählt.
+- 🔧 [Hardware‑Bericht schreiben](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): Welches ESP32‑C5‑Board läuft mit Toffee und dem GamePad? Auch „geht nicht“ zählt.
 - 💬 [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions): Fragen, Ideen, Wissen zum GamePad‑Protokoll.
 - 🛠️ [CONTRIBUTING.md](CONTRIBUTING.md): Code, Tests, Reviews.
 
@@ -116,7 +123,7 @@ Got a GamePad gathering dust? The goal: it shows video and audio from the Switch
 [Status](#status) · [Quick start](#quick-start) · [Contribute](#contribute) · [Docs](#docs)
 
 > [!NOTE]
-> **You can't play on the GamePad yet.** The PC side is largely in place. Next, the bridge has to prove itself on real hardware.
+> **In testing, Lichii already runs on the GamePad, without a Wii U.** Before others can set it up, a setup entirely without Apollo is still missing. A tester preview follows after that.
 
 <!-- -->
 
@@ -128,7 +135,7 @@ Got a GamePad gathering dust? The goal: it shows video and audio from the Switch
 - 🎮 **No Wii U needed.** The bridge pairs and drives the GamePad on its own.
 - 🖥️ **Your PC stays free.** Lichii runs isolated, with its own display, audio and input.
 - 🕹️ **Full controls.** Buttons, sticks, gyro and touch control Lichii, and only Lichii.
-- 🧰 **Command-line setup.** Check the PC, configure Apollo, create game profiles with cover art.
+- 🧰 **Command-line setup.** Check the PC, configure Lichii for the GamePad, create game profiles, set up the watcher.
 
 ### How it works
 
@@ -143,24 +150,28 @@ flowchart TD
   B -- "DSU" --> L
 ```
 
-There are two candidates for the bridge: an ESP32-C5 board on a USB port ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) or Linux with a USB Wi-Fi dongle ([Barista](https://github.com/BetaZay/Barista)). Testing will decide. If neither works out, plan B is a [relay through the console](wiiu/). More in the [architecture notes](docs/architecture.md).
+The bridge is an ESP32-C5 board on a USB port running [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) ([ADR 0006](docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Tested with the Waveshare ESP32-C5-Zero. Linux with a USB Wi-Fi dongle ([Barista](https://github.com/BetaZay/Barista)) stays the fallback, a [relay through the console](wiiu/) is plan B. More in the [architecture notes](docs/architecture.md).
 
 ### Status
 
 | | What | Progress |
 | :---: | --- | --- |
-| ✅ | PC checks, Apollo isolation, game profiles with covers | commands done |
-| ✅ | DSU, button mapping, separate Lichii settings for the GamePad | done on the PC, game profiles start `eden-cli` with them. [Untested](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) on the GamePad |
-| ✅ | Switching the GamePad on starts the game, switching it off ends it | watcher done on the PC, [untested](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) on the GamePad |
-| 🚧 | Send only the game audio to the GamePad | Toffee can do it since v0.1.2, [open](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) on the GamePad |
-| ⏳ | Pair the GamePad without a Wii U | **up next**, [waiting for hardware](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) |
-| 🔜 | Video, audio and input on the GamePad | after pairing |
+| ✅ | Pair the GamePad without a Wii U | tested on the board: Waveshare ESP32-C5-Zero with Toffee v0.1.2 ([#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30)) |
+| ✅ | Game on its own display, only the game audio on the GamePad | tested on the GamePad ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)) |
+| ✅ | The PC stays usable while playing | acceptance test passed on the GamePad ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16)) |
+| ✅ | Switching the GamePad on starts the game, switching it off ends it | watcher tested on the GamePad ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)) |
+| ✅ | Buttons, sticks and touch over DSU, separate Lichii settings for the GamePad | tested on the GamePad, only the right stick is still missing ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)) |
+| 🚧 | Gyro | axes don't match Lichii, fix announced by Toffee ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) |
+| 🚧 | Clean video and audio | audio crackles ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), block artifacts in the picture ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) |
+| ✅ | Start the game right on the game display | tested on the GamePad with Lichii build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). The watcher picks the display and ends a game that opens on another one ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
+| 🚧 | Setup without Apollo | game profiles and game display by command done ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)), cleanup still missing ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
+| 🔜 | Tester preview | pre-release after the row above ([roadmap](docs/roadmap.md)) |
 
-Known snags: Toffee needs v0.1.2 or later, older versions [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
+Known snags: Toffee needs v0.2.0 or later. Older versions send the sticks with [their own dead zone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), and up to v0.1.1 they also [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
 
 ### Quick start
 
-Today this sets up the PC side. You need Windows 10/11, [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA, and Lichii build 457 or later, launched at least once. Open PowerShell as administrator:
+Today this sets up the PC side. You need Windows 10/11 and Lichii build 596 or later, launched at least once. For now also [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA: `Test-LichiiGamepadHost` still checks for it ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). The game profiles no longer need it. Streaming goes through Toffee. Set up the bridge with the [checklist](bridge/board-checklist.md) (German). Open PowerShell as administrator:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
@@ -178,7 +189,10 @@ Set-LichiiGamepadLichiiConfig
 Set-LichiiGamepadInputProfile
 
 # Create game profiles, they start eden-cli with the GamePad config (adjust the paths)
-New-LichiiGamepadGameProfile -GamePath 'D:\Games' -LichiiPath 'C:\Lichii\lichii.exe' -RestartService
+New-LichiiGamepadGameProfile -GamePath 'D:\Games' -LichiiPath 'C:\Lichii\lichii.exe'
+
+# Put Toffee's display at a corner, so the mouse stays on the PC
+Set-LichiiGamepadGameDisplay
 ```
 
 Commands that change something support `-WhatIf` and back up existing files. Their messages and the [setup guide](docs/setup.md) are in German.
@@ -190,7 +204,7 @@ Commands that change something support `-WhatIf` and back up existing files. The
 
 What helps most right now is **real hardware**. No coding required.
 
-- 🔧 [File a hardware report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): which board or dongle works with the GamePad? "It doesn't" counts too.
+- 🔧 [File a hardware report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): which ESP32-C5 board works with Toffee and the GamePad? "It doesn't" counts too.
 - 💬 [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions): questions, ideas, GamePad protocol knowledge. English is welcome.
 - 🛠️ [CONTRIBUTING.md](CONTRIBUTING.md): code, tests, reviews.
 

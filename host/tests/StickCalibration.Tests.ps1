@@ -2,7 +2,7 @@
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
     $module = Get-Module LichiiGamepad
     $script:Calibrate = & $module { Get-Command ConvertTo-LichiiStickCalibration }
-    $script:Margin = 2 / 127
+    $script:Margin = 8 / 127
 
     # A stick value as Lichii reads it from a DSU byte (udp_client.cpp L305-L312).
     function Get-Point([double]$X, [double]$Y) {
@@ -150,6 +150,17 @@ Describe 'ConvertTo-LichiiStickCalibration' {
         [Math]::Abs($result.Deadzone - $farthest - $Margin) | Should -BeLessThan 1e-12
     }
 
+    # Measured on 2026-12-08 under Toffee v0.2.0 (issue #131): two rest values like those of the
+    # calibration run, and the rest position of a later release that drifted in the game.
+    It 'keeps a rest position that a later release reaches inside the deadzone: <Stick> stick' -ForEach @(
+        @{ Stick = 'left'; Rest = @(@(138, 129), @(139, 135)); Later = @(136, 140) }
+        @{ Stick = 'right'; Rest = @(@(123, 127), @(123, 132)); Later = @(127, 138) }
+    ) {
+        $restPoints = @($Rest | ForEach-Object { Get-Point $_[0] $_[1] })
+        $result = & $Calibrate -Rest $restPoints -Press @(Get-AllPress)
+        Get-LichiiOutputRadius (Get-Point $Later[0] $Later[1]) $result | Should -Be 0
+    }
+
     It 'centres on the smallest circle around the rest values, not on their mean' {
         # Most releases end left of the centre, two far right. The mean lies near the left group.
         $rest = @(@(Get-RestCluster 124 128 -Count 50) + @(Get-RestCluster 136 128 -Count 2))
@@ -179,9 +190,9 @@ Describe 'ConvertTo-LichiiStickCalibration' {
         { & $Calibrate -Rest @(Get-Point 128 128) -Press $press } | Should -Throw -ExpectedMessage '*rechts oben*links unten*'
     }
 
-    It 'keeps the deadzone at 3 % for a stick that rests exactly in the centre' {
+    It 'gives a stick that rests exactly in the centre the margin as deadzone' {
         $result = & $Calibrate -Rest @(Get-RestCluster 128 128 -Count 20) -Press @(Get-AllPress)
-        $result.Deadzone | Should -Be 0.03
+        $result.Deadzone | Should -Be $Margin
         $result.Rating | Should -Be 'Ok'
     }
 
@@ -189,7 +200,7 @@ Describe 'ConvertTo-LichiiStickCalibration' {
         $rest = @(Get-Point 128 128; Get-Point 156 128; Get-Point 100 128)
         $result = & $Calibrate -Rest $rest -Press @(Get-AllPress)
         $result.ReturnError | Should -BeGreaterThan 0.2
-        $result.Deadzone | Should -Be ($result.ReturnError + $Margin)
+        $result.Deadzone | Should -Be ([Math]::Min(0.25, $result.ReturnError + $Margin))
         $result.Rating | Should -Be 'Imprecise'
     }
 
@@ -504,11 +515,11 @@ Describe 'Set-LichiiGamepadStickCalibration' {
         "$($warnings[0])" | Should -Match 'ckstellfehler 2\d[.,]\d %'
     }
 
-    It 'stops with a hint to Toffee''s deadzone when the bridge cuts out the centre' {
+    It 'stops with a hint to update Toffee when the bridge cuts out the centre' {
         $before = Get-Content -LiteralPath $Gamepad -Raw
         Use-Sample @(Get-RunSeries -RestAfter { @(128, 128) })
         { Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null } |
-            Should -Throw -ExpectedMessage '*Dead zone*0 %*'
+            Should -Throw -ExpectedMessage '*Toffee*v0.2.0*'
         Get-Content -LiteralPath $Gamepad -Raw | Should -BeExactly $before
         Should -Invoke Close-DsuClient -ModuleName LichiiGamepad -Times 1 -Exactly
     }

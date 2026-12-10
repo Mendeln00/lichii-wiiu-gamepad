@@ -58,6 +58,8 @@ Korrektur zum Entwurf: Das GamePad zeigt keine PIN an. Die Brücke zeigt die Sym
 
 Vermutlich ersetzt die neue Kopplung die bisherige mit einer Wii U. Für das Relay müsste man dann an der Konsole neu koppeln. (Schluss, im Spike prüfen)
 
+Stand 2026‑12‑05, mit Toffee und ESP32‑C5: Nach der Kopplung mit der Brücke kannte die Wii U das GamePad nicht mehr und brauchte eine neue Kopplung ([board-checklist.md, Schritt 1](../bridge/board-checklist.md#1-board-flashen-und-gamepad-koppeln)).
+
 ### Stolpersteine
 
 - **PSK als 64 Hex-Zeichen** (`wpa_psk=`), nie als Passphrase. Sonst sucht das GamePad die SSID, authentifiziert sich aber nie ([rtw88_TSF L51-L53](https://github.com/wozt/rtw88_TSF/blob/master/WIIU_GAMEPAD.md?plain=1#L51-L53), [Barista backend_linux.cpp L515-L540](https://github.com/BetaZay/Barista/blob/main/core/drh/server/backend_linux.cpp#L515-L540)). (belegt)
@@ -256,7 +258,7 @@ Diese Punkte klärt nur ein Hardware-Spike:
 3. **Dauerbetrieb**: Hält die Verbindung über Stunden? Wie sieht ein Switch-Spiel mit festem QP 32 aus? rtw88_TSF meldet Blockartefakte ([L137-L140](https://github.com/wozt/rtw88_TSF/blob/master/WIIU_GAMEPAD.md?plain=1#L137-L140)). Wie weit reicht der Funk?
 4. **MT7921AU**: Klappen AP-Modus und `get_tsf` mit dem GamePad?
 5. **Gesamtlatenz im Linux-Weg**: Apollo kodiert, die Brücke dekodiert und kodiert neu. Reicht das zum Spielen?
-6. **Kopplung mit der Wii U**: Bleibt sie erhalten, oder muss man für Plan B neu koppeln?
+6. **Kopplung mit der Wii U**: Bleibt sie erhalten, oder muss man für Plan B neu koppeln? Stand 2026‑12‑05: neu koppeln ([Ablauf für den Nutzer](#ablauf-für-den-nutzer)).
 7. **Kanalwahl**: Stört das Heim-WLAN auf Kanal 36 bis 48? Bei Toffee wählt die Kopplung den Kanal, nicht `CONFIG_CHANNEL` ([funkregion-und-kanal.md](funkregion-und-kanal.md#1-kanal)).
 8. **wup-stream**: Kommt das GamePad stabil ins Heim-WLAN? Mehrere offene Issues melden Probleme ([#1](https://github.com/ravensclawx/wup-homebrew/issues/1), [#4](https://github.com/ravensclawx/wup-homebrew/issues/4), [#10](https://github.com/ravensclawx/wup-homebrew/issues/10), [#20](https://github.com/ravensclawx/wup-homebrew/issues/20)).
 

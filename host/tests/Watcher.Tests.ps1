@@ -30,6 +30,19 @@
     function Get-Tick([double]$At) { @{ Kind = 'Tick'; Time = $At * 1000 } }
     function Get-ToffeeExit([double]$At, [int]$Code) { @{ Kind = 'ToffeeExited'; Time = $At * 1000; ExitCode = $Code } }
     function Get-GameExit([double]$At) { @{ Kind = 'GameExited'; Time = $At * 1000 } }
+    # The game started, meant for the game display Display (a GDI name) as Lichii's display number Index.
+    function Get-GameStart([double]$At, [string]$Display, [int]$Index = 1) {
+        $started = @{ Kind = 'GameStarted'; Time = $At * 1000 }
+        if ($Display) { $started.Display = $Display; $started.Index = $Index }
+        $started
+    }
+    function Get-GameFailure([double]$At, [string]$Message) { @{ Kind = 'GameFailed'; Time = $At * 1000; Message = $Message } }
+    # Where the window of the game lies: a GDI name, or nothing while there is no window. A minimized window
+    # lies where it was before. Pinned: in front of all windows on its display and not minimizable, as the watcher
+    # keeps it; only the tests of that pass -Pinned $false.
+    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Pinned = $true) {
+        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Pinned = $Pinned }
+    }
 
     # Feeds the events in order and returns every action but Log as "<seconds> <kind>".
     function Invoke-Watcher([hashtable]$State, [object[]]$EventList) {
@@ -422,18 +435,372 @@ Describe 'Step-Watcher' {
             $log.Count | Should -Be 1
         }
     }
+
+    Context 'game display' {
+        It 'says where the game starts' {
+            $state = Get-RunningWatcher
+
+            $log = @(Get-WatcherLog $state @(
+                    Get-Status 1 $true
+                    Get-Status 2 $true
+                    Get-GameStart 2 '\\.\DISPLAY19' 1
+                ))
+
+            $log[-1] | Should -BeLike '*Spielanzeige*\\.\DISPLAY19*--display 1*'
+        }
+
+        It 'leaves the game alone when its window lies on the game display, and checks only once' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 $null
+                Get-GameWindow 4 '\\.\display19'
+                Get-GameWindow 9 '\\.\DISPLAY5' -Pinned $false
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'ends the game at once when its window lies on another display, and starts it no more until the GamePad was away' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 4 '\\.\DISPLAY5'
+                Get-Tick 30
+                Get-GameExit 5
+                Get-Status 6 $true
+                Get-Status 7 $true
+                Get-Status 8 $false
+                Get-Status 10 $true
+                Get-Status 11 $true
+            ) | Should -Be @('2 StartGame', '4 KillGame', '8 RestartToffee', '11 StartGame')
+        }
+
+        It 'names both displays in the log when it ends the game' {
+            $state = Get-RunningWatcher
+
+            $log = @(Get-WatcherLog $state @(
+                    Get-Status 1 $true
+                    Get-Status 2 $true
+                    Get-GameStart 2 '\\.\DISPLAY19'
+                    Get-GameWindow 4 '\\.\DISPLAY5'
+                    Get-GameExit 5
+                ))
+
+            $log | Should -Contain 'Das Spiel öffnete auf \\.\DISPLAY5 statt auf der Spielanzeige \\.\DISPLAY19. Es wird beendet. Neuer Start erst, wenn das GamePad einmal weg war.'
+            $log[-1] | Should -Be 'Das Spiel ist beendet.'
+        }
+
+        It 'waits 30 s for the window, then gives up the check' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 31 $null
+                Get-GameWindow 32 $null
+                Get-GameWindow 33 '\\.\DISPLAY5'
+            ) | Should -Be @('2 StartGame')
+            (Get-WatcherLog (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 32 $null
+            ))[-1] | Should -BeLike '*30 s kein Fenster*nicht geprüft*'
+        }
+
+        It 'checks no window when it knows no game display, as when toffee-cli streams a window' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 $null
+                Get-GameWindow 4 '\\.\DISPLAY5'
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'checks no window after the game ended' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameExit 3
+                Get-GameWindow 4 '\\.\DISPLAY5'
+            ) | Should -Be @('2 StartGame')
+        }
+    }
+
+    Context 'game pinned to its display' {
+        # "Show desktop" minimizes every window it can and lays the desktop window over the others: the GamePad
+        # shows the empty desktop (#16). A topmost window without a minimize box stays above it.
+        It 'pins the game once it lies on the game display' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 4 '\\.\DISPLAY19'
+            ) | Should -Be @('2 StartGame', '3 PinGame')
+        }
+
+        It 'pins it again when it came loose, as when a window lies above it, and says so only once' {
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 4 '\\.\DISPLAY19'
+                Get-GameWindow 5 '\\.\DISPLAY19' -Pinned $false
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '3 PinGame', '5 PinGame')
+            @(Get-WatcherLog (Get-RunningWatcher) $events | Where-Object { $_ -like '*vor allen Fenstern*' }) |
+                Should -Be @('Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.')
+        }
+
+        It 'pins a minimized game before it restores it' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Minimized -Pinned $false
+            ) | Should -Be @('2 StartGame', '3 PinGame', '3 RestoreGame')
+        }
+
+        It 'unpins the game once when Windows moved it to another display' {
+            # Without the game display Windows moves the window to the PC's screen: there it would stay above the work.
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 10 '\\.\DISPLAY5'
+                Get-GameWindow 11 '\\.\DISPLAY5'
+                Get-GameWindow 12 '\\.\DISPLAY5' -Pinned $false
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '3 PinGame', '10 UnpinGame')
+            @(Get-WatcherLog (Get-RunningWatcher) $events | Where-Object { $_ -like '*löst es*' }) |
+                Should -Be @('Das Spiel liegt auf \\.\DISPLAY5 statt auf der Spielanzeige. Der Wächter löst es: nicht mehr vor allen Fenstern, wieder minimierbar.')
+        }
+
+        It 'pins no game it does not watch' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 $null
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'pins no game it closes' {
+            Invoke-Watcher (Get-RunningWatcher @{ GraceSeconds = 1 }) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-Status 4 $false
+                Get-Tick 5
+                Get-GameWindow 6 '\\.\DISPLAY19' -Pinned $false
+            ) | Should -Be @('2 StartGame', '4 RestartToffee', '5 CloseGame')
+        }
+    }
+
+    Context 'minimized game' {
+        # "Show desktop" also minimizes the game on the game display (#16).
+        It 'restores the game on the game display each time it is minimized, until it is back' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameWindow 10 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 11 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 12 '\\.\DISPLAY19'
+                Get-GameWindow 20 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame', '10 RestoreGame', '11 RestoreGame', '20 RestoreGame')
+        }
+
+        It 'restores a window that is minimized when the watcher first sees it' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame', '3 RestoreGame')
+        }
+
+        It 'says once when the game is minimized and once when it is back' {
+            $state = Get-RunningWatcher
+
+            $log = @(Get-WatcherLog $state @(
+                    Get-Status 1 $true
+                    Get-Status 2 $true
+                    Get-GameStart 2 '\\.\DISPLAY19'
+                    Get-GameWindow 3 '\\.\DISPLAY19'
+                    Get-GameWindow 10 '\\.\DISPLAY19' -Minimized
+                    Get-GameWindow 11 '\\.\DISPLAY19' -Minimized
+                    Get-GameWindow 12 '\\.\DISPLAY19'
+                    Get-GameWindow 13 '\\.\DISPLAY19'
+                ))
+
+            $log[-2..-1] | Should -Be @(
+                'Das Spiel wurde minimiert, etwa über „Desktop anzeigen“. Der Wächter holt es zurück, ohne ihm den Fokus zu geben.'
+                'Das Spiel ist wieder zu sehen.'
+            )
+        }
+
+        It 'restores the game in the grace time' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-Status 4 $false
+                Get-GameWindow 5 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame', '4 RestartToffee', '5 RestoreGame')
+        }
+
+        It 'restores no window that lies on another display' {
+            # Windows moves the window when the game display goes away: on the PC's screen it would cover the work.
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameWindow 10 '\\.\DISPLAY5' -Minimized -Pinned $false
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'restores no game when it knows no game display' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 $null
+                Get-GameWindow 3 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'restores no game after it gave up the check of its display, and says so' {
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 32 $null
+                Get-GameWindow 33 '\\.\DISPLAY19' -Minimized
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame')
+            (Get-WatcherLog (Get-RunningWatcher) $events)[-1] | Should -BeLike '*30 s kein Fenster*minimiert holt der Wächter es nicht zurück.'
+        }
+
+        It 'restores no game it ends because it opened on another display' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY5'
+                Get-GameWindow 4 '\\.\DISPLAY5' -Minimized
+            ) | Should -Be @('2 StartGame', '3 KillGame')
+        }
+
+        It 'restores no game after it ended' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameExit 4
+                Get-GameWindow 5 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'gives up after 5 s while the game stays minimized, until it was back once' {
+            # Something that minimizes it again and again would make the GamePad flicker without end.
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameWindow 10 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 14 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 15 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 16 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 17 '\\.\DISPLAY19'
+                Get-GameWindow 20 '\\.\DISPLAY19' -Minimized
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '10 RestoreGame', '14 RestoreGame', '20 RestoreGame')
+            Get-WatcherLog (Get-RunningWatcher) $events |
+                Should -Contain 'Das Spiel ist nach 5 s noch minimiert. Der Wächter versucht es erst wieder, wenn es einmal zu sehen war.'
+        }
+
+        It 'restores no game it closes' {
+            $state = Get-RunningWatcher @{ GraceSeconds = 1 }
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-Status 4 $false
+                Get-Tick 5
+                Get-GameWindow 6 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame', '4 RestartToffee', '5 CloseGame')
+        }
+    }
+
+    Context 'the game does not start' {
+        It 'says why and starts it no more until the GamePad was away' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameFailure 2 'Die Spielanzeige "VDD by MTT" ist nicht aktiv.'
+                Get-Status 3 $true
+                Get-Status 4 $true
+                Get-Status 5 $false
+                Get-Status 6 $true
+                Get-Status 7 $true
+            ) | Should -Be @('2 StartGame', '5 RestartToffee', '7 StartGame')
+            (Get-WatcherLog (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameFailure 2 'Die Spielanzeige "VDD by MTT" ist nicht aktiv.'
+            ))[-1] | Should -Be 'Spiel nicht gestartet: Die Spielanzeige "VDD by MTT" ist nicht aktiv. Neuer Versuch, wenn das GamePad einmal weg war.'
+        }
+    }
 }
 
 Describe 'ConvertFrom-WatcherConfig' {
     It 'fills in what watcher.json leaves out' {
         $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "C:\\Toffee\\toffee-cli.exe" }'
 
-        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+        $setting = & $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json'
 
         $setting.GameProfile | Should -Be '<Spiel>'
         $setting.ToffeeCliPath | Should -Be 'C:\Toffee\toffee-cli.exe'
         $setting.ToffeeArguments | Should -Be @('--dsu')
-        $setting.ApolloPath | Should -Be 'C:\Apollo'
+        $setting.GameProfilePath | Should -Be 'C:\L\game-profiles.json'
         $setting.StartLines | Should -Be 2
         $setting.GraceSeconds | Should -Be 60
         $setting.KillSeconds | Should -Be 20
@@ -446,8 +813,8 @@ Describe 'ConvertFrom-WatcherConfig' {
 {
   "GameProfile": "<Spiel>",
   "ToffeeCliPath": "C:\\Toffee\\toffee-cli.exe",
-  "ToffeeArguments": ["--dsu", "--display", "2"],
-  "ApolloPath": "D:\\Apollo",
+  "ToffeeArguments": ["--dsu", "--display", "<Anzeige>"],
+  "GameProfilePath": "D:\\L\\game-profiles.json",
   "StartLines": 3,
   "GraceSeconds": 90,
   "KillSeconds": 10,
@@ -456,10 +823,10 @@ Describe 'ConvertFrom-WatcherConfig' {
 }
 '@
 
-        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+        $setting = & $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json'
 
-        $setting.ToffeeArguments | Should -Be @('--dsu', '--display', '2')
-        $setting.ApolloPath | Should -Be 'D:\Apollo'
+        $setting.ToffeeArguments | Should -Be @('--dsu', '--display', '<Anzeige>')
+        $setting.GameProfilePath | Should -Be 'D:\L\game-profiles.json'
         $setting.StartLines | Should -Be 3
         $setting.GraceSeconds | Should -Be 90
         $setting.KillSeconds | Should -Be 10
@@ -467,10 +834,27 @@ Describe 'ConvertFrom-WatcherConfig' {
         $setting.RestartMaxSeconds | Should -Be 30
     }
 
+    It 'ignores ApolloPath, which older versions wrote' {
+        $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "toffee-cli.exe", "ApolloPath": "C:\\Apollo" }'
+
+        $setting = & $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json'
+
+        $setting.GameProfilePath | Should -Be 'C:\L\game-profiles.json'
+        $setting.Keys | Should -Not -Contain 'ApolloPath'
+    }
+
+    It 'takes the game display from the arguments for toffee-cli, or none' {
+        $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "t.exe", "ToffeeArguments": ["--dsu", "--display", "VDD by MTT"] }'
+
+        (& $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json').GameDisplay | Should -Be 'VDD by MTT'
+        (& $script:ConvertConfig -Json '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "t.exe" }' -GameProfilePath 'C:\L\game-profiles.json').GameDisplay |
+            Should -BeNullOrEmpty
+    }
+
     It 'takes an empty list of toffee-cli arguments' {
         $json = '{ "GameProfile": "<Spiel>", "ToffeeCliPath": "toffee-cli.exe", "ToffeeArguments": [] }'
 
-        $setting = & $script:ConvertConfig -Json $json -ApolloPath 'C:\Apollo'
+        $setting = & $script:ConvertConfig -Json $json -GameProfilePath 'C:\L\game-profiles.json'
 
         @($setting.ToffeeArguments).Count | Should -Be 0
     }
@@ -483,8 +867,9 @@ Describe 'ConvertFrom-WatcherConfig' {
         @{ Name = 'a time as text'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "KillSeconds": "viel" }'; Message = '*KillSeconds*' }
         @{ Name = 'no ready line'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "StartLines": 0 }'; Message = '*StartLines*' }
         @{ Name = 'a longest pause below the shortest'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "RestartMinSeconds": 10, "RestartMaxSeconds": 5 }'; Message = '*RestartMaxSeconds*' }
+        @{ Name = 'a game display given as number'; Json = '{ "GameProfile": "x", "ToffeeCliPath": "t.exe", "ToffeeArguments": ["--dsu", "--display", "1"] }'; Message = '*Nummer*toffee-cli sources*' }
     ) {
-        { & $script:ConvertConfig -Json $Json -ApolloPath 'C:\Apollo' } | Should -Throw -ExpectedMessage $Message
+        { & $script:ConvertConfig -Json $Json -GameProfilePath 'C:\L\game-profiles.json' } | Should -Throw -ExpectedMessage $Message
     }
 }
 
@@ -530,41 +915,47 @@ Describe 'Start-LichiiGamepadWatcher' {
         $script:Bin = Join-Path $TestDrive 'bin'
         $script:LichiiDir = Join-Path $TestDrive 'Lichii'
         $script:OtherDir = Join-Path $TestDrive 'Other'
-        $script:ApolloDir = Join-Path $TestDrive 'Apollo'
-        foreach ($dir in $script:Bin, $script:LichiiDir, $script:OtherDir, (Join-Path $script:ApolloDir 'config')) {
+        foreach ($dir in $script:Bin, $script:LichiiDir, $script:OtherDir) {
             $null = New-Item -ItemType Directory -Path $dir -Force
         }
         $script:FakeToffee = Join-Path $script:Bin 'toffee-cli.exe'
         $script:FakeGame = Join-Path $script:LichiiDir 'eden-cli.exe'
         $script:FakeLichii = Join-Path $script:OtherDir 'lichii.exe'
         & $compile -SourcePath (Join-Path $fixtures 'FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
-        & $compile -SourcePath (Join-Path $fixtures 'FakeGame.cs') -OutputPath $script:FakeGame -Target winexe -Reference 'System.Windows.Forms.dll'
+        & $compile -SourcePath (Join-Path $fixtures 'FakeGame.cs') -OutputPath $script:FakeGame -Target winexe -Reference 'System.Windows.Forms.dll', 'System.Drawing.dll'
         Copy-Item -LiteralPath $script:FakeGame -Destination $script:FakeLichii
 
         $script:GameConfig = Join-Path $TestDrive 'lichii-gamepad.ini'
-        $apps = @{ apps = @(@{ name = '<Spiel>'; cmd = "`"$script:FakeGame`" --config `"$script:GameConfig`" -f -g `"D:\Spiele\Mein Spiel.xci`"" }) }
-        $apps | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $script:ApolloDir 'config\apps.json') -Encoding UTF8
+        $script:ProfileList = Join-Path $TestDrive 'game-profiles.json'
+        @{ profiles = @(@{
+                    name    = '<Spiel>'
+                    game    = 'D:\Spiele\Mein Spiel.xci'
+                    command = "`"$script:FakeGame`" --config `"$script:GameConfig`" -f -g `"D:\Spiele\Mein Spiel.xci`""
+                })
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:ProfileList -Encoding UTF8
 
         $script:Off = '{"dsuClients":0,"event":"status","message":"Waiting for the GamePad","ready":false,"streaming":false}'
         $script:On = '{"dsuClients":1,"event":"status","message":"GamePad ready","ready":true,"streaming":true}'
 
         # Runs the watcher until the scenario says stop (at the latest after 30 s) and returns what happened.
-        function Invoke-WatcherRun([string]$Scenario) {
+        function Invoke-WatcherRun([string]$Scenario, [string[]]$ToffeeArgument) {
             $run = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
             $null = New-Item -ItemType Directory -Path $run
             $scenarioFile = Join-Path $run 'scenario.txt'
             Set-Content -LiteralPath $scenarioFile -Value $Scenario -Encoding ASCII
             $config = Join-Path $run 'watcher.json'
-            @{
+            $document = @{
                 GameProfile       = '<Spiel>'
                 ToffeeCliPath     = $script:FakeToffee
-                ApolloPath        = $script:ApolloDir
+                GameProfilePath   = $script:ProfileList
                 StartLines        = 2
                 GraceSeconds      = 1
                 KillSeconds       = 2
                 RestartMinSeconds = 0.2
                 RestartMaxSeconds = 1
-            } | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
+            }
+            if ($ToffeeArgument) { $document.ToffeeArguments = $ToffeeArgument }
+            $document | ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
             Remove-Item -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue
 
             $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenarioFile
@@ -592,9 +983,11 @@ Describe 'Start-LichiiGamepadWatcher' {
     }
 
     AfterEach {
+        # Path asks Windows anew on each read and is $null once the process has ended. A test may have just
+        # killed one, so read it once, and let a process go that is gone by the time it is stopped.
         Get-Process -Name 'toffee-cli', 'eden-cli', 'lichii' -ErrorAction SilentlyContinue |
-            Where-Object { $_.Path -and $_.Path.StartsWith($TestDrive) } |
-            Stop-Process -Force
+            Where-Object { $path = $_.Path; $path -and $path.StartsWith($TestDrive) } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
     }
 
     It 'starts the game, closes it after the grace time and starts toffee-cli again' {
@@ -641,6 +1034,66 @@ stop
         }
         $result.ToffeeTrace | Should -Be @('run 1: stream --json --dsu', 'run 2: stream --json --dsu', 'run 3: stream --json --dsu')
         $result.GameTrace | Should -Be @("started: --config $script:GameConfig -f -g D:\Spiele\Mein Spiel.xci", 'closed')
+    }
+
+    Context 'game display' {
+        BeforeEach {
+            # The PC as the tests see it: the primary display and Toffee's display, listed after another one.
+            Mock -ModuleName LichiiGamepad Get-DisplayLayout {
+                [pscustomobject]@{ GdiName = '\\.\DISPLAY19'; Name = 'VDD by MTT'; Primary = $false; X = 2560; Y = 1440; Width = 854; Height = 480 }
+                [pscustomobject]@{ GdiName = '\\.\DISPLAY5'; Name = 'Dell S2417DG'; Primary = $true; X = 0; Y = 0; Width = 2048; Height = 1152 }
+            }
+            $script:Ready = @"
+print $script:On
+sleep 100
+print $script:On
+"@
+            $script:ToGameDisplay = @('--dsu', '--display', 'VDD by MTT')
+        }
+
+        It 'starts the game with --display for the game display and checks its window' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+
+            $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel liegt auf der Spielanzeige.`nstop" $script:ToGameDisplay
+
+            Find-LogLine $result.Log '*Das Spiel startet auf der Spielanzeige \\.\DISPLAY19 (--display 1)*' |
+                Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            $result.GameTrace[0] | Should -Be "started: --display 1 --config $script:GameConfig -f -g D:\Spiele\Mein Spiel.xci"
+        }
+
+        It 'ends the game when its window opens on another display' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY5' }
+
+            $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel ist beendet.`nstop" $script:ToGameDisplay
+
+            Find-LogLine $result.Log '*Das Spiel öffnete auf \\.\DISPLAY5 statt auf der Spielanzeige \\.\DISPLAY19*' |
+                Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            $result.GameTrace | Should -Not -Contain 'closed'
+        }
+
+        It 'restores the game when its window on the game display is minimized' {
+            # The stand-in for eden-cli opens minimized, like a game after "Show desktop".
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+
+            $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel ist wieder zu sehen.`nstop" $script:ToGameDisplay
+
+            Find-LogLine $result.Log '*Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            Find-LogLine $result.Log '*Das Spiel wurde minimiert*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            Find-LogLine $result.Log '*Das Spiel ist wieder zu sehen.*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            $result.GameTrace | Should -Contain 'restored'
+        }
+
+        It 'starts no game while the game display is missing, and says why' {
+            Mock -ModuleName LichiiGamepad Get-DisplayLayout {
+                [pscustomobject]@{ GdiName = '\\.\DISPLAY5'; Name = 'Dell S2417DG'; Primary = $true; X = 0; Y = 0; Width = 2048; Height = 1152 }
+            }
+
+            $result = Invoke-WatcherRun "$script:Ready`nwait-log Spiel nicht gestartet`nstop" $script:ToGameDisplay
+
+            Find-LogLine $result.Log '*Spiel nicht gestartet: Die Spielanzeige "VDD by MTT" ist nicht aktiv*' |
+                Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            $result.GameTrace | Should -BeNullOrEmpty
+        }
     }
 
     It 'starts no game while lichii.exe runs and says so in the log' {
@@ -717,13 +1170,13 @@ Describe 'Watcher starter' {
 
 Describe 'Register-LichiiGamepadWatcher' {
     BeforeAll {
-        $script:ApolloDir = Join-Path $TestDrive 'Apollo'
-        $null = New-Item -ItemType Directory -Path (Join-Path $script:ApolloDir 'config') -Force
-        @{ apps = @(
-                @{ name = '<Spiel>'; cmd = '"C:\Lichii\eden-cli.exe" --config "C:\x\lichii-gamepad.ini" -f -g "D:\Spiele\<Spiel>.xci"' }
-                @{ name = '<Spiel am PC>'; cmd = '"C:\Lichii\lichii.exe" -g "D:\Spiele\<Spiel>.xci"' }
+        $script:ProfileList = Join-Path $TestDrive 'register\game-profiles.json'
+        $null = New-Item -ItemType Directory -Path (Split-Path $script:ProfileList) -Force
+        @{ profiles = @(
+                @{ name = '<Spiel>'; game = 'D:\Spiele\<Spiel>.xci'; command = '"C:\Lichii\eden-cli.exe" --config "C:\x\lichii-gamepad.ini" -f -g "D:\Spiele\<Spiel>.xci"' }
+                @{ name = '<Spiel am PC>'; game = 'D:\Spiele\<Spiel>.xci'; command = '"C:\Lichii\lichii.exe" -g "D:\Spiele\<Spiel>.xci"' }
             )
-        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $script:ApolloDir 'config\apps.json') -Encoding UTF8
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:ProfileList -Encoding UTF8
         $script:Toffee = Join-Path $TestDrive 'Toffee\toffee-cli.exe'
         $null = New-Item -ItemType File -Path $script:Toffee -Force
         $script:User = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -745,20 +1198,20 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'writes watcher.json and builds the starter' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '2' -ApolloPath $script:ApolloDir -GraceSeconds 90 -LichiiConfigPath (Join-Path $TestDrive 'fehlt.ini') -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ToffeeArgument '--dsu', '--display', '<Anzeige>' -GameProfilePath $script:ProfileList -GraceSeconds 90 -LichiiConfigPath (Join-Path $TestDrive 'fehlt.ini') -ConfigPath $script:Config
 
         $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
         $setting.GameProfile | Should -Be '<Spiel>'
         $setting.ToffeeCliPath | Should -Be $script:Toffee
-        $setting.ToffeeArguments | Should -Be @('--dsu', '--display', '2')
-        $setting.ApolloPath | Should -Be $script:ApolloDir
+        $setting.ToffeeArguments | Should -Be @('--dsu', '--display', '<Anzeige>')
+        $setting.GameProfilePath | Should -Be $script:ProfileList
         $setting.GraceSeconds | Should -Be 90
         $setting.KillSeconds | Should -Be 20
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
     }
 
     It 'streams the game display with the game audio of the GamePad config by default' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
 
         $setting = & (Get-Module LichiiGamepad) { param($Path) Get-WatcherSetting -Path $Path } $script:Config
         # "VDD by MTT" is how toffee-cli 0.1.2 names the virtual display of Toffee ("toffee-cli sources").
@@ -773,13 +1226,13 @@ Describe 'Register-LichiiGamepadWatcher' {
         $gamepadConfig = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).ini"
         if ($Lines) { Set-Content -LiteralPath $gamepadConfig -Value $Lines -Encoding UTF8 }
 
-        { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $gamepadConfig -ConfigPath $script:Config } |
+        { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $gamepadConfig -ConfigPath $script:Config } |
             Should -Throw -ExpectedMessage '*Set-LichiiGamepadLichiiConfig -AudioDevice*'
         $script:Config | Should -Not -Exist
     }
 
     It 'registers a task at logon of the own account that needs no admin and runs without end' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
 
         $starter = Join-Path $script:Folder 'LichiiGamepadWatcher.exe'
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
@@ -797,26 +1250,32 @@ Describe 'Register-LichiiGamepadWatcher' {
     }
 
     It 'starts the task right away with -Start' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -Start
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -Start
 
         Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
     }
 
     It 'refuses <Name> and writes nothing' -ForEach @(
-        @{ Name = 'a missing game profile'; Profile = '<Kein Spiel>'; Toffee = $null; Message = '*gibt es in Apollo nicht*' }
+        @{ Name = 'a missing game profile'; Profile = '<Kein Spiel>'; Toffee = $null; Message = '*<Kein Spiel>*gibt es nicht*' }
         @{ Name = 'a game profile that starts lichii.exe'; Profile = '<Spiel am PC>'; Toffee = $null; Message = '*startet nicht eden-cli*' }
         @{ Name = 'a missing toffee-cli'; Profile = '<Spiel>'; Toffee = 'C:\nirgends\toffee-cli.exe'; Message = '*toffee-cli*' }
     ) {
         $toffeePath = if ($Toffee) { $Toffee } else { $script:Toffee }
 
-        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
+        { Register-LichiiGamepadWatcher -GameProfile $Profile -ToffeeCliPath $toffeePath -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
             Should -Throw -ExpectedMessage $Message
         $script:Config | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
     }
 
+    It 'refuses a missing list of game profiles with a hint to create it, and writes nothing' {
+        { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath (Join-Path $TestDrive 'fehlt.json') -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
+            Should -Throw -ExpectedMessage '*New-LichiiGamepadGameProfile*'
+        $script:Config | Should -Not -Exist
+    }
+
     It 'changes nothing with -WhatIf' {
-        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -ApolloPath $script:ApolloDir -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WhatIf
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WhatIf
 
         $script:Config | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
@@ -861,7 +1320,7 @@ Describe 'Stop-LichiiGamepadWatcher' {
 
     It 'ends a running watcher, which ends its toffee-cli' {
         $config = Join-Path $script:Folder 'watcher.json'
-        @{ GameProfile = '<Spiel>'; ToffeeCliPath = $script:FakeToffee; ApolloPath = $script:Folder } |
+        @{ GameProfile = '<Spiel>'; ToffeeCliPath = $script:FakeToffee } |
             ConvertTo-Json | Set-Content -LiteralPath $config -Encoding UTF8
         $scenario = Join-Path $script:Folder 'scenario.txt'
         Set-Content -LiteralPath $scenario -Value 'print {"event":"status","message":"x","ready":false}' -Encoding ASCII

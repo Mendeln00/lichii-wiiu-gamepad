@@ -9,19 +9,23 @@ Der Wii‑U‑Controller mit eigenem Bildschirm, Tasten, Sticks, Gyro und Touch.
 _Avoid_: Tablet, Controller, DRC (nur im Protokoll‑Code)
 
 **Host**:
-Der Windows‑PC, auf dem Lichii und Apollo laufen.
+Der Windows‑PC, auf dem Lichii und die Software der Brücke laufen.
 _Avoid_: Server
 
 **Brücke**:
-Das Gerät mit Software, das sich dem GamePad gegenüber als Konsole ausgibt.
+Das Gerät mit Software, das sich dem GamePad gegenüber als Konsole ausgibt. Im Direktmodus ist das Toffee: ein Board am Host und seine Software auf dem Host.
 _Avoid_: Bridge, Relay, Dongle
+
+**Board**:
+Die ESP32‑C5‑Platine der Brücke am USB des Hosts. Sie koppelt das GamePad und funkt mit ihm.
+_Avoid_: Dongle (das ist der WLAN‑Stick im Linux‑Weg), Stick, ESP
 
 **Konsole**:
 Die Wii U selbst. Sie wird nur im Relay gebraucht.
 _Avoid_: WiiU‑Box
 
 **Client**:
-Die Gegenstelle von Apollo, die den Stream empfängt: im Direktmodus die Brücke, im Relay die Wii‑U‑App.
+Nur im Relay: die Wii‑U‑App, die den Stream von Apollo empfängt.
 _Avoid_: Homebrew
 
 ## Betriebsarten
@@ -39,13 +43,13 @@ Das einmalige Bekanntmachen von GamePad und Brücke (oder Konsole). Danach verbi
 _Avoid_: Sync, Pairing ohne Zusatz
 
 **Moonlight‑Pairing**:
-Das einmalige Vertrauen zwischen Client und Apollo per PIN.
+Nur im Relay: das einmalige Vertrauen zwischen Client und Apollo per PIN.
 _Avoid_: Kopplung
 
 ## Kanäle
 
 **Stream**:
-Bild und Ton vom Host zum Client.
+Bild und Ton vom Host zum GamePad, im Direktmodus über die Brücke, im Relay über den Client.
 
 **Spielanzeige**:
 Die virtuelle Anzeige auf dem Host, auf der nur Lichii läuft und die gestreamt wird.
@@ -58,7 +62,7 @@ Nur Lichiis Ton, getrennt vom übrigen Ton des Hosts.
 Der Weg der Eingaben vom GamePad zu Lichii.
 
 **DSU**:
-Das Cemuhook‑Protokoll, über das Lichii Tasten, Sticks, Gyro und Touch abfragt. Der Client ist DSU‑Server, Lichii ist DSU‑Client.
+Das Cemuhook‑Protokoll, über das Lichii Tasten, Sticks, Gyro und Touch abfragt. Die Brücke ist DSU‑Server (im Relay der Client), Lichii ist DSU‑Client.
 _Avoid_: UDP‑Controller (nur der Name in Lichiis Oberfläche)
 
 **Isolation**:
@@ -70,7 +74,7 @@ Lichiis Einstellungen nur fürs Spielen am GamePad, getrennt von denen, die Lich
 _Avoid_: sdl2‑config, zweites Profil
 
 **Spielprofil**:
-Ein App‑Eintrag in Apollo, der Lichii mit einem bestimmten Spiel startet.
+Ein Eintrag, der Lichii mit einem bestimmten Spiel am GamePad startet.
 
 **Wächter**:
 Ein Hintergrundprogramm auf dem Host, das Lichii am GamePad startet, sobald das GamePad eingeschaltet ist, und es beendet, wenn das GamePad nach einem Nachlauf aus bleibt.
@@ -78,7 +82,7 @@ _Avoid_: Watcher, Launcher, Autostart
 
 **Eingabeprofil**:
 Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an, die Belegung des DSU‑Pads der Brücke, und belegt damit Spieler 1 in der GamePad‑Konfiguration als Handheld.
-_Avoid_: Spielprofil (das ist Apollo), Controller‑Profil
+_Avoid_: Spielprofil (das startet ein Spiel), Controller‑Profil
 
 **Handheld**:
 Lichiis Controller‑Typ für die an der Konsole angesteckten Joy‑Cons. Am GamePad ist Spieler 1 ein Handheld. Seine Belegung legt Lichii beim Handheld‑Controller ab (`player_8_…`), nicht bei Spieler 1 selbst. Ein Handheld braucht den Handheld‑Modus, die Betriebsart ohne Dock (`use_docked_mode=0`).

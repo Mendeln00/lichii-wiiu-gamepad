@@ -48,23 +48,23 @@
         [System.IO.File]::WriteAllText($Path, '')
     }
 
-    function Read-AppList {
-        [System.IO.File]::ReadAllText($script:AppsFile) | ConvertFrom-Json
+    function Read-ProfileList {
+        [System.IO.File]::ReadAllText($script:ProfileFile) | ConvertFrom-Json
     }
 
-    function Get-App {
+    function Get-GameProfile {
         param([string]$Name)
-        @((Read-AppList).apps) | Where-Object { $_.name -eq $Name }
+        @((Read-ProfileList).profiles) | Where-Object { $_.name -eq $Name }
     }
 
     # A games folder with a cartridge image, a base game, its update and DLC, an extracted game and noise.
+    # The list of game profiles exists only when a test brings profiles.
     function New-TestLayout {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
-        param([object[]]$ExistingApps = @())
+        param([object[]]$ExistingProfiles)
         $script:Root = Join-Path $TestDrive 'layout'
         if (Test-Path -LiteralPath $Root) { Remove-Item -LiteralPath $Root -Recurse -Force }
-        $script:Apollo = Join-Path $Root 'Apollo'
-        $script:AppsFile = Join-Path $Apollo 'config\apps.json'
+        $script:ProfileFile = Join-Path $Root 'LichiiGamepad\game-profiles.json'
         $script:LichiiDir = Join-Path $Root 'Lichii'
         $script:Lichii = Join-Path $LichiiDir 'lichii.exe'
         $script:EdenCli = Join-Path $LichiiDir 'eden-cli.exe'
@@ -77,21 +77,19 @@
         New-File (Join-Path $Games 'Spiel A.xci')
         New-File (Join-Path $Games 'Spiel A.png')
         New-NspFile (Join-Path $Games 'Spiel B.nsp') @('01000000000100000000000000000007.tik', 'aa.nca')
-        New-File (Join-Path $Games 'Spiel B.jpg')
         New-NspFile (Join-Path $Games 'Spiel B Update.nsp') @('01000000000108000000000000000007.cert', '01000000000108000000000000000007.tik')
         New-NspFile (Join-Path $Games 'Spiel B DLC.nsp') @('01000000000110010000000000000007.tik')
         New-File (Join-Path $Games 'Spiel C.DUMP\base\exefs\main')
         New-File (Join-Path $Games 'Spiel C.DUMP\updates\65536\exefs\main')
         New-File (Join-Path $Games 'Spiel C.DUMP\updates\131072\exefs\main')
         New-File (Join-Path $Games 'Spiel C.DUMP\updates\131072\exefs\main.npdm')
-        New-File (Join-Path $Games 'Spiel C.DUMP\cover.png')
         New-File (Join-Path $Games 'notes.txt')
         New-Item -ItemType Directory -Path (Join-Path $Games 'Leer') -Force | Out-Null
 
-        $apps = @([pscustomobject]@{ name = 'Desktop'; 'image-path' = 'desktop.png'; uuid = 'D35C0000-0000-0000-0000-000000000001' }) + $ExistingApps
-        $document = [pscustomobject][ordered]@{ env = [pscustomobject]@{}; apps = $apps; version = 2 }
-        New-Item -ItemType Directory -Path (Split-Path $AppsFile) -Force | Out-Null
-        [System.IO.File]::WriteAllText($AppsFile, ($document | ConvertTo-Json -Depth 10))
+        if ($PSBoundParameters.ContainsKey('ExistingProfiles')) {
+            $document = [pscustomobject][ordered]@{ profiles = @($ExistingProfiles) }
+            [System.IO.File]::WriteAllText($ProfileFile, ($document | ConvertTo-Json -Depth 10))
+        }
     }
 
     # The command line a profile gets for a game: eden-cli with the GamePad config (ADR 0007).
@@ -100,84 +98,63 @@
         "`"$script:EdenCli`" --config `"$script:GamepadConfig`" -f -g `"$GamePath`""
     }
 
-    # Never reads the real GamePad config of this PC: it points to a test file unless a test says otherwise.
+    # Never reads the real GamePad config or list of this PC: both point to test files unless a test says otherwise.
     function Invoke-Profile {
         [CmdletBinding()]
         param([hashtable]$Extra = @{ LichiiPath = $script:Lichii })
-        $arguments = @{ LichiiConfigPath = $script:GamepadConfig }
+        $arguments = @{ LichiiConfigPath = $script:GamepadConfig; GameProfilePath = $script:ProfileFile }
         foreach ($key in $Extra.Keys) { $arguments[$key] = $Extra[$key] }
-        New-LichiiGamepadGameProfile -GamePath $script:Games -ApolloPath $script:Apollo -Confirm:$false @arguments 6>$null
-    }
-
-    # A GameDB with the Switch game "Spiel B" (ID 11) and its DLC (ID 12). The entry "Spiel B" with
-    # ID 10 ranks first but has neither platforms nor a cover, as some GameDB records do.
-    function Get-FakeGameDb {
-        param([string]$Path)
-        switch ($Path) {
-            'buckets/sp.json' {
-                [pscustomobject]@{
-                    '10' = [pscustomobject]@{ name = 'Spiel B' }
-                    '11' = [pscustomobject]@{ name = 'Spiel B' }
-                    '12' = [pscustomobject]@{ name = 'Spiel B: Erweiterung' }
-                }
-            }
-            'games/10.json' { [pscustomobject]@{ name = 'Spiel B' } }
-            'games/11.json' {
-                [pscustomobject]@{ name = 'Spiel B'; platforms = @(130); cover = [pscustomobject]@{ url = '//images.igdb.com/igdb/image/upload/t_thumb/cob11.jpg' } }
-            }
-            'games/12.json' {
-                [pscustomobject]@{ name = 'Spiel B: Erweiterung'; platforms = @(130); cover = [pscustomobject]@{ url = '//images.igdb.com/igdb/image/upload/t_thumb/cob12.jpg' } }
-            }
-            default { [pscustomobject]@{} }
-        }
+        New-LichiiGamepadGameProfile -GamePath $script:Games -Confirm:$false @arguments 6>$null
     }
 }
 
 Describe 'New-LichiiGamepadGameProfile' {
-    BeforeAll {
-        # No test goes online: an empty GameDB unless a test brings its own.
-        Mock -ModuleName LichiiGamepad Invoke-GameDbRequest { [pscustomobject]@{} }
-        Mock -ModuleName LichiiGamepad Save-WebFile { [System.IO.File]::WriteAllBytes($Path, [byte[]](137, 80, 78, 71)) }
-    }
-
     BeforeEach { New-TestLayout }
 
     It 'creates a profile for a cartridge image, a base game and an extracted game' {
         Invoke-Profile | Out-Null
-        $names = @((Read-AppList).apps | ForEach-Object { $_.name })
-        $names | Should -Be @('Desktop', 'Spiel A', 'Spiel B', 'Spiel C.DUMP')
+        $names = @((Read-ProfileList).profiles | ForEach-Object { $_.name })
+        $names | Should -Be @('Spiel A', 'Spiel B', 'Spiel C.DUMP')
     }
 
     It 'skips update and DLC files, recognised by the title ID in their ticket' {
         Invoke-Profile | Out-Null
-        Get-App 'Spiel B Update' | Should -BeNullOrEmpty
-        Get-App 'Spiel B DLC' | Should -BeNullOrEmpty
+        Get-GameProfile 'Spiel B Update' | Should -BeNullOrEmpty
+        Get-GameProfile 'Spiel B DLC' | Should -BeNullOrEmpty
     }
 
-    It 'writes what Apollo needs: eden-cli with the GamePad config, virtual display, uuid and the PNG cover' {
+    It 'writes name, game and the command: eden-cli with the GamePad config in fullscreen' {
         Invoke-Profile | Out-Null
-        $app = Get-App 'Spiel A'
-        $app.cmd | Should -BeExactly "`"$EdenCli`" --config `"$GamepadConfig`" -f -g `"$(Join-Path $Games 'Spiel A.xci')`""
-        $app.'working-dir' | Should -BeExactly "`"$LichiiDir`""
-        $app.'virtual-display' | Should -BeTrue
-        $app.'image-path' | Should -BeExactly (Join-Path $Games 'Spiel A.png')
-        $app.uuid | Should -MatchExactly '^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$'
+        $gameProfile = Get-GameProfile 'Spiel A'
+        $gameProfile.game | Should -BeExactly (Join-Path $Games 'Spiel A.xci')
+        $gameProfile.command | Should -BeExactly "`"$EdenCli`" --config `"$GamepadConfig`" -f -g `"$(Join-Path $Games 'Spiel A.xci')`""
+        @($gameProfile.PSObject.Properties.Name) | Should -Be @('name', 'game', 'command')
     }
 
-    It 'leaves out the cover when there is no PNG and none online, because Apollo shows only PNG files' {
-        Invoke-Profile | Out-Null
-        (Get-App 'Spiel B').PSObject.Properties.Name | Should -Not -Contain 'image-path'
+    It 'needs no Apollo: no Apollo folder, no service restart, no covers' {
+        $parameters = (Get-Command New-LichiiGamepadGameProfile).Parameters.Keys
+        foreach ($name in 'ApolloPath', 'RestartService', 'SkipCoverDownload') {
+            $parameters | Should -Not -Contain $name
+        }
+    }
+
+    It 'creates the list and its folder when there is none yet, as UTF-8 without BOM' {
+        Test-Path -LiteralPath $ProfileFile | Should -BeFalse
+        Remove-Item -LiteralPath (Split-Path $ProfileFile) -Recurse -Force
+        Invoke-Profile -Extra @{ LichiiPath = $Lichii; LichiiConfigPath = (Join-Path $Root 'woanders\lichii-gamepad.ini') } 3>$null | Out-Null
+        [System.IO.File]::ReadAllBytes($ProfileFile)[0] | Should -Be ([byte][char]'{')
+        @((Read-ProfileList).profiles).Count | Should -Be 3
     }
 
     It 'says that every game already has a profile on a second run' {
         Invoke-Profile | Out-Null
-        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
+        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
         "$messages" | Should -BeLike '*schon ein Spielprofil*'
     }
 
     It 'says that it found no game, instead of claiming that every game has a profile' {
         Get-ChildItem -LiteralPath $Games | Remove-Item -Recurse -Force
-        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
+        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
         "$messages" | Should -BeLike '*kein Spiel gefunden*'
     }
 
@@ -205,25 +182,25 @@ Describe 'New-LichiiGamepadGameProfile' {
 
         It 'tells a base game from its update by the .cnmt.xml in the container' {
             Invoke-Profile 3>$null | Out-Null
-            Get-App 'Spiel D' | Should -Not -BeNullOrEmpty
-            Get-App 'Spiel D Update' | Should -BeNullOrEmpty
+            Get-GameProfile 'Spiel D' | Should -Not -BeNullOrEmpty
+            Get-GameProfile 'Spiel D Update' | Should -BeNullOrEmpty
         }
 
         It 'tells them apart by the title ID in the file name, as nxdumptool names its dumps' {
             Invoke-Profile 3>$null | Out-Null
-            Get-App 'Spiel E [0100000000030000][v0][BASE]' | Should -Not -BeNullOrEmpty
-            Get-App 'Spiel E [0100000000030800][v65536][UPD]' | Should -BeNullOrEmpty
+            Get-GameProfile 'Spiel E [0100000000030000][v0][BASE]' | Should -Not -BeNullOrEmpty
+            Get-GameProfile 'Spiel E [0100000000030800][v65536][UPD]' | Should -BeNullOrEmpty
         }
 
         It 'tells them apart by the label in the file name' {
             Invoke-Profile 3>$null | Out-Null
-            Get-App 'Spiel F [BASE]' | Should -Not -BeNullOrEmpty
-            Get-App 'Spiel F [DLC]' | Should -BeNullOrEmpty
+            Get-GameProfile 'Spiel F [BASE]' | Should -Not -BeNullOrEmpty
+            Get-GameProfile 'Spiel F [DLC]' | Should -BeNullOrEmpty
         }
 
         It 'gives no profile when nothing tells what the file is, and warns with a way out instead of prod.keys' {
             Invoke-Profile -WarningVariable warnings 3>$null | Out-Null
-            Get-App 'Spiel G' | Should -BeNullOrEmpty
+            Get-GameProfile 'Spiel G' | Should -BeNullOrEmpty
             $text = $warnings -join "`n"
             $text | Should -Match 'Spiel G\.nsp.*Copy title ID.*-BaseGame'
             $text | Should -Not -Match 'prod\.keys|header_key'
@@ -231,13 +208,13 @@ Describe 'New-LichiiGamepadGameProfile' {
 
         It 'creates a profile for a file that -BaseGame names, with wildcards or as a path' {
             Invoke-Profile -Extra @{ LichiiPath = $Lichii; BaseGame = @('Spiel G*', (Join-Path $Games 'Spiel H [v0].nsp')) } 3>$null | Out-Null
-            Get-App 'Spiel G' | Should -Not -BeNullOrEmpty
-            Get-App 'Spiel H [v0]' | Should -Not -BeNullOrEmpty
+            Get-GameProfile 'Spiel G' | Should -Not -BeNullOrEmpty
+            Get-GameProfile 'Spiel H [v0]' | Should -Not -BeNullOrEmpty
         }
 
         It 'does not let -BaseGame turn a file into a base game that says it is an update, and warns' {
             Invoke-Profile -Extra @{ LichiiPath = $Lichii; BaseGame = 'Spiel D Update.nsp' } -WarningVariable warnings 3>$null | Out-Null
-            Get-App 'Spiel D Update' | Should -BeNullOrEmpty
+            Get-GameProfile 'Spiel D Update' | Should -BeNullOrEmpty
             ($warnings -join "`n") | Should -Match 'Spiel D Update\.nsp.*-BaseGame.*Update'
         }
 
@@ -249,7 +226,7 @@ Describe 'New-LichiiGamepadGameProfile' {
 
         It 'does not claim that every game has a profile while it warns about one' {
             Invoke-Profile 3>$null | Out-Null
-            $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -Confirm:$false 3>$null 6>&1
+            $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false 3>$null 6>&1
             "$messages" | Should -Not -BeLike '*schon ein Spielprofil*'
         }
     }
@@ -260,91 +237,36 @@ Describe 'New-LichiiGamepadGameProfile' {
             New-NspFile (Join-Path $Games 'Spiel K DLC.nsz') @('01000000000410010000000000000007.tik', 'll.ncz')
             New-NspFile (Join-Path $Games 'Spiel L.nsz') @('mm.ncz', 'mm.cnmt.nca')
             New-File (Join-Path $Games 'Spiel M.xcz')
-            New-File (Join-Path $Games 'Spiel M.png')
         }
 
         It 'treats an .nsz like an .nsp: a base game gets a profile, DLC none' {
             Invoke-Profile 3>$null | Out-Null
-            Get-App 'Spiel K' | Should -Not -BeNullOrEmpty
-            Get-App 'Spiel K DLC' | Should -BeNullOrEmpty
+            Get-GameProfile 'Spiel K' | Should -Not -BeNullOrEmpty
+            Get-GameProfile 'Spiel K DLC' | Should -BeNullOrEmpty
         }
 
         It 'warns about an .nsz that nothing tells, with its own extension in the example, and -BaseGame gives it a profile' {
             Invoke-Profile -WarningVariable warnings 3>$null | Out-Null
-            Get-App 'Spiel L' | Should -BeNullOrEmpty
+            Get-GameProfile 'Spiel L' | Should -BeNullOrEmpty
             $text = $warnings -join "`n"
             $text | Should -Match 'Spiel L\.nsz.*Copy title ID.*-BaseGame'
             $text | Should -Match 'Spiel L \[0100XXXXXXXXX000\]\.nsz'
             Invoke-Profile -Extra @{ LichiiPath = $Lichii; BaseGame = 'Spiel L.nsz' } 3>$null | Out-Null
-            Get-App 'Spiel L' | Should -Not -BeNullOrEmpty
+            Get-GameProfile 'Spiel L' | Should -Not -BeNullOrEmpty
         }
 
-        It 'treats an .xcz like an .xci, with the PNG of the same name as cover' {
-            Invoke-Profile | Out-Null
-            $app = Get-App 'Spiel M'
-            $app.cmd | Should -BeExactly (Get-ExpectedCommand -GamePath (Join-Path $Games 'Spiel M.xcz'))
-            $app.'image-path' | Should -BeExactly (Join-Path $Games 'Spiel M.png')
+        It 'treats an .xcz like an .xci' {
+            Invoke-Profile 3>$null | Out-Null
+            (Get-GameProfile 'Spiel M').command | Should -BeExactly (Get-ExpectedCommand -GamePath (Join-Path $Games 'Spiel M.xcz'))
         }
     }
 
-    Context 'cover from the internet' {
-        BeforeEach {
-            Mock -ModuleName LichiiGamepad Invoke-GameDbRequest { Get-FakeGameDb -Path $Path }
-            $script:CoverFile = Join-Path $Apollo 'config\covers\igdb_11.png'
-        }
-
-        It 'downloads the Switch box art as PNG into Apollo''s covers folder, the way Apollo does' {
-            Invoke-Profile | Out-Null
-            Should -Invoke -ModuleName LichiiGamepad Save-WebFile -Times 1 -Exactly -ParameterFilter {
-                $Uri -eq 'https://images.igdb.com/igdb/image/upload/t_cover_big_2x/cob11.png' -and $Path -eq $CoverFile
-            }
-            (Get-App 'Spiel B').'image-path' | Should -BeExactly $CoverFile
-        }
-
-        It 'looks up only games without a PNG of their own' {
-            Invoke-Profile | Out-Null
-            Should -Invoke -ModuleName LichiiGamepad Save-WebFile -Times 1 -Exactly
-            (Get-App 'Spiel A').'image-path' | Should -BeExactly (Join-Path $Games 'Spiel A.png')
-        }
-
-        It 'takes only covers for Nintendo Switch' {
-            Mock -ModuleName LichiiGamepad Invoke-GameDbRequest {
-                if ($Path -like 'games/*') { [pscustomobject]@{ name = 'Spiel B'; platforms = @(6); cover = [pscustomobject]@{ url = '//x/t_thumb/pc.jpg' } } }
-                else { Get-FakeGameDb -Path $Path }
-            }
-            Invoke-Profile | Out-Null
-            Should -Invoke -ModuleName LichiiGamepad Save-WebFile -Times 0 -Exactly
-            (Get-App 'Spiel B').PSObject.Properties.Name | Should -Not -Contain 'image-path'
-        }
-
-        It 'reuses a cover that is already in Apollo''s covers folder' {
-            New-File $CoverFile
-            Invoke-Profile | Out-Null
-            Should -Invoke -ModuleName LichiiGamepad Save-WebFile -Times 0 -Exactly
-            (Get-App 'Spiel B').'image-path' | Should -BeExactly $CoverFile
-        }
-
-        It 'creates the profile without a cover and warns when the search fails' {
-            Mock -ModuleName LichiiGamepad Invoke-GameDbRequest { throw 'offline' }
-            Invoke-Profile -WarningVariable warnings 3>$null | Out-Null
-            Get-App 'Spiel B' | Should -Not -BeNullOrEmpty
-            ($warnings -join "`n") | Should -Match 'Spiel B.*offline'
-        }
-
-        It 'makes no request with -SkipCoverDownload and downloads nothing with -WhatIf' {
-            Invoke-Profile -Extra @{ LichiiPath = $Lichii; SkipCoverDownload = $true } | Out-Null
-            Should -Invoke -ModuleName LichiiGamepad Invoke-GameDbRequest -Times 0 -Exactly
-            New-TestLayout
-            New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -WhatIf 6>$null | Out-Null
-            Should -Invoke -ModuleName LichiiGamepad Save-WebFile -Times 0 -Exactly
-        }
-    }
-
-    It 'starts the newest version of an extracted game and takes the PNG inside its folder' {
+    It 'starts the newest version of an extracted game' {
         Invoke-Profile | Out-Null
-        $app = Get-App 'Spiel C.DUMP'
-        $app.cmd | Should -BeLike "*-g `"$(Join-Path $Games 'Spiel C.DUMP\updates\131072\exefs\main')`""
-        $app.'image-path' | Should -BeExactly (Join-Path $Games 'Spiel C.DUMP\cover.png')
+        $gameProfile = Get-GameProfile 'Spiel C.DUMP'
+        $main = Join-Path $Games 'Spiel C.DUMP\updates\131072\exefs\main'
+        $gameProfile.game | Should -BeExactly $main
+        $gameProfile.command | Should -BeLike "*-g `"$main`""
     }
 
     It 'returns the new profiles' {
@@ -354,80 +276,79 @@ Describe 'New-LichiiGamepadGameProfile' {
 
     It 'is idempotent: a second run adds nothing and leaves the file alone' {
         Invoke-Profile | Out-Null
-        $first = [System.IO.File]::ReadAllText($AppsFile)
+        $first = [System.IO.File]::ReadAllText($ProfileFile)
         @(Invoke-Profile).Count | Should -Be 0
-        [System.IO.File]::ReadAllText($AppsFile) | Should -BeExactly $first
-        @(Get-ChildItem -LiteralPath (Split-Path $AppsFile) -Filter 'apps.json.*.bak').Count | Should -Be 1
+        [System.IO.File]::ReadAllText($ProfileFile) | Should -BeExactly $first
+        @(Get-ChildItem -LiteralPath (Split-Path $ProfileFile) -Filter 'game-profiles.json.*.bak').Count | Should -Be 0
+    }
+
+    It 'backs up an existing list before it adds to it' {
+        New-TestLayout -ExistingProfiles @()
+        $before = [System.IO.File]::ReadAllText($ProfileFile)
+        Invoke-Profile | Out-Null
+        $backup = @(Get-ChildItem -LiteralPath (Split-Path $ProfileFile) -Filter 'game-profiles.json.*.bak')
+        $backup.Count | Should -Be 1
+        [System.IO.File]::ReadAllText($backup[0].FullName) | Should -BeExactly $before
     }
 
     It 'leaves a game alone that a profile already starts, whatever its name and case' {
-        New-TestLayout -ExistingApps @([pscustomobject]@{
-                name = 'Mein Spiel'; uuid = 'A0000000-0000-0000-0000-000000000001'
-                cmd  = "`"$Lichii`" -f -g `"$((Join-Path $Games 'Spiel A.xci').ToUpperInvariant())`""
+        New-TestLayout -ExistingProfiles @([pscustomobject][ordered]@{
+                name    = 'Mein Spiel'
+                game    = (Join-Path $Games 'Spiel A.xci').ToUpperInvariant()
+                command = Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci')
             })
         Invoke-Profile | Out-Null
-        Get-App 'Spiel A' | Should -BeNullOrEmpty
-        Get-App 'Mein Spiel' | Should -Not -BeNullOrEmpty
+        Get-GameProfile 'Spiel A' | Should -BeNullOrEmpty
+        Get-GameProfile 'Mein Spiel' | Should -Not -BeNullOrEmpty
     }
 
     It 'counts an extracted game as covered when a profile starts any main inside its folder' {
-        New-TestLayout -ExistingApps @([pscustomobject]@{
-                name = 'Spiel C'; uuid = 'A0000000-0000-0000-0000-000000000002'
-                cmd  = "`"$Lichii`" -f -g `"$(Join-Path $Games 'Spiel C.DUMP\base\exefs\main')`""
+        New-TestLayout -ExistingProfiles @([pscustomobject][ordered]@{
+                name    = 'Spiel C'
+                game    = Join-Path $Games 'Spiel C.DUMP\base\exefs\main'
+                command = Get-ExpectedCommand (Join-Path $Games 'Spiel C.DUMP\base\exefs\main')
             })
         Invoke-Profile | Out-Null
-        Get-App 'Spiel C.DUMP' | Should -BeNullOrEmpty
+        Get-GameProfile 'Spiel C.DUMP' | Should -BeNullOrEmpty
     }
 
-    It 'keeps existing apps, their fields and the rest of the file' {
-        New-TestLayout -ExistingApps @([pscustomobject][ordered]@{
-                name       = 'Mit Vorbereitung'; uuid = 'A0000000-0000-0000-0000-000000000003'
-                'prep-cmd' = @([pscustomobject]@{ do = 'a'; undo = 'b'; elevated = $false })
-                detached   = @('c')
-                'exit-timeout' = 5
-            })
-        $before = Read-AppList
+    It 'keeps existing profiles as they are, a changed command and extra fields included' {
+        $edited = (Get-ExpectedCommand 'C:\woanders\alt.xci') -replace ' -f ', ' --display 1 -f '
+        New-TestLayout -ExistingProfiles @([pscustomobject][ordered]@{ name = 'Alt'; game = 'C:\woanders\alt.xci'; command = $edited; note = 'von Hand' })
         Invoke-Profile | Out-Null
-        $after = Read-AppList
-        $after.version | Should -Be 2
-        ($after.apps[1] | ConvertTo-Json -Depth 10 -Compress) | Should -BeExactly ($before.apps[1] | ConvertTo-Json -Depth 10 -Compress)
-        ($after.apps[0] | ConvertTo-Json -Depth 10 -Compress) | Should -BeExactly ($before.apps[0] | ConvertTo-Json -Depth 10 -Compress)
+        $old = Get-GameProfile 'Alt'
+        $old.command | Should -BeExactly $edited
+        $old.note | Should -BeExactly 'von Hand'
+        @((Read-ProfileList).profiles)[0].name | Should -Be 'Alt'
     }
 
-    It 'keeps non-ASCII names and writes UTF-8 without BOM, which Apollo expects' {
+    It 'keeps non-ASCII names' {
         New-File (Join-Path $Games 'Spiel é.xci')
         Invoke-Profile | Out-Null
-        [System.IO.File]::ReadAllBytes($AppsFile)[0] | Should -Be ([byte][char]'{')
-        Get-App 'Spiel é' | Should -Not -BeNullOrEmpty
+        Get-GameProfile 'Spiel é' | Should -Not -BeNullOrEmpty
     }
 
-    It 'takes Lichii''s folder from an existing profile with lichii.exe when -LichiiPath is missing' {
-        New-TestLayout -ExistingApps @([pscustomobject]@{
-                name = 'Alt'; uuid = 'A0000000-0000-0000-0000-000000000004'
-                cmd  = "`"$Lichii`" -f -g `"C:\woanders\alt.xci`""
-            })
+    It 'takes Lichii''s folder from an existing profile when -LichiiPath is missing' {
+        New-TestLayout -ExistingProfiles @([pscustomobject][ordered]@{ name = 'Alt'; game = 'C:\woanders\alt.xci'; command = Get-ExpectedCommand 'C:\woanders\alt.xci' })
         Invoke-Profile -Extra @{} | Out-Null
-        (Get-App 'Spiel A').cmd | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
-    }
-
-    It 'takes Lichii''s folder from an existing profile with eden-cli.exe when -LichiiPath is missing' {
-        New-TestLayout -ExistingApps @([pscustomobject]@{
-                name = 'Alt'; uuid = 'A0000000-0000-0000-0000-000000000004'
-                cmd  = Get-ExpectedCommand 'C:\woanders\alt.xci'
-            })
-        Invoke-Profile -Extra @{} | Out-Null
-        (Get-App 'Spiel A').cmd | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
+        (Get-GameProfile 'Spiel A').command | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
     }
 
     It 'asks for -LichiiPath when no profile starts Lichii' {
         { Invoke-Profile -Extra @{} } | Should -Throw '*-LichiiPath*'
     }
 
-    It 'stops with a hint and changes nothing when eden-cli.exe is missing next to lichii.exe' {
+    It 'stops with a hint and writes nothing when eden-cli.exe is missing next to lichii.exe' {
         Remove-Item -LiteralPath $EdenCli
-        $before = [System.IO.File]::ReadAllText($AppsFile)
         { Invoke-Profile } | Should -Throw '*eden-cli.exe*'
-        [System.IO.File]::ReadAllText($AppsFile) | Should -BeExactly $before
+        Test-Path -LiteralPath $ProfileFile | Should -BeFalse
+    }
+
+    It 'stops with a hint and changes nothing when the list is no valid JSON' {
+        New-Item -ItemType Directory -Path (Split-Path $ProfileFile) -Force | Out-Null
+        [System.IO.File]::WriteAllText($ProfileFile, '{ "profiles": [ ')
+        { Invoke-Profile } | Should -Throw "*$ProfileFile*"
+        [System.IO.File]::ReadAllText($ProfileFile) | Should -BeExactly '{ "profiles": [ '
     }
 
     It 'refuses Lichii''s qt-config.ini as GamePad config, because eden-cli would rewrite it' {
@@ -439,203 +360,92 @@ Describe 'New-LichiiGamepadGameProfile' {
     It 'creates the profiles but warns when the GamePad config does not exist yet' {
         Remove-Item -LiteralPath $GamepadConfig
         Invoke-Profile -WarningVariable warnings 3>$null | Out-Null
-        (Get-App 'Spiel A').cmd | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
+        (Get-GameProfile 'Spiel A').command | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
         ($warnings -join "`n") | Should -Match 'Set-LichiiGamepadLichiiConfig'
     }
 
-    Context 'profiles that still start lichii.exe' {
-        BeforeEach {
-            $script:OldCommand = "`"$Lichii`" -f -g `"$(Join-Path $Games 'Spiel A.xci')`""
-            New-TestLayout -ExistingApps @(
-                [pscustomobject][ordered]@{
-                    name           = 'Mein Spiel'
-                    cmd            = $OldCommand
-                    'working-dir'  = '"C:\alt"'
-                    'image-path'   = 'C:\Bilder\mein.png'
-                    'prep-cmd'     = @([pscustomobject]@{ do = 'a'; undo = 'b'; elevated = $false })
-                    'virtual-display' = $true
-                    uuid           = 'A0000000-0000-0000-0000-000000000005'
-                }
-                [pscustomobject]@{ name = 'Lichii ohne Spiel'; cmd = "`"$Lichii`""; uuid = 'A0000000-0000-0000-0000-000000000006' }
-            )
-        }
-
-        It 'switches them to eden-cli with the GamePad config and keeps the game' {
-            Invoke-Profile | Out-Null
-            $app = Get-App 'Mein Spiel'
-            $app.cmd | Should -BeExactly (Get-ExpectedCommand (Join-Path $Games 'Spiel A.xci'))
-            $app.'working-dir' | Should -BeExactly "`"$LichiiDir`""
-            Get-App 'Spiel A' | Should -BeNullOrEmpty
-        }
-
-        It 'keeps name, cover, uuid and all other fields' {
-            Invoke-Profile | Out-Null
-            $app = Get-App 'Mein Spiel'
-            $app.'image-path' | Should -BeExactly 'C:\Bilder\mein.png'
-            $app.uuid | Should -BeExactly 'A0000000-0000-0000-0000-000000000005'
-            $app.'virtual-display' | Should -BeTrue
-            ($app.'prep-cmd' | ConvertTo-Json -Compress) | Should -BeExactly '{"do":"a","undo":"b","elevated":false}'
-            @($app.PSObject.Properties.Name) | Should -Be @('name', 'cmd', 'working-dir', 'image-path', 'prep-cmd', 'virtual-display', 'uuid')
-        }
-
-        It 'leaves an app alone that starts lichii.exe without a game' {
-            Invoke-Profile | Out-Null
-            (Get-App 'Lichii ohne Spiel').cmd | Should -BeExactly "`"$Lichii`""
-        }
-
-        It 'changes nothing on a second run' {
-            Invoke-Profile | Out-Null
-            $first = [System.IO.File]::ReadAllText($AppsFile)
-            Invoke-Profile | Out-Null
-            [System.IO.File]::ReadAllText($AppsFile) | Should -BeExactly $first
-            @(Get-ChildItem -LiteralPath (Split-Path $AppsFile) -Filter 'apps.json.*.bak').Count | Should -Be 1
-        }
-
-        It 'switches them even when the games folder holds no new game, and says so' {
-            Get-ChildItem -LiteralPath $Games | Remove-Item -Recurse -Force
-            $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
-            (Get-App 'Mein Spiel').cmd | Should -BeLike "`"$EdenCli`"*"
-            "$messages" | Should -BeLike '*Umgestellt*Mein Spiel*'
-        }
-
-        It 'changes nothing with -WhatIf' {
-            New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -SkipCoverDownload -WhatIf 6>$null | Out-Null
-            (Get-App 'Mein Spiel').cmd | Should -BeExactly $OldCommand
-        }
-    }
-
     It 'changes nothing with -WhatIf' {
-        $before = [System.IO.File]::ReadAllText($AppsFile)
-        New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -ApolloPath $Apollo -LichiiConfigPath $GamepadConfig -WhatIf | Out-Null
-        [System.IO.File]::ReadAllText($AppsFile) | Should -BeExactly $before
-        @(Get-ChildItem -LiteralPath (Split-Path $AppsFile) -Filter '*.bak').Count | Should -Be 0
-    }
-
-    It 'explains when apps.json is missing' {
-        Remove-Item -LiteralPath $AppsFile
-        { Invoke-Profile } | Should -Throw '*apps.json*'
+        New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -WhatIf | Out-Null
+        Test-Path -LiteralPath $ProfileFile | Should -BeFalse
     }
 }
 
-Describe 'Merge-ApolloAppList' {
+Describe 'Merge-GameProfileList' {
     BeforeAll {
-        $script:Game = [pscustomobject]@{ Name = 'Spiel'; Path = 'C:\Spiele\spiel.xci'; Root = 'C:\Spiele\spiel.xci'; ImagePath = '' }
-        $script:Empty = '{ "env": {}, "apps": [], "version": 2 }'
+        $script:Game = [pscustomobject]@{ Name = 'Spiel'; Path = 'C:\Spiele\spiel.xci'; Root = 'C:\Spiele\spiel.xci' }
         $script:Paths = @{ EdenCliPath = 'C:\L\eden-cli.exe'; LichiiConfigPath = 'C:\K\lichii-gamepad.ini' }
+        function Merge-List {
+            param([string]$Json, [object[]]$Game)
+            InModuleScope LichiiGamepad -Parameters @{ Json = $Json; Game = $Game; Paths = $script:Paths } {
+                param($Json, $Game, $Paths)
+                Merge-GameProfileList -Json $Json -Game $Game @Paths
+            }
+        }
     }
 
-    It 'starts eden-cli with the GamePad config in fullscreen for a new profile' {
-        $result = Merge-ApolloAppList -Json $Empty -Game @($Game) @Paths
-        $app = ($result.Json | ConvertFrom-Json).apps[0]
-        $app.cmd | Should -BeExactly '"C:\L\eden-cli.exe" --config "C:\K\lichii-gamepad.ini" -f -g "C:\Spiele\spiel.xci"'
-        $app.'working-dir' | Should -BeExactly '"C:\L"'
+    It 'starts a new list when there is none and gives each game name, game and command' {
+        $result = Merge-List -Json '' -Game @($Game)
+        $entry = @(($result.Json | ConvertFrom-Json).profiles)[0]
+        $entry.name | Should -BeExactly 'Spiel'
+        $entry.game | Should -BeExactly 'C:\Spiele\spiel.xci'
+        $entry.command | Should -BeExactly '"C:\L\eden-cli.exe" --config "C:\K\lichii-gamepad.ini" -f -g "C:\Spiele\spiel.xci"'
+        @($result.Added | ForEach-Object { $_.Name }) | Should -Be @('Spiel')
     }
 
     It 'returns the text unchanged when every game already has a profile' {
-        $json = (Merge-ApolloAppList -Json $Empty -Game @($Game) @Paths).Json
-        $again = Merge-ApolloAppList -Json $json -Game @($Game) @Paths
+        $json = (Merge-List -Json '' -Game @($Game)).Json
+        $again = Merge-List -Json $json -Game @($Game)
         $again.Json | Should -BeExactly $json
         $again.Added.Count | Should -Be 0
-        $again.Converted.Count | Should -Be 0
     }
 
-    It 'switches a profile with lichii.exe to eden-cli and names it in Converted' {
-        $json = '{ "apps": [ { "name": "Alt", "cmd": "C:\\X\\lichii.exe -g C:\\Spiele\\spiel.xci", "working-dir": "C:\\X" } ] }'
-        $result = Merge-ApolloAppList -Json $json -Game @($Game) @Paths
-        $app = ($result.Json | ConvertFrom-Json).apps[0]
-        $app.cmd | Should -BeExactly '"C:\L\eden-cli.exe" --config "C:\K\lichii-gamepad.ini" -f -g "C:\Spiele\spiel.xci"'
-        $app.'working-dir' | Should -BeExactly '"C:\L"'
-        @($result.Converted) | Should -Be @('Alt')
-        $result.Added.Count | Should -Be 0
+    It 'keeps a list with a single profile a list' {
+        $json = (Merge-List -Json '{ "profiles": [] }' -Game @($Game)).Json
+        $json | Should -Match '"profiles":\s*\['
     }
 
-    It 'adds working-dir to a switched profile that had none' {
-        $json = '{ "apps": [ { "name": "Alt", "cmd": "\"C:\\X\\lichii.exe\" -f -g \"C:\\Spiele\\spiel.xci\"" } ] }'
-        $app = ((Merge-ApolloAppList -Json $json -Game @() @Paths).Json | ConvertFrom-Json).apps[0]
-        $app.'working-dir' | Should -BeExactly '"C:\L"'
-    }
-
-    It 'leaves a profile alone that already starts eden-cli' {
-        $json = '{ "apps": [ { "name": "Neu", "cmd": "\"D:\\Y\\eden-cli.exe\" --config \"D:\\other.ini\" -g \"C:\\Spiele\\spiel.xci\"" } ] }'
-        $result = Merge-ApolloAppList -Json $json -Game @($Game) @Paths
-        $result.Json | Should -BeExactly $json
-        $result.Converted.Count | Should -Be 0
-    }
-
-    It 'takes the uuid from the given generator' {
-        $result = Merge-ApolloAppList -Json $Empty -Game @($Game) @Paths -NewUuid { 'AAAA-BBBB' }
-        ($result.Json | ConvertFrom-Json).apps[0].uuid | Should -Be 'AAAA-BBBB'
+    It 'keeps the other fields of the list' {
+        $json = (Merge-List -Json '{ "note": "x", "profiles": [] }' -Game @($Game)).Json
+        ($json | ConvertFrom-Json).note | Should -Be 'x'
     }
 
     It 'accepts an empty game list' {
-        (Merge-ApolloAppList -Json $Empty -Game @() @Paths).Json | Should -BeExactly $Empty
+        (Merge-List -Json '' -Game @()).Json | Should -BeExactly ''
     }
 }
 
-Describe 'Cover search' {
-    It 'reduces a file name to the words of the game: <Name>' -ForEach @(
-        @{ Name = 'pokopia.v2.0.1a.DUMP'; Words = @('pokopia') }
-        @{ Name = 'v-pokemon_lets_go_eevee'; Words = @('pokemon', 'lets', 'go', 'eevee') }
-        @{ Name = "Pokémon: Let's Go, Eevee!"; Words = @('pokemon', 'lets', 'go', 'eevee') }
-        @{ Name = 'Spiel [0100ABF008968000][v131072] (EUR)'; Words = @('spiel') }
-    ) {
-        InModuleScope LichiiGamepad -Parameters @{ Name = $Name } { param($Name) @(ConvertTo-GameSearchToken -Name $Name) } |
-            Should -Be $Words
-    }
-
-    It 'prefers the game whose name lies fully in the file name over bundles and DLC' {
-        $best = InModuleScope LichiiGamepad {
-            $entries = @(
-                [pscustomobject]@{ Id = 2; Name = "Pokémon: Let's Go, Eevee! + Poké Ball Plus Pack" }
-                [pscustomobject]@{ Id = 3; Name = 'Pokémon Go' }
-                [pscustomobject]@{ Id = 4; Name = 'Pokémon' }
-                [pscustomobject]@{ Id = 1; Name = "Pokémon: Let's Go, Eevee!" }
-            )
-            @(Select-GameDbMatch -Name 'v-pokemon_lets_go_eevee' -Entry $entries)[0]
+Describe 'ConvertFrom-GameProfileList' {
+    BeforeAll {
+        function ConvertFrom-List {
+            param([string]$Json)
+            InModuleScope LichiiGamepad -Parameters @{ Json = $Json } { param($Json) ConvertFrom-GameProfileList -Json $Json }
         }
-        $best.Id | Should -Be 1
     }
 
-    It 'finds the main game for a file with a title ID and version, not its expansion' {
-        $best = InModuleScope LichiiGamepad {
-            $entries = @(
-                [pscustomobject]@{ Id = 135164; Name = 'Pokémon Sword: The Isle of Armor' }
-                [pscustomobject]@{ Id = 294432; Name = 'Pokémon Sword and Shield' }
-                [pscustomobject]@{ Id = 37382; Name = 'Pokémon Sword' }
-            )
-            @(Select-GameDbMatch -Name 'Pokemon Sword [0100ABF008968000][v0]' -Entry $entries)[0]
-        }
-        $best.Id | Should -Be 37382
+    It 'reads name, game and command and tells which program the command starts' {
+        $json = '{ "profiles": [ { "name": "A", "game": "C:\\S\\a.xci", "command": "\"C:\\L\\eden-cli.exe\" -f -g \"C:\\S\\a.xci\"" }, { "name": "B", "game": "C:\\S\\b.xci", "command": "C:\\L\\lichii.exe -g C:\\S\\b.xci" } ] }'
+        $entries = @(ConvertFrom-List $json)
+        $entries.Count | Should -Be 2
+        $entries[0].Name | Should -BeExactly 'A'
+        $entries[0].Game | Should -BeExactly 'C:\S\a.xci'
+        $entries[0].ExecutablePath | Should -BeExactly 'C:\L\eden-cli.exe'
+        $entries[0].LichiiProgram | Should -Be 'eden-cli'
+        $entries[1].LichiiProgram | Should -Be 'lichii'
     }
 
-    It 'finds a GameDB name with accents and apostrophes for a plain file name' {
-        Mock -ModuleName LichiiGamepad Invoke-GameDbRequest {
-            switch ($Path) {
-                'buckets/le.json' {
-                    [pscustomobject]@{
-                        '7' = [pscustomobject]@{ name = "Let’s Pokémon!" }
-                        '8' = [pscustomobject]@{ name = 'Lemmings' }
-                    }
-                }
-                'games/7.json' {
-                    [pscustomobject]@{
-                        name      = "Let’s Pokémon!"
-                        platforms = @([pscustomobject]@{ id = 508 })
-                        cover     = [pscustomobject]@{ url = '//images.igdb.com/igdb/image/upload/t_thumb/co7.jpg' }
-                    }
-                }
-                default { [pscustomobject]@{} }
-            }
-        }
-        $cover = InModuleScope LichiiGamepad { Find-GameCover -Name 'lets_pokemon' }
-        $cover.Id | Should -Be 7
-        $cover.Url | Should -BeExactly 'https://images.igdb.com/igdb/image/upload/t_cover_big_2x/co7.png'
+    It 'takes the game from -g in the command when the entry has none' {
+        $json = '{ "profiles": [ { "name": "A", "command": "\"C:\\L\\eden-cli.exe\" -f -g \"C:\\S\\a.xci\"" } ] }'
+        (ConvertFrom-List $json).Game | Should -BeExactly 'C:\S\a.xci'
     }
 
-    It 'finds nothing for an unrelated name rather than a wrong cover' {
-        InModuleScope LichiiGamepad {
-            @(Select-GameDbMatch -Name 'Mein Spiel' -Entry @([pscustomobject]@{ Id = 1; Name = 'Pokémon Sword' }))
-        } | Should -BeNullOrEmpty
+    It 'returns nothing for an empty text or an empty list' {
+        @(ConvertFrom-List '').Count | Should -Be 0
+        @(ConvertFrom-List '{ "profiles": [] }').Count | Should -Be 0
+    }
+
+    It 'throws on a text that is no JSON object' {
+        { ConvertFrom-List '{ "profiles": [ ' } | Should -Throw '*Spielprofile*'
+        { ConvertFrom-List '[]' } | Should -Throw '*Spielprofile*'
     }
 }
 

@@ -1,14 +1,21 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
 
-    # An Apollo app as ConvertFrom-ApolloAppList returns it: by default a game profile with eden-cli.
-    function New-TestApp {
+    # A game profile as ConvertFrom-GameProfileList returns it: by default one with eden-cli.
+    function New-TestProfile {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
-        param([string]$Name = 'Spiel', [string]$Program = 'eden-cli', [bool]$VirtualDisplay = $true, [string]$GamePath = 'C:\Spiele\spiel.xci')
+        param([string]$Name = 'Spiel', [string]$Program = 'eden-cli')
         [pscustomobject]@{
-            Name = $Name; IsLichii = $true; LichiiProgram = $Program; VirtualDisplay = $VirtualDisplay
-            ExecutablePath = "C:\L\$Program.exe"; GamePath = $GamePath
+            Name = $Name; Game = 'C:\Spiele\spiel.xci'; Command = "`"C:\L\$Program.exe`" -f -g `"C:\Spiele\spiel.xci`""
+            ExecutablePath = "C:\L\$Program.exe"; LichiiProgram = $Program
         }
+    }
+
+    # A display as Get-DisplayLayout returns it, by default the size of Toffee's display.
+    function New-TestDisplay {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([string]$GdiName, [string]$Name, [bool]$Primary = $false, [int]$X = 0, [int]$Y = 0, [int]$Width = 854, [int]$Height = 480)
+        [pscustomobject]@{ GdiName = $GdiName; Name = $Name; Primary = $Primary; X = $X; Y = $Y; Width = $Width; Height = $Height }
     }
 
     function New-TestState {
@@ -25,9 +32,10 @@
                 mouse                           = 'disabled'
                 keyboard                        = 'disabled'
             }
-            ApolloApps            = @(
-                New-TestApp
+            GameProfiles          = @(
+                New-TestProfile
             )
+            GameProfileError      = $null
             # Player 1 as Handheld, as Set-LichiiGamepadInputProfile sets it: the mapping lies under player_8_.
             LichiiConfig          = @{
                 Controls = @{
@@ -53,6 +61,12 @@
             PlaybackDevices       = @('Lautsprecher (Realtek(R) Audio)', 'CABLE Input (VB-Audio Virtual Cable)')
             XboxPads              = @()
             GameBar               = [pscustomobject]@{ Packages = @('Microsoft.XboxGamingOverlay'); UseNexus = $null; OverlayCommand = $null }
+            # Toffee's display at the bottom right corner of the main screen, as tested (bridge/board-checklist.md, step 4).
+            Displays              = @(
+                New-TestDisplay '\\.\DISPLAY5' 'Dell S2417DG' -Primary $true -Width 2560 -Height 1440
+                New-TestDisplay '\\.\DISPLAY19' 'VDD by MTT' -X 2560 -Y 1440
+            )
+            GameDisplayName       = 'VDD by MTT'
         }
         foreach ($key in $Override.Keys) { $state[$key] = $Override[$key] }
         [pscustomobject]$state
@@ -101,50 +115,74 @@ Describe 'Get-LichiiGamepadHostCheck' {
         (Get-Check (New-TestState @{ LichiiExecutableFound = $false }) 'lichii-found').Status | Should -Be 'Fail'
     }
 
-    Context 'isolation of the game display' {
-        It 'warns when the game display becomes the primary display' {
+    Context 'game display' {
+        It 'passes when the game display is active, not primary and touches the main screen at a corner only' {
+            $checks = @(Get-LichiiGamepadHostCheck -State (New-TestState) | Where-Object { $_.Id -like 'game-display*' })
+            @($checks | ForEach-Object { $_.Id }) | Should -Be @('game-display', 'game-display-not-primary', 'game-display-corner')
+            $checks | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
+            $checks[0].Message | Should -Match ([regex]::Escape('\\.\DISPLAY19'))
+        }
+
+        It 'fails when the game display shares an edge with another display, and names it' {
+            # Where Toffee's "Extra monitor" puts it: right of the main screen.
+            $state = New-TestState
+            $state.Displays[1].Y = 0
+            $check = Get-Check $state 'game-display-corner'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'Kante.*Dell S2417DG'
+            $check.Fix | Should -Match 'Set-LichiiGamepadGameDisplay'
+        }
+
+        It 'fails when the game display is not active, because then the watcher starts no game' {
+            $state = New-TestState
+            $state.Displays = @($state.Displays[0])
+            $check = Get-Check $state 'game-display'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match '"VDD by MTT".*nicht aktiv.*Wächter'
+            $check.Fix | Should -Match 'Toffee'
+            Get-Check $state 'game-display-not-primary' | Should -BeNullOrEmpty
+            Get-Check $state 'game-display-corner' | Should -BeNullOrEmpty
+        }
+
+        It 'fails when several displays fit the name, and names them' {
+            $state = New-TestState
+            $state.Displays += New-TestDisplay '\\.\DISPLAY20' 'VDD by MTT' -X -854 -Y -480
+            $check = Get-Check $state 'game-display'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape('DISPLAY19') + '.*' + [regex]::Escape('DISPLAY20'))
+        }
+
+        It 'fails when the game display is the primary display, and does not look at its corners' {
+            $state = New-TestState
+            $state.Displays[0].Primary = $false
+            $state.Displays[1].Primary = $true
+            (Get-Check $state 'game-display').Status | Should -Be 'Pass'
+            (Get-Check $state 'game-display-not-primary').Status | Should -Be 'Fail'
+            Get-Check $state 'game-display-corner' | Should -BeNullOrEmpty
+        }
+
+        It 'warns when the displays could not be read' {
+            $check = Get-Check (New-TestState @{ Displays = $null }) 'game-display'
+            $check.Status | Should -Be 'Warn'
+            Get-Check (New-TestState @{ Displays = $null }) 'game-display-corner' | Should -BeNullOrEmpty
+        }
+
+        It 'has no game display to check when the watcher streams a window' {
+            $state = New-TestState @{ GameDisplayName = $null }
+            $state.Displays = @($state.Displays[0])
+            $check = Get-Check $state 'game-display'
+            $check.Status | Should -Be 'Pass'
+            $check.Message | Should -Match 'Fenster'
+            Get-Check $state 'game-display-corner' | Should -BeNullOrEmpty
+        }
+
+        It "no longer judges the game display by Apollo's settings" {
             $state = New-TestState
             $state.ApolloConfig['dd_configuration_option'] = 'ensure_primary'
-            $check = Get-Check $state 'display-not-primary'
-            $check.Status | Should -Be 'Warn'
-            $check.Fix | Should -Match 'ensure_active'
-        }
-
-        It 'warns when ensure_only_display would switch off the host monitors' {
-            $state = New-TestState
-            $state.ApolloConfig['dd_configuration_option'] = 'ensure_only_display'
-            (Get-Check $state 'display-not-primary').Status | Should -Be 'Warn'
-        }
-
-        It 'passes when the option is absent (Apollo default)' {
-            $state = New-TestState
-            $state.ApolloConfig.Remove('dd_configuration_option')
-            (Get-Check $state 'display-not-primary').Status | Should -Be 'Pass'
-        }
-
-        It 'warns when the virtual display is not isolated' {
-            $state = New-TestState
             $state.ApolloConfig.Remove('isolated_virtual_display_option')
-            (Get-Check $state 'display-isolated').Status | Should -Be 'Warn'
-        }
-
-        It 'passes for <Value>, which Apollo reads as true' -ForEach @(
-            @{ Value = 'enabled' }, @{ Value = 'true' }, @{ Value = 'on' }, @{ Value = 'yes' }, @{ Value = '1' }
-        ) {
-            $state = New-TestState
-            $state.ApolloConfig['isolated_virtual_display_option'] = $Value
-            (Get-Check $state 'display-isolated').Status | Should -Be 'Pass'
-        }
-
-        It 'warns when a comment follows the value, because Apollo then reads "enabled " as false' {
-            $state = New-TestState @{ ApolloConfig = ConvertFrom-ApolloConfig -Text "isolated_virtual_display_option = enabled # by hand`n" }
-            (Get-Check $state 'display-isolated').Status | Should -Be 'Warn'
-        }
-
-        It 'ignores the primary-display values in another case, which Apollo treats as disabled' {
-            $state = New-TestState
-            $state.ApolloConfig['dd_configuration_option'] = 'Ensure_Primary'
-            (Get-Check $state 'display-not-primary').Status | Should -Be 'Pass'
+            Get-Check $state 'display-not-primary' | Should -BeNullOrEmpty
+            Get-Check $state 'display-isolated' | Should -BeNullOrEmpty
+            Get-LichiiGamepadHostCheck -State $state | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
         }
     }
 
@@ -185,7 +223,7 @@ Describe 'Get-LichiiGamepadHostCheck' {
             Set-LichiiGamepadApolloConfig -ApolloPath $apollo -Confirm:$false 6>$null
 
             $state = New-TestState @{ ApolloConfig = ConvertFrom-ApolloConfig -Text ([System.IO.File]::ReadAllText($conf)) }
-            $ids = @('display-not-primary', 'display-isolated', 'apollo-mouse-disabled', 'apollo-keyboard-disabled')
+            $ids = @('apollo-mouse-disabled', 'apollo-keyboard-disabled')
             $checks = @(Get-LichiiGamepadHostCheck -State $state | Where-Object { $_.Id -in $ids })
             $checks.Count | Should -Be $ids.Count
             $checks | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
@@ -193,40 +231,40 @@ Describe 'Get-LichiiGamepadHostCheck' {
     }
 
     Context 'game profiles' {
-        It 'warns when no Apollo app starts Lichii, pointing to New-LichiiGamepadGameProfile' {
-            $state = New-TestState @{ ApolloApps = @() }
-            $check = Get-Check $state 'game-profile'
-            $check.Status | Should -Be 'Warn'
-            $check.Fix | Should -Match 'New-LichiiGamepadGameProfile'
+        It 'passes with game profiles and says how many' {
+            $check = Get-Check (New-TestState) 'game-profile'
+            $check.Status | Should -Be 'Pass'
+            $check.Message | Should -Match '1 Spielprofil'
         }
 
-        It 'warns when a Lichii profile does not use the virtual display' {
-            $apps = @(New-TestApp -VirtualDisplay $false)
-            $check = Get-Check (New-TestState @{ ApolloApps = $apps }) 'game-profile'
+        It 'warns when there is no game profile, pointing to New-LichiiGamepadGameProfile without Apollo or admin' {
+            $check = Get-Check (New-TestState @{ GameProfiles = @() }) 'game-profile'
             $check.Status | Should -Be 'Warn'
-            $check.Message | Should -Match 'Spiel'
+            $check.Fix | Should -Match 'New-LichiiGamepadGameProfile'
+            $check.Fix | Should -Not -Match 'Administrator|RestartService|Apollo'
+        }
+
+        It 'warns when the list of game profiles cannot be read, with the reason' {
+            $check = Get-Check (New-TestState @{ GameProfiles = @(); GameProfileError = 'kein gültiges JSON' }) 'game-profile'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'kein gültiges JSON'
         }
 
         It 'passes when every game profile starts eden-cli' {
             (Get-Check (New-TestState) 'game-profile-eden-cli').Status | Should -Be 'Pass'
         }
 
-        It 'warns about profiles that still start lichii.exe, naming them and the command that switches them' {
-            $apps = @((New-TestApp -Name 'Alt' -Program 'lichii'), (New-TestApp -Name 'Neu'))
-            $check = Get-Check (New-TestState @{ ApolloApps = $apps }) 'game-profile-eden-cli'
+        It 'warns about profiles that do not start eden-cli, naming them' {
+            $gameProfiles = @((New-TestProfile -Name 'Alt' -Program 'lichii'), (New-TestProfile -Name 'Neu'))
+            $check = Get-Check (New-TestState @{ GameProfiles = $gameProfiles }) 'game-profile-eden-cli'
             $check.Status | Should -Be 'Warn'
             $check.Message | Should -Match 'Alt'
             $check.Message | Should -Not -Match 'Neu'
             $check.Fix | Should -Match 'New-LichiiGamepadGameProfile'
         }
 
-        It 'ignores an app that starts lichii.exe without a game, because there is nothing to switch' {
-            $apps = @((New-TestApp -Name 'Lichii' -Program 'lichii' -GamePath ''), (New-TestApp))
-            (Get-Check (New-TestState @{ ApolloApps = $apps }) 'game-profile-eden-cli').Status | Should -Be 'Pass'
-        }
-
         It 'leaves the check out while there is no game profile at all' {
-            Get-Check (New-TestState @{ ApolloApps = @() }) 'game-profile-eden-cli' | Should -BeNullOrEmpty
+            Get-Check (New-TestState @{ GameProfiles = @() }) 'game-profile-eden-cli' | Should -BeNullOrEmpty
         }
     }
 

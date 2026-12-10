@@ -1,6 +1,6 @@
 # 0005: Direktmodus als Ziel, Relay nur als Plan B
 
-- Status: angenommen. Löst [ADR 0001](0001-konsole-als-relay.md) ab.
+- Status: angenommen. Löst [ADR 0001](0001-konsole-als-relay.md) ab. Die Brücke legt [ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md) fest: Toffee, ohne Apollo.
 - Datum: 2026-11-25
 
 Das GamePad soll ganz ohne Wii U laufen. Eine **Brücke** gibt sich ihm gegenüber als Konsole aus: Sie koppelt das GamePad selbst, betreibt den Access Point mit Zeitstempeln aus dem TSF und spricht das GamePad‑Protokoll für Bild, Ton und Eingabe. ADR 0001 hatte das Relay zum Standard gemacht, weil wir annahmen, die Kopplung brauche eine Konsole. Das stimmt 2026 nicht mehr: Barista, rtw88_TSF und Toffee koppeln GamePads ohne Konsole ([research/direct-mode.md](../../research/direct-mode.md)). Das Relay über moonlight‑wiiu ruht als Plan B.

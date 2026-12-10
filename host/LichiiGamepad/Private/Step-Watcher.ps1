@@ -11,6 +11,11 @@ $script:WatcherDefault = [ordered]@{
     RestartMaxSeconds = 60
 }
 
+# How long the watcher waits for the window of the game before it gives up checking its display (#120).
+$script:WatcherWindowSeconds = 30
+# How long the watcher keeps restoring a minimized game before it gives up until the game was back once (#16).
+$script:WatcherRestoreSeconds = 5
+
 function New-WatcherState {
     <#
     .SYNOPSIS
@@ -48,7 +53,30 @@ function New-WatcherState {
         GraceSince    = 0.0
         CloseSince    = 0.0
         Killed        = $false
+        # The window of the running game while the watcher watches it (New-WatcherWindow), otherwise $null.
+        Window        = $null
     }
+}
+
+function New-WatcherWindow {
+    <#
+    .SYNOPSIS
+        Returns what the watcher knows about the window of a game it started on the game display.
+    .DESCRIPTION
+        Pure function. Display is the game display (GDI name) the window has to lie on, Since when the game
+        started, Checked whether the window was seen there (#120). Pinned whether the watcher pinned it to the
+        game display, MinimizedSince since when it is minimized there ($null while it is not) and GaveUp whether
+        the watcher stopped restoring it (#16).
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object only.')]
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][string]$Display,
+        [Parameter(Mandatory)][double]$Since
+    )
+
+    @{ Display = $Display; Since = $Since; Checked = $false; Pinned = $false; MinimizedSince = $null; GaveUp = $false }
 }
 
 function Step-Watcher {
@@ -62,10 +90,18 @@ function Step-Watcher {
           Blocker (lichii.exe or eden-cli that runs, or '').
         - ToffeeExited: toffee-cli ended by itself, with ExitCode.
         - GameExited: eden-cli ended, by itself or after CloseGame or KillGame.
+        - GameStarted: StartGame started eden-cli, with Display (the GDI name of the game display it was
+          started on) and Index (its --display), both missing when the watcher knows no game display.
+        - GameFailed: StartGame did not start it, with Message.
+        - GameWindow: where the window of the game lies, with Display (a GDI name, or nothing while there
+          is no window; a minimized window lies where it was before), Minimized and Pinned (in front of all
+          windows on its display and without a minimize box). The caller sends it while State.Window is set.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
-        StartGame, CloseGame, KillGame and Log (with Message).
+        StartGame, CloseGame, KillGame, RestoreGame (show its minimized window again without activating it),
+        PinGame and UnpinGame (pin its window to its display, or let it go, without activating it) and Log
+        (with Message).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -154,7 +190,89 @@ function Step-Watcher {
             }
             $actions.Add(@{ Kind = 'Log'; Message = $message })
         }
+        'GameStarted' {
+            if ($WatcherEvent['Display']) {
+                $State.Window = New-WatcherWindow -Display ([string]$WatcherEvent.Display) -Since $now
+                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel startet auf der Spielanzeige $($WatcherEvent.Display) (--display $($WatcherEvent.Index))." })
+            }
+        }
+        'GameFailed' {
+            # Like a game that ended by itself: no new start until the GamePad was away once.
+            $State.Phase = 'Waiting'
+            $State.Armed = $false
+            $actions.Add(@{ Kind = 'Log'; Message = "Spiel nicht gestartet: $($WatcherEvent.Message) Neuer Versuch, wenn das GamePad einmal weg war." })
+        }
+        'GameWindow' {
+            $window = $State.Window
+            if (-not $window) { break }
+            $display = [string]$WatcherEvent['Display']
+            if (-not $window.Checked) {
+                if (-not $display) {
+                    if ($now - $window.Since -ge $script:WatcherWindowSeconds * 1000) {
+                        $State.Window = $null
+                        $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel zeigte nach $script:WatcherWindowSeconds s kein Fenster. Ob es auf der Spielanzeige liegt, ist nicht geprüft, und minimiert holt der Wächter es nicht zurück." })
+                    }
+                    break
+                }
+                if ($display -ne $window.Display) {
+                    # On the PC's screen the game takes it over: end it before anyone plays there.
+                    $State.Window = $null
+                    $State.Phase = 'Closing'
+                    $State.CloseSince = $now
+                    $State.Killed = $true
+                    $State.Armed = $false
+                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel öffnete auf $display statt auf der Spielanzeige $($window.Display). Es wird beendet. Neuer Start erst, wenn das GamePad einmal weg war." })
+                    $actions.Add(@{ Kind = 'KillGame' })
+                    break
+                }
+                $window.Checked = $true
+                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt auf der Spielanzeige.' })
+            }
+            # "Show desktop" minimizes every window it can and lays the desktop window over the others: the GamePad
+            # shows the empty desktop (#16). Restoring the game is not enough, it lies under the desktop, and
+            # Windows may activate it, which ends "Show desktop". A topmost window without a minimize box stays
+            # untouched above the desktop, and on the game display it covers nothing of the PC. Nobody minimizes
+            # the game there on purpose: the mouse does not reach it. A window that Windows moved to another
+            # display is let go and stays minimized, it would cover the PC's screen.
+            $onGameDisplay = $display -eq $window.Display
+            $running = $State.Phase -in 'Playing', 'Grace'
+            if ($onGameDisplay -and $running -and -not $WatcherEvent['Pinned']) {
+                if (-not $window.Pinned) {
+                    $window.Pinned = $true
+                    $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.' })
+                }
+                # Again on each report while it is loose, as when SDL gave the minimize box back or a window lies above it.
+                $actions.Add(@{ Kind = 'PinGame' })
+            }
+            elseif ($display -and -not $onGameDisplay -and $window.Pinned) {
+                $window.Pinned = $false
+                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel liegt auf $display statt auf der Spielanzeige. Der Wächter löst es: nicht mehr vor allen Fenstern, wieder minimierbar." })
+                $actions.Add(@{ Kind = 'UnpinGame' })
+            }
+            if (-not $WatcherEvent['Minimized']) {
+                if ($display -and $null -ne $window.MinimizedSince) {
+                    $window.MinimizedSince = $null
+                    $window.GaveUp = $false
+                    $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist wieder zu sehen.' })
+                }
+                break
+            }
+            if ($window.GaveUp -or -not $onGameDisplay -or -not $running) { break }
+            if ($null -eq $window.MinimizedSince) {
+                $window.MinimizedSince = $now
+                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel wurde minimiert, etwa über „Desktop anzeigen“. Der Wächter holt es zurück, ohne ihm den Fokus zu geben.' })
+            }
+            elseif ($now - $window.MinimizedSince -ge $script:WatcherRestoreSeconds * 1000) {
+                # Something minimizes it again and again: no endless loop, and no flicker on the GamePad.
+                $window.GaveUp = $true
+                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist nach $script:WatcherRestoreSeconds s noch minimiert. Der Wächter versucht es erst wieder, wenn es einmal zu sehen war." })
+                break
+            }
+            # Again on each report while it stays minimized.
+            $actions.Add(@{ Kind = 'RestoreGame' })
+        }
         'GameExited' {
+            $State.Window = $null
             if ($State.Phase -eq 'Closing') {
                 $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist beendet.' })
             }

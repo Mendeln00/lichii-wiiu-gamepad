@@ -2,6 +2,9 @@
 host/tests/testResults.xml
 coverage.xml
 
+# Python bytecode of the research tools
+__pycache__/
+
 # Wii U build artefacts
 *.rpx
 *.wuhb
