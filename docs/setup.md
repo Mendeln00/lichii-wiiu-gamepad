@@ -180,7 +180,11 @@ Die **Spielanzeige** ist die virtuelle Anzeige von Toffee. Auf ihr läuft das Sp
 Set-LichiiGamepadGameDisplay
 ```
 
-Beim Erweitern legen Windows und Toffee die Spielanzeige meist rechts neben den Hauptbildschirm, mit gemeinsamer Kante. Über diese Kante kommt die Maus auf die Spielanzeige, und man sucht sie dort. Berührt die Spielanzeige die anderen Anzeigen nur an einer Ecke, bleibt die Maus am PC ([Prüfliste, Schritt 4](../bridge/board-checklist.md#4-spielanzeige-und-spielton)). Der Befehl legt sie deshalb an die Ecke unten rechts des Hauptbildschirms. Liegt dort schon eine andere Anzeige, nimmt er die nächste freie Ecke: erst oben rechts, unten links und oben links am Hauptbildschirm, dann an den übrigen Anzeigen. Berührt die Spielanzeige die anderen schon nur an Ecken, lässt er sie, wo sie ist. `-WhatIf` zeigt vorher, wohin sie kommt. Administratorrechte braucht er nicht.
+Beim Erweitern legen Windows und Toffee die Spielanzeige meist rechts neben den Hauptbildschirm, mit gemeinsamer Kante. Über diese Kante kommt die Maus auf die Spielanzeige, und man sucht sie dort. Berührt die Spielanzeige die anderen Anzeigen nur an einer Ecke, bleibt die Maus am PC ([Prüfliste, Schritt 4](../bridge/board-checklist.md#4-spielanzeige-und-spielton)). Der Befehl legt sie deshalb an die Ecke unten rechts des Hauptbildschirms. Ist diese Ecke nicht frei, nimmt er die nächste: erst oben rechts, unten links und oben links am Hauptbildschirm, dann an den übrigen Anzeigen.
+
+Nicht frei ist eine Ecke, an der schon eine andere Anzeige liegt. Nicht frei ist auch eine Ecke neben oder unter einer anderen Anzeige, wenn eine Lücke dazwischen bleibt. Solche Lücken schließt Windows: Es schiebt die Spielanzeige heran, bis sie anstößt, und dann teilt sie doch eine Kante. Nach dem Verschieben liest der Befehl die Lage noch einmal. Liegt die Spielanzeige trotzdem an einer Kante, probiert er die nächste Ecke, höchstens vier. Hält keine, legt er sie zurück, wo sie vorher lag, und meldet das. Dann die Spielanzeige von Hand an eine Ecke ziehen.
+
+Berührt die Spielanzeige die anderen schon nur an Ecken, lässt er sie, wo sie ist. `-WhatIf` zeigt vorher, wohin sie kommt. Administratorrechte braucht er nicht.
 
 Die Spielanzeige erkennt er an ihrem Namen, wie der [Wächter](#gamepad-einschalten-startet-das-spiel): an der Angabe nach `--display` in den Argumenten für `toffee-cli`, ohne Wächter an `VDD by MTT`. Eine andere nennt `-Name`. Fehlt sie, passen mehrere Anzeigen oder ist sie die Hauptanzeige, bricht er ab.
 

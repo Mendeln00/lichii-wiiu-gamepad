@@ -56,6 +56,36 @@ function Get-WindowDisplay {
     [LichiiGamepad.DisplayNative]::GetWindowDisplay($Handle)
 }
 
+function Wait-DisplayPosition {
+    <#
+    .SYNOPSIS
+        Reads the displays until Windows reports one at a position, and returns them all.
+    .DESCRIPTION
+        Thin wrapper around Get-DisplayLayout. Windows may take a moment to report a new position, or lay the
+        display out elsewhere. Returns when two reads in a row show the display at X, Y, otherwise after
+        about 3 s with the last read.
+    .PARAMETER GdiName
+        The display, such as \\.\DISPLAY19.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)][string]$GdiName,
+        [Parameter(Mandatory)][int]$X,
+        [Parameter(Mandatory)][int]$Y
+    )
+
+    $held = 0
+    for ($read = 0; $read -lt 10; $read++) {
+        $layout = @(Get-DisplayLayout)
+        $display = @($layout | Where-Object { $_.GdiName -eq $GdiName })
+        if ($display.Count -eq 1 -and $display[0].X -eq $X -and $display[0].Y -eq $Y) { $held++ } else { $held = 0 }
+        if ($held -ge 2) { break }
+        Start-Sleep -Milliseconds 300
+    }
+    $layout
+}
+
 function Set-DisplayPosition {
     <#
     .SYNOPSIS

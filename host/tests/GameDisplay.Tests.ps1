@@ -36,8 +36,10 @@ Describe 'Get-DisplayContact' {
         @{ Case = 'a display at its bottom right corner'; X = 2560; Y = 1440; Expected = 'Corner' }
         @{ Case = 'a display at its top left corner'; X = -854; Y = -480; Expected = 'Corner' }
         @{ Case = 'a display at its top right corner'; X = 2560; Y = -480; Expected = 'Corner' }
-        @{ Case = 'a display apart from it'; X = 2600; Y = 0; Expected = 'None' }
-        @{ Case = 'a display beside it but lower down'; X = 2560; Y = 1500; Expected = 'None' }
+        @{ Case = 'a display beside it with a gap'; X = 2600; Y = 0; Expected = 'Gap' }
+        @{ Case = 'a display below it with a gap'; X = 100; Y = 1500; Expected = 'Gap' }
+        @{ Case = 'a display apart from it diagonally'; X = 2600; Y = 1500; Expected = 'None' }
+        @{ Case = 'a display below its corner with a gap'; X = 2560; Y = 1500; Expected = 'None' }
         @{ Case = 'a display on top of it'; X = 2000; Y = 1000; Expected = 'Edge' }
     ) {
         & $script:Contact -Display (New-MainDisplay) -Other (New-VddDisplay -X $X -Y $Y) | Should -BeExactly $Expected
@@ -70,13 +72,27 @@ Describe 'Get-GameDisplayPosition' {
 
     It 'takes the next corner of the primary display when another display lies at the first' {
         $game = New-VddDisplay -X 2560 -Y 0
-        $tv = New-TestDisplay '\\.\DISPLAY1' 'Fernseher' -X 2560 -Y 1440
+        $tv = New-TestDisplay '\\.\DISPLAY1' 'Fernseher' -Y 1440 -Width 2560 -Height 1440
 
         $position = & $script:Position -Display @((New-MainDisplay), $game, $tv) -GameDisplay $game
 
         $position.X | Should -Be 2560
         $position.Y | Should -Be -480
         $position.Corner | Should -Be 'oben rechts'
+    }
+
+    It 'passes over a corner where Windows would close a gap, as with a display right of the main screen' {
+        # Measured at the PC (#120): Windows moved the game display from (2560, 1440) up under the display
+        # on the right, to (2560, 1080). The top right corner lies on that display's edge.
+        $game = New-VddDisplay -X 2560 -Y 1080
+        $side = New-TestDisplay '\\.\DISPLAY9' 'Fernseher' -X 2560
+
+        $position = & $script:Position -Display @((New-MainDisplay), $game, $side) -GameDisplay $game
+
+        $position.X | Should -Be -854
+        $position.Y | Should -Be 1440
+        $position.Corner | Should -Be 'unten links'
+        $position.Neighbor.GdiName | Should -Be '\\.\DISPLAY5'
     }
 
     It 'takes a corner of another display when no corner of the primary display is free' {
@@ -89,11 +105,32 @@ Describe 'Get-GameDisplayPosition' {
 
         $position = & $script:Position -Display @($left, $game, $primary, $right) -GameDisplay $game
 
-        # Below the primary display, which ends at 1080: the game display touches only the left one.
-        $position.X | Should -Be 0
+        # Below the right corner of the left display Windows would close the gap to the primary display,
+        # which ends at 1080. Below its left corner nothing lies beside or above.
+        $position.X | Should -Be -2774
         $position.Y | Should -Be 1200
-        $position.Corner | Should -Be 'unten rechts'
+        $position.Corner | Should -Be 'unten links'
         $position.Neighbor.GdiName | Should -Be '\\.\DISPLAY2'
+    }
+
+    It 'passes over the positions tried before' {
+        $game = New-VddDisplay -X 2560 -Y 0
+
+        $position = & $script:Position -Display @((New-MainDisplay), $game) -GameDisplay $game -Skip @([pscustomobject]@{ X = 2560; Y = 1440 })
+
+        $position.X | Should -Be 2560
+        $position.Y | Should -Be -480
+        $position.Corner | Should -Be 'oben rechts'
+    }
+
+    It 'returns nothing when no corner is free' {
+        $game = New-VddDisplay -X 2560 -Y 0
+        $tried = @(
+            [pscustomobject]@{ X = 2560; Y = 1440 }, [pscustomobject]@{ X = 2560; Y = -480 }
+            [pscustomobject]@{ X = -854; Y = 1440 }, [pscustomobject]@{ X = -854; Y = -480 }
+        )
+
+        & $script:Position -Display @((New-MainDisplay), $game) -GameDisplay $game -Skip $tried | Should -BeNullOrEmpty
     }
 }
 
@@ -249,10 +286,64 @@ Describe 'Set-LichiiGamepadGameDisplay' {
         Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 0
     }
 
-    It 'fails when Windows lays the game display out elsewhere, with an edge' {
+    It 'passes over a corner where Windows would close a gap, as with a third display right of the main screen' {
+        # As measured at the PC (#120): the game display under the display on the right.
+        $script:Layout = @((New-MainDisplay), (New-VddDisplay -X 2560 -Y 1080), (New-TestDisplay '\\.\DISPLAY9' 'Fernseher' -X 2560))
+
+        $messages = Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -Confirm:$false 6>&1
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 1
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 1 -ParameterFilter { $X -eq -854 -and $Y -eq 1440 }
+        "$messages" | Should -Match ([regex]::Escape('(-854, 1440)') + '.*unten links von Dell S2417DG')
+    }
+
+    It 'tries the next corner when Windows lays the game display out with an edge after all' {
+        Mock Set-DisplayPosition -ModuleName LichiiGamepad {
+            $display = $script:Layout | Where-Object GdiName -eq $GdiName
+            $display.X = $X
+            # Windows pushes it from the bottom right corner up beside the main screen.
+            $display.Y = if ($X -eq 2560 -and $Y -eq 1440) { 960 } else { $Y }
+        }
+
+        $messages = Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -Confirm:$false 6>&1
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 2
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 1 -ParameterFilter { $X -eq 2560 -and $Y -eq -480 }
+        "$messages" | Should -Match ([regex]::Escape('(2560, 960)') + '.*Kante mit Dell S2417DG.*Nächster Versuch: ' + [regex]::Escape('(2560, -480)'))
+        "$messages" | Should -Match ('liegt jetzt bei ' + [regex]::Escape('(2560, -480)') + ', an der Ecke oben rechts von Dell S2417DG')
+    }
+
+    It 'puts the game display back after four corners when none holds' {
+        Mock Set-DisplayPosition -ModuleName LichiiGamepad {
+            $display = $script:Layout | Where-Object GdiName -eq $GdiName
+            $display.X = 2560
+            # Windows keeps it where it was, and pushes it beside the main screen from anywhere else.
+            $display.Y = if ($X -eq 2560 -and $Y -eq 0) { 0 } else { 960 }
+        }
+
+        { Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -Confirm:$false 6>$null } |
+            Should -Throw -ExpectedMessage ('*(2560, 960)*Kante*Dell S2417DG*Keine Ecke hielt, versucht: (2560, 1440), (2560, -480), (-854, 1440), (-854, -480).' +
+                ' Sie liegt wieder bei (2560, 0).*von Hand*')
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 5
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 1 -ParameterFilter { $X -eq 2560 -and $Y -eq 0 }
+    }
+
+    It 'moves nothing back when Windows kept the game display where it was' {
         Mock Set-DisplayPosition -ModuleName LichiiGamepad { }
 
         { Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -Confirm:$false 6>$null } |
-            Should -Throw -ExpectedMessage '*(2560, 0)*Kante*Dell S2417DG*von Hand*'
+            Should -Throw -ExpectedMessage '*(2560, 0)*Kante*Keine Ecke hielt*Sie liegt wieder bei (2560, 0).*'
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 4
+    }
+
+    It 'says so when no corner is free and moves nothing' {
+        Mock Get-GameDisplayPosition -ModuleName LichiiGamepad { }
+
+        { Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -Confirm:$false } |
+            Should -Throw -ExpectedMessage '*Keine Anzeige hat eine freie Ecke*VDD by MTT*von Hand*'
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 0
     }
 }

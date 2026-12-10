@@ -9,6 +9,9 @@
         point, and the mouse stays on the PC (bridge/board-checklist.md, step 4). Lichii's window moves
         along. Windows keeps the position for this set of displays; after a display comes or goes it may
         lay them out anew, then Test-LichiiGamepadHost reports it.
+        After each move it reads the displays again. Where Windows has laid the game display out with an
+        edge after all, it tries the next free corner, at most four. When none holds, it puts the game
+        display back where it was and throws.
         Leaves a game display that touches the others at corners only. Throws when the game display is not
         active, several displays fit its name or it is the primary display.
         toffee-cli loses the picture when the display moves and ends; the watcher starts it again.
@@ -36,33 +39,64 @@
     }
 
     $describe = { "$($args[0].Name) ($($args[0].GdiName))" }
+    $at = { "($($args[0].X), $($args[0].Y))" }
+    $corner = { "an der Ecke $($args[0].Corner) von $(& $describe $args[0].Neighbor)" }
+    $byHand = 'Die Spielanzeige in den Windows-Anzeigeeinstellungen von Hand an eine Ecke ziehen.'
+    # Each move makes the screens flicker and ends toffee-cli's stream: four corners, as one display has.
+    $maxTries = 4
+
     $layout = @(Get-DisplayLayout)
     $game = Select-GameDisplay -Display $layout -Name $Name
     $position = Get-GameDisplayPosition -Display $layout -GameDisplay $game
+    if (-not $position) {
+        throw "Keine Anzeige hat eine freie Ecke für die Spielanzeige $(& $describe $game). $byHand"
+    }
     if (-not $position.Moved) {
         Write-Information -MessageData "Die Spielanzeige $(& $describe $game) liegt schon richtig: Sie berührt andere Anzeigen höchstens an einer Ecke." -InformationAction Continue
         return
     }
 
-    $corner = "an der Ecke $($position.Corner) von $(& $describe $position.Neighbor)"
-    $action = "Von ($($game.X), $($game.Y)) nach ($($position.X), $($position.Y)) legen, $corner"
+    $action = "Von $(& $at $game) nach $(& $at $position) legen, $(& $corner $position)"
     if (-not $PSCmdlet.ShouldProcess((& $describe $game), $action)) { return }
-    Set-DisplayPosition -GdiName $game.GdiName -X $position.X -Y $position.Y
 
-    # Windows may take a moment to report the new position.
-    for ($attempt = 0; $attempt -lt 10; $attempt++) {
-        $after = @(Get-DisplayLayout)
-        $moved = @($after | Where-Object { $_.GdiName -eq $game.GdiName })
-        if ($moved.Count -eq 1 -and $moved[0].X -eq $position.X -and $moved[0].Y -eq $position.Y) { break }
-        Start-Sleep -Milliseconds 300
+    $tried = [System.Collections.Generic.List[object]]::new()
+    while ($true) {
+        Set-DisplayPosition -GdiName $game.GdiName -X $position.X -Y $position.Y
+        $tried.Add($position)
+        $layout = @(Wait-DisplayPosition -GdiName $game.GdiName -X $position.X -Y $position.Y)
+        $moved = @($layout | Where-Object { $_.GdiName -eq $game.GdiName })
+        if ($moved.Count -ne 1) {
+            throw "Die Spielanzeige $(& $describe $game) ist nach dem Verschieben nicht mehr aktiv. Sie in den Windows-Anzeigeeinstellungen wieder erweitern."
+        }
+        $now = $moved[0]
+        $next = Get-GameDisplayPosition -Display $layout -GameDisplay $now -Skip $tried
+        if ($next -and -not $next.Moved) {
+            $where = if ($now.X -eq $position.X -and $now.Y -eq $position.Y) { ", $(& $corner $position)" }
+            else { '. Dort berührt sie andere Anzeigen höchstens an einer Ecke' }
+            Write-Information -MessageData "Die Spielanzeige $(& $describe $game) liegt jetzt bei $(& $at $now)$where." -InformationAction Continue
+            return
+        }
+        $edges = @($layout | Where-Object { $_.GdiName -ne $game.GdiName -and (Get-DisplayContact -Display $now -Other $_) -eq 'Edge' })
+        $pushed = "Windows hat die Spielanzeige nach $(& $at $now) gelegt, dort teilt sie eine Kante mit $(($edges | ForEach-Object { & $describe $_ }) -join ', ')."
+        if (-not $next -or $tried.Count -ge $maxTries) { break }
+        Write-Information -MessageData "$pushed Nächster Versuch: $(& $at $next), $(& $corner $next)." -InformationAction Continue
+        $position = $next
     }
-    if ($moved.Count -ne 1) {
-        throw "Die Spielanzeige $(& $describe $game) ist nach dem Verschieben nicht mehr aktiv. Sie in den Windows-Anzeigeeinstellungen wieder erweitern."
+
+    # No corner held: put it back where Windows had it, rather than at the last edge.
+    $back = "Sie liegt wieder bei $(& $at $now)."
+    if ($now.X -ne $game.X -or $now.Y -ne $game.Y) {
+        try {
+            Set-DisplayPosition -GdiName $game.GdiName -X $game.X -Y $game.Y
+            $restored = @(@(Wait-DisplayPosition -GdiName $game.GdiName -X $game.X -Y $game.Y) | Where-Object { $_.GdiName -eq $game.GdiName })
+            if ($restored.Count -eq 1 -and ($restored[0].X -ne $game.X -or $restored[0].Y -ne $game.Y)) {
+                $back = "Sie liegt jetzt bei $(& $at $restored[0])."
+            }
+            elseif ($restored.Count -eq 1) { $back = "Sie liegt wieder bei $(& $at $game)." }
+        }
+        catch {
+            $back = "Zurück nach $(& $at $game) ließ sie sich nicht legen: $($_.Exception.Message)"
+        }
     }
-    $edges = @($after | Where-Object { $_.GdiName -ne $game.GdiName -and (Get-DisplayContact -Display $moved[0] -Other $_) -eq 'Edge' })
-    if ($edges.Count -gt 0) {
-        throw ("Windows hat die Spielanzeige nach ($($moved[0].X), $($moved[0].Y)) gelegt, dort teilt sie eine Kante mit " +
-            "$(($edges | ForEach-Object { & $describe $_ }) -join ', '). Sie in den Windows-Anzeigeeinstellungen von Hand an eine Ecke ziehen.")
-    }
-    Write-Information -MessageData "Die Spielanzeige $(& $describe $game) liegt jetzt bei ($($moved[0].X), $($moved[0].Y)), $corner." -InformationAction Continue
+    throw "$pushed Keine Ecke hielt, versucht: $(($tried | ForEach-Object { & $at $_ }) -join ', '). $back $byHand"
 }
