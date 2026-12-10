@@ -1,6 +1,6 @@
 // Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay,
 // moves a display, for Set-DisplayPosition, and finds and restores a minimized window, for
-// Test-WindowMinimized and Restore-Window. Bounds and positions are in physical pixels.
+// Test-WindowMinimized and Restore-WindowInBackground. Bounds and positions are in physical pixels.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Generic;
@@ -272,8 +272,9 @@ namespace LichiiGamepad
         }
 
         // Shows a minimized window again in its last size and position, without activating it: the keyboard
-        // stays with the window in front. A fullscreen window of SDL is not maximized, so it comes back
-        // fullscreen. Asynchronous, so a hanging program does not hold the caller. False when Windows could
+        // stays with the window in front. eden-cli -f comes back fullscreen: SDL 3 clears WS_MAXIMIZE when it
+        // goes fullscreen (WIN_SetWindowFullscreen). A maximized window would come back in its normal size.
+        // Asynchronous, so a hanging program does not hold the caller. False when Windows could
         // not pass it on, as for a window that is gone.
         public static bool RestoreWindowWithoutActivating(IntPtr window)
         {

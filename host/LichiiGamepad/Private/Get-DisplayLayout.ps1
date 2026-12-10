@@ -73,7 +73,7 @@ function Test-WindowMinimized {
     [LichiiGamepad.DisplayNative]::IsWindowMinimized($Handle)
 }
 
-function Restore-Window {
+function Restore-WindowInBackground {
     <#
     .SYNOPSIS
         Shows a minimized window again in its last size and position, without activating it.

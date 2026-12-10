@@ -119,7 +119,7 @@ function Start-LichiiGamepadWatcher {
                 $gameWindow = [IntPtr]::Zero
                 $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
             }
-            elseif ($game -and $state.WindowDisplay) {
+            elseif ($game -and $state.Window) {
                 $windowDisplay = $null
                 $minimized = $false
                 try {
@@ -189,7 +189,7 @@ function Start-LichiiGamepadWatcher {
                         }
                         'RestoreGame' {
                             if ($gameWindow -ne [IntPtr]::Zero) {
-                                try { Restore-Window -Handle $gameWindow }
+                                try { Restore-WindowInBackground -Handle $gameWindow }
                                 catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht wiederherstellen: $($_.Exception.Message)" }
                             }
                         }

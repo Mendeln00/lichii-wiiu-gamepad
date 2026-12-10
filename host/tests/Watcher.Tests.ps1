@@ -611,27 +611,39 @@ Describe 'Step-Watcher' {
             ) | Should -Be @('2 StartGame')
         }
 
-        It 'restores no game it does not watch' {
+        It 'restores no game when it knows no game display' {
             Invoke-Watcher (Get-RunningWatcher) @(
                 Get-Status 1 $true
                 Get-Status 2 $true
                 Get-GameStart 2 $null
                 Get-GameWindow 3 '\\.\DISPLAY19' -Minimized
-            ) | Should -Be @('2 StartGame') -Because 'it knows no game display'
-            Invoke-Watcher (Get-RunningWatcher) @(
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'restores no game after it gave up the check of its display, and says so' {
+            $events = @(
                 Get-Status 1 $true
                 Get-Status 2 $true
                 Get-GameStart 2 '\\.\DISPLAY19'
                 Get-GameWindow 32 $null
                 Get-GameWindow 33 '\\.\DISPLAY19' -Minimized
-            ) | Should -Be @('2 StartGame') -Because 'it gave up the check'
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame')
+            (Get-WatcherLog (Get-RunningWatcher) $events)[-1] | Should -BeLike '*30 s kein Fenster*minimiert holt der Wächter es nicht zurück.'
+        }
+
+        It 'restores no game it ends because it opened on another display' {
             Invoke-Watcher (Get-RunningWatcher) @(
                 Get-Status 1 $true
                 Get-Status 2 $true
                 Get-GameStart 2 '\\.\DISPLAY19'
                 Get-GameWindow 3 '\\.\DISPLAY5'
                 Get-GameWindow 4 '\\.\DISPLAY5' -Minimized
-            ) | Should -Be @('2 StartGame', '3 KillGame') -Because 'it ends the game'
+            ) | Should -Be @('2 StartGame', '3 KillGame')
+        }
+
+        It 'restores no game after it ended' {
             Invoke-Watcher (Get-RunningWatcher) @(
                 Get-Status 1 $true
                 Get-Status 2 $true
@@ -639,7 +651,27 @@ Describe 'Step-Watcher' {
                 Get-GameWindow 3 '\\.\DISPLAY19'
                 Get-GameExit 4
                 Get-GameWindow 5 '\\.\DISPLAY19' -Minimized
-            ) | Should -Be @('2 StartGame') -Because 'the game ended'
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'gives up after 5 s while the game stays minimized, until it was back once' {
+            # Something that minimizes it again and again would make the GamePad flicker without end.
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameWindow 10 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 14 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 15 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 16 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 17 '\\.\DISPLAY19'
+                Get-GameWindow 20 '\\.\DISPLAY19' -Minimized
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '10 RestoreGame', '14 RestoreGame', '20 RestoreGame')
+            Get-WatcherLog (Get-RunningWatcher) $events |
+                Should -Contain 'Das Spiel ist nach 5 s noch minimiert. Der Wächter versucht es erst wieder, wenn es einmal zu sehen war.'
         }
 
         It 'restores no game it closes' {
