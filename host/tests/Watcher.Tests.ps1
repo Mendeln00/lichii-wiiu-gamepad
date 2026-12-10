@@ -37,8 +37,12 @@
         $started
     }
     function Get-GameFailure([double]$At, [string]$Message) { @{ Kind = 'GameFailed'; Time = $At * 1000; Message = $Message } }
-    # Where the window of the game lies: a GDI name, or nothing while there is no window.
-    function Get-GameWindow([double]$At, [string]$Display) { @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display } }
+    # Where the window of the game lies: a GDI name, or nothing while there is no window. A minimized window
+    # lies where it was before. Pinned: in front of all windows on its display and not minimizable, as the watcher
+    # keeps it; only the tests of that pass -Pinned $false.
+    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Pinned = $true) {
+        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Pinned = $Pinned }
+    }
 
     # Feeds the events in order and returns every action but Log as "<seconds> <kind>".
     function Invoke-Watcher([hashtable]$State, [object[]]$EventList) {
@@ -454,7 +458,7 @@ Describe 'Step-Watcher' {
                 Get-GameStart 2 '\\.\DISPLAY19'
                 Get-GameWindow 3 $null
                 Get-GameWindow 4 '\\.\display19'
-                Get-GameWindow 9 '\\.\DISPLAY5'
+                Get-GameWindow 9 '\\.\DISPLAY5' -Pinned $false
             ) | Should -Be @('2 StartGame')
         }
 
@@ -531,6 +535,236 @@ Describe 'Step-Watcher' {
                 Get-GameExit 3
                 Get-GameWindow 4 '\\.\DISPLAY5'
             ) | Should -Be @('2 StartGame')
+        }
+    }
+
+    Context 'game pinned to its display' {
+        # "Show desktop" minimizes every window it can and lays the desktop window over the others: the GamePad
+        # shows the empty desktop (#16). A topmost window without a minimize box stays above it.
+        It 'pins the game once it lies on the game display' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 4 '\\.\DISPLAY19'
+            ) | Should -Be @('2 StartGame', '3 PinGame')
+        }
+
+        It 'pins it again when it came loose, as when a window lies above it, and says so only once' {
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 4 '\\.\DISPLAY19'
+                Get-GameWindow 5 '\\.\DISPLAY19' -Pinned $false
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '3 PinGame', '5 PinGame')
+            @(Get-WatcherLog (Get-RunningWatcher) $events | Where-Object { $_ -like '*vor allen Fenstern*' }) |
+                Should -Be @('Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.')
+        }
+
+        It 'pins a minimized game before it restores it' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Minimized -Pinned $false
+            ) | Should -Be @('2 StartGame', '3 PinGame', '3 RestoreGame')
+        }
+
+        It 'unpins the game once when Windows moved it to another display' {
+            # Without the game display Windows moves the window to the PC's screen: there it would stay above the work.
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 10 '\\.\DISPLAY5'
+                Get-GameWindow 11 '\\.\DISPLAY5'
+                Get-GameWindow 12 '\\.\DISPLAY5' -Pinned $false
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '3 PinGame', '10 UnpinGame')
+            @(Get-WatcherLog (Get-RunningWatcher) $events | Where-Object { $_ -like '*löst es*' }) |
+                Should -Be @('Das Spiel liegt auf \\.\DISPLAY5 statt auf der Spielanzeige. Der Wächter löst es: nicht mehr vor allen Fenstern, wieder minimierbar.')
+        }
+
+        It 'pins no game it does not watch' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 $null
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'pins no game it closes' {
+            Invoke-Watcher (Get-RunningWatcher @{ GraceSeconds = 1 }) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-Status 4 $false
+                Get-Tick 5
+                Get-GameWindow 6 '\\.\DISPLAY19' -Pinned $false
+            ) | Should -Be @('2 StartGame', '4 RestartToffee', '5 CloseGame')
+        }
+    }
+
+    Context 'minimized game' {
+        # "Show desktop" also minimizes the game on the game display (#16).
+        It 'restores the game on the game display each time it is minimized, until it is back' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameWindow 10 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 11 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 12 '\\.\DISPLAY19'
+                Get-GameWindow 20 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame', '10 RestoreGame', '11 RestoreGame', '20 RestoreGame')
+        }
+
+        It 'restores a window that is minimized when the watcher first sees it' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame', '3 RestoreGame')
+        }
+
+        It 'says once when the game is minimized and once when it is back' {
+            $state = Get-RunningWatcher
+
+            $log = @(Get-WatcherLog $state @(
+                    Get-Status 1 $true
+                    Get-Status 2 $true
+                    Get-GameStart 2 '\\.\DISPLAY19'
+                    Get-GameWindow 3 '\\.\DISPLAY19'
+                    Get-GameWindow 10 '\\.\DISPLAY19' -Minimized
+                    Get-GameWindow 11 '\\.\DISPLAY19' -Minimized
+                    Get-GameWindow 12 '\\.\DISPLAY19'
+                    Get-GameWindow 13 '\\.\DISPLAY19'
+                ))
+
+            $log[-2..-1] | Should -Be @(
+                'Das Spiel wurde minimiert, etwa über „Desktop anzeigen“. Der Wächter holt es zurück, ohne ihm den Fokus zu geben.'
+                'Das Spiel ist wieder zu sehen.'
+            )
+        }
+
+        It 'restores the game in the grace time' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-Status 4 $false
+                Get-GameWindow 5 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame', '4 RestartToffee', '5 RestoreGame')
+        }
+
+        It 'restores no window that lies on another display' {
+            # Windows moves the window when the game display goes away: on the PC's screen it would cover the work.
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameWindow 10 '\\.\DISPLAY5' -Minimized -Pinned $false
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'restores no game when it knows no game display' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 $null
+                Get-GameWindow 3 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'restores no game after it gave up the check of its display, and says so' {
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 32 $null
+                Get-GameWindow 33 '\\.\DISPLAY19' -Minimized
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame')
+            (Get-WatcherLog (Get-RunningWatcher) $events)[-1] | Should -BeLike '*30 s kein Fenster*minimiert holt der Wächter es nicht zurück.'
+        }
+
+        It 'restores no game it ends because it opened on another display' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY5'
+                Get-GameWindow 4 '\\.\DISPLAY5' -Minimized
+            ) | Should -Be @('2 StartGame', '3 KillGame')
+        }
+
+        It 'restores no game after it ended' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameExit 4
+                Get-GameWindow 5 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'gives up after 5 s while the game stays minimized, until it was back once' {
+            # Something that minimizes it again and again would make the GamePad flicker without end.
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-GameWindow 10 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 14 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 15 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 16 '\\.\DISPLAY19' -Minimized
+                Get-GameWindow 17 '\\.\DISPLAY19'
+                Get-GameWindow 20 '\\.\DISPLAY19' -Minimized
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '10 RestoreGame', '14 RestoreGame', '20 RestoreGame')
+            Get-WatcherLog (Get-RunningWatcher) $events |
+                Should -Contain 'Das Spiel ist nach 5 s noch minimiert. Der Wächter versucht es erst wieder, wenn es einmal zu sehen war.'
+        }
+
+        It 'restores no game it closes' {
+            $state = Get-RunningWatcher @{ GraceSeconds = 1 }
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-Status 4 $false
+                Get-Tick 5
+                Get-GameWindow 6 '\\.\DISPLAY19' -Minimized
+            ) | Should -Be @('2 StartGame', '4 RestartToffee', '5 CloseGame')
         }
     }
 
@@ -688,7 +922,7 @@ Describe 'Start-LichiiGamepadWatcher' {
         $script:FakeGame = Join-Path $script:LichiiDir 'eden-cli.exe'
         $script:FakeLichii = Join-Path $script:OtherDir 'lichii.exe'
         & $compile -SourcePath (Join-Path $fixtures 'FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
-        & $compile -SourcePath (Join-Path $fixtures 'FakeGame.cs') -OutputPath $script:FakeGame -Target winexe -Reference 'System.Windows.Forms.dll'
+        & $compile -SourcePath (Join-Path $fixtures 'FakeGame.cs') -OutputPath $script:FakeGame -Target winexe -Reference 'System.Windows.Forms.dll', 'System.Drawing.dll'
         Copy-Item -LiteralPath $script:FakeGame -Destination $script:FakeLichii
 
         $script:GameConfig = Join-Path $TestDrive 'lichii-gamepad.ini'
@@ -749,9 +983,11 @@ Describe 'Start-LichiiGamepadWatcher' {
     }
 
     AfterEach {
+        # Path asks Windows anew on each read and is $null once the process has ended. A test may have just
+        # killed one, so read it once, and let a process go that is gone by the time it is stopped.
         Get-Process -Name 'toffee-cli', 'eden-cli', 'lichii' -ErrorAction SilentlyContinue |
-            Where-Object { $_.Path -and $_.Path.StartsWith($TestDrive) } |
-            Stop-Process -Force
+            Where-Object { $path = $_.Path; $path -and $path.StartsWith($TestDrive) } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
     }
 
     It 'starts the game, closes it after the grace time and starts toffee-cli again' {
@@ -833,6 +1069,18 @@ print $script:On
             Find-LogLine $result.Log '*Das Spiel öffnete auf \\.\DISPLAY5 statt auf der Spielanzeige \\.\DISPLAY19*' |
                 Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             $result.GameTrace | Should -Not -Contain 'closed'
+        }
+
+        It 'restores the game when its window on the game display is minimized' {
+            # The stand-in for eden-cli opens minimized, like a game after "Show desktop".
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+
+            $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel ist wieder zu sehen.`nstop" $script:ToGameDisplay
+
+            Find-LogLine $result.Log '*Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            Find-LogLine $result.Log '*Das Spiel wurde minimiert*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            Find-LogLine $result.Log '*Das Spiel ist wieder zu sehen.*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            $result.GameTrace | Should -Contain 'restored'
         }
 
         It 'starts no game while the game display is missing, and says why' {

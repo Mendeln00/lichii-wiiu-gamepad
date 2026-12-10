@@ -1,5 +1,6 @@
-// Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay, and
-// moves a display, for Set-DisplayPosition. Bounds and positions are in physical pixels.
+// Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay,
+// moves a display, for Set-DisplayPosition, and keeps a window visible, for Test-WindowMinimized,
+// Restore-WindowInBackground, Test-WindowPinned and Set-WindowPinned. Bounds and positions are in physical pixels.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Generic;
@@ -43,6 +44,56 @@ namespace LichiiGamepad
 
         [DllImport("user32.dll")]
         private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsIconic(IntPtr window);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ShowWindowAsync(IntPtr window, int command);
+
+        // SW_SHOWNOACTIVATE: the most recent size and position, without activating the window.
+        private const int ShowNoActivate = 4;
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowLong(IntPtr window, int index);
+
+        [DllImport("user32.dll")]
+        private static extern int SetWindowLong(IntPtr window, int index, int value);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr window, uint command);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool GetWindowRect(IntPtr window, out Rect rect);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out int value, int size);
+
+        private const int WindowStyle = -16;            // GWL_STYLE
+        private const int StyleMinimizeBox = 0x20000;   // WS_MINIMIZEBOX
+        private const int ExtendedStyle = -20;          // GWL_EXSTYLE
+        private const int ExtendedStyleTopmost = 0x8;   // WS_EX_TOPMOST
+        private const uint WindowAbove = 3;             // GW_HWNDPREV
+        private const int Cloaked = 14;                 // DWMWA_CLOAKED
+        private static readonly IntPtr InsertTopmost = new IntPtr(-1);     // HWND_TOPMOST
+        private static readonly IntPtr InsertNotTopmost = new IntPtr(-2);  // HWND_NOTOPMOST
+        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_FRAMECHANGED | SWP_ASYNCWINDOWPOS: only the z-order and
+        // the style change.
+        private const uint OnlyZOrderAndStyle = 0x0001 | 0x0002 | 0x0010 | 0x0020 | 0x4000;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Luid { public uint LowPart; public int HighPart; }
@@ -252,6 +303,68 @@ namespace LichiiGamepad
             MonitorInfoEx info = new MonitorInfoEx();
             info.Size = Marshal.SizeOf(typeof(MonitorInfoEx));
             return GetMonitorInfo(monitor, ref info) ? info.Device : null;
+        }
+
+        public static bool IsWindowMinimized(IntPtr window)
+        {
+            return IsIconic(window);
+        }
+
+        // Shows a minimized window again in its last size and position, without activating it: the keyboard
+        // stays with the window in front. eden-cli -f comes back fullscreen: SDL 3 clears WS_MAXIMIZE when it
+        // goes fullscreen (WIN_SetWindowFullscreen). A maximized window would come back in its normal size.
+        // Asynchronous, so a hanging program does not hold the caller. False when Windows could
+        // not pass it on, as for a window that is gone.
+        public static bool RestoreWindowWithoutActivating(IntPtr window)
+        {
+            return ShowWindowAsync(window, ShowNoActivate);
+        }
+
+        // Whether a window is pinned to its display: topmost, without a minimize box, and no visible window of
+        // another program lies above it there.
+        public static bool IsWindowPinned(IntPtr window)
+        {
+            if ((GetWindowLong(window, ExtendedStyle) & ExtendedStyleTopmost) == 0) { return false; }
+            if ((GetWindowLong(window, WindowStyle) & StyleMinimizeBox) != 0) { return false; }
+            IntPtr previous = EnterPhysicalPixels();
+            try { return !IsCovered(window); }
+            finally { LeavePhysicalPixels(previous); }
+        }
+
+        private static bool IsCovered(IntPtr window)
+        {
+            Rect own;
+            if (!GetWindowRect(window, out own)) { return false; }
+            uint ownProcess;
+            GetWindowThreadProcessId(window, out ownProcess);
+            // The z-order may change while it is walked: a bound keeps the walk finite.
+            IntPtr other = GetWindow(window, WindowAbove);
+            for (int step = 0; other != IntPtr.Zero && step < 5000; step++, other = GetWindow(other, WindowAbove))
+            {
+                if (!IsWindowVisible(other) || IsIconic(other)) { continue; }
+                int cloaked;
+                if (DwmGetWindowAttribute(other, Cloaked, out cloaked, sizeof(int)) == 0 && cloaked != 0) { continue; }
+                uint process;
+                GetWindowThreadProcessId(other, out process);
+                if (process == ownProcess) { continue; }
+                Rect rect;
+                if (!GetWindowRect(other, out rect)) { continue; }
+                if (rect.Left < own.Right && rect.Right > own.Left && rect.Top < own.Bottom && rect.Bottom > own.Top) { return true; }
+            }
+            return false;
+        }
+
+        // Pins a window to its display, or lets it go, without moving or activating it. "Show desktop" minimizes
+        // every window it can, and lays the desktop window over the others. A window without a minimize box it
+        // leaves alone, and a topmost window stays above the desktop; HWND_TOPMOST also lays it over the taskbar
+        // of its display. Asynchronous, so a hanging program does not hold the caller. False when Windows could
+        // not pass it on, as for a window that is gone.
+        public static bool PinWindow(IntPtr window, bool pin)
+        {
+            int style = GetWindowLong(window, WindowStyle);
+            int wanted = pin ? style & ~StyleMinimizeBox : style | StyleMinimizeBox;
+            if (wanted != style) { SetWindowLong(window, WindowStyle, wanted); }
+            return SetWindowPos(window, pin ? InsertTopmost : InsertNotTopmost, 0, 0, 0, 0, OnlyZOrderAndStyle);
         }
 
         // The names Windows gives the monitors (monitorFriendlyDeviceName), by GDI name. Qt, and with it
