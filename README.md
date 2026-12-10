@@ -56,7 +56,7 @@ Die Brücke ist ein ESP32‑C5‑Board am USB‑Port mit [Toffee](https://github
 | ✅ | Spiel auf eigener Anzeige, nur der Spielton aufs GamePad | am GamePad geprüft ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15)) |
 | ✅ | PC bleibt beim Spielen nutzbar | Abnahme am GamePad bestanden ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16)) |
 | ✅ | GamePad einschalten startet das Spiel, ausschalten beendet es | Wächter am GamePad geprüft ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)) |
-| ✅ | Tasten, Sticks und Touch per DSU, eigene Lichii‑Einstellungen fürs GamePad | am GamePad geprüft, nur der rechte Stick fehlt noch ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)) |
+| ✅ | Tasten, Sticks und Touch per DSU, eigene Lichii‑Einstellungen fürs GamePad | am GamePad geprüft ([#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59), [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)) |
 | 🚧 | Gyro | Achsen passen nicht zu Lichii, Fix bei Toffee angekündigt ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) |
 | 🚧 | Bild und Ton ohne Fehler | Ton kratzt ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), Blockfehler im Bild ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) |
 | ✅ | Spiel gleich auf der Spielanzeige starten | am GamePad geprüft mit Lichii Build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Die Anzeige wählt der Wächter, ein Spiel auf einer anderen beendet er ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
