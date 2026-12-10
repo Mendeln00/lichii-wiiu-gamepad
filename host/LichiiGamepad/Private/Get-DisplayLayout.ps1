@@ -56,6 +56,42 @@ function Get-WindowDisplay {
     [LichiiGamepad.DisplayNative]::GetWindowDisplay($Handle)
 }
 
+function Test-WindowMinimized {
+    <#
+    .SYNOPSIS
+        Returns whether a window is minimized.
+    .DESCRIPTION
+        Thin wrapper around IsIconic.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    [LichiiGamepad.DisplayNative]::IsWindowMinimized($Handle)
+}
+
+function Restore-Window {
+    <#
+    .SYNOPSIS
+        Shows a minimized window again in its last size and position, without activating it.
+    .DESCRIPTION
+        Thin wrapper around ShowWindowAsync with SW_SHOWNOACTIVATE. The keyboard stays with the window in front.
+        Throws when Windows could not pass it on, as for a window that is gone.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    if (-not [LichiiGamepad.DisplayNative]::RestoreWindowWithoutActivating($Handle)) {
+        throw "Windows hat das Fenster $Handle nicht wiederhergestellt."
+    }
+}
+
 function Wait-DisplayPosition {
     <#
     .SYNOPSIS

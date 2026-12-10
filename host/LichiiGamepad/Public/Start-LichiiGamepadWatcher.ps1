@@ -17,7 +17,9 @@ function Start-LichiiGamepadWatcher {
         When toffee-cli streams a display by its name (--display), that is the game display (Spielanzeige):
         before each start the watcher looks it up among the active displays and gives eden-cli its number
         with --display. It starts no game when the game display is missing, ambiguous or the primary
-        display, and ends the game at once when its window opens on another display (#120).
+        display, and ends the game at once when its window opens on another display (#120). While the game
+        runs there, it restores its window whenever it is minimized, as by "Show desktop", without
+        activating it (#16).
         Runs until Stop-LichiiGamepadWatcher or the end of the session. A second watcher in the same
         session does nothing. Writes its log next to watcher.json (watcher.log).
         The scheduled task of Register-LichiiGamepadWatcher starts it at logon, without a window.
@@ -52,6 +54,7 @@ function Start-LichiiGamepadWatcher {
     $null = $stop.Reset()
     $toffee = $null
     $game = $null
+    $gameWindow = [IntPtr]::Zero
     try {
         $setting = Get-WatcherSetting -Path $ConfigPath
         Write-WatcherLog -Path $LogPath -Message ("Wächter gestartet. Spielprofil `"$($setting.GameProfile)`", " +
@@ -113,16 +116,26 @@ function Start-LichiiGamepadWatcher {
             if ($game -and $game.HasExited) {
                 $game.Dispose()
                 $game = $null
+                $gameWindow = [IntPtr]::Zero
                 $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
             }
             elseif ($game -and $state.WindowDisplay) {
                 $windowDisplay = $null
+                $minimized = $false
                 try {
                     $game.Refresh()
-                    if ($game.MainWindowHandle -ne [IntPtr]::Zero) { $windowDisplay = Get-WindowDisplay -Handle $game.MainWindowHandle }
+                    $gameWindow = $game.MainWindowHandle
+                    if ($gameWindow -ne [IntPtr]::Zero) {
+                        $windowDisplay = Get-WindowDisplay -Handle $gameWindow
+                        $minimized = Test-WindowMinimized -Handle $gameWindow
+                    }
                 }
-                catch { $windowDisplay = $null }
-                $queue.Enqueue(@{ Kind = 'GameWindow'; Time = $clock.Elapsed.TotalMilliseconds; Display = $windowDisplay })
+                catch {
+                    $gameWindow = [IntPtr]::Zero
+                    $windowDisplay = $null
+                    $minimized = $false
+                }
+                $queue.Enqueue(@{ Kind = 'GameWindow'; Time = $clock.Elapsed.TotalMilliseconds; Display = $windowDisplay; Minimized = $minimized })
             }
             $queue.Enqueue(@{ Kind = 'Tick'; Time = $clock.Elapsed.TotalMilliseconds })
 
@@ -172,6 +185,12 @@ function Start-LichiiGamepadWatcher {
                             # Like closing the window: eden-cli stops the emulation and shuts down (section 5).
                             if ($game -and -not $game.CloseMainWindow()) {
                                 Write-WatcherLog -Path $LogPath -Message 'Das Spiel hat kein Fenster zum Schließen.'
+                            }
+                        }
+                        'RestoreGame' {
+                            if ($gameWindow -ne [IntPtr]::Zero) {
+                                try { Restore-Window -Handle $gameWindow }
+                                catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht wiederherstellen: $($_.Exception.Message)" }
                             }
                         }
                         'KillGame' {

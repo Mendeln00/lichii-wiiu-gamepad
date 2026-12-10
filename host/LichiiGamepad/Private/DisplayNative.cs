@@ -1,5 +1,6 @@
-// Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay, and
-// moves a display, for Set-DisplayPosition. Bounds and positions are in physical pixels.
+// Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay,
+// moves a display, for Set-DisplayPosition, and finds and restores a minimized window, for
+// Test-WindowMinimized and Restore-Window. Bounds and positions are in physical pixels.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Generic;
@@ -43,6 +44,17 @@ namespace LichiiGamepad
 
         [DllImport("user32.dll")]
         private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool IsIconic(IntPtr window);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool ShowWindowAsync(IntPtr window, int command);
+
+        // SW_SHOWNOACTIVATE: the most recent size and position, without activating the window.
+        private const int ShowNoActivate = 4;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Luid { public uint LowPart; public int HighPart; }
@@ -252,6 +264,20 @@ namespace LichiiGamepad
             MonitorInfoEx info = new MonitorInfoEx();
             info.Size = Marshal.SizeOf(typeof(MonitorInfoEx));
             return GetMonitorInfo(monitor, ref info) ? info.Device : null;
+        }
+
+        public static bool IsWindowMinimized(IntPtr window)
+        {
+            return IsIconic(window);
+        }
+
+        // Shows a minimized window again in its last size and position, without activating it: the keyboard
+        // stays with the window in front. A fullscreen window of SDL is not maximized, so it comes back
+        // fullscreen. Asynchronous, so a hanging program does not hold the caller. False when Windows could
+        // not pass it on, as for a window that is gone.
+        public static bool RestoreWindowWithoutActivating(IntPtr window)
+        {
+            return ShowWindowAsync(window, ShowNoActivate);
         }
 
         // The names Windows gives the monitors (monitorFriendlyDeviceName), by GDI name. Qt, and with it

@@ -51,9 +51,12 @@ function New-WatcherState {
         GraceSince    = 0.0
         CloseSince    = 0.0
         Killed        = $false
-        # The game display (GDI name) the window of the running game has to lie on, while it is unchecked.
-        WindowDisplay = $null
-        WindowSince   = 0.0
+        # The game display (GDI name) the window of the running game has to lie on, while the watcher watches it.
+        WindowDisplay   = $null
+        WindowSince     = 0.0
+        # True once the window was seen on the game display, and while it is minimized there.
+        WindowChecked   = $false
+        WindowMinimized = $false
     }
 }
 
@@ -72,11 +75,13 @@ function Step-Watcher {
           started on) and Index (its --display), both missing when the watcher knows no game display.
         - GameFailed: StartGame did not start it, with Message.
         - GameWindow: where the window of the game lies, with Display (a GDI name, or nothing while there
-          is no window). The caller sends it while State.WindowDisplay is set.
+          is no window; a minimized window lies where it was before) and Minimized. The caller sends it
+          while State.WindowDisplay is set.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
-        StartGame, CloseGame, KillGame and Log (with Message).
+        StartGame, CloseGame, KillGame, RestoreGame (show its minimized window again without activating it)
+        and Log (with Message).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -169,6 +174,8 @@ function Step-Watcher {
             if ($WatcherEvent['Display']) {
                 $State.WindowDisplay = [string]$WatcherEvent.Display
                 $State.WindowSince = $now
+                $State.WindowChecked = $false
+                $State.WindowMinimized = $false
                 $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel startet auf der Spielanzeige $($WatcherEvent.Display) (--display $($WatcherEvent.Index))." })
             }
         }
@@ -180,29 +187,51 @@ function Step-Watcher {
         }
         'GameWindow' {
             if (-not $State.WindowDisplay) { break }
-            if (-not $WatcherEvent['Display']) {
-                if ($now - $State.WindowSince -ge $script:WatcherWindowSeconds * 1000) {
-                    $State.WindowDisplay = $null
-                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel zeigte nach $script:WatcherWindowSeconds s kein Fenster. Ob es auf der Spielanzeige liegt, ist nicht geprüft." })
-                }
-                break
-            }
             $expected = $State.WindowDisplay
-            $State.WindowDisplay = $null
-            if ([string]$WatcherEvent.Display -eq $expected) {
+            $display = [string]$WatcherEvent['Display']
+            if (-not $State.WindowChecked) {
+                if (-not $display) {
+                    if ($now - $State.WindowSince -ge $script:WatcherWindowSeconds * 1000) {
+                        $State.WindowDisplay = $null
+                        $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel zeigte nach $script:WatcherWindowSeconds s kein Fenster. Ob es auf der Spielanzeige liegt, ist nicht geprüft." })
+                    }
+                    break
+                }
+                if ($display -ne $expected) {
+                    # On the PC's screen the game takes it over: end it before anyone plays there.
+                    $State.WindowDisplay = $null
+                    $State.Phase = 'Closing'
+                    $State.CloseSince = $now
+                    $State.Killed = $true
+                    $State.Armed = $false
+                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel öffnete auf $display statt auf der Spielanzeige $expected. Es wird beendet. Neuer Start erst, wenn das GamePad einmal weg war." })
+                    $actions.Add(@{ Kind = 'KillGame' })
+                    break
+                }
+                $State.WindowChecked = $true
                 $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt auf der Spielanzeige.' })
-                break
             }
-            # On the PC's screen the game takes it over: end it before anyone plays there.
-            $State.Phase = 'Closing'
-            $State.CloseSince = $now
-            $State.Killed = $true
-            $State.Armed = $false
-            $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel öffnete auf $($WatcherEvent.Display) statt auf der Spielanzeige $expected. Es wird beendet. Neuer Start erst, wenn das GamePad einmal weg war." })
-            $actions.Add(@{ Kind = 'KillGame' })
+            # "Show desktop" minimizes the game on the game display too, and the GamePad shows its empty desktop
+            # (#16). Nobody minimizes it there on purpose: the mouse does not reach it. A window that Windows moved
+            # to another display stays as it is, it would cover the PC's screen.
+            if ($WatcherEvent['Minimized']) {
+                if ($display -eq $expected -and $State.Phase -in 'Playing', 'Grace') {
+                    if (-not $State.WindowMinimized) {
+                        $State.WindowMinimized = $true
+                        $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel wurde minimiert, etwa über „Desktop anzeigen“. Der Wächter holt es zurück, ohne ihm den Fokus zu geben.' })
+                    }
+                    # Again on each report while it stays minimized.
+                    $actions.Add(@{ Kind = 'RestoreGame' })
+                }
+            }
+            elseif ($State.WindowMinimized -and $display) {
+                $State.WindowMinimized = $false
+                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist wieder zu sehen.' })
+            }
         }
         'GameExited' {
             $State.WindowDisplay = $null
+            $State.WindowMinimized = $false
             if ($State.Phase -eq 'Closing') {
                 $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist beendet.' })
             }
