@@ -983,9 +983,11 @@ Describe 'Start-LichiiGamepadWatcher' {
     }
 
     AfterEach {
+        # Path asks Windows anew on each read and is $null once the process has ended. A test may have just
+        # killed one, so read it once, and let a process go that is gone by the time it is stopped.
         Get-Process -Name 'toffee-cli', 'eden-cli', 'lichii' -ErrorAction SilentlyContinue |
-            Where-Object { $_.Path -and $_.Path.StartsWith($TestDrive) } |
-            Stop-Process -Force
+            Where-Object { $path = $_.Path; $path -and $path.StartsWith($TestDrive) } |
+            Stop-Process -Force -ErrorAction SilentlyContinue
     }
 
     It 'starts the game, closes it after the grace time and starts toffee-cli again' {
