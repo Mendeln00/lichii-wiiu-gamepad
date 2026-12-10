@@ -255,3 +255,18 @@ Das heißt: Eingabe per DSU, Bild von der virtuellen Anzeige von Toffee und Ton 
 ```powershell
 Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeArgument '--dsu', '--window', '<Fenstertitel>', '--audio-device', '<Spielton-Gerät>'
 ```
+
+### Helligkeit des GamePads
+
+Ab v0.2.0 setzt Toffee die Helligkeit des GamePads selbst, Stufe 1 bis 5. Ohne eigene Angabe schickt `toffee-cli` bei jeder Verbindung Stufe 3 ans GamePad, auch wenn der Wächter es aufruft ([stream_controller.h L191](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_controller.h#L191), [stream_delivery.cpp L24-L26](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_delivery.cpp#L24-L26), [stream_session.cpp L161-L174](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_session.cpp#L161-L174)). (belegt) Die Stufe, die die Wii U zuletzt gesetzt hat, gilt damit nicht mehr. Bis v0.1.2 blieb sie erhalten ([Prüfliste, Schritt 1](../bridge/board-checklist.md#1-board-flashen-und-gamepad-koppeln)). Am GamePad ist das unter v0.2.0 noch nicht geprüft.
+
+Eine andere Stufe für jeden Aufruf von `toffee-cli`, auch für den des Wächters, steht in Toffees Konfigurationsdatei im Abschnitt `[default]`. Den wendet `toffee-cli` immer an ([profile.cpp L123-L164](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/cli/profile.cpp#L123-L164)). Wo die Datei liegt, zeigt `toffee-cli profiles`:
+
+```ini
+[default]
+brightness = 2
+```
+
+Für einen einzelnen Aufruf gibt es `--brightness <1-5>` ([main.cpp L204-L205](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/cli/main.cpp#L204-L205)). Mit `-ToffeeArgument` gehört es dort hinein.
+
+Am GamePad ändert HOME halten und Plus oder Minus drücken die Stufe ([input_controller.cpp L199-L206](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/inputs/input_controller.cpp#L199-L206), [Toffee setup.md L82-L84](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/docs/setup.md?plain=1#L82-L84)). Toffee reicht die Tasten dabei trotzdem per DSU weiter, Lichii bekommt also auch HOME und Plus oder Minus ([dsu_server.cpp L219-L232](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/dsu/dsu_server.cpp#L219-L232)). (belegt) `toffee-cli` merkt sich die so gewählte Stufe nicht, im Code gibt es dafür nichts. Beim nächsten Start gilt wieder die Angabe aus der Datei oder Stufe 3. (Schluss) Die Toffee‑App speichert die Stufe in ihren Einstellungen.
