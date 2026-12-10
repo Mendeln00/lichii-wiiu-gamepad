@@ -97,6 +97,7 @@ Was feststeht:
 - Lichii unterscheidet einen kurzen Druck (unter 400 ms) und einen langen. Beides meldet es dem Home‑Menü, dem Overlay und dem Spiel ([button_poller.cpp L20-L34, L60-L115][li-poller], [window_system.cpp L210-L268][li-window]). (belegt)
 - In der Qt‑Oberfläche (`lichii.exe`) ist HOME auch Teil von Tastenkürzeln: HOME+Minus beendet Lichii, HOME+Plus hält an, HOME+B schaltet den Vollbildmodus, HOME+X den Docked‑Modus ([uisettings.cpp L34-L62][li-hotkeys]). (belegt) Im Code von `eden-cli` (`src/lichii_cmd`) gibt es keine Tastenkürzel. Die Spielprofile starten fürs GamePad `eden-cli` ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). (Schluss)
 - HOME darf Windows nicht als Guide‑Taste erreichen, sonst öffnet sich womöglich die Xbox Game Bar ([#53](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/53)). Über DSU geschieht das nicht. Toffee legt HOME nur beim virtuellen Xbox‑360‑Controller auf Guide ([virtual_controller.cpp L49][tf-xbox]). Diese Option bleibt im Direktmodus aus ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). (belegt)
+- Toffee ab v0.2.0 nutzt HOME halten mit Plus oder Minus für die Helligkeit des GamePads ([input_controller.cpp L199-L206][tf-brightness]). Die Tasten filtert es dabei nicht heraus, per DSU kommen HOME und Plus oder Minus trotzdem an ([dsu_server.cpp L219-L232][tf-bytes-020]). (belegt) Im Spiel drückt man damit zugleich Plus oder Minus. (Schluss) Mehr in [setup.md](setup.md#helligkeit-des-gamepads).
 
 **Festgelegt:**
 
@@ -210,6 +211,8 @@ Das Eingabeprofil hat den Fehler nie ausgeglichen. Es bleibt, wie es ist.
 [tf-sticks]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L26-L36
 [tf-consts]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/gamepad_buttons.h#L24-L29
 [tf-sticks-020]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/dsu/dsu_server.cpp#L51-L57
+[tf-bytes-020]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/dsu/dsu_server.cpp#L219-L232
+[tf-brightness]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/inputs/input_controller.cpp#L199-L206
 [tf-touchraw]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.cpp#L208-L220
 [tf-motion]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/inputs/input_controller.h#L38-L48
 [tf-touch]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/dsu/dsu_server.cpp#L238-L247
