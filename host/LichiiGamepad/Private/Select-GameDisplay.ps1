@@ -5,7 +5,7 @@
         number Lichii gives it for --display.
     .DESCRIPTION
         Pure function. A display matches when its name contains Name, in any case, as toffee-cli matches
-        --display (main.cpp L179-L187 at 94de3c6). Lichii's --display takes an index into SDL's list of
+        --display (Find-GameDisplay). Lichii's --display takes an index into SDL's list of
         displays (launch_params.cpp, emu_window_sdl3.cpp at bacd3ee). On Windows SDL adds the primary display
         first, then the others in the order of EnumDisplayMonitors (SDL_windowsmodes.c, WIN_AddDisplays), so
         Display has to come in that order.
@@ -29,7 +29,7 @@
 
     $describe = { ($args[0] | ForEach-Object { "$($_.Name) ($($_.GdiName))" }) -join ', ' }
     $ordered = @(@($Display | Where-Object { $_.Primary }) + @($Display | Where-Object { -not $_.Primary }))
-    $matching = @($ordered | Where-Object { ([string]$_.Name).IndexOf($Name, [System.StringComparison]::OrdinalIgnoreCase) -ge 0 })
+    $matching = @(Find-GameDisplay -Display $ordered -Name $Name)
 
     if ($matching.Count -eq 0) {
         $active = if ($Display.Count -gt 0) { & $describe $Display } else { 'keine' }

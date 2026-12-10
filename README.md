@@ -86,6 +86,9 @@ Set-LichiiGamepadInputProfile
 
 # Spielprofile anlegen, sie starten eden-cli mit der GamePad-Konfiguration (Pfade anpassen)
 New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii.exe'
+
+# Toffees Anzeige an eine Ecke legen, damit die Maus am PC bleibt
+Set-LichiiGamepadGameDisplay
 ```
 
 Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien. Alle Optionen stehen in der [Einrichtung am PC](docs/setup.md).
@@ -187,6 +190,9 @@ Set-LichiiGamepadInputProfile
 
 # Create game profiles, they start eden-cli with the GamePad config (adjust the paths)
 New-LichiiGamepadGameProfile -GamePath 'D:\Games' -LichiiPath 'C:\Lichii\lichii.exe'
+
+# Put Toffee's display at a corner, so the mouse stays on the PC
+Set-LichiiGamepadGameDisplay
 ```
 
 Commands that change something support `-WhatIf` and back up existing files. Their messages and the [setup guide](docs/setup.md) are in German.

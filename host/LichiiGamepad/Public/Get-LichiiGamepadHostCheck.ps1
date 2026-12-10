@@ -39,31 +39,56 @@
                 -Fix 'Lichii von https://github.com/zortos293/Lichii/releases entpacken und den Pfad mit -LichiiPath angeben.'
         }
 
-        # --- Bild: Isolation der Spielanzeige --------------------------------
+        # --- Bild: Spielanzeige (#120) -----------------------------------------
+        # Toffee's display, found by the name toffee-cli streams. The watcher refuses to start a game on
+        # a missing, ambiguous or primary one; an edge in common lets the mouse cross over.
+        $gameName = $State.GameDisplayName
+        if ($null -eq $State.Displays) {
+            New-HostCheck -Id 'game-display' -Area Bild -Status Warn -Message 'Welche Anzeigen aktiv sind, ließ sich nicht lesen.' `
+                -Fix 'In den Windows-Anzeigeeinstellungen nachsehen, ob die Spielanzeige erweitert ist und nur an einer Ecke liegt.'
+        }
+        elseif (-not $gameName) {
+            New-HostCheck -Id 'game-display' -Area Bild -Status Pass -Message 'Der Wächter streamt ein Fenster statt einer Anzeige. Eine Spielanzeige gibt es dann nicht.'
+        }
+        else {
+            $describe = { ($args[0] | ForEach-Object { "$($_.Name) ($($_.GdiName))" }) -join ', ' }
+            $matching = @(Find-GameDisplay -Display @($State.Displays) -Name $gameName)
+            if ($matching.Count -eq 0) {
+                New-HostCheck -Id 'game-display' -Area Bild -Status Fail `
+                    -Message "Die Spielanzeige `"$gameName`" ist nicht aktiv. Ohne sie findet toffee-cli kein Bild, und der Wächter startet kein Spiel." `
+                    -Fix 'In der Toffee-App den Treiber der virtuellen Anzeige installieren und die Anzeige in den Windows-Anzeigeeinstellungen erweitern. Danach Set-LichiiGamepadGameDisplay ausführen.'
+            }
+            elseif ($matching.Count -gt 1) {
+                New-HostCheck -Id 'game-display' -Area Bild -Status Fail `
+                    -Message "Mehrere Anzeigen passen zur Spielanzeige `"$gameName`": $(& $describe $matching). Der Wächter startet dann kein Spiel." `
+                    -Fix 'Überzählige Anzeigen in den Windows-Anzeigeeinstellungen trennen, oder Register-LichiiGamepadWatcher mit einem genaueren Namen aus toffee-cli sources nach --display erneut ausführen (-ToffeeArgument).'
+            }
+            else {
+                $game = $matching[0]
+                New-HostCheck -Id 'game-display' -Area Bild -Status Pass -Message "Die Spielanzeige `"$gameName`" ist aktiv: $(& $describe $matching)."
+                if ($game.Primary) {
+                    New-HostCheck -Id 'game-display-not-primary' -Area Bild -Status Fail `
+                        -Message 'Die Spielanzeige ist die Hauptanzeige. Fenster und Taskleiste lägen am GamePad, und der Wächter startet kein Spiel.' `
+                        -Fix 'In den Windows-Anzeigeeinstellungen eine andere Anzeige zur Hauptanzeige machen. Danach Set-LichiiGamepadGameDisplay ausführen.'
+                }
+                else {
+                    New-HostCheck -Id 'game-display-not-primary' -Area Bild -Status Pass -Message 'Die Spielanzeige ist nicht die Hauptanzeige.'
+                    $edges = @($State.Displays | Where-Object { $_.GdiName -ne $game.GdiName -and (Get-DisplayContact -Display $game -Other $_) -eq 'Edge' })
+                    if ($edges.Count -gt 0) {
+                        New-HostCheck -Id 'game-display-corner' -Area Bild -Status Fail `
+                            -Message "Die Spielanzeige teilt eine Kante mit $(& $describe $edges). Über die Kante kommt die Maus vom PC auf die Spielanzeige." `
+                            -Fix 'Set-LichiiGamepadGameDisplay ausführen. Es legt die Spielanzeige an eine Ecke, dort kommt die Maus nicht hinüber.'
+                    }
+                    else {
+                        New-HostCheck -Id 'game-display-corner' -Area Bild -Status Pass -Message 'Die Spielanzeige berührt andere Anzeigen höchstens an einer Ecke. Die Maus kommt nicht hinüber.'
+                    }
+                }
+            }
+        }
+
         # The target values come from the same place Set-LichiiGamepadApolloConfig writes them from.
         $target = Get-ApolloIsolationSetting
         $apolloFix = 'Set-LichiiGamepadApolloConfig -RestartService als Administrator ausführen (setzt {0} = {1}).'
-
-        $ddOption = Get-ConfigValue -Table $apollo -Key 'dd_configuration_option' -Default 'disabled'
-        # Apollo matches the option exactly and treats any other value as disabled.
-        if ($ddOption -cin @('ensure_primary', 'ensure_only_display')) {
-            New-HostCheck -Id 'display-not-primary' -Area Bild -Status Warn `
-                -Message "Apollo macht die Spielanzeige zur Hauptanzeige (dd_configuration_option = $ddOption). Fenster und Taskleiste springen dann vom PC-Bildschirm weg." `
-                -Fix ($apolloFix -f 'dd_configuration_option', $target['dd_configuration_option'])
-        }
-        else {
-            New-HostCheck -Id 'display-not-primary' -Area Bild -Status Pass -Message 'Die Spielanzeige wird nicht zur Hauptanzeige.'
-        }
-
-        # Apollo's defaults: no isolated display, mouse and keyboard input on.
-        $isolated = ConvertTo-ApolloBoolean -Value (Get-ConfigValue -Table $apollo -Key 'isolated_virtual_display_option') -Default $false
-        if ($isolated -eq (ConvertTo-ApolloBoolean -Value $target['isolated_virtual_display_option'] -Default $false)) {
-            New-HostCheck -Id 'display-isolated' -Area Bild -Status Pass -Message 'Die Spielanzeige ist isoliert (die Maus gerät nicht versehentlich hinüber).'
-        }
-        else {
-            New-HostCheck -Id 'display-isolated' -Area Bild -Status Warn -Message 'Die Spielanzeige ist nicht isoliert. Die Maus kann vom PC-Bildschirm auf sie wandern.' `
-                -Fix ($apolloFix -f 'isolated_virtual_display_option', $target['isolated_virtual_display_option'])
-        }
 
         # --- Eingabe: keine globalen Eingaben über Apollo ----------------------
         foreach ($device in @('mouse', 'keyboard')) {

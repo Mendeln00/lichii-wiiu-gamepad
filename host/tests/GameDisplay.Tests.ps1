@@ -5,12 +5,95 @@
     $script:MergeDisplay = & $module { Get-Command Merge-DisplayArgument }
     $script:ToffeeDisplay = & $module { Get-Command Get-ToffeeDisplayName }
     $script:DisplayLayout = & $module { Get-Command Get-DisplayLayout }
+    $script:Contact = & $module { Get-Command Get-DisplayContact }
+    $script:Position = & $module { Get-Command Get-GameDisplayPosition }
 
     # A display as Get-DisplayLayout returns it.
     function New-TestDisplay {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
-        param([string]$GdiName, [string]$Name, [bool]$Primary = $false, [int]$X = 0)
-        [pscustomobject]@{ GdiName = $GdiName; Name = $Name; Primary = $Primary; X = $X; Y = 0; Width = 1920; Height = 1080 }
+        param([string]$GdiName, [string]$Name, [bool]$Primary = $false, [int]$X = 0, [int]$Y = 0, [int]$Width = 1920, [int]$Height = 1080)
+        [pscustomobject]@{ GdiName = $GdiName; Name = $Name; Primary = $Primary; X = $X; Y = $Y; Width = $Width; Height = $Height }
+    }
+
+    # The layout tested at the PC (bridge/board-checklist.md, step 4): main screen 2560 x 1440, Toffee's display 854 x 480.
+    function New-MainDisplay {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param()
+        New-TestDisplay '\\.\DISPLAY5' 'Dell S2417DG' -Primary $true -Width 2560 -Height 1440
+    }
+    function New-VddDisplay {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([int]$X, [int]$Y)
+        New-TestDisplay '\\.\DISPLAY19' 'VDD by MTT' -X $X -Y $Y -Width 854 -Height 480
+    }
+}
+
+Describe 'Get-DisplayContact' {
+    It 'finds <Expected> for <Case>' -ForEach @(
+        @{ Case = 'a display right of it'; X = 2560; Y = 0; Expected = 'Edge' }
+        @{ Case = 'a display below it'; X = 100; Y = 1440; Expected = 'Edge' }
+        @{ Case = 'a display left of it, lower but still beside it'; X = -854; Y = 1000; Expected = 'Edge' }
+        @{ Case = 'a display at its bottom right corner'; X = 2560; Y = 1440; Expected = 'Corner' }
+        @{ Case = 'a display at its top left corner'; X = -854; Y = -480; Expected = 'Corner' }
+        @{ Case = 'a display at its top right corner'; X = 2560; Y = -480; Expected = 'Corner' }
+        @{ Case = 'a display apart from it'; X = 2600; Y = 0; Expected = 'None' }
+        @{ Case = 'a display beside it but lower down'; X = 2560; Y = 1500; Expected = 'None' }
+        @{ Case = 'a display on top of it'; X = 2000; Y = 1000; Expected = 'Edge' }
+    ) {
+        & $script:Contact -Display (New-MainDisplay) -Other (New-VddDisplay -X $X -Y $Y) | Should -BeExactly $Expected
+    }
+}
+
+Describe 'Get-GameDisplayPosition' {
+    It 'moves a game display with a shared edge to the bottom right corner of the primary display' {
+        # Where Toffee's "Extra monitor" puts it: right of the desktop.
+        $game = New-VddDisplay -X 2560 -Y 0
+
+        $position = & $script:Position -Display @((New-MainDisplay), $game) -GameDisplay $game
+
+        $position.X | Should -Be 2560
+        $position.Y | Should -Be 1440
+        $position.Moved | Should -BeTrue
+        $position.Corner | Should -Be 'unten rechts'
+        $position.Neighbor.GdiName | Should -Be '\\.\DISPLAY5'
+    }
+
+    It 'leaves a game display that touches the others at corners only' {
+        $game = New-VddDisplay -X 2560 -Y 1440
+
+        $position = & $script:Position -Display @((New-MainDisplay), $game) -GameDisplay $game
+
+        $position.Moved | Should -BeFalse
+        $position.X | Should -Be 2560
+        $position.Y | Should -Be 1440
+    }
+
+    It 'takes the next corner of the primary display when another display lies at the first' {
+        $game = New-VddDisplay -X 2560 -Y 0
+        $tv = New-TestDisplay '\\.\DISPLAY1' 'Fernseher' -X 2560 -Y 1440
+
+        $position = & $script:Position -Display @((New-MainDisplay), $game, $tv) -GameDisplay $game
+
+        $position.X | Should -Be 2560
+        $position.Y | Should -Be -480
+        $position.Corner | Should -Be 'oben rechts'
+    }
+
+    It 'takes a corner of another display when no corner of the primary display is free' {
+        # Displays left and right of the primary one, taller than it: each corner of the primary one
+        # either lies inside them or beside their edge.
+        $primary = New-TestDisplay '\\.\DISPLAY5' 'Dell' -Primary $true
+        $left = New-TestDisplay '\\.\DISPLAY2' 'Links' -X -1920 -Height 1200
+        $right = New-TestDisplay '\\.\DISPLAY3' 'Rechts' -X 1920 -Height 1200
+        $game = New-VddDisplay -X 3840 -Y 0
+
+        $position = & $script:Position -Display @($left, $game, $primary, $right) -GameDisplay $game
+
+        # Below the primary display, which ends at 1080: the game display touches only the left one.
+        $position.X | Should -Be 0
+        $position.Y | Should -Be 1200
+        $position.Corner | Should -Be 'unten rechts'
+        $position.Neighbor.GdiName | Should -Be '\\.\DISPLAY2'
     }
 }
 
@@ -99,5 +182,77 @@ Describe 'Get-DisplayLayout' {
             $display.Width | Should -BeGreaterThan 0
         }
         @($layout | Where-Object Primary).Count | Should -BeLessOrEqual 1
+    }
+}
+
+Describe 'Set-LichiiGamepadGameDisplay' {
+    BeforeEach {
+        # Toffee's display right of the main screen, as Toffee's "Extra monitor" puts it. Set-DisplayPosition
+        # moves it in this layout, as Windows would.
+        $script:Layout = @((New-MainDisplay), (New-VddDisplay -X 2560 -Y 0))
+        Mock Get-DisplayLayout -ModuleName LichiiGamepad { $script:Layout | ForEach-Object { $_.PSObject.Copy() } }
+        Mock Set-DisplayPosition -ModuleName LichiiGamepad {
+            $display = $script:Layout | Where-Object GdiName -eq $GdiName
+            $display.X = $X
+            $display.Y = $Y
+        }
+        Mock Start-Sleep -ModuleName LichiiGamepad { }
+        $script:NoWatcher = Join-Path $TestDrive 'no-watcher.json'
+    }
+
+    It 'moves the game display to the bottom right corner of the main screen and says where' {
+        $messages = Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -Confirm:$false 6>&1
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 1 -ParameterFilter {
+            $GdiName -eq '\\.\DISPLAY19' -and $X -eq 2560 -and $Y -eq 1440
+        }
+        "$messages" | Should -Match ([regex]::Escape('(2560, 1440)') + '.*unten rechts von Dell S2417DG')
+    }
+
+    It 'moves nothing with -WhatIf' {
+        Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -WhatIf
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 0
+    }
+
+    It 'leaves a game display that touches the main screen at a corner only' {
+        $script:Layout[1].Y = 1440
+
+        $messages = Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -Confirm:$false 6>&1
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 0
+        "$messages" | Should -Match 'schon richtig'
+    }
+
+    It "finds the game display by the name in the watcher's settings" {
+        $script:Layout[1].Name = 'Fernseher'
+        $watcher = Join-Path $TestDrive 'watcher.json'
+        @{ GameProfile = 'A'; ToffeeCliPath = 'C:\Toffee\toffee-cli.exe'; ToffeeArguments = @('--dsu', '--display', 'fernseher') } |
+            ConvertTo-Json | Set-Content -LiteralPath $watcher -Encoding UTF8
+
+        Set-LichiiGamepadGameDisplay -WatcherConfigPath $watcher -Confirm:$false 6>$null
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 1 -ParameterFilter { $GdiName -eq '\\.\DISPLAY19' }
+    }
+
+    It 'asks for -Name when the watcher streams a window' {
+        $watcher = Join-Path $TestDrive 'watcher.json'
+        @{ GameProfile = 'A'; ToffeeCliPath = 'C:\Toffee\toffee-cli.exe'; ToffeeArguments = @('--dsu', '--window', 'Eden') } |
+            ConvertTo-Json | Set-Content -LiteralPath $watcher -Encoding UTF8
+
+        { Set-LichiiGamepadGameDisplay -WatcherConfigPath $watcher -Confirm:$false } | Should -Throw -ExpectedMessage '*Fenster*-Name*'
+    }
+
+    It 'refuses a game display that is not active and moves nothing' {
+        { Set-LichiiGamepadGameDisplay -Name 'Fernseher' -Confirm:$false } | Should -Throw -ExpectedMessage '*"Fernseher"*nicht aktiv*'
+
+        Should -Invoke Set-DisplayPosition -ModuleName LichiiGamepad -Times 0
+    }
+
+    It 'fails when Windows lays the game display out elsewhere, with an edge' {
+        Mock Set-DisplayPosition -ModuleName LichiiGamepad { }
+
+        { Set-LichiiGamepadGameDisplay -WatcherConfigPath $NoWatcher -Confirm:$false 6>$null } |
+            Should -Throw -ExpectedMessage '*(2560, 0)*Kante*Dell S2417DG*von Hand*'
     }
 }

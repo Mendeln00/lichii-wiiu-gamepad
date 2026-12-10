@@ -17,6 +17,7 @@
         'New-LichiiGamepadGameProfile'
         'Register-LichiiGamepadWatcher'
         'Set-LichiiGamepadApolloConfig'
+        'Set-LichiiGamepadGameDisplay'
         'Set-LichiiGamepadInputProfile'
         'Set-LichiiGamepadLichiiConfig'
         'Set-LichiiGamepadStickCalibration'

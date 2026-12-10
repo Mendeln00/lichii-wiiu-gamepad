@@ -13,6 +13,10 @@
     .PARAMETER QtConfigPath
         Path to Lichii's qt-config.ini, which the GamePad config is compared with.
         Defaults to "$env:APPDATA\lichii\config\qt-config.ini".
+    .PARAMETER WatcherConfigPath
+        The watcher's settings, read for the name of the game display (Spielanzeige). Without them, or when
+        they cannot be read, the name toffee-cli gets by default ("VDD by MTT").
+        Defaults to "$env:LOCALAPPDATA\LichiiGamepad\watcher.json".
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -21,7 +25,8 @@
         [string]$LichiiPath,
         [string]$GameProfilePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json'),
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
-        [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini')
+        [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
+        [string]$WatcherConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json')
     )
 
     $configDir = Join-Path $ApolloPath 'config'
@@ -85,6 +90,22 @@
         Write-Verbose "PnP query for controllers failed: $_"
     }
 
+    $displays = $null
+    try {
+        $displays = @(Get-DisplayLayout -ErrorAction Stop)
+    }
+    catch {
+        Write-Verbose "Reading the displays failed: $_"
+    }
+
+    $gameDisplayName = $script:ToffeeGameDisplay
+    try {
+        $gameDisplayName = Get-GameDisplayName -WatcherConfigPath $WatcherConfigPath
+    }
+    catch {
+        Write-Verbose "Reading the watcher's settings failed, taking the default game display: $_"
+    }
+
     [pscustomobject][ordered]@{
         ApolloInstalled       = Test-Path -LiteralPath (Join-Path $ApolloPath 'sunshine.exe')
         SudoVdaPresent        = $sudoVda
@@ -98,5 +119,7 @@
         PlaybackDevices       = $playbackDevices
         XboxPads              = $xboxPads
         GameBar               = Get-GameBarState
+        Displays              = $displays
+        GameDisplayName       = $gameDisplayName
     }
 }

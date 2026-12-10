@@ -8,11 +8,13 @@ Describe 'Get-LichiiGamepadHostState' {
         Mock Get-Service -ModuleName LichiiGamepad { }
         Mock Get-XboxPadDevice -ModuleName LichiiGamepad { }
         Mock Get-GameBarState -ModuleName LichiiGamepad { }
+        Mock Get-DisplayLayout -ModuleName LichiiGamepad { }
         $script:StateArgs = @{
-            ApolloPath       = (Join-Path $TestDrive 'no-apollo')
-            GameProfilePath  = (Join-Path $TestDrive 'no-list.json')
-            LichiiConfigPath = (Join-Path $TestDrive 'no-config.ini')
-            QtConfigPath     = (Join-Path $TestDrive 'no-qt-config.ini')
+            ApolloPath        = (Join-Path $TestDrive 'no-apollo')
+            GameProfilePath   = (Join-Path $TestDrive 'no-list.json')
+            LichiiConfigPath  = (Join-Path $TestDrive 'no-config.ini')
+            QtConfigPath      = (Join-Path $TestDrive 'no-qt-config.ini')
+            WatcherConfigPath = (Join-Path $TestDrive 'no-watcher.json')
         }
     }
 
@@ -47,6 +49,44 @@ Describe 'Get-LichiiGamepadHostState' {
         Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { throw 'Class not registered' }
         (Get-LichiiGamepadHostState @StateArgs).PlaybackDevices | Should -BeNullOrEmpty
         , (Get-LichiiGamepadHostState @StateArgs).PlaybackDevices | Should -Not -BeOfType [object[]]
+    }
+
+    Context 'game display' {
+        BeforeEach {
+            Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { }
+        }
+
+        It 'reads the active displays' {
+            Mock Get-DisplayLayout -ModuleName LichiiGamepad {
+                [pscustomobject]@{ GdiName = '\\.\DISPLAY5'; Name = 'Dell'; Primary = $true; X = 0; Y = 0; Width = 2560; Height = 1440 }
+            }
+            $state = Get-LichiiGamepadHostState @StateArgs
+            , $state.Displays | Should -BeOfType [object[]]
+            $state.Displays.GdiName | Should -Be '\\.\DISPLAY5'
+        }
+
+        It 'leaves the displays unknown when Windows cannot list them' {
+            Mock Get-DisplayLayout -ModuleName LichiiGamepad { throw 'Add-Type failed' }
+            (Get-LichiiGamepadHostState @StateArgs).Displays | Should -BeNullOrEmpty
+            , (Get-LichiiGamepadHostState @StateArgs).Displays | Should -Not -BeOfType [object[]]
+        }
+
+        It 'takes the name of the game display from the arguments the watcher gives toffee-cli: <Case>' -ForEach @(
+            @{ Case = 'a name'; Arguments = @('--dsu', '--display', 'VDD'); Expected = 'VDD' }
+            @{ Case = 'a window'; Arguments = @('--dsu', '--window', 'Eden'); Expected = $null }
+        ) {
+            $script:StateArgs.WatcherConfigPath = Join-Path $TestDrive 'watcher.json'
+            @{ GameProfile = 'A'; ToffeeCliPath = 'C:\Toffee\toffee-cli.exe'; ToffeeArguments = $Arguments } | ConvertTo-Json |
+                Set-Content -LiteralPath $StateArgs.WatcherConfigPath -Encoding UTF8
+            (Get-LichiiGamepadHostState @StateArgs).GameDisplayName | Should -Be $Expected
+        }
+
+        It 'takes the name toffee-cli gets by default when the watcher is not set up or its settings are broken' {
+            (Get-LichiiGamepadHostState @StateArgs).GameDisplayName | Should -BeExactly 'VDD by MTT'
+            $script:StateArgs.WatcherConfigPath = Join-Path $TestDrive 'broken.json'
+            Set-Content -LiteralPath $StateArgs.WatcherConfigPath -Value '{' -Encoding UTF8
+            (Get-LichiiGamepadHostState @StateArgs).GameDisplayName | Should -BeExactly 'VDD by MTT'
+        }
     }
 
     Context 'game profiles' {
