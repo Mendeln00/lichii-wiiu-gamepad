@@ -375,7 +375,7 @@ Am Mini, wenn es da ist:
 Prüfen, am selben Platz wie das C5‑Zero in Schritt 1:
 
 - [ ] Desktop und Ton am GamePad, Tasten und Sticks auf der Seite „Inputs“.
-- [ ] Helligkeit gleich nach der Kopplung: so hell wie am C5‑Zero? Das GamePad behält die Stufe, die die Wii U zuletzt gesetzt hat, seit 2026‑12‑05 Stufe 5 (Schritt 1).
+- [ ] Helligkeit gleich nach der Kopplung: so hell wie am C5‑Zero? Ab Toffee v0.2.0 setzt Toffee die Stufe bei jeder Verbindung selbst, ohne Angabe Stufe 3 ([PR #147](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/147)). Beide Boards mit derselben Stufe vergleichen.
 - [ ] Nach Aus und An des GamePads verbindet es sich von selbst.
 - [ ] Latenz mit der Stoppuhr wie in Schritt 1. Reichweite: Ab wo stockt das Bild, im Vergleich zum C5‑Zero?
 - [ ] Kanal aus dem Sitzungslog, Ruckeln im Vergleich zum C5‑Zero.
