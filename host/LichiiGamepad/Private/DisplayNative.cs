@@ -1,4 +1,5 @@
-// Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay.
+// Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay, and
+// moves a display, for Set-DisplayPosition. Bounds and positions are in physical pixels.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Generic;
@@ -102,6 +103,79 @@ namespace LichiiGamepad
         private const uint MonitorInfoPrimary = 1;
         private const uint MonitorDefaultToNull = 0;
 
+        // DEVMODEW with the display fields of its unions.
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct DevMode
+        {
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+            public short SpecVersion;
+            public short DriverVersion;
+            public short Size;
+            public short DriverExtra;
+            public int Fields;
+            public int PositionX;
+            public int PositionY;
+            public int DisplayOrientation;
+            public int DisplayFixedOutput;
+            public short Color;
+            public short Duplex;
+            public short YResolution;
+            public short TTOption;
+            public short Collate;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string FormName;
+            public short LogPixels;
+            public int BitsPerPel;
+            public int PelsWidth;
+            public int PelsHeight;
+            public int DisplayFlags;
+            public int DisplayFrequency;
+            public int IcmMethod;
+            public int IcmIntent;
+            public int MediaType;
+            public int DitherType;
+            public int Reserved1;
+            public int Reserved2;
+            public int PanningWidth;
+            public int PanningHeight;
+        }
+
+        private const int EnumCurrentSettings = -1;
+        private const int DmPosition = 0x20;
+        private const uint CdsUpdateRegistry = 0x1;
+        private const uint CdsNoReset = 0x10000000;
+
+        // Returned by SetDisplayPosition when the current mode of the display cannot be read.
+        public const int CurrentModeUnreadable = -100;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern bool EnumDisplaySettingsEx(string deviceName, int modeNum, ref DevMode mode, uint flags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int ChangeDisplaySettingsEx(string deviceName, ref DevMode mode, IntPtr window, uint flags, IntPtr param);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int ChangeDisplaySettingsEx(string deviceName, IntPtr mode, IntPtr window, uint flags, IntPtr param);
+
+        // DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: with it Windows gives bounds in physical pixels, as
+        // ChangeDisplaySettingsEx takes them, also in a process that is not DPI aware.
+        private static readonly IntPtr PerMonitorAwareV2 = new IntPtr(-4);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
+        // Switches this thread to physical pixels and returns the previous context, or zero before
+        // Windows 10 1607, which has no such call.
+        private static IntPtr EnterPhysicalPixels()
+        {
+            try { return SetThreadDpiAwarenessContext(PerMonitorAwareV2); }
+            catch (EntryPointNotFoundException) { return IntPtr.Zero; }
+        }
+
+        private static void LeavePhysicalPixels(IntPtr previous)
+        {
+            if (previous != IntPtr.Zero) { SetThreadDpiAwarenessContext(previous); }
+        }
+
         [DllImport("user32.dll")]
         private static extern int GetDisplayConfigBufferSizes(uint flags, out uint pathCount, out uint modeCount);
 
@@ -117,6 +191,13 @@ namespace LichiiGamepad
 
         // The active displays in the order of EnumDisplayMonitors, which SDL follows after the primary one.
         public static DisplayInfo[] GetDisplays()
+        {
+            IntPtr previous = EnterPhysicalPixels();
+            try { return GetDisplaysInCurrentContext(); }
+            finally { LeavePhysicalPixels(previous); }
+        }
+
+        private static DisplayInfo[] GetDisplaysInCurrentContext()
         {
             Dictionary<string, List<string>> names = GetMonitorNames();
             List<DisplayInfo> displays = new List<DisplayInfo>();
@@ -140,6 +221,27 @@ namespace LichiiGamepad
             EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, proc, IntPtr.Zero);
             GC.KeepAlive(proc);
             return displays.ToArray();
+        }
+
+        // Moves a display to x, y and keeps it there for this set of displays, as Toffee's applyMode does:
+        // CDS_UPDATEREGISTRY | CDS_NORESET, then a global call applies it. Returns the DISP_CHANGE_* code,
+        // 0 on success, or CurrentModeUnreadable.
+        public static int SetDisplayPosition(string gdiName, int x, int y)
+        {
+            IntPtr previous = EnterPhysicalPixels();
+            try
+            {
+                DevMode mode = new DevMode();
+                mode.Size = (short)Marshal.SizeOf(typeof(DevMode));
+                if (!EnumDisplaySettingsEx(gdiName, EnumCurrentSettings, ref mode, 0)) { return CurrentModeUnreadable; }
+                mode.Fields = DmPosition;
+                mode.PositionX = x;
+                mode.PositionY = y;
+                int result = ChangeDisplaySettingsEx(gdiName, ref mode, IntPtr.Zero, CdsUpdateRegistry | CdsNoReset, IntPtr.Zero);
+                if (result != 0) { return result; }
+                return ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+            }
+            finally { LeavePhysicalPixels(previous); }
         }
 
         // The GDI name of the display a window lies on, or null when it lies on none.

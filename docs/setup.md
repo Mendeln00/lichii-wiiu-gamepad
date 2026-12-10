@@ -168,6 +168,28 @@ Einstellungen pro Spiel aus Lichiis „Game settings“ (Rechtsklick aufs Spiel 
 
 Ältere Fassungen dieser Befehle haben `qt-config.ini` beschrieben. Wer sie benutzt hat, hat DSU, Spieler 1 und Tongerät dort noch so stehen und stellt sie in Lichii selbst zurück. Die Stände von davor liegen als `qt-config.ini.<Zeit>.bak` daneben.
 
+## Spielanzeige einrichten
+
+Die **Spielanzeige** ist die virtuelle Anzeige von Toffee. Auf ihr läuft das Spiel, und `toffee-cli` schickt ihr Bild ans GamePad ([ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md)). So richtest du sie ein:
+
+1. In der Toffee‑App den Treiber der virtuellen Anzeige installieren ([bridge/board-checklist.md](../bridge/board-checklist.md#0-vorher-ohne-board)).
+2. Die Anzeige in den Windows‑Anzeigeeinstellungen erweitern. Hauptanzeige bleibt der Bildschirm des PCs. `toffee-cli sources` listet sie als `VDD by MTT`.
+3. Sie an eine Ecke legen:
+
+```powershell
+Set-LichiiGamepadGameDisplay
+```
+
+Beim Erweitern legen Windows und Toffee die Spielanzeige meist rechts neben den Hauptbildschirm, mit gemeinsamer Kante. Über diese Kante kommt die Maus auf die Spielanzeige, und man sucht sie dort. Berührt die Spielanzeige die anderen Anzeigen nur an einer Ecke, bleibt die Maus am PC ([Prüfliste, Schritt 4](../bridge/board-checklist.md#4-spielanzeige-und-spielton)). Der Befehl legt sie deshalb an die Ecke unten rechts des Hauptbildschirms. Ist diese Ecke nicht frei, nimmt er die nächste: erst oben rechts, unten links und oben links am Hauptbildschirm, dann an den übrigen Anzeigen.
+
+Nicht frei ist eine Ecke, an der schon eine andere Anzeige liegt. Nicht frei ist auch eine Ecke neben oder unter einer anderen Anzeige, wenn eine Lücke dazwischen bleibt. Solche Lücken schließt Windows: Es schiebt die Spielanzeige heran, bis sie anstößt, und dann teilt sie doch eine Kante. Nach dem Verschieben liest der Befehl die Lage noch einmal. Liegt die Spielanzeige trotzdem an einer Kante, probiert er die nächste Ecke, höchstens vier. Hält keine, legt er sie zurück, wo sie vorher lag, und meldet das. Dann die Spielanzeige von Hand an eine Ecke ziehen.
+
+Berührt die Spielanzeige die anderen schon nur an Ecken, lässt er sie, wo sie ist. `-WhatIf` zeigt vorher, wohin sie kommt. Administratorrechte braucht er nicht.
+
+Die Spielanzeige erkennt er an ihrem Namen, wie der [Wächter](#gamepad-einschalten-startet-das-spiel): an der Angabe nach `--display` in den Argumenten für `toffee-cli`, ohne Wächter an `VDD by MTT`. Eine andere nennt `-Name`. Fehlt sie, passen mehrere Anzeigen oder ist sie die Hauptanzeige, bricht er ab.
+
+`Test-LichiiGamepadHost` prüft dasselbe: Die Spielanzeige ist aktiv, nicht die Hauptanzeige und teilt mit keiner anderen Anzeige eine Kante. Windows merkt sich die Lage für genau diese Anzeigen. Kommt eine Anzeige dazu oder fällt eine weg, kann es sie neu anordnen. Dann den Befehl erneut ausführen. Läuft gerade ein Stream, verliert `toffee-cli` beim Verschieben das Bild und endet. Der Wächter startet es wieder.
+
 ## GamePad einschalten startet das Spiel
 
 Der **Wächter** startet ein Spielprofil, sobald das GamePad eingeschaltet ist, und beendet das Spiel, wenn das GamePad aus bleibt. Am PC ist dafür nichts zu tun. Er läuft im Hintergrund ohne Fenster, startet bei der Anmeldung und braucht keine Administratorrechte. Gebaut ist er ohne Brücke. Am GamePad geprüft ist er in [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85). Hintergrund: [research/gamepad-power-start.md](../research/gamepad-power-start.md).
@@ -176,7 +198,7 @@ Voraussetzungen:
 
 - ein Spielprofil, das `eden-cli` startet, in der Liste der Spielprofile ([oben](#spielprofile-anlegen))
 - `toffee-cli` von Toffee ab v0.2.0. Die Toffee‑App darf nicht gleichzeitig laufen, denn den COM‑Port der Brücke kann nur ein Programm öffnen.
-- die virtuelle Anzeige von Toffee als Spielanzeige: den Treiber in der Toffee‑App installieren und die Anzeige in den Windows‑Anzeigeeinstellungen erweitern ([bridge/board-checklist.md](../bridge/board-checklist.md#0-vorher-ohne-board)). `toffee-cli sources` listet sie als `VDD by MTT`.
+- die virtuelle Anzeige von Toffee als Spielanzeige, eingerichtet wie [oben](#spielanzeige-einrichten)
 - ein eigenes Gerät für den Spielton ([oben](#spielton-auf-ein-eigenes-gerät-legen)). Ohne bricht `Register-LichiiGamepadWatcher` ab, denn das GamePad bekäme sonst den ganzen Ton des PCs.
 
 Der PC muss wach sein, das GamePad weckt ihn nicht.

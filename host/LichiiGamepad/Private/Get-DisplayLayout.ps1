@@ -16,7 +16,7 @@ function Get-DisplayLayout {
     .SYNOPSIS
         Returns the active displays, in the order of EnumDisplayMonitors.
     .DESCRIPTION
-        Thin wrapper around EnumDisplayMonitors and QueryDisplayConfig. GdiName is the name such as
+        Thin wrapper around EnumDisplayMonitors and QueryDisplayConfig, in physical pixels. GdiName is the name such as
         \\.\DISPLAY5, Name the name Windows gives the monitor, as toffee-cli sources shows it ("VDD by MTT").
         A display that shows its picture on several monitors gets their names joined by " / ".
         Returns GdiName, Name, Primary, X, Y, Width and Height.
@@ -54,4 +54,68 @@ function Get-WindowDisplay {
 
     Initialize-DisplayNative
     [LichiiGamepad.DisplayNative]::GetWindowDisplay($Handle)
+}
+
+function Wait-DisplayPosition {
+    <#
+    .SYNOPSIS
+        Reads the displays until Windows reports one at a position, and returns them all.
+    .DESCRIPTION
+        Thin wrapper around Get-DisplayLayout. Windows may take a moment to report a new position, or lay the
+        display out elsewhere. Returns when two reads in a row show the display at X, Y, otherwise after
+        about 3 s with the last read.
+    .PARAMETER GdiName
+        The display, such as \\.\DISPLAY19.
+    #>
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param(
+        [Parameter(Mandatory)][string]$GdiName,
+        [Parameter(Mandatory)][int]$X,
+        [Parameter(Mandatory)][int]$Y
+    )
+
+    $held = 0
+    for ($read = 0; $read -lt 10; $read++) {
+        $layout = @(Get-DisplayLayout)
+        $display = @($layout | Where-Object { $_.GdiName -eq $GdiName })
+        if ($display.Count -eq 1 -and $display[0].X -eq $X -and $display[0].Y -eq $Y) { $held++ } else { $held = 0 }
+        if ($held -ge 2) { break }
+        Start-Sleep -Milliseconds 300
+    }
+    $layout
+}
+
+function Set-DisplayPosition {
+    <#
+    .SYNOPSIS
+        Moves a display to X, Y on the desktop, in physical pixels.
+    .DESCRIPTION
+        Thin wrapper around ChangeDisplaySettingsEx with DM_POSITION. Windows keeps the position for this set
+        of displays. Throws when Windows refuses.
+    .PARAMETER GdiName
+        The display, such as \\.\DISPLAY19.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Thin wrapper; Set-LichiiGamepadGameDisplay asks.')]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$GdiName,
+        [Parameter(Mandatory)][int]$X,
+        [Parameter(Mandatory)][int]$Y
+    )
+
+    Initialize-DisplayNative
+    $result = [LichiiGamepad.DisplayNative]::SetDisplayPosition($GdiName, $X, $Y)
+    if ($result -ne 0) {
+        # DISP_CHANGE_* from winuser.h.
+        $reason = switch ($result) {
+            ([LichiiGamepad.DisplayNative]::CurrentModeUnreadable) { 'ihre aktuellen Einstellungen ließen sich nicht lesen' }
+            1 { 'erst nach einem Neustart' }
+            -1 { 'der Treiber lehnte ab' }
+            -2 { 'der Modus wird nicht unterstützt' }
+            -3 { 'die Einstellungen ließen sich nicht speichern' }
+            default { 'Windows lehnte ab' }
+        }
+        throw "Windows hat die Anzeige $GdiName nicht nach ($X, $Y) verschoben: $reason (Code $result)."
+    }
 }
