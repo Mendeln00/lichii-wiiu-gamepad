@@ -34,4 +34,4 @@ Weitere Folgen im Direktmodus:
 
 - Neben dem Audiogerät braucht es den Treiber der virtuellen Anzeige. Ihn installiert die Toffee‑App ([setup.md](../setup.md)).
 - VB‑CABLE ist proprietär und nur ein Übergang. Die offene Alternative steht in [research/audio-isolation.md](../../research/audio-isolation.md), Abschnitt 4 e ([#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46), [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)).
-- „Desktop anzeigen“ in der Taskleiste minimiert auch Lichii auf der Spielanzeige. Der Wächter holt es zurück, ohne ihm den Fokus zu geben, am GamePad noch nicht geprüft ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16), [setup.md](../setup.md#gamepad-einschalten-startet-das-spiel)).
+- „Desktop anzeigen“ in der Taskleiste minimiert alle Fenster, auch Lichii auf der Spielanzeige, und legt den Desktop über alle Anzeigen. Der Wächter hält das Spiel deshalb vor allen Fenstern und holt es zurück, beides ohne Fokus. Am GamePad noch nicht geprüft ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16), [setup.md](../setup.md#gamepad-einschalten-startet-das-spiel)).

@@ -18,8 +18,8 @@ function Start-LichiiGamepadWatcher {
         before each start the watcher looks it up among the active displays and gives eden-cli its number
         with --display. It starts no game when the game display is missing, ambiguous or the primary
         display, and ends the game at once when its window opens on another display (#120). While the game
-        runs there, it restores its window whenever it is minimized, as by "Show desktop", without
-        activating it (#16).
+        runs there, it keeps its window in front of all windows and restores it whenever it is minimized, so
+        "Show desktop" does not hide it, both without activating it (#16).
         Runs until Stop-LichiiGamepadWatcher or the end of the session. A second watcher in the same
         session does nothing. Writes its log next to watcher.json (watcher.log).
         The scheduled task of Register-LichiiGamepadWatcher starts it at logon, without a window.
@@ -120,22 +120,22 @@ function Start-LichiiGamepadWatcher {
                 $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
             }
             elseif ($game -and $state.Window) {
-                $windowDisplay = $null
-                $minimized = $false
+                $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Topmost = $false }
                 try {
                     $game.Refresh()
                     $gameWindow = $game.MainWindowHandle
                     if ($gameWindow -ne [IntPtr]::Zero) {
-                        $windowDisplay = Get-WindowDisplay -Handle $gameWindow
-                        $minimized = Test-WindowMinimized -Handle $gameWindow
+                        $windowEvent.Display = Get-WindowDisplay -Handle $gameWindow
+                        $windowEvent.Minimized = Test-WindowMinimized -Handle $gameWindow
+                        $windowEvent.Topmost = Test-WindowTopmost -Handle $gameWindow
                     }
                 }
                 catch {
                     $gameWindow = [IntPtr]::Zero
-                    $windowDisplay = $null
-                    $minimized = $false
+                    $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Topmost = $false }
                 }
-                $queue.Enqueue(@{ Kind = 'GameWindow'; Time = $clock.Elapsed.TotalMilliseconds; Display = $windowDisplay; Minimized = $minimized })
+                $windowEvent.Time = $clock.Elapsed.TotalMilliseconds
+                $queue.Enqueue($windowEvent)
             }
             $queue.Enqueue(@{ Kind = 'Tick'; Time = $clock.Elapsed.TotalMilliseconds })
 
@@ -191,6 +191,12 @@ function Start-LichiiGamepadWatcher {
                             if ($gameWindow -ne [IntPtr]::Zero) {
                                 try { Restore-WindowInBackground -Handle $gameWindow }
                                 catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht wiederherstellen: $($_.Exception.Message)" }
+                            }
+                        }
+                        { $_ -in 'SetGameTopmost', 'ClearGameTopmost' } {
+                            if ($gameWindow -ne [IntPtr]::Zero) {
+                                try { Set-WindowTopmost -Handle $gameWindow -Topmost ($_ -eq 'SetGameTopmost') }
+                                catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht umlegen: $($_.Exception.Message)" }
                             }
                         }
                         'KillGame' {

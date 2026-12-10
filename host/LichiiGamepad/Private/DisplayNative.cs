@@ -1,6 +1,6 @@
 // Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay,
-// moves a display, for Set-DisplayPosition, and finds and restores a minimized window, for
-// Test-WindowMinimized and Restore-WindowInBackground. Bounds and positions are in physical pixels.
+// moves a display, for Set-DisplayPosition, and keeps a window visible, for Test-WindowMinimized,
+// Restore-WindowInBackground, Test-WindowTopmost and Set-WindowTopmost. Bounds and positions are in physical pixels.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Generic;
@@ -55,6 +55,20 @@ namespace LichiiGamepad
 
         // SW_SHOWNOACTIVATE: the most recent size and position, without activating the window.
         private const int ShowNoActivate = 4;
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowLong(IntPtr window, int index);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+        private const int ExtendedStyle = -20;          // GWL_EXSTYLE
+        private const int ExtendedStyleTopmost = 0x8;   // WS_EX_TOPMOST
+        private static readonly IntPtr InsertTopmost = new IntPtr(-1);     // HWND_TOPMOST
+        private static readonly IntPtr InsertNotTopmost = new IntPtr(-2);  // HWND_NOTOPMOST
+        // SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS: only the z-order changes.
+        private const uint OnlyZOrder = 0x0001 | 0x0002 | 0x0010 | 0x4000;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Luid { public uint LowPart; public int HighPart; }
@@ -279,6 +293,20 @@ namespace LichiiGamepad
         public static bool RestoreWindowWithoutActivating(IntPtr window)
         {
             return ShowWindowAsync(window, ShowNoActivate);
+        }
+
+        public static bool IsWindowTopmost(IntPtr window)
+        {
+            return (GetWindowLong(window, ExtendedStyle) & ExtendedStyleTopmost) != 0;
+        }
+
+        // Puts a window in front of all windows that are not topmost, or back among them, without moving or
+        // activating it. "Show desktop" lays the desktop window over every other window; a topmost window
+        // stays above it. Asynchronous, so a hanging program does not hold the caller. False when Windows could
+        // not pass it on, as for a window that is gone.
+        public static bool SetWindowTopmost(IntPtr window, bool topmost)
+        {
+            return SetWindowPos(window, topmost ? InsertTopmost : InsertNotTopmost, 0, 0, 0, 0, OnlyZOrder);
         }
 
         // The names Windows gives the monitors (monitorFriendlyDeviceName), by GDI name. Qt, and with it

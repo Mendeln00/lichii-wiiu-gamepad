@@ -92,6 +92,48 @@ function Restore-WindowInBackground {
     }
 }
 
+function Test-WindowTopmost {
+    <#
+    .SYNOPSIS
+        Returns whether a window lies in front of all windows that are not topmost.
+    .DESCRIPTION
+        Thin wrapper around GetWindowLong with GWL_EXSTYLE (WS_EX_TOPMOST).
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    [LichiiGamepad.DisplayNative]::IsWindowTopmost($Handle)
+}
+
+function Set-WindowTopmost {
+    <#
+    .SYNOPSIS
+        Puts a window in front of all windows that are not topmost, or back among them.
+    .DESCRIPTION
+        Thin wrapper around SetWindowPos with HWND_TOPMOST or HWND_NOTOPMOST. Neither moves nor activates the
+        window. Throws when Windows could not pass it on, as for a window that is gone.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    .PARAMETER Topmost
+        True puts it in front, false back among the other windows.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Thin wrapper; the watcher runs unattended.')]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][IntPtr]$Handle,
+        [Parameter(Mandatory)][bool]$Topmost
+    )
+
+    Initialize-DisplayNative
+    if (-not [LichiiGamepad.DisplayNative]::SetWindowTopmost($Handle, $Topmost)) {
+        throw "Windows hat das Fenster $Handle nicht umgelegt."
+    }
+}
+
 function Wait-DisplayPosition {
     <#
     .SYNOPSIS

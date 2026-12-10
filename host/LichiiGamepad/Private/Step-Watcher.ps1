@@ -64,8 +64,9 @@ function New-WatcherWindow {
         Returns what the watcher knows about the window of a game it started on the game display.
     .DESCRIPTION
         Pure function. Display is the game display (GDI name) the window has to lie on, Since when the game
-        started, Checked whether the window was seen there (#120). MinimizedSince is since when it is
-        minimized there, $null while it is not, and GaveUp whether the watcher stopped restoring it (#16).
+        started, Checked whether the window was seen there (#120). Topmost whether the watcher put it in front of
+        all other windows, MinimizedSince since when it is minimized there ($null while it is not) and GaveUp
+        whether the watcher stopped restoring it (#16).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object only.')]
     [CmdletBinding()]
@@ -75,7 +76,7 @@ function New-WatcherWindow {
         [Parameter(Mandatory)][double]$Since
     )
 
-    @{ Display = $Display; Since = $Since; Checked = $false; MinimizedSince = $null; GaveUp = $false }
+    @{ Display = $Display; Since = $Since; Checked = $false; Topmost = $false; MinimizedSince = $null; GaveUp = $false }
 }
 
 function Step-Watcher {
@@ -93,13 +94,14 @@ function Step-Watcher {
           started on) and Index (its --display), both missing when the watcher knows no game display.
         - GameFailed: StartGame did not start it, with Message.
         - GameWindow: where the window of the game lies, with Display (a GDI name, or nothing while there
-          is no window; a minimized window lies where it was before) and Minimized. The caller sends it
-          while State.Window is set.
+          is no window; a minimized window lies where it was before), Minimized and Topmost (in front of all
+          windows that are not topmost). The caller sends it while State.Window is set.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
-        StartGame, CloseGame, KillGame, RestoreGame (show its minimized window again without activating it)
-        and Log (with Message).
+        StartGame, CloseGame, KillGame, RestoreGame (show its minimized window again without activating it),
+        SetGameTopmost and ClearGameTopmost (put its window in front of all windows, or back among them,
+        without activating it) and Log (with Message).
     #>
     [CmdletBinding()]
     [OutputType([hashtable])]
@@ -226,6 +228,27 @@ function Step-Watcher {
                 $window.Checked = $true
                 $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt auf der Spielanzeige.' })
             }
+            # "Show desktop" minimizes every window, the game too, and lays the desktop window over all of them:
+            # the GamePad shows the empty desktop (#16). A topmost window stays above the desktop, and on the game
+            # display it covers nothing of the PC. Nobody minimizes the game there on purpose: the mouse does not
+            # reach it. A window that Windows moved to another display goes back among the others and stays
+            # minimized, it would cover the PC's screen.
+            $onGameDisplay = $display -eq $window.Display
+            $running = $State.Phase -in 'Playing', 'Grace'
+            if ($onGameDisplay -and $running -and -not $WatcherEvent['Topmost']) {
+                if (-not $window.Topmost) {
+                    $window.Topmost = $true
+                    $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige, damit „Desktop anzeigen“ es nicht verdeckt.' })
+                }
+                $actions.Add(@{ Kind = 'SetGameTopmost' })
+            }
+            elseif ($display -and -not $onGameDisplay -and $WatcherEvent['Topmost']) {
+                if ($window.Topmost) {
+                    $window.Topmost = $false
+                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel liegt auf $display statt auf der Spielanzeige. Der Wächter nimmt es aus dem Vordergrund." })
+                }
+                $actions.Add(@{ Kind = 'ClearGameTopmost' })
+            }
             if (-not $WatcherEvent['Minimized']) {
                 if ($display -and $null -ne $window.MinimizedSince) {
                     $window.MinimizedSince = $null
@@ -234,10 +257,7 @@ function Step-Watcher {
                 }
                 break
             }
-            # "Show desktop" minimizes the game on the game display too, and the GamePad shows its empty desktop
-            # (#16). Nobody minimizes it there on purpose: the mouse does not reach it. A window that Windows moved
-            # to another display stays as it is, it would cover the PC's screen.
-            if ($window.GaveUp -or $display -ne $window.Display -or $State.Phase -notin 'Playing', 'Grace') { break }
+            if ($window.GaveUp -or -not $onGameDisplay -or -not $running) { break }
             if ($null -eq $window.MinimizedSince) {
                 $window.MinimizedSince = $now
                 $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel wurde minimiert, etwa über „Desktop anzeigen“. Der Wächter holt es zurück, ohne ihm den Fokus zu geben.' })

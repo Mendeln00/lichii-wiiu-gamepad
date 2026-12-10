@@ -38,9 +38,10 @@
     }
     function Get-GameFailure([double]$At, [string]$Message) { @{ Kind = 'GameFailed'; Time = $At * 1000; Message = $Message } }
     # Where the window of the game lies: a GDI name, or nothing while there is no window. A minimized window
-    # lies where it was before.
-    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized) {
-        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized }
+    # lies where it was before. Topmost: in front of all other windows, as the watcher keeps it; only the tests
+    # of that pass -Topmost $false.
+    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Topmost = $true) {
+        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Topmost = $Topmost }
     }
 
     # Feeds the events in order and returns every action but Log as "<seconds> <kind>".
@@ -457,7 +458,7 @@ Describe 'Step-Watcher' {
                 Get-GameStart 2 '\\.\DISPLAY19'
                 Get-GameWindow 3 $null
                 Get-GameWindow 4 '\\.\display19'
-                Get-GameWindow 9 '\\.\DISPLAY5'
+                Get-GameWindow 9 '\\.\DISPLAY5' -Topmost $false
             ) | Should -Be @('2 StartGame')
         }
 
@@ -537,8 +538,86 @@ Describe 'Step-Watcher' {
         }
     }
 
+    Context 'game in front' {
+        # "Show desktop" lays the desktop window over all windows, the game too, and the GamePad shows the
+        # empty desktop (#16). A topmost window stays above it.
+        It 'puts the game in front of all windows once it lies on the game display' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Topmost $false
+                Get-GameWindow 4 '\\.\DISPLAY19'
+            ) | Should -Be @('2 StartGame', '3 SetGameTopmost')
+        }
+
+        It 'puts it in front again when it lost it, and says so only once' {
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Topmost $false
+                Get-GameWindow 4 '\\.\DISPLAY19'
+                Get-GameWindow 5 '\\.\DISPLAY19' -Topmost $false
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '3 SetGameTopmost', '5 SetGameTopmost')
+            @(Get-WatcherLog (Get-RunningWatcher) $events | Where-Object { $_ -like '*vor allen Fenstern*' }) |
+                Should -Be @('Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige, damit „Desktop anzeigen“ es nicht verdeckt.')
+        }
+
+        It 'puts a minimized game in front before it restores it' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Minimized -Topmost $false
+            ) | Should -Be @('2 StartGame', '3 SetGameTopmost', '3 RestoreGame')
+        }
+
+        It 'takes the game out of the front when Windows moved it to another display, and says so once' {
+            # Without the game display Windows moves the window to the PC's screen: there it would stay above the work.
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Topmost $false
+                Get-GameWindow 10 '\\.\DISPLAY5'
+                Get-GameWindow 11 '\\.\DISPLAY5'
+                Get-GameWindow 12 '\\.\DISPLAY5' -Topmost $false
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '3 SetGameTopmost', '10 ClearGameTopmost', '11 ClearGameTopmost')
+            @(Get-WatcherLog (Get-RunningWatcher) $events | Where-Object { $_ -like '*aus dem Vordergrund*' }) |
+                Should -Be @('Das Spiel liegt auf \\.\DISPLAY5 statt auf der Spielanzeige. Der Wächter nimmt es aus dem Vordergrund.')
+        }
+
+        It 'puts no game in front it does not watch' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 $null
+                Get-GameWindow 3 '\\.\DISPLAY19' -Topmost $false
+            ) | Should -Be @('2 StartGame')
+        }
+
+        It 'puts no game in front it closes' {
+            Invoke-Watcher (Get-RunningWatcher @{ GraceSeconds = 1 }) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19'
+                Get-Status 4 $false
+                Get-Tick 5
+                Get-GameWindow 6 '\\.\DISPLAY19' -Topmost $false
+            ) | Should -Be @('2 StartGame', '4 RestartToffee', '5 CloseGame')
+        }
+    }
+
     Context 'minimized game' {
-        # "Show desktop" minimizes the game on the game display too, and the GamePad shows the empty desktop (#16).
+        # "Show desktop" also minimizes the game on the game display (#16).
         It 'restores the game on the game display each time it is minimized, until it is back' {
             $state = Get-RunningWatcher
 
@@ -607,7 +686,7 @@ Describe 'Step-Watcher' {
                 Get-Status 2 $true
                 Get-GameStart 2 '\\.\DISPLAY19'
                 Get-GameWindow 3 '\\.\DISPLAY19'
-                Get-GameWindow 10 '\\.\DISPLAY5' -Minimized
+                Get-GameWindow 10 '\\.\DISPLAY5' -Minimized -Topmost $false
             ) | Should -Be @('2 StartGame')
         }
 
@@ -996,6 +1075,7 @@ print $script:On
 
             $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel ist wieder zu sehen.`nstop" $script:ToGameDisplay
 
+            Find-LogLine $result.Log '*Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             Find-LogLine $result.Log '*Das Spiel wurde minimiert*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             Find-LogLine $result.Log '*Das Spiel ist wieder zu sehen.*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             $result.GameTrace | Should -Contain 'restored'
