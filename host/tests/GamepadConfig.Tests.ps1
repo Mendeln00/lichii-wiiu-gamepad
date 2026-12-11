@@ -210,7 +210,7 @@ Describe 'Setup commands write the GamePad config, not qt-config.ini' {
         Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)' -Confirm:$false
         Set-LichiiGamepadInputProfile -Confirm:$false
         Update-LichiiGamepadConfig -Confirm:$false
-        Test-LichiiGamepadHost -ApolloPath (Join-Path $TestDrive 'no-apollo') 6>$null | Out-Null
+        Test-LichiiGamepadHost 6>$null | Out-Null
 
         [System.IO.File]::ReadAllBytes($QtFile) | Should -Be $QtBytes
         @(Get-ChildItem -LiteralPath $ConfigDir -Filter 'qt-config.ini*').Name | Should -Be 'qt-config.ini'

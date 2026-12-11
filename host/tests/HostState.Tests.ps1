@@ -10,12 +10,21 @@ Describe 'Get-LichiiGamepadHostState' {
         Mock Get-GameBarState -ModuleName LichiiGamepad { }
         Mock Get-DisplayLayout -ModuleName LichiiGamepad { }
         $script:StateArgs = @{
-            ApolloPath        = (Join-Path $TestDrive 'no-apollo')
             GameProfilePath   = (Join-Path $TestDrive 'no-list.json')
             LichiiConfigPath  = (Join-Path $TestDrive 'no-config.ini')
             QtConfigPath      = (Join-Path $TestDrive 'no-qt-config.ini')
             WatcherConfigPath = (Join-Path $TestDrive 'no-watcher.json')
         }
+    }
+
+    It 'reads nothing of Apollo, which the direct mode does not use (ADR 0006)' {
+        Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { }
+        $state = Get-LichiiGamepadHostState @StateArgs
+        $state.PSObject.Properties.Name | Where-Object { $_ -match 'Apollo|SudoVda' } | Should -BeNullOrEmpty
+        foreach ($command in 'Get-LichiiGamepadHostState', 'Test-LichiiGamepadHost') {
+            (Get-Command $command).Parameters.Keys | Should -Not -Contain 'ApolloPath'
+        }
+        Get-Command -Module LichiiGamepad | Where-Object Name -match 'Apollo' | Should -BeNullOrEmpty
     }
 
     It 'lists the connected Xbox 360 controllers and the Game Bar settings' {
@@ -142,7 +151,7 @@ Describe 'Get-LichiiGamepadHostState' {
         }
 
         It 'reads the GamePad config under LOCALAPPDATA and qt-config.ini under APPDATA by default' {
-            $state = Get-LichiiGamepadHostState -ApolloPath $StateArgs.ApolloPath
+            $state = Get-LichiiGamepadHostState
             $state.LichiiConfig['Audio']['output_device'] | Should -Be 'CABLE'
             $state.QtConfig['Audio']['output_device'] | Should -Be 'Speakers'
         }

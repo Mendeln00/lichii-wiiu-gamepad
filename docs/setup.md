@@ -2,13 +2,13 @@
 
 So bereitest du den Windows‑PC (den **Host**) vor. Die Kurzfassung steht im [README](../README.md#schnellstart), die Begriffe im [Glossar](../GLOSSARY.md).
 
-> **Am GamePad spielen geht, mit Haken.** Die Brücke ist am GamePad geprüft: Toffee auf einem Waveshare ESP32‑C5‑Zero. Offen sind das Gyro ([#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)), Fehler in Bild und Ton ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110), [Toffee#11](https://github.com/Gavwalsh15/toffee_wiiu/issues/11)) und die Einrichtung ohne Apollo ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). Den Stand zeigen das [README](../README.md#stand) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
+> **Am GamePad spielen geht, mit Haken.** Die Brücke ist am GamePad geprüft: Toffee auf einem Waveshare ESP32‑C5‑Zero. Offen sind das Gyro ([#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)) und Fehler in Bild und Ton ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110), [Toffee#11](https://github.com/Gavwalsh15/toffee_wiiu/issues/11)). Den Stand zeigen das [README](../README.md#stand) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
 ## Voraussetzungen
 
 | Seite | Was |
 | --- | --- |
-| PC | Windows 10/11, Lichii ab Build 596. Erst ab diesem Build startet `eden-cli` auf der Spielanzeige ([unten](#spiel-auf-der-spielanzeige-starten)). Vor Build 457 erreicht Touch in Spielen den Touchscreen der Switch nicht ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)), und Builds vor 453 lassen die Eingaben einer ausgefallenen Brücke nicht los ([bridge/README.md](../bridge/README.md#wenn-die-brücke-ausfällt)) und verderben Profilnamen mit Umlauten. Vorerst auch [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA: `Test-LichiiGamepadHost` prüft es noch ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
+| PC | Windows 10/11, Lichii ab Build 596. Erst ab diesem Build startet `eden-cli` auf der Spielanzeige ([unten](#spiel-auf-der-spielanzeige-starten)). Vor Build 457 erreicht Touch in Spielen den Touchscreen der Switch nicht ([#62](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/62)), und Builds vor 453 lassen die Eingaben einer ausgefallenen Brücke nicht los ([bridge/README.md](../bridge/README.md#wenn-die-brücke-ausfällt)) und verderben Profilnamen mit Umlauten. Apollo braucht es nicht, das gehört nur zum Plan B ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). [ViGEmBus](https://github.com/nefarius/ViGEmBus) nur für den Plan B, als Rückfall für die Eingabe |
 | Brücke | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) ab v0.2.0 mit einem Waveshare ESP32‑C5‑Zero am USB‑Port. App, `toffee-cli` und Firmware stammen aus demselben Release ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md), [bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Einrichten nach der [Prüfliste](../bridge/board-checklist.md). Ein anderes Board erst nach seiner Prüfung ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)) |
 | Wii U | Nicht nötig. Nur für den Plan B (Relay) |
 
@@ -21,13 +21,7 @@ Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
 Test-LichiiGamepadHost -Detailed
 ```
 
-## Apollo auf Isolation einstellen
-
-Als Administrator, mit Backup. `-WhatIf` zeigt vorher, was passiert:
-
-```powershell
-Set-LichiiGamepadApolloConfig -RestartService
-```
+**Von älteren Versionen**: `Set-LichiiGamepadApolloConfig` und der Parameter `-ApolloPath` fallen weg, `Test-LichiiGamepadHost` prüft Apollo und SudoVDA nicht mehr ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). Der Direktmodus braucht beides nicht.
 
 ## Spielprofile anlegen
 

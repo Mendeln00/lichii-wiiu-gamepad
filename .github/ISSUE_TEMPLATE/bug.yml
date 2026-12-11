@@ -25,7 +25,7 @@ body:
   - type: input
     id: versions
     attributes:
-      label: Versionen (Lichii-Build, Apollo, Brücke oder Client, WLAN-Dongle)
+      label: Versionen (Lichii-Build, Brücke oder Client, WLAN-Dongle; Apollo nur im Plan B)
   - type: checkboxes
     id: private-data
     attributes:
