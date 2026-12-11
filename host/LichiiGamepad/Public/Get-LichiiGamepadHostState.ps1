@@ -15,6 +15,9 @@
         The watcher's settings, read for the name of the game display (Spielanzeige). Without them, or when
         they cannot be read, the name toffee-cli gets by default ("VDD by MTT").
         Defaults to "$env:LOCALAPPDATA\LichiiGamepad\watcher.json".
+    .PARAMETER AudioDeviceStatePath
+        The note of the setup on the audio device (Install-LichiiGamepadAudioDevice).
+        Defaults to "$env:LOCALAPPDATA\LichiiGamepad\audio-device.json".
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -23,7 +26,8 @@
         [string]$GameProfilePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json'),
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
-        [string]$WatcherConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json')
+        [string]$WatcherConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json'),
+        [string]$AudioDeviceStatePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\audio-device.json')
     )
 
     $gameProfiles = @()
@@ -88,6 +92,34 @@
         Write-Verbose "Reading the watcher's settings failed, taking the default game display: $_"
     }
 
+    # The arguments of toffee-cli, for the device it records. Nothing without a watcher.
+    $toffeeArguments = $null
+    if (Test-Path -LiteralPath $WatcherConfigPath -PathType Leaf) {
+        try { $toffeeArguments = [string[]]@((Get-WatcherSetting -Path $WatcherConfigPath).ToffeeArguments) }
+        catch { Write-Verbose "Reading the watcher's settings failed: $_" }
+    }
+
+    # The silent audio device of the setup, found by its hardware ID and its endpoints by the device (FxSound#701).
+    $audioDevice = $null
+    $audioDeviceError = $null
+    try {
+        $audio = (Read-BillOfMaterials).Audio
+        $devices = @(foreach ($device in @(Get-AudioDriverDevice -HardwareId $audio.HardwareId)) {
+                $endpoints = @(Get-AudioDeviceEndpoint -InstanceId $device.InstanceId)
+                $device | Add-Member -NotePropertyName Endpoints -NotePropertyValue $endpoints -PassThru
+            })
+        $audioDevice = [pscustomobject][ordered]@{
+            HardwareId = $audio.HardwareId
+            Name       = $audio.Name
+            Note       = Read-AudioDeviceState -Path $AudioDeviceStatePath
+            Devices    = $devices
+            Apps       = @(Find-FxSoundApp -Program @(Get-InstalledProgram))
+        }
+    }
+    catch {
+        $audioDeviceError = $_.Exception.Message
+    }
+
     [pscustomobject][ordered]@{
         ViGEmBusRunning       = $vigem
         LichiiExecutableFound = $lichiiFound
@@ -100,5 +132,8 @@
         GameBar               = Get-GameBarState
         Displays              = $displays
         GameDisplayName       = $gameDisplayName
+        ToffeeArguments       = $toffeeArguments
+        AudioDevice           = $audioDevice
+        AudioDeviceError      = $audioDeviceError
     }
 }
