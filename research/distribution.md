@@ -1,6 +1,6 @@
 # Verbreitung der fertigen Lösung
 
-Stand: 2026-12-02. Am 2026‑12‑09 nachgetragen: die Antwort von FxSound, die Prüfung der Lizenzen von `fxvad` gegen SignPaths Bedingungen und die Anfrage an SignPath. Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
+Stand: 2026-12-02. Am 2026‑12‑09 nachgetragen: die Antwort von FxSound, die Prüfung der Lizenzen von `fxvad` gegen SignPaths Bedingungen und die Anfrage an SignPath. Am 2026‑12‑11: wann die Tester‑Vorschau kommt (Abschnitt 8). Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
 
 Bezug: [ADR 0008](../docs/adr/0008-verbreitung-ueber-github-releases.md) (Entscheidung), [#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18) (Ein‑Klick‑Einrichtung), [#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46) und [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) (Treiber von FxSound), [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) (Plattform der Brücke), [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) (Abnahmetest Isolation).
 
@@ -358,7 +358,7 @@ Andere Projekte stellen ähnliche Fragen öffentlich im Repo der Website von Sig
 | Phase | Wann | Angebot |
 | --- | --- | --- |
 | 0 | heute | `git clone` und das Modul, wie im README |
-| 1: Tester‑Vorschau | nach #33 und dem ersten Bild am GamePad | Pre‑Release auf GitHub: ZIP mit Stückliste, unsigniert, für Tester. Spiegel auf GitLab. |
+| 1: Tester‑Vorschau | nach #123 (ohne Apollo) und #47 (Treiber von FxSound), entschieden am 2026‑12‑11 ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150)). Vorher: nach #33 und dem ersten Bild am GamePad | Pre‑Release auf GitHub: ZIP mit Stückliste, unsigniert, für Tester. Spiegel auf GitLab. |
 | 2: Version 1.0 | nach M5, Tongerät entschieden, `header_key` geklärt | Setup signiert über SignPath, Seiten für Signatur und Datenschutz, Diagnosepaket |
 
 ## Offene Punkte

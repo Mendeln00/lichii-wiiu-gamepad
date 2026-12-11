@@ -51,7 +51,7 @@ Jedes Profil hat einen Namen (`name`), das Spiel (`game`) und den Befehl, der es
 }
 ```
 
-Fehlt `eden-cli.exe` neben `lichii.exe`, bricht der Befehl ab. Fehlt die GamePad‑Konfiguration noch, legt er die Profile trotzdem an und warnt: Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung. Die Befehle im nächsten Abschnitt legen sie an. Am GamePad fehlt Lichiis Oberfläche. Beenden geht über Alt+F4 oder den [Wächter](#gamepad-einschalten-startet-das-spiel), wenn das GamePad aus bleibt, und die Bildschirmtastatur gibt ohne Rückfrage „Eden“ ein.
+Fehlt `eden-cli.exe` neben `lichii.exe`, bricht der Befehl ab. Fehlt die GamePad‑Konfiguration noch, legt er die Profile trotzdem an und warnt: Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung. Die Befehle im nächsten Abschnitt legen sie an. Am GamePad fehlt Lichiis Oberfläche. Beenden geht über Alt+F4 oder den [Wächter](#gamepad-einschalten-startet-das-spiel), wenn das GamePad aus bleibt, und die Bildschirmtastatur gibt ohne Rückfrage „Eden“ ein. Ob die Tastatur aus der Firmware hilft, klärt [#155](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/155).
 
 Ob eine `.nsp` oder `.nsz` ein Basisspiel, ein Update oder DLC ist, erkennt der Befehl ohne Schlüssel, in dieser Reihenfolge ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)):
 

@@ -29,5 +29,5 @@ Die fertige Lösung gibt es nur über GitHub Releases, signiert über SignPath u
 | Phase | Wann | Angebot |
 | --- | --- | --- |
 | Heute | — | `git clone` und das Host‑Modul, wie im README |
-| Tester‑Vorschau | nach [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) und dem ersten Bild am GamePad | Pre‑Release: ZIP mit Stückliste, unsigniert |
+| Tester‑Vorschau | nach der Einrichtung ohne Apollo ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) und dem Treiber von FxSound als Tongerät ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Tickets: [#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150) | Pre‑Release: ZIP mit Stückliste, unsigniert, gespiegelt auf GitLab.com |
 | 1.0 | nach M5, wenn das Tongerät entschieden ist | Setup, signiert über SignPath |
