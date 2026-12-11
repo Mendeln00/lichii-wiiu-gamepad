@@ -18,6 +18,10 @@
         [string]$InstanceId
     )
 
+    # Read-only, also in a dry run: under -WhatIf of the caller, Windows PowerShell 5.1 prints each alias of
+    # CimCmdlets as it loads the module.
+    $WhatIfPreference = $false
+
     # A driver that installs with its own device node enumerates it under ROOT.
     $filter = "PNPDeviceID LIKE 'ROOT\\%'"
     foreach ($device in @(Get-CimInstance -ClassName Win32_PnPEntity -Filter $filter -ErrorAction Stop)) {

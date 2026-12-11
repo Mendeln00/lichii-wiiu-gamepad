@@ -523,6 +523,19 @@ Describe 'Uninstall-LichiiGamepadAudioDevice' {
     }
 }
 
+Describe 'Get-AudioDriverDevice' {
+    It 'reads without WhatIf output when the caller runs with -WhatIf' {
+        # A new PowerShell, so CimCmdlets loads under -WhatIf, called the way Install- and Uninstall- call it.
+        $manifest = (Resolve-Path (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1')).Path
+        $command = "Import-Module '$($manifest.Replace("'", "''"))' -Force; " +
+            "& (Get-Module LichiiGamepad) { & { [CmdletBinding(SupportsShouldProcess)] param() `$null = Get-AudioDriverDevice -HardwareId 'Root\FXVAD' } -WhatIf }"
+        $shell = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' }
+        $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
+        $output = @(& (Join-Path $PSHOME $shell) -NoProfile -NonInteractive -EncodedCommand $encoded 2>&1 | ForEach-Object { "$_" })
+        $output | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Native helpers for the audio device' {
     It 'compile in this PowerShell' {
         Invoke-InModule { Import-AudioSetupNative }
