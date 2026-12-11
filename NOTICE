@@ -1,0 +1,33 @@
+lichii-wiiu-gamepad
+Copyright (C) lichii-wiiu-gamepad contributors
+Licensed under GPL-3.0-or-later, see LICENSE.
+
+This project is not affiliated with, endorsed or sponsored by FxSound or Nintendo.
+
+
+Third-party software the setup downloads
+========================================
+
+FxSound Audio Enhancer driver (fxvad), version 14.1.0.0
+-------------------------------------------------------
+
+- What: the original, unmodified, Microsoft-signed driver package
+  (fxvad.inf, fxvad.sys, fxvadntamd64.cat). The device keeps its name
+  "FxSound Audio Enhancer".
+- From where: the setup (Save-LichiiGamepadAudioDriver) downloads it from
+  https://github.com/fxsound2/fxsound-app at the commit listed in
+  host/LichiiGamepad/bill-of-materials.json and checks the SHA-256 of each
+  file. This repository contains no file of the driver.
+- Line endings: fxsound-app stores fxvad.inf with LF line endings. The setup
+  turns them into CRLF, the version the signed catalog covers. Nothing else
+  is changed.
+- Source code: https://github.com/fxsound2/fxsound-driver/tree/v14.1.0.0
+- Licenses: GNU Affero General Public License version 3 for FxSound's work,
+  and Microsoft Limited Public License version 1.1 for the Microsoft Virtual
+  Audio Device Driver Sample the driver is based on. The setup downloads both
+  texts, LICENSE and license.rtf from the tag above, and stores them next to
+  the driver package. All copyright and attribution notices stay as they are
+  in the driver's files and license texts.
+- Permission: FxSound allowed this project to redistribute the driver on
+  2026-12-08, under the terms of fxsound2/fxsound-app#668:
+  https://github.com/fxsound2/fxsound-app/issues/701#issuecomment-7509679080

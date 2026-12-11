@@ -112,6 +112,8 @@ Im Repo: `host/` PowerShell‑Modul für den PC · `bridge/` Brücke · `wiiu/` 
 
 [GPL‑3.0‑or‑later](LICENSE). Kein offizielles Nintendo‑Produkt, nicht mit Nintendo verbunden; Wii U ist eine Marke von Nintendo.
 
+Die Einrichtung lädt den Treiber „FxSound Audio Enhancer“ von [FxSound](https://www.fxsound.com), unverändert und von Microsoft signiert, mit Erlaubnis von FxSound. Er steht unter der AGPL‑3.0 und der Microsoft Limited Public License 1.1 ([Quellcode](https://github.com/fxsound2/fxsound-driver/tree/v14.1.0.0)). Das Projekt ist nicht mit FxSound verbunden. Mehr in [NOTICE](NOTICE).
+
 ---
 
 ## English
@@ -213,3 +215,5 @@ In the repo: `host/` PowerShell module for the PC · `bridge/` bridge · `wiiu/`
 ### License
 
 [GPL-3.0-or-later](LICENSE). Not an official Nintendo product and not affiliated with Nintendo; Wii U is a trademark of Nintendo.
+
+The setup downloads the "FxSound Audio Enhancer" driver by [FxSound](https://www.fxsound.com), unmodified and Microsoft-signed, with FxSound's permission. It is licensed under the AGPL-3.0 and the Microsoft Limited Public License 1.1 ([source code](https://github.com/fxsound2/fxsound-driver/tree/v14.1.0.0)). This project is not affiliated with FxSound. See [NOTICE](NOTICE).

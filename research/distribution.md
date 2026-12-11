@@ -131,6 +131,8 @@ Jedes Release nennt die geprüfte Kombination. `Test-LichiiGamepadHost` vergleic
 }
 ```
 
+Den Teil `audio` gibt es seit [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) als [`host/LichiiGamepad/bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json). Er nennt das Treiberpaket am Commit in fxsound‑app und den Quellcode am Tag in fxsound‑driver, jeweils mit den SHA‑256 der Dateien. Für die INF ist das die Prüfsumme der Fassung mit CRLF. [#151](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/151) ergänzt die übrigen Teile in derselben Datei und legt das Format fest.
+
 ### Diagnosepaket
 
 Ein Befehl packt die Diagnose, das Toffee‑Log (`%LOCALAPPDATA%\Toffee\Toffee\logs`, [setup.md][tf-setup]) und `eden_log.txt` zusammen. Er entfernt Schlüssel, Benutzernamen in Pfaden und Spielnamen. Das Paket hängt man an einen Bugreport. (Schluss)

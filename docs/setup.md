@@ -148,6 +148,15 @@ Als Gerät taugt etwa [VB‑CABLE](https://vb-audio.com/Cable/). Der Name muss g
 Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)'
 ```
 
+Bald ersetzt der Treiber von FxSound VB‑CABLE als stilles Tongerät ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Einrichten kann das Host‑Modul ihn noch nicht, laden schon. `Save-LichiiGamepadAudioDriver` holt `fxvad.inf`, `fxvad.sys` und `fxvadntamd64.cat` aus dem Repo der App von FxSound, am Commit aus der Stückliste (`host/LichiiGamepad/bill-of-materials.json`). Dazu kommen die Lizenztexte vom Tag des Quellcodes. Die INF bekommt CRLF als Zeilenende, denn nur diese Fassung passt zum Katalog. Danach prüft der Befehl die SHA‑256 jeder Datei. Stimmt eine nicht, speichert er nichts. Das Paket liegt dann in `%LOCALAPPDATA%\LichiiGamepad\audio-driver\14.1.0.0`.
+
+Klappt das Laden nicht, nennt der Befehl die Adressen der fünf Dateien. Dann sie von Hand in einen Ordner laden und ihn mit `-SourcePath` angeben. Geprüft wird genauso:
+
+```powershell
+Save-LichiiGamepadAudioDriver
+Save-LichiiGamepadAudioDriver -SourcePath '<Ordner mit den fünf Dateien>'
+```
+
 ### Änderungen aus Lichii übernehmen
 
 Ändert man später in Lichii Grafik, Sprache oder Add‑ons, holt `Update-LichiiGamepadConfig` die Abschnitte neu herein. DSU, Belegung und Tongerät des GamePads bleiben dabei erhalten. `Test-LichiiGamepadHost` warnt, wenn die GamePad‑Konfiguration von `qt-config.ini` abweicht:
