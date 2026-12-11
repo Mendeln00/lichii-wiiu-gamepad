@@ -163,7 +163,18 @@ Describe 'Get-AudioDeviceRemovalPlan' {
         $plan.InfName | Should -BeNullOrEmpty
         $plan.PowerOverride | Should -BeTrue
         $plan.Forget | Should -BeTrue
-        $plan.Notes[0] | Should -BeLike '*oem42.inf*schon entfernt*'
+        ($plan.Notes -join "`n") | Should -BeLike '*ROOT\MEDIA\0001 ist schon entfernt*oem42.inf ist schon entfernt*'
+    }
+
+    It 'leaves the device of the app of FxSound alone when its uninstaller removed ours instead' {
+        # Seen with FxSound 1.2.16.0: the app added ROOT\MEDIA\0002, its uninstaller removed ROOT\MEDIA\0001.
+        $plan = Get-Plan -State (New-TestState) -Device @(New-TestDevice -InstanceId 'ROOT\MEDIA\0002')
+        $plan.InstanceId | Should -BeNullOrEmpty
+        $plan.InfName | Should -BeNullOrEmpty
+        $plan.PowerOverride | Should -BeFalse
+        $plan.Forget | Should -BeTrue
+        $plan.Notes[0] | Should -BeLike '*ROOT\MEDIA\0001 ist schon entfernt*'
+        $plan.Notes[1] | Should -BeLike '*ROOT\MEDIA\0002 nutzt denselben Treiber*'
     }
 
     It 'deletes no driver when the note does not say which package it was' {
@@ -575,6 +586,14 @@ Describe 'Uninstall-LichiiGamepadAudioDevice' {
         Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
             $Parameter.InstanceId -eq 'ROOT\MEDIA\0001' -and -not $Parameter.InfName -and -not $Parameter.Name
         }
+    }
+
+    It 'says so and forgets the note when nothing of the setup is left' {
+        Mock Get-AudioDriverDevice -ModuleName LichiiGamepad { New-TestDevice -InstanceId 'ROOT\MEDIA\0002' }
+        Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info
+        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        ($info -join "`n") | Should -BeLike '*ROOT\MEDIA\0001 ist schon entfernt*nichts mehr zu entfernen*'
+        Test-Path -LiteralPath $StatePath | Should -BeFalse
     }
 
     It 'only forgets a device it did not create' {

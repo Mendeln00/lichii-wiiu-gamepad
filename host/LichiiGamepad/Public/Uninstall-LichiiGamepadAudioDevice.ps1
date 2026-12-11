@@ -54,6 +54,9 @@
         Write-Information -MessageData ('Nennt die GamePad-Konfiguration das Gerät noch, spielt Lichii am GamePad ohne Meldung auf dem Standardgerät. ' +
             'Dann Set-LichiiGamepadLichiiConfig -AudioDevice mit einem anderen Gerät oder auto ausführen.') -InformationAction Continue
     }
+    elseif ($plan.Forget -and $state.CreatedDevice) {
+        Write-Information -MessageData 'Von der Einrichtung ist nichts mehr zu entfernen. Sie vergisst ihre Notiz.' -InformationAction Continue
+    }
 
     if ($plan.Forget -and -not $WhatIfPreference) { Remove-Item -LiteralPath $StatePath -Force }
 }

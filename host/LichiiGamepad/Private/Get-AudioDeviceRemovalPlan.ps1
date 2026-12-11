@@ -44,10 +44,12 @@
 
     $devices = @($Device | Where-Object { $null -ne $_ })
     if (@($devices | Where-Object { $_.InstanceId -eq $State.InstanceId }).Count -gt 0) { $plan.InstanceId = $State.InstanceId }
+    # The uninstaller of the app of FxSound 1.2.16.0 removed this device and kept its own (research/audio-isolation.md, section 4 e).
+    else { $plan.Notes += "Das Gerät $($State.InstanceId) ist schon entfernt, etwa vom Deinstaller der App von FxSound." }
     $others = @($devices | Where-Object { $_.InstanceId -ne $State.InstanceId })
     if ($others.Count -gt 0) {
         $plan.Notes += ("Das Gerät $(($others | ForEach-Object { $_.InstanceId }) -join ', ') nutzt denselben Treiber. " +
-            'Er bleibt deshalb installiert, ebenso die Ausnahme in powercfg.')
+            'Er bleibt deshalb installiert, ebenso die Ausnahme in powercfg. Die Einrichtung entfernt nur, was sie selbst angelegt hat.')
     }
     else {
         if ($State.InfName) {
