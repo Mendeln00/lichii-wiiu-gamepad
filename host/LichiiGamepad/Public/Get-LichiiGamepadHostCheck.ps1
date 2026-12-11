@@ -12,25 +12,8 @@
         [Parameter(Mandatory, ValueFromPipeline)][pscustomobject]$State
     )
     process {
-        $apollo = $State.ApolloConfig
-
         # --- Basis ---------------------------------------------------------
-        if ($State.ApolloInstalled) {
-            New-HostCheck -Id 'apollo-installed' -Area Basis -Status Pass -Message 'Apollo ist installiert.'
-        }
-        else {
-            New-HostCheck -Id 'apollo-installed' -Area Basis -Status Fail -Message 'Apollo wurde nicht gefunden.' `
-                -Fix 'Apollo von https://github.com/ClassicOldSong/Apollo/releases installieren (inklusive SudoVDA).'
-        }
-
-        if ($State.SudoVdaPresent) {
-            New-HostCheck -Id 'sudovda-present' -Area Bild -Status Pass -Message 'SudoVDA (virtuelles Display) ist vorhanden.'
-        }
-        else {
-            New-HostCheck -Id 'sudovda-present' -Area Bild -Status Fail -Message 'Der SudoVDA-Treiber fehlt, Apollo kann keine Spielanzeige anlegen.' `
-                -Fix 'Apollo neu installieren und dabei den Treiber "SudoVDA" auswählen.'
-        }
-
+        # The direct mode streams through Toffee, not Apollo (ADR 0006), so Apollo is not checked.
         if ($State.LichiiExecutableFound) {
             New-HostCheck -Id 'lichii-found' -Area Basis -Status Pass -Message 'Lichii wurde gefunden.'
         }
@@ -83,24 +66,6 @@
                         New-HostCheck -Id 'game-display-corner' -Area Bild -Status Pass -Message 'Die Spielanzeige berührt andere Anzeigen höchstens an einer Ecke. Die Maus kommt nicht hinüber.'
                     }
                 }
-            }
-        }
-
-        # The target values come from the same place Set-LichiiGamepadApolloConfig writes them from.
-        $target = Get-ApolloIsolationSetting
-        $apolloFix = 'Set-LichiiGamepadApolloConfig -RestartService als Administrator ausführen (setzt {0} = {1}).'
-
-        # --- Eingabe: keine globalen Eingaben über Apollo ----------------------
-        foreach ($device in @('mouse', 'keyboard')) {
-            $accepts = ConvertTo-ApolloBoolean -Value (Get-ConfigValue -Table $apollo -Key $device) -Default $true
-            $label = @{ mouse = 'Maus'; keyboard = 'Tastatur' }[$device]
-            if ($accepts -eq (ConvertTo-ApolloBoolean -Value $target[$device] -Default $true)) {
-                New-HostCheck -Id "apollo-$device-disabled" -Area Eingabe -Status Pass -Message "Apollo nimmt keine $label-Eingaben vom Client an."
-            }
-            else {
-                New-HostCheck -Id "apollo-$device-disabled" -Area Eingabe -Status Warn `
-                    -Message "Apollo nimmt $label-Eingaben vom Client an. Touch oder Tasten können dann den PC steuern." `
-                    -Fix ($apolloFix -f $device, $target[$device])
             }
         }
 

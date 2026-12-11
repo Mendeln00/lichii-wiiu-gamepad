@@ -22,3 +22,9 @@ Für Bild und Ton vom Host zur Konsole braucht es Capture, Hardware‑Encoding, 
 
 - „Meilenstein M1“ oben ist eine alte Zählung. moonlight‑wiiu gehört heute zum Plan B ([roadmap.md](../roadmap.md)).
 - Dass Bild und Ton mit dem unveränderten moonlight‑wiiu funktionieren, ist hier noch nicht erprobt ([#7](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/7), [#8](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/8)).
+
+## Nachtrag 2026‑12‑11
+
+- Das Host‑Modul kapselt Apollos Konfiguration nicht mehr. Der Direktmodus braucht Apollo nicht ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md)), und Plan B ruht. Die Apollo‑Teile sind entfernt ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). Wird Plan B geweckt, kommen sie aus der Git‑Historie zurück:
+  - Einrichtung und Prüfung von Apollo: `Set-LichiiGamepadApolloConfig`, `Merge-ApolloConfig`, `ConvertFrom-ApolloConfig` mit den Helfern `Split-ApolloConfigLine`, `ConvertTo-ApolloBoolean` und `Get-ApolloIsolationSetting`, dazu die Prüfungen `apollo-installed`, `sudovda-present` und `apollo-*-disabled` in `Get-LichiiGamepadHostCheck`. Zuletzt in Commit `f18e02a`.
+  - Spielprofile in Apollos `apps.json`: `Merge-ApolloAppList` und `ConvertFrom-ApolloAppList`. Zuletzt in Commit `1565bd4`.

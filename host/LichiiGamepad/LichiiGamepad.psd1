@@ -6,17 +6,14 @@
     Description       = 'Host-side helpers to play Lichii on a Wii U GamePad: checks, setup and game profiles.'
     PowerShellVersion = '5.1'
     FunctionsToExport = @(
-        'ConvertFrom-ApolloConfig'
         'ConvertFrom-LichiiConfig'
         'ConvertTo-LichiiGamepadConfig'
         'ConvertTo-LichiiInputProfile'
         'Get-LichiiGamepadHostCheck'
         'Get-LichiiGamepadHostState'
-        'Merge-ApolloConfig'
         'Merge-LichiiConfig'
         'New-LichiiGamepadGameProfile'
         'Register-LichiiGamepadWatcher'
-        'Set-LichiiGamepadApolloConfig'
         'Set-LichiiGamepadGameDisplay'
         'Set-LichiiGamepadInputProfile'
         'Set-LichiiGamepadLichiiConfig'
@@ -32,7 +29,7 @@
     AliasesToExport   = @()
     PrivateData       = @{
         PSData = @{
-            Tags       = @('WiiU', 'GamePad', 'Lichii', 'Apollo', 'Sunshine', 'Moonlight')
+            Tags       = @('WiiU', 'GamePad', 'Lichii', 'Toffee', 'DSU')
             LicenseUri = 'https://www.gnu.org/licenses/gpl-3.0.html'
             ProjectUri = 'https://github.com/Mendeln00/lichii-wiiu-gamepad'
         }

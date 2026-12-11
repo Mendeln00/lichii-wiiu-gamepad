@@ -148,7 +148,7 @@ Describe 'Set-LichiiGamepadLichiiConfig' {
     It 'leaves no DSU warnings in the host check (acceptance of #14)' {
         Mock Get-CimInstance -ModuleName LichiiGamepad { }
         $gamepad = Join-Path $TestDrive 'dsu\lichii-gamepad.ini'
-        $stateArgs = @{ ApolloPath = (Join-Path $TestDrive 'no-apollo'); LichiiConfigPath = $gamepad; QtConfigPath = $Ini }
+        $stateArgs = @{ LichiiConfigPath = $gamepad; QtConfigPath = $Ini }
         $before = Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -eq 'gamepad-config'
         $before.Status | Should -Be 'Warn'
 
@@ -163,7 +163,7 @@ Describe 'Set-LichiiGamepadLichiiConfig' {
     It 'turns the audio warning into a pass with -AudioDevice (acceptance of #15, Lichii side)' {
         Mock Get-CimInstance -ModuleName LichiiGamepad { }
         $gamepad = Join-Path $TestDrive 'audio\lichii-gamepad.ini'
-        $stateArgs = @{ ApolloPath = (Join-Path $TestDrive 'no-apollo'); LichiiConfigPath = $gamepad; QtConfigPath = $Ini }
+        $stateArgs = @{ LichiiConfigPath = $gamepad; QtConfigPath = $Ini }
         Update-LichiiGamepadConfig -LichiiConfigPath $gamepad -QtConfigPath $Ini -Confirm:$false
         (Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck | Where-Object Id -eq 'audio-isolated').Status |
             Should -Be 'Warn'

@@ -19,7 +19,7 @@ Das GamePad liegt nur herum? Hier soll es Bild und Ton vom Switch‑Emulator [Li
 [Stand](#stand) · [Schnellstart](#schnellstart) · [Mitmachen](#mitmachen) · [Doku](#doku)
 
 > [!NOTE]
-> **Im Test läuft Lichii schon auf dem GamePad, ohne Wii U.** Zum Nachbauen fehlen noch eine Einrichtung ganz ohne Apollo und das stille Tongerät von FxSound. Danach kommt eine Tester‑Vorschau.
+> **Im Test läuft Lichii schon auf dem GamePad, ohne Wii U.** Zum Nachbauen fehlt noch das stille Tongerät von FxSound. Danach kommt eine Tester‑Vorschau.
 
 <!-- -->
 
@@ -60,15 +60,15 @@ Die Brücke ist ein ESP32‑C5‑Board am USB‑Port mit [Toffee](https://github
 | 🚧 | Gyro | Achsen passen nicht zu Lichii, Fix bei Toffee angekündigt ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) |
 | 🚧 | Bild und Ton ohne Fehler | Ton kratzt ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), Blockfehler im Bild ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) |
 | ✅ | Spiel gleich auf der Spielanzeige starten | am GamePad geprüft mit Lichii Build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Die Anzeige wählt der Wächter, ein Spiel auf einer anderen beendet er ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
-| 🚧 | Einrichtung ohne Apollo | Spielprofile und Spielanzeige per Befehl fertig ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)), es fehlt das Aufräumen ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
+| ✅ | Einrichtung ohne Apollo | Spielprofile, Spielanzeige und `Test-LichiiGamepadHost` kommen ohne Apollo aus ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120), [#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
 | 🔜 | Stilles Tongerät ohne VB‑CABLE | Die Einrichtung lädt den Treiber von FxSound und richtet ihn ein ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)) |
-| 🔜 | Tester‑Vorschau | Pre‑Release nach den zwei Zeilen darüber ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150), [Roadmap](docs/roadmap.md)) |
+| 🔜 | Tester‑Vorschau | Pre‑Release nach der Zeile darüber ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150), [Roadmap](docs/roadmap.md)) |
 
 Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die Sticks mit [eigener Deadzone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), bis v0.1.1 [vertauschen sie zudem acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
 
 ### Schnellstart
 
-Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief. Vorerst auch [Apollo](https://github.com/ClassicOldSong/Apollo) mit SudoVDA: `Test-LichiiGamepadHost` prüft es noch ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). Die Spielprofile brauchen es nicht mehr. Gestreamt wird über Toffee. Die Brücke richtest du nach der [Prüfliste](bridge/board-checklist.md) ein. PowerShell als Administrator öffnen:
+Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief. Apollo brauchst du nicht, gestreamt wird über Toffee. Die Brücke richtest du nach der [Prüfliste](bridge/board-checklist.md) ein. PowerShell öffnen, Administratorrechte braucht es nicht:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
@@ -77,9 +77,6 @@ Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
 
 # Ist der PC bereit?
 Test-LichiiGamepadHost -Detailed
-
-# Apollo isolieren
-Set-LichiiGamepadApolloConfig -RestartService
 
 # DSU einschalten und Spieler 1 aufs GamePad legen (legt die GamePad-Konfiguration an)
 Set-LichiiGamepadLichiiConfig
@@ -124,7 +121,7 @@ Got a GamePad gathering dust? The goal: it shows video and audio from the Switch
 [Status](#status) · [Quick start](#quick-start) · [Contribute](#contribute) · [Docs](#docs)
 
 > [!NOTE]
-> **In testing, Lichii already runs on the GamePad, without a Wii U.** Before others can set it up, a setup entirely without Apollo and FxSound's silent audio device are still missing. A tester preview follows after that.
+> **In testing, Lichii already runs on the GamePad, without a Wii U.** Before others can set it up, FxSound's silent audio device is still missing. A tester preview follows after that.
 
 <!-- -->
 
@@ -165,15 +162,15 @@ The bridge is an ESP32-C5 board on a USB port running [Toffee](https://github.co
 | 🚧 | Gyro | axes don't match Lichii, fix announced by Toffee ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) |
 | 🚧 | Clean video and audio | audio crackles ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), block artifacts in the picture ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) |
 | ✅ | Start the game right on the game display | tested on the GamePad with Lichii build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). The watcher picks the display and ends a game that opens on another one ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
-| 🚧 | Setup without Apollo | game profiles and game display by command done ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)), cleanup still missing ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
+| ✅ | Setup without Apollo | game profiles, game display and `Test-LichiiGamepadHost` work without Apollo ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120), [#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
 | 🔜 | Silent audio device without VB-CABLE | the setup downloads FxSound's driver and installs it ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)) |
-| 🔜 | Tester preview | pre-release after the two rows above ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150), [roadmap](docs/roadmap.md)) |
+| 🔜 | Tester preview | pre-release after the row above ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150), [roadmap](docs/roadmap.md)) |
 
 Known snags: Toffee needs v0.2.0 or later. Older versions send the sticks with [their own dead zone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), and up to v0.1.1 they also [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
 
 ### Quick start
 
-Today this sets up the PC side. You need Windows 10/11 and Lichii build 596 or later, launched at least once. For now also [Apollo](https://github.com/ClassicOldSong/Apollo) with SudoVDA: `Test-LichiiGamepadHost` still checks for it ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). The game profiles no longer need it. Streaming goes through Toffee. Set up the bridge with the [checklist](bridge/board-checklist.md) (German). Open PowerShell as administrator:
+Today this sets up the PC side. You need Windows 10/11 and Lichii build 596 or later, launched at least once. You don't need Apollo, streaming goes through Toffee. Set up the bridge with the [checklist](bridge/board-checklist.md) (German). Open PowerShell, no administrator rights needed:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
@@ -182,9 +179,6 @@ Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
 
 # Is the PC ready?
 Test-LichiiGamepadHost -Detailed
-
-# Isolate Apollo
-Set-LichiiGamepadApolloConfig -RestartService
 
 # Enable DSU and assign player 1 to the GamePad (creates the GamePad config)
 Set-LichiiGamepadLichiiConfig
