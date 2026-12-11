@@ -11,6 +11,7 @@
         'ConvertTo-LichiiInputProfile'
         'Get-LichiiGamepadHostCheck'
         'Get-LichiiGamepadHostState'
+        'Install-LichiiGamepadAudioDevice'
         'Merge-LichiiConfig'
         'New-LichiiGamepadGameProfile'
         'Register-LichiiGamepadWatcher'
@@ -22,6 +23,7 @@
         'Start-LichiiGamepadWatcher'
         'Stop-LichiiGamepadWatcher'
         'Test-LichiiGamepadHost'
+        'Uninstall-LichiiGamepadAudioDevice'
         'Unregister-LichiiGamepadWatcher'
         'Update-LichiiGamepadConfig'
     )
