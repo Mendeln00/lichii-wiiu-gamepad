@@ -4,7 +4,8 @@
         Reads the note of the setup on the audio device (Tongerät): which device, and what it created itself.
     .DESCRIPTION
         Pure function. Uninstall-LichiiGamepadAudioDevice removes only what the note says the setup created
-        (FxSound#701). Returns InstanceId, HardwareId, Name, Version, CreatedDevice, InfName and PowerOverride.
+        (FxSound#701). Returns InstanceId, HardwareId, Name, Version, CreatedDevice, InfName, InfSha256 (the INF as
+        installed, see Get-InstalledInfHash) and PowerOverride.
     .PARAMETER Json
         Text of audio-device.json, as ConvertTo-AudioDeviceState writes it.
     #>
@@ -28,6 +29,7 @@
         Version       = [string](& $value 'version')
         CreatedDevice = [bool](& $value 'createdDevice')
         InfName       = if (& $value 'infName') { [string](& $value 'infName') } else { $null }
+        InfSha256     = if (& $value 'infSha256') { [string](& $value 'infSha256') } else { $null }
         PowerOverride = [bool](& $value 'powerOverride')
     }
 }
@@ -50,6 +52,7 @@ function ConvertTo-AudioDeviceState {
             version       = [string]$State.Version
             createdDevice = [bool]$State.CreatedDevice
             infName       = if ($State.InfName) { [string]$State.InfName } else { $null }
+            infSha256     = if ($State.PSObject.Properties['InfSha256'] -and $State.InfSha256) { [string]$State.InfSha256 } else { $null }
             powerOverride = [bool]$State.PowerOverride
         })
 }

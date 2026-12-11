@@ -5,7 +5,7 @@
     .DESCRIPTION
         Checks the package once more, creates the device node of the hardware ID and installs the driver
         (Add-RootDevice), then sets the power override the installer of FxSound sets too, so the device does
-        not keep the PC from sleeping (FxSound#701). Returns InstanceId, InfName, RebootRequired, PowerOverride
+        not keep the PC from sleeping (FxSound#701). Returns InstanceId, InfName, InfSha256, RebootRequired, PowerOverride
         and PowerOverrideError. Runs in the elevated PowerShell of Invoke-AudioDeviceAdminStep.
     .PARAMETER PackagePath
         Folder of the checked package (Save-LichiiGamepadAudioDriver).
@@ -41,6 +41,7 @@
     [pscustomobject][ordered]@{
         InstanceId         = $node.InstanceId
         InfName            = if ($null -ne $device) { $device.InfName } else { $null }
+        InfSha256          = if ($null -ne $device -and $device.InfName) { Get-InstalledInfHash -InfName $device.InfName } else { $null }
         RebootRequired     = [bool]$node.RebootRequired
         PowerOverride      = $power.ExitCode -eq 0
         PowerOverrideError = if ($power.ExitCode -ne 0) { "Exitcode $($power.ExitCode): $($power.Output)" } else { $null }

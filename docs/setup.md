@@ -168,7 +168,7 @@ Dabei hält sich das Modul an die Bitten von FxSound ([fxsound-app#701](https://
 
 - Ist die App von FxSound installiert, ändert es nichts. Die App macht das Gerät zum Standardgerät und spielt es hörbar ab.
 - Gibt es schon ein Gerät `Root\FXVAD`, etwa von SONVECT oder CrossFX, nutzt es dieses mit und installiert nichts. Bei zwei Geräten oder einem Fehlercode im Geräte‑Manager warnt es.
-- In `%LOCALAPPDATA%\LichiiGamepad\audio-device.json` vermerkt es, welches Gerät es nutzt und was es selbst angelegt hat. `Uninstall-LichiiGamepadAudioDevice` entfernt nur das: erst das Gerät, dann den Treiber, dann die Ausnahme in powercfg. Den Treiber und die Ausnahme lässt es, solange ein anderes Gerät `Root\FXVAD` sie nutzt. Ein Gerät, das es nur mitgenutzt hat, lässt es stehen und vergisst es.
+- In `%LOCALAPPDATA%\LichiiGamepad\audio-device.json` vermerkt es, welches Gerät es nutzt und was es selbst angelegt hat. `Uninstall-LichiiGamepadAudioDevice` entfernt nur das: erst das Gerät, dann den Treiber, dann die Ausnahme in powercfg. Den Treiber und die Ausnahme lässt es, solange ein anderes Gerät `Root\FXVAD` sie nutzt. Den Treiber löscht es außerdem nur, wenn unter seinem Namen (`oemNN.inf`) noch dasselbe Paket liegt. Windows vergibt diese Namen neu, und die Notiz hält deshalb den SHA‑256 fest. Ein Gerät, das es nur mitgenutzt hat, lässt es stehen und vergisst es.
 
 ### Änderungen aus Lichii übernehmen
 

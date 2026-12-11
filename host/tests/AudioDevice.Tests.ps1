@@ -14,7 +14,7 @@
         param([hashtable]$Override = @{})
         $state = [ordered]@{
             InstanceId = 'ROOT\MEDIA\0001'; HardwareId = 'Root\FXVAD'; Name = 'FxSound Audio Enhancer'; Version = '14.1.0.0'
-            CreatedDevice = $true; InfName = 'oem42.inf'; PowerOverride = $true
+            CreatedDevice = $true; InfName = 'oem42.inf'; InfSha256 = $script:InfHash; PowerOverride = $true
         }
         foreach ($key in $Override.Keys) { $state[$key] = $Override[$key] }
         [pscustomobject]$state
@@ -28,6 +28,9 @@
     $script:Realtek = '{0.0.0.00000000}.{11111111-1111-1111-1111-111111111111}'
     $script:Headset = '{0.0.0.00000000}.{22222222-2222-2222-2222-222222222222}'
     $script:FxSound = '{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}'
+    # SHA-256 of the INF the setup installed, and of another package that got its published name later.
+    $script:InfHash = 'ba175cfddd91b87bdda3f1df2a70249e1742e846b843381eb0438b70f91a110a'
+    $script:OtherInfHash = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 }
 
 Describe 'Find-FxSoundApp' {
@@ -99,10 +102,11 @@ Describe 'Get-AudioDeviceSetupPlan' {
 Describe 'Get-AudioDeviceRemovalPlan' {
     BeforeAll {
         function Get-Plan {
-            param($State, [object[]]$Device = @(), [object[]]$FxSoundApp = @())
-            Invoke-InModule { param($State, $Device, $FxSoundApp) Get-AudioDeviceRemovalPlan -State $State -Device $Device -FxSoundApp $FxSoundApp } @{
-                State = $State; Device = $Device; FxSoundApp = $FxSoundApp
-            }
+            param($State, [object[]]$Device = @(), [object[]]$FxSoundApp = @(), $InstalledInfSha256 = $script:InfHash)
+            Invoke-InModule {
+                param($State, $Device, $FxSoundApp, $InstalledInfSha256)
+                Get-AudioDeviceRemovalPlan -State $State -Device $Device -FxSoundApp $FxSoundApp -InstalledInfSha256 $InstalledInfSha256
+            } @{ State = $State; Device = $Device; FxSoundApp = $FxSoundApp; InstalledInfSha256 = $InstalledInfSha256 }
         }
     }
 
@@ -145,6 +149,27 @@ Describe 'Get-AudioDeviceRemovalPlan' {
         $plan.InfName | Should -Be 'oem42.inf'
         $plan.PowerOverride | Should -BeTrue
     }
+
+    It 'leaves a driver alone whose published name now holds another package' {
+        $plan = Get-Plan -State (New-TestState) -Device @(New-TestDevice) -InstalledInfSha256 $OtherInfHash
+        $plan.InstanceId | Should -Be 'ROOT\MEDIA\0001'
+        $plan.InfName | Should -BeNullOrEmpty
+        $plan.PowerOverride | Should -BeTrue
+        $plan.Notes[0] | Should -BeLike '*oem42.inf*nicht mehr der Treiber*'
+    }
+
+    It 'skips a driver that is gone already and still removes the power override' {
+        $plan = Get-Plan -State (New-TestState) -InstalledInfSha256 $null
+        $plan.InfName | Should -BeNullOrEmpty
+        $plan.PowerOverride | Should -BeTrue
+        $plan.Forget | Should -BeTrue
+        $plan.Notes[0] | Should -BeLike '*oem42.inf*schon entfernt*'
+    }
+
+    It 'deletes no driver when the note does not say which package it was' {
+        $plan = Get-Plan -State (New-TestState @{ InfSha256 = $null }) -Device @(New-TestDevice)
+        $plan.InfName | Should -BeNullOrEmpty
+    }
 }
 
 Describe 'Get-DefaultEndpointRestore' {
@@ -180,6 +205,7 @@ Describe 'ConvertFrom-AudioDeviceState' {
         $state.InstanceId | Should -Be 'ROOT\MEDIA\0001'
         $state.CreatedDevice | Should -BeTrue
         $state.InfName | Should -Be 'oem42.inf'
+        $state.InfSha256 | Should -Be $InfHash
         $state.PowerOverride | Should -BeTrue
         $state.Version | Should -Be '14.1.0.0'
     }
@@ -246,6 +272,7 @@ Describe 'Invoke-AudioDeviceInstallStep' {
         Mock Add-RootDevice -ModuleName LichiiGamepad { [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; RebootRequired = $false } }
         Mock Get-AudioDriverDevice -ModuleName LichiiGamepad -ParameterFilter { $InstanceId } { New-TestDevice }
         Mock Invoke-SystemCommand -ModuleName LichiiGamepad { [pscustomobject]@{ ExitCode = 0; Output = '' } }
+        Mock Get-InstalledInfHash -ModuleName LichiiGamepad { $script:InfHash }
         $script:StepArgs = @{ PackagePath = 'C:\Paket'; HardwareId = 'Root\FXVAD'; Name = 'FxSound Audio Enhancer' }
     }
 
@@ -253,6 +280,8 @@ Describe 'Invoke-AudioDeviceInstallStep' {
         $result = Invoke-InModule { param($StepArgs) Invoke-AudioDeviceInstallStep @StepArgs } @{ StepArgs = $StepArgs }
         $result.InstanceId | Should -Be 'ROOT\MEDIA\0001'
         $result.InfName | Should -Be 'oem42.inf'
+        $result.InfSha256 | Should -Be $InfHash
+        Should -Invoke Get-InstalledInfHash -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $InfName -eq 'oem42.inf' }
         $result.PowerOverride | Should -BeTrue
         Should -Invoke Add-RootDevice -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $InfPath -eq 'C:\Paket\fxvad.inf' -and $HardwareId -eq 'Root\FXVAD' }
         Should -Invoke Invoke-SystemCommand -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
@@ -285,10 +314,12 @@ Describe 'Invoke-AudioDeviceRemoveStep' {
     BeforeEach {
         $script:Commands = [System.Collections.Generic.List[string]]::new()
         Mock Invoke-SystemCommand -ModuleName LichiiGamepad { $script:Commands.Add("$FilePath $($ArgumentList -join ' ')"); [pscustomobject]@{ ExitCode = 0; Output = '' } }
+        Mock Get-InstalledInfHash -ModuleName LichiiGamepad { $script:InfHash }
+        $script:AllArgs = @{ InstanceId = 'ROOT\MEDIA\0001'; InfName = 'oem42.inf'; InfSha256 = $InfHash; Name = 'FxSound Audio Enhancer' }
     }
 
     It 'removes the device node, then the driver, then the power override' {
-        $result = Invoke-InModule { Invoke-AudioDeviceRemoveStep -InstanceId 'ROOT\MEDIA\0001' -InfName 'oem42.inf' -Name 'FxSound Audio Enhancer' }
+        $result = Invoke-InModule { param($StepArgs) Invoke-AudioDeviceRemoveStep @StepArgs } @{ StepArgs = $AllArgs }
         $script:Commands | Should -Be @(
             'pnputil.exe /remove-device ROOT\MEDIA\0001'
             'pnputil.exe /delete-driver oem42.inf /uninstall'
@@ -300,6 +331,23 @@ Describe 'Invoke-AudioDeviceRemoveStep' {
         $result.RebootRequired | Should -BeFalse
     }
 
+    It 'leaves a driver alone whose published name now holds another package' {
+        Mock Get-InstalledInfHash -ModuleName LichiiGamepad { $script:OtherInfHash }
+        $result = Invoke-InModule { param($StepArgs) Invoke-AudioDeviceRemoveStep @StepArgs } @{ StepArgs = $AllArgs }
+        $script:Commands | Should -Be @(
+            'pnputil.exe /remove-device ROOT\MEDIA\0001'
+            'powercfg.exe -REQUESTSOVERRIDE DRIVER FxSound Audio Enhancer'
+        )
+        $result.DeletedDriver | Should -BeFalse
+        $result.RemovedPowerOverride | Should -BeTrue
+    }
+
+    It 'deletes no driver without the hash of the package' {
+        $result = Invoke-InModule { Invoke-AudioDeviceRemoveStep -InfName 'oem42.inf' }
+        $script:Commands | Should -HaveCount 0
+        $result.DeletedDriver | Should -BeFalse
+    }
+
     It 'reports a restart that pnputil asks for' {
         Mock Invoke-SystemCommand -ModuleName LichiiGamepad { [pscustomobject]@{ ExitCode = 3010; Output = '' } }
         $result = Invoke-InModule { Invoke-AudioDeviceRemoveStep -InstanceId 'ROOT\MEDIA\0001' }
@@ -309,7 +357,7 @@ Describe 'Invoke-AudioDeviceRemoveStep' {
 
     It 'stops before the driver when the device node stays' {
         Mock Invoke-SystemCommand -ModuleName LichiiGamepad { $script:Commands.Add($FilePath); [pscustomobject]@{ ExitCode = 5; Output = 'Zugriff verweigert' } }
-        { Invoke-InModule { Invoke-AudioDeviceRemoveStep -InstanceId 'ROOT\MEDIA\0001' -InfName 'oem42.inf' } } | Should -Throw '*ROOT\MEDIA\0001*Zugriff verweigert*'
+        { Invoke-InModule { param($StepArgs) Invoke-AudioDeviceRemoveStep @StepArgs } @{ StepArgs = $AllArgs } } | Should -Throw '*ROOT\MEDIA\0001*Zugriff verweigert*'
         $script:Commands | Should -HaveCount 1
     }
 
@@ -385,7 +433,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
         Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad {
             # Windows makes the new device the default in all three roles (research/audio-isolation.md, section 4 e).
             foreach ($role in @($script:Current.Keys)) { $script:Current[$role] = $FxSound }
-            [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; InfName = 'oem42.inf'; RebootRequired = $false; PowerOverride = $true; PowerOverrideError = $null }
+            [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; InfName = 'oem42.inf'; InfSha256 = $script:InfHash; RebootRequired = $false; PowerOverride = $true; PowerOverrideError = $null }
         }
         Mock Get-DefaultAudioEndpoint -ModuleName LichiiGamepad { [ordered]@{ Console = $script:Current.Console; Multimedia = $script:Current.Multimedia; Communications = $script:Current.Communications } }
         Mock Set-DefaultAudioEndpoint -ModuleName LichiiGamepad { $script:Current[$Role] = $EndpointId }
@@ -412,6 +460,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
         $state.InstanceId | Should -Be 'ROOT\MEDIA\0001'
         $state.CreatedDevice | Should -BeTrue
         $state.InfName | Should -Be 'oem42.inf'
+        $state.InfSha256 | Should -Be $InfHash
         $state.PowerOverride | Should -BeTrue
         $state.Version | Should -Be '14.1.0.0'
     }
@@ -431,7 +480,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
     }
 
     It 'says when Windows needs a restart' {
-        Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; InfName = 'oem42.inf'; RebootRequired = $true; PowerOverride = $true; PowerOverrideError = $null } }
+        Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; InfName = 'oem42.inf'; InfSha256 = $script:InfHash; RebootRequired = $true; PowerOverride = $true; PowerOverrideError = $null } }
         $null = Install-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
         ($warnings -join "`n") | Should -BeLike '*neu starten*'
     }
@@ -477,15 +526,34 @@ Describe 'Uninstall-LichiiGamepadAudioDevice' {
         Invoke-InModule { param($Path, $State) Save-AudioDeviceState -Path $Path -State $State } @{ Path = $StatePath; State = (New-TestState) }
         Mock Get-InstalledProgram -ModuleName LichiiGamepad { }
         Mock Get-AudioDriverDevice -ModuleName LichiiGamepad { New-TestDevice }
+        Mock Get-InstalledInfHash -ModuleName LichiiGamepad { $script:InfHash }
         Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ RemovedDevice = $true; DeletedDriver = $true; RemovedPowerOverride = $true; RebootRequired = $false } }
     }
 
     It 'removes the device, the driver and the power override the setup created, then forgets them' {
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false
         Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
-            $Step -eq 'Remove' -and $Parameter.InstanceId -eq 'ROOT\MEDIA\0001' -and $Parameter.InfName -eq 'oem42.inf' -and $Parameter.Name -eq 'FxSound Audio Enhancer'
+            $Step -eq 'Remove' -and $Parameter.InstanceId -eq 'ROOT\MEDIA\0001' -and $Parameter.InfName -eq 'oem42.inf' -and
+            $Parameter.InfSha256 -eq $script:InfHash -and $Parameter.Name -eq 'FxSound Audio Enhancer'
         }
+        Should -Invoke Get-InstalledInfHash -ModuleName LichiiGamepad -ParameterFilter { $InfName -eq 'oem42.inf' }
         Test-Path -LiteralPath $StatePath | Should -BeFalse
+    }
+
+    It 'leaves a driver alone whose published name now holds another package' {
+        Mock Get-InstalledInfHash -ModuleName LichiiGamepad { $script:OtherInfHash }
+        Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info
+        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $Parameter.InstanceId -eq 'ROOT\MEDIA\0001' -and -not $Parameter.InfName -and $Parameter.Name -eq 'FxSound Audio Enhancer'
+        }
+        ($info -join "`n") | Should -BeLike '*oem42.inf*nicht mehr der Treiber*'
+    }
+
+    It 'reports only what the elevated step removed' {
+        Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ RemovedDevice = $true; DeletedDriver = $false; RemovedPowerOverride = $true; RebootRequired = $false } }
+        Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info -WarningVariable warnings -WarningAction SilentlyContinue
+        ($info -join "`n") | Should -Not -BeLike '*Entfernt:*Treiber*'
+        ($warnings -join "`n") | Should -BeLike '*oem42.inf*bleibt stehen*'
     }
 
     It 'does nothing when the setup noted no device' {
@@ -533,6 +601,27 @@ Describe 'Get-AudioDriverDevice' {
         $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
         $output = @(& (Join-Path $PSHOME $shell) -NoProfile -NonInteractive -EncodedCommand $encoded 2>&1 | ForEach-Object { "$_" })
         $output | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Get-InstalledInfHash' {
+    It 'hashes the copy of an INF in Windows\INF' {
+        $windir = Join-Path $TestDrive 'Windows'
+        $null = New-Item -ItemType Directory -Path (Join-Path $windir 'INF') -Force
+        [System.IO.File]::WriteAllBytes((Join-Path $windir 'INF\oem42.inf'), [byte[]](0x61, 0x62, 0x63))
+        $saved = $env:windir
+        try {
+            $env:windir = $windir
+            # SHA-256 of "abc"
+            Invoke-InModule { Get-InstalledInfHash -InfName 'oem42.inf' } | Should -Be 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'
+            Invoke-InModule { Get-InstalledInfHash -InfName 'oem43.inf' } | Should -BeNullOrEmpty
+        }
+        finally { $env:windir = $saved }
+    }
+
+    It 'takes only a published name' {
+        Invoke-InModule { Get-InstalledInfHash -InfName '..\system32\drivers\etc\hosts' } | Should -BeNullOrEmpty
+        Invoke-InModule { Get-InstalledInfHash -InfName 'fxvad.inf' } | Should -BeNullOrEmpty
     }
 }
 

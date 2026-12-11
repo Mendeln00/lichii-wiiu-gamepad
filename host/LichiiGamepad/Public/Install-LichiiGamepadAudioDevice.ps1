@@ -55,7 +55,7 @@ function Install-LichiiGamepadAudioDevice {
         if (($null -eq $state -or $state.InstanceId -ne $device.InstanceId) -and -not $WhatIfPreference) {
             Save-AudioDeviceState -Path $StatePath -State ([pscustomobject]@{
                     InstanceId = $device.InstanceId; HardwareId = $audio.HardwareId; Name = $audio.Name; Version = $device.DriverVersion
-                    CreatedDevice = $false; InfName = $null; PowerOverride = $false
+                    CreatedDevice = $false; InfName = $null; InfSha256 = $null; PowerOverride = $false
                 })
         }
         Write-Information -MessageData ("Es gibt schon ein Gerät $($audio.HardwareId): $($device.InstanceId). Die Einrichtung nutzt es mit und installiert nichts.") -InformationAction Continue
@@ -74,9 +74,9 @@ function Install-LichiiGamepadAudioDevice {
     $result = Invoke-AudioDeviceAdminStep -Step Install -Parameter @{ PackagePath = $package.Path; HardwareId = $audio.HardwareId; Name = $audio.Name }
     Save-AudioDeviceState -Path $StatePath -State ([pscustomobject]@{
             InstanceId = $result.InstanceId; HardwareId = $audio.HardwareId; Name = $audio.Name; Version = $audio.Version
-            CreatedDevice = $true; InfName = $result.InfName; PowerOverride = [bool]$result.PowerOverride
+            CreatedDevice = $true; InfName = $result.InfName; InfSha256 = $result.InfSha256; PowerOverride = [bool]$result.PowerOverride
         })
-    if (-not $result.InfName) {
+    if (-not $result.InfName -or -not $result.InfSha256) {
         Write-Warning "Welches Treiberpaket das Gerät $($result.InstanceId) nutzt, ließ sich nicht lesen. Uninstall-LichiiGamepadAudioDevice entfernt dann nur das Gerät."
     }
     if (-not $result.PowerOverride) {

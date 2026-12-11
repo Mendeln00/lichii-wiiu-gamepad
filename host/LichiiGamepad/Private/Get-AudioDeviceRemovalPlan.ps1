@@ -6,6 +6,8 @@
         Pure function, following FxSound (FxSound#701): only what the setup created itself, and nothing while
         the app of FxSound is installed. The driver and the power override stay while another device of the
         hardware ID uses them. A device that is gone already, as after uninstalling FxSound, leaves the driver.
+        The driver goes only while its published name still holds the package the setup installed: Windows hands
+        out these names again, and another driver may have one by now.
         Returns InstanceId (device to remove), InfName (driver to delete), PowerOverride (remove it),
         Forget (drop the note), Warnings and Notes.
     .PARAMETER State
@@ -14,13 +16,16 @@
         The devices of the hardware ID now, as Get-AudioDriverDevice returns them.
     .PARAMETER FxSoundApp
         The entries of the app of FxSound (Find-FxSoundApp).
+    .PARAMETER InstalledInfSha256
+        SHA-256 of the package now under the noted published name (Get-InstalledInfHash), or $null when there is none.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][object]$State,
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Device,
-        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$FxSoundApp
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$FxSoundApp,
+        [AllowNull()][AllowEmptyString()][string]$InstalledInfSha256
     )
 
     $plan = [pscustomobject][ordered]@{
@@ -45,7 +50,14 @@
             'Er bleibt deshalb installiert, ebenso die Ausnahme in powercfg.')
     }
     else {
-        $plan.InfName = $State.InfName
+        if ($State.InfName) {
+            $noted = if ($State.PSObject.Properties['InfSha256']) { $State.InfSha256 } else { $null }
+            if (-not $InstalledInfSha256) { $plan.Notes += "Der Treiber $($State.InfName) ist schon entfernt." }
+            elseif (-not $noted -or $InstalledInfSha256 -ne $noted) {
+                $plan.Notes += "Unter $($State.InfName) liegt nicht mehr der Treiber, den die Einrichtung installiert hat. Sie lässt ihn stehen."
+            }
+            else { $plan.InfName = $State.InfName }
+        }
         $plan.PowerOverride = [bool]$State.PowerOverride
     }
     $plan.Forget = $true
