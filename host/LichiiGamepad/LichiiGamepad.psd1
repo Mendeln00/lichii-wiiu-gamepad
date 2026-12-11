@@ -14,6 +14,7 @@
         'Merge-LichiiConfig'
         'New-LichiiGamepadGameProfile'
         'Register-LichiiGamepadWatcher'
+        'Save-LichiiGamepadAudioDriver'
         'Set-LichiiGamepadGameDisplay'
         'Set-LichiiGamepadInputProfile'
         'Set-LichiiGamepadLichiiConfig'

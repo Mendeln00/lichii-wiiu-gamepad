@@ -1,0 +1,26 @@
+{
+  "audio": {
+    "device": "fxsound",
+    "name": "FxSound Audio Enhancer",
+    "hardwareId": "Root\\FXVAD",
+    "version": "14.1.0.0",
+    "package": {
+      "repository": "fxsound2/fxsound-app",
+      "commit": "c5ce4f0306457f8f7ebb3684d6cb46f467a543f4",
+      "path": "Installer/Drivers/Version14/win10/x64",
+      "sha256": {
+        "fxvad.inf": "ba175cfddd91b87bdda3f1df2a70249e1742e846b843381eb0438b70f91a110a",
+        "fxvad.sys": "425629b6309000013e8cd1a9b827bee365d21c9f743873aadd0c3bc96a999d2a",
+        "fxvadntamd64.cat": "25c8dae186155d20f74feedefb4f84161e4215925b8fd0c898f68f3e50ebcd7d"
+      }
+    },
+    "source": {
+      "repository": "fxsound2/fxsound-driver",
+      "tag": "v14.1.0.0",
+      "sha256": {
+        "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+        "license.rtf": "0c6da8bfb327a607258afe81a24a84814187ceb4ad164e1a07cd5c07969bfd66"
+      }
+    }
+  }
+}
