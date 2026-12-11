@@ -43,13 +43,7 @@
     $label = "Treiberpaket von FxSound $($audio.Version)"
 
     # Already there and intact: nothing to load.
-    $stored = @(foreach ($file in $files) {
-            $target = Join-Path $Path $file.Name
-            if (Test-Path -LiteralPath $target -PathType Leaf) {
-                Get-AudioDriverFileContent -File $file -Bytes ([System.IO.File]::ReadAllBytes($target))
-            }
-        })
-    if (@($stored | Where-Object Valid).Count -eq $files.Count) {
+    if (Test-AudioDriverPackage -Path $Path -Audio $audio) {
         Write-Information -MessageData "Das $label liegt geprüft bereit: $Path" -InformationAction Continue
         return $package
     }

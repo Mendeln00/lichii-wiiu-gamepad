@@ -148,7 +148,7 @@ Als Gerät taugt etwa [VB‑CABLE](https://vb-audio.com/Cable/). Der Name muss g
 Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)'
 ```
 
-Bald ersetzt der Treiber von FxSound VB‑CABLE als stilles Tongerät ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Einrichten kann das Host‑Modul ihn noch nicht, laden schon. `Save-LichiiGamepadAudioDriver` holt `fxvad.inf`, `fxvad.sys` und `fxvadntamd64.cat` aus dem Repo der App von FxSound, am Commit aus der Stückliste (`host/LichiiGamepad/bill-of-materials.json`). Dazu kommen die Lizenztexte vom Tag des Quellcodes. Die INF bekommt CRLF als Zeilenende, denn nur diese Fassung passt zum Katalog. Danach prüft der Befehl die SHA‑256 jeder Datei. Stimmt eine nicht, speichert er nichts. Das Paket liegt dann in `%LOCALAPPDATA%\LichiiGamepad\audio-driver\14.1.0.0`.
+Bald ersetzt der Treiber von FxSound VB‑CABLE als stilles Tongerät ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Das Host‑Modul lädt und installiert ihn schon. Lichii stellt es noch nicht darauf um. Einrichten und Entfernen sind am PC geprüft. `Save-LichiiGamepadAudioDriver` holt `fxvad.inf`, `fxvad.sys` und `fxvadntamd64.cat` aus dem Repo der App von FxSound, am Commit aus der Stückliste (`host/LichiiGamepad/bill-of-materials.json`). Dazu kommen die Lizenztexte vom Tag des Quellcodes. Die INF bekommt CRLF als Zeilenende, denn nur diese Fassung passt zum Katalog. Danach prüft der Befehl die SHA‑256 jeder Datei. Stimmt eine nicht, speichert er nichts. Das Paket liegt dann in `%LOCALAPPDATA%\LichiiGamepad\audio-driver\14.1.0.0`.
 
 Klappt das Laden nicht, nennt der Befehl die Adressen der fünf Dateien. Dann sie von Hand in einen Ordner laden und ihn mit `-SourcePath` angeben. Geprüft wird genauso:
 
@@ -156,6 +156,19 @@ Klappt das Laden nicht, nennt der Befehl die Adressen der fünf Dateien. Dann si
 Save-LichiiGamepadAudioDriver
 Save-LichiiGamepadAudioDriver -SourcePath '<Ordner mit den fünf Dateien>'
 ```
+
+`Install-LichiiGamepadAudioDevice` richtet das Gerät ein. Der Befehl lädt das Paket wie oben, prüft es und fragt einmal über UAC nach Adminrechten. Dann legt er den Geräteknoten `Root\FXVAD` an und installiert den Treiber. Danach setzt er dieselbe Ausnahme in powercfg wie der Installer von FxSound. So hält das Gerät den PC nicht wach. Windows macht das neue Gerät zum Standardgerät, in allen drei Rollen. Der Befehl merkt sich die Standardgeräte vorher und stellt sie danach zurück. Klappt das nicht, nennt er das alte Gerät, und man wählt es in den Soundeinstellungen wieder aus (`Start-Process ms-settings:sound`). `-PackagePath` nimmt ein von Hand geladenes Paket, `-WhatIf` zeigt nur an:
+
+```powershell
+Install-LichiiGamepadAudioDevice
+Uninstall-LichiiGamepadAudioDevice
+```
+
+Dabei hält sich das Modul an die Bitten von FxSound ([fxsound-app#701](https://github.com/fxsound2/fxsound-app/issues/701)):
+
+- Ist die App von FxSound installiert, ändert es nichts. Die App macht das Gerät zum Standardgerät und spielt es hörbar ab.
+- Gibt es schon ein Gerät `Root\FXVAD`, etwa von SONVECT oder CrossFX, nutzt es dieses mit und installiert nichts. Bei zwei Geräten oder einem Fehlercode im Geräte‑Manager warnt es.
+- In `%LOCALAPPDATA%\LichiiGamepad\audio-device.json` vermerkt es, welches Gerät es nutzt und was es selbst angelegt hat. `Uninstall-LichiiGamepadAudioDevice` entfernt nur das: erst das Gerät, dann den Treiber, dann die Ausnahme in powercfg. Den Treiber und die Ausnahme lässt es, solange ein anderes Gerät `Root\FXVAD` sie nutzt. Den Treiber löscht es außerdem nur, wenn unter seinem Namen (`oemNN.inf`) noch dasselbe Paket liegt. Windows vergibt diese Namen neu, und die Notiz hält deshalb den SHA‑256 fest. Ein Gerät, das es nur mitgenutzt hat, lässt es stehen und vergisst es.
 
 ### Änderungen aus Lichii übernehmen
 
