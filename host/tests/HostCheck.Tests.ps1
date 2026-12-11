@@ -59,9 +59,45 @@
                 New-TestDisplay '\\.\DISPLAY19' 'VDD by MTT' -X 2560 -Y 1440
             )
             GameDisplayName       = 'VDD by MTT'
+            # The arguments Register-LichiiGamepadWatcher gives toffee-cli by default.
+            ToffeeArguments       = @('--dsu', '--display', 'VDD by MTT', '--audio-device', 'CABLE Input (VB-Audio Virtual Cable)')
+            # The silent audio device of the setup is not set up: no note, no Root\FXVAD device, no app of FxSound.
+            AudioDevice           = New-TestAudioDevice -Device @() -Note $null
+            AudioDeviceError      = $null
         }
         foreach ($key in $Override.Keys) { $state[$key] = $Override[$key] }
         [pscustomobject]$state
+    }
+
+    $script:FxName = 'Lautsprecher (FxSound Audio Enhancer)'
+
+    # A Root\FXVAD device as Get-LichiiGamepadHostState lists it, with its playback devices.
+    function New-TestFxDevice {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([string]$InstanceId = 'ROOT\MEDIA\0001', [int]$Problem = 0, [string]$EndpointState = 'Active', [string]$EndpointName = $script:FxName)
+        $endpoints = @()
+        if ($EndpointState) { $endpoints = @([pscustomobject]@{ Id = '{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}'; Name = $EndpointName; State = $EndpointState }) }
+        [pscustomobject]@{ InstanceId = $InstanceId; Name = 'FxSound Audio Enhancer'; Problem = $Problem; DriverVersion = '14.1.0.0'; InfName = 'oem42.inf'; Endpoints = $endpoints }
+    }
+
+    # The silent audio device as Get-LichiiGamepadHostState reads it: by default the one the setup created.
+    function New-TestAudioDevice {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([AllowEmptyCollection()][object[]]$Device = @(New-TestFxDevice), [AllowNull()][object]$Note = ([pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; CreatedDevice = $true }), [object[]]$App = @())
+        [pscustomobject]@{ HardwareId = 'Root\FXVAD'; Name = 'FxSound Audio Enhancer'; Note = $Note; Devices = $Device; Apps = $App }
+    }
+
+    # A host whose game audio plays on the silent audio device of the setup, recorded by toffee-cli.
+    function New-FxTestState {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([hashtable]$AudioDevice = @{})
+        $state = New-TestState @{
+            AudioDevice     = New-TestAudioDevice @AudioDevice
+            PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)', 'CABLE Input (VB-Audio Virtual Cable)', $script:FxName)
+            ToffeeArguments = @('--dsu', '--display', 'VDD by MTT', '--audio-device', $script:FxName)
+        }
+        $state.LichiiConfig['Audio']['output_device'] = $script:FxName
+        $state
     }
 
     # Parent service of a pad: ViGEmBus for a virtual one, the USB hub driver for a real one.
@@ -212,7 +248,7 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Status | Should -Be 'Warn'
             $check.Fix | Should -Match 'Set-LichiiGamepadLichiiConfig'
             $check.Fix | Should -Not -Match 'starten und beenden'
-            $configIds = @('gamepad-config-current', 'lichii-dsu-enabled', 'lichii-dsu-server', 'lichii-input-profile', 'lichii-handheld', 'audio-isolated')
+            $configIds = @('gamepad-config-current', 'lichii-dsu-enabled', 'lichii-dsu-server', 'lichii-input-profile', 'lichii-handheld', 'audio-isolated', 'audio-bridge')
             $checks | Where-Object { $_.Id -in $configIds } | Should -BeNullOrEmpty
         }
 
@@ -288,7 +324,33 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check = Get-Check $state 'audio-isolated'
             $check.Area | Should -Be 'Ton'
             $check.Status | Should -Be 'Warn'
-            $check.Fix | Should -Match '-AudioDevice'
+            $check.Fix | Should -Match 'Install-LichiiGamepadAudioDevice'
+        }
+
+        It 'names the command that sets Lichii to the silent audio device, by its current name' {
+            $state = New-FxTestState
+            $state.LichiiConfig['Audio']['output_device\default'] = 'true'
+            (Get-Check $state 'audio-isolated').Fix | Should -BeLike "Set-LichiiGamepadLichiiConfig -AudioDevice '$FxName'*"
+        }
+
+        It 'follows a renamed silent audio device, which Lichii no longer finds by the old name (FxSound#701)' {
+            $state = New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointName "Ann's Spielton") }
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)', "Ann's Spielton")
+            $check = Get-Check $state 'audio-isolated'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -BeLike "Set-LichiiGamepadLichiiConfig -AudioDevice 'Ann''s Spielton'*"
+        }
+
+        It 'asks to set up the silent audio device when Lichii plays on its name and it is gone' {
+            $state = New-FxTestState -AudioDevice @{ Device = @(); Note = $null }
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
+            (Get-Check $state 'audio-isolated').Fix | Should -Match '^Install-LichiiGamepadAudioDevice'
+        }
+
+        It 'suggests no device the app of FxSound plays on the PC' {
+            $state = New-FxTestState -AudioDevice @{ App = @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' }) }
+            $state.LichiiConfig['Audio']['output_device\default'] = 'true'
+            (Get-Check $state 'audio-isolated').Fix | Should -Not -Match ([regex]::Escape($FxName))
         }
 
         It 'passes when Lichii plays on an active playback device of its own' {
@@ -310,6 +372,137 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check = Get-Check (New-TestState @{ PlaybackDevices = $null }) 'audio-isolated'
             $check.Status | Should -Be 'Warn'
             $check.Message | Should -Match 'nicht prüfen'
+        }
+    }
+
+    Context 'silent audio device of the setup (FxSound#701)' {
+        It 'passes the device of the setup with its active playback device' {
+            $checks = @(Get-LichiiGamepadHostCheck -State (New-FxTestState))
+            $checks | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
+            $ton = @($checks | Where-Object Area -eq 'Ton' | ForEach-Object { $_.Id })
+            $ton | Should -Be @('fxsound-app', 'audio-device', 'audio-device-single', 'audio-isolated', 'audio-bridge')
+            (Get-Check (New-FxTestState) 'audio-device').Message | Should -Match ([regex]::Escape("`"$FxName`" (ROOT\MEDIA\0001)"))
+        }
+
+        It 'checks nothing of FxSound while the setup noted no device and Lichii plays on another one' {
+            $state = New-TestState @{ AudioDevice = New-TestAudioDevice -Note $null -App @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' }) }
+            Get-LichiiGamepadHostCheck -State $state | Where-Object { $_.Id -in 'fxsound-app', 'audio-device', 'audio-device-single' } | Should -BeNullOrEmpty
+        }
+
+        It 'checks the device the setup noted also without a GamePad config' {
+            $state = New-FxTestState
+            $state.LichiiConfig = $null
+            (Get-Check $state 'audio-device').Status | Should -Be 'Pass'
+        }
+
+        It 'fails while the app of FxSound is installed, which plays the device on the PC' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ App = @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' }) }) 'fxsound-app'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'hörbar'
+            $check.Fix | Should -Match 'deinstallieren'
+        }
+
+        It 'fails when the device of the setup is gone, as after the uninstaller of the app of FxSound' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @() }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape('ROOT\MEDIA\0001 fehlt'))
+            $check.Fix | Should -Match '^Install-LichiiGamepadAudioDevice'
+        }
+
+        It 'warns when the device of the setup is gone and another one is there, which the setup then reuses' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -InstanceId 'ROOT\MEDIA\0002') }) 'audio-device'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -Match ([regex]::Escape('nutzt dann ROOT\MEDIA\0002 mit'))
+        }
+
+        It 'fails when Lichii plays on a device of the driver and there is none' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(); Note = $null }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape('kein Gerät Root\FXVAD'))
+        }
+
+        It 'warns about a second Root\FXVAD device and names the command that removes it' {
+            $devices = @((New-TestFxDevice), (New-TestFxDevice -InstanceId 'ROOT\MEDIA\0002' -EndpointName 'Lautsprecher (2- FxSound Audio Enhancer)'))
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = $devices }) 'audio-device-single'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match ([regex]::Escape('nutzt ROOT\MEDIA\0001'))
+            $check.Fix | Should -BeLike '*pnputil /remove-device "ROOT\MEDIA\0002"'
+            $check.Fix | Should -Not -Match '0001'
+        }
+
+        It 'asks to uninstall the app of FxSound first when its device is the second one' {
+            $devices = @((New-TestFxDevice), (New-TestFxDevice -InstanceId 'ROOT\MEDIA\0002'))
+            $app = @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' })
+            (Get-Check (New-FxTestState -AudioDevice @{ Device = $devices; App = $app }) 'audio-device-single').Fix | Should -Match '^Erst die App von FxSound deinstallieren'
+        }
+
+        It 'fails for a device with a problem, and asks for a restart where Windows needs one' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -Problem 28) }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'Fehlercode 28'
+            $check.Fix | Should -Match 'devmgmt.msc'
+            (Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -Problem 14) }) 'audio-device').Fix | Should -Be 'Den PC neu starten.'
+        }
+
+        It 'fails when the playback device is disabled in the sound settings' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointState 'Disabled') }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'deaktiviert'
+            $check.Fix | Should -Match 'ms-settings:sound'
+        }
+
+        It 'fails when Windows lists no playback device of the device' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointState '') }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'kein aktives Wiedergabegerät'
+        }
+
+        It 'warns when the silent audio device could not be read' {
+            $check = Get-Check (New-TestState @{ AudioDevice = $null; AudioDeviceError = 'Zugriff verweigert' }) 'audio-device'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Zugriff verweigert'
+        }
+    }
+
+    Context 'game audio at the bridge' {
+        It 'fails when toffee-cli records another device than Lichii plays on, as after switching to the silent audio device' {
+            $state = New-FxTestState
+            $state.ToffeeArguments = @('--dsu', '--audio-device', 'CABLE Input (VB-Audio Virtual Cable)')
+            $check = Get-Check $state 'audio-bridge'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape('"CABLE Input (VB-Audio Virtual Cable)"'))
+            $check.Message | Should -Match ([regex]::Escape("`"$FxName`""))
+            $check.Fix | Should -Match '^Register-LichiiGamepadWatcher'
+        }
+
+        It 'picks the device the way toffee-cli does: the first active one whose name contains the value, ignoring case' {
+            $state = New-FxTestState
+            $state.ToffeeArguments = @('--audio-device=fxsound audio')
+            (Get-Check $state 'audio-bridge').Status | Should -Be 'Pass'
+            $state.ToffeeArguments = @('--audio-device', 'Lautsprecher')
+            (Get-Check $state 'audio-bridge').Message | Should -Match ([regex]::Escape('"Lautsprecher (Realtek(R) Audio)"'))
+        }
+
+        It 'fails when no active device fits --audio-device, so toffee-cli does not start' {
+            $state = New-FxTestState
+            $state.ToffeeArguments = @('--audio-device', 'Gibt es nicht')
+            $check = Get-Check $state 'audio-bridge'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'startet dann nicht'
+        }
+
+        It 'warns when toffee-cli records the Windows default device' {
+            $check = Get-Check (New-TestState @{ ToffeeArguments = @('--dsu') }) 'audio-bridge'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Standardgerät'
+        }
+
+        It 'checks nothing without a watcher, for an endpoint ID or while Lichii follows the default device' {
+            Get-Check (New-TestState @{ ToffeeArguments = $null }) 'audio-bridge' | Should -BeNullOrEmpty
+            Get-Check (New-TestState @{ ToffeeArguments = @('--audio-device', '{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}') }) 'audio-bridge' | Should -BeNullOrEmpty
+            $state = New-TestState
+            $state.LichiiConfig['Audio']['output_device'] = 'auto'
+            Get-Check $state 'audio-bridge' | Should -BeNullOrEmpty
         }
     }
 

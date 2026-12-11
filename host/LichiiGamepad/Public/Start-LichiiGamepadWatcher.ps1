@@ -20,7 +20,8 @@ function Start-LichiiGamepadWatcher {
         display, and ends the game at once when its window opens on another display (#120). While the game
         runs there, it pins its window to that display, in front of all windows and without a minimize box, so
         "Show desktop" neither minimizes nor covers it, and restores it should it be minimized anyway, both
-        without activating it (#16).
+        without activating it (#16). It starts no game either when the playback device of the GamePad config is
+        not active: Lichii would play the game audio on the PC (#47).
         Runs until Stop-LichiiGamepadWatcher or the end of the session. A second watcher in the same
         session does nothing. Writes its log next to watcher.json (watcher.log).
         The scheduled task of Register-LichiiGamepadWatcher starts it at logon, without a window.
@@ -166,6 +167,7 @@ function Start-LichiiGamepadWatcher {
                         }
                         'StartGame' {
                             try {
+                                Assert-WatcherGameAudio -GameProfilePath $setting.GameProfilePath -GameProfile $setting.GameProfile
                                 $started = @{ Kind = 'GameStarted' }
                                 $index = -1
                                 if ($setting.GameDisplay) {

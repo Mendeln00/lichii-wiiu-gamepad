@@ -450,6 +450,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
         Mock Set-DefaultAudioEndpoint -ModuleName LichiiGamepad { $script:Current[$Role] = $EndpointId }
         Mock Get-AudioEndpointName -ModuleName LichiiGamepad { 'Lautsprecher (Realtek(R) Audio)' }
         Mock Start-Sleep -ModuleName LichiiGamepad { }
+        Mock Get-AudioDeviceEndpoint -ModuleName LichiiGamepad { [pscustomobject]@{ Id = $FxSound; Name = 'Lautsprecher (FxSound Audio Enhancer)'; State = 'Active' } }
     }
 
     It 'changes nothing while the app of FxSound is installed' {
@@ -474,6 +475,28 @@ Describe 'Install-LichiiGamepadAudioDevice' {
         $state.InfSha256 | Should -Be $InfHash
         $state.PowerOverride | Should -BeTrue
         $state.Version | Should -Be '14.1.0.0'
+    }
+
+    It 'names the playback device of the new node, found by the node, and the commands that set Lichii and toffee-cli to it' {
+        $result = Install-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info
+        $result.EndpointName | Should -Be 'Lautsprecher (FxSound Audio Enhancer)'
+        Should -Invoke Get-AudioDeviceEndpoint -ModuleName LichiiGamepad -ParameterFilter { $InstanceId -eq 'ROOT\MEDIA\0001' }
+        ($info -join "`n") | Should -BeLike "*Set-LichiiGamepadLichiiConfig -AudioDevice 'Lautsprecher (FxSound Audio Enhancer)'*Register-LichiiGamepadWatcher*"
+    }
+
+    It 'quotes a name with an apostrophe in the command' {
+        Mock Get-AudioDeviceEndpoint -ModuleName LichiiGamepad { [pscustomobject]@{ Id = $FxSound; Name = "Ann's Spielton"; State = 'Active' } }
+        $null = Install-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info
+        ($info -join "`n") | Should -BeLike "*-AudioDevice 'Ann''s Spielton'*"
+    }
+
+    It 'says so when Windows lists no active playback device of the node yet' {
+        Mock Get-AudioDeviceEndpoint -ModuleName LichiiGamepad { [pscustomobject]@{ Id = $FxSound; Name = 'Lautsprecher (FxSound Audio Enhancer)'; State = 'NotPresent' } }
+        $result = Install-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info
+        $result.EndpointName | Should -BeNullOrEmpty
+        ($info -join "`n") | Should -BeLike '*noch kein aktives Wiedergabegerät*Test-LichiiGamepadHost*'
+        Mock Get-AudioDeviceEndpoint -ModuleName LichiiGamepad { throw 'Zugriff verweigert' }
+        (Install-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationAction SilentlyContinue).EndpointName | Should -BeNullOrEmpty
     }
 
     It 'sets the default device back in all three roles' {
@@ -506,6 +529,8 @@ Describe 'Install-LichiiGamepadAudioDevice' {
         $result = Install-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false
         $result.Action | Should -Be 'Reuse'
         $result.InstanceId | Should -Be 'ROOT\MEDIA\0003'
+        $result.EndpointName | Should -Be 'Lautsprecher (FxSound Audio Enhancer)'
+        Should -Invoke Get-AudioDeviceEndpoint -ModuleName LichiiGamepad -ParameterFilter { $InstanceId -eq 'ROOT\MEDIA\0003' }
         Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
         Should -Invoke Save-LichiiGamepadAudioDriver -ModuleName LichiiGamepad -Times 0 -Exactly
         $state = Invoke-InModule { param($Path) Read-AudioDeviceState -Path $Path } @{ Path = $StatePath }
@@ -644,10 +669,62 @@ Describe 'Get-InstalledInfHash' {
     }
 }
 
+Describe 'Select-AudioDriverDevice' {
+    It 'takes the device the setup noted, then one without a problem, then the first' {
+        Invoke-InModule {
+            $broken = [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; Problem = 28 }
+            $working = [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0002'; Problem = 0 }
+            (Select-AudioDriverDevice -Device @($broken, $working) -State ([pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001' })).InstanceId | Should -Be 'ROOT\MEDIA\0001'
+            (Select-AudioDriverDevice -Device @($broken, $working) -State $null).InstanceId | Should -Be 'ROOT\MEDIA\0002'
+            (Select-AudioDriverDevice -Device @($broken) -State ([pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0009' })).InstanceId | Should -Be 'ROOT\MEDIA\0001'
+            Select-AudioDriverDevice -Device @() -State $null | Should -BeNullOrEmpty
+        }
+    }
+}
+
+Describe 'Get-AudioDeviceEndpoint' {
+    BeforeEach {
+        Mock Get-PlaybackEndpoint -ModuleName LichiiGamepad {
+            [pscustomobject]@{ Id = $Realtek; Name = 'Lautsprecher (Realtek(R) Audio)'; State = 'Active' }
+            [pscustomobject]@{ Id = $FxSound; Name = 'Spielton'; State = 'Disabled' }
+        }
+    }
+
+    It 'finds the playback device of a node as its child, whatever its name (FxSound#701)' {
+        # Windows lists the children with the endpoint ID in lower case, Core Audio may not.
+        Mock Get-DeviceChild -ModuleName LichiiGamepad { "SWD\MMDEVAPI\$($FxSound.ToLowerInvariant())"; 'SWD\MMDEVAPI\{0.0.1.00000000}.{44444444-4444-4444-4444-444444444444}' }
+        $endpoints = @(Invoke-InModule { Get-AudioDeviceEndpoint -InstanceId 'ROOT\MEDIA\0001' })
+        $endpoints.Count | Should -Be 1
+        $endpoints[0].Name | Should -Be 'Spielton'
+        $endpoints[0].State | Should -Be 'Disabled'
+        Should -Invoke Get-DeviceChild -ModuleName LichiiGamepad -ParameterFilter { $InstanceId -eq 'ROOT\MEDIA\0001' }
+        Should -Invoke Get-PlaybackEndpoint -ModuleName LichiiGamepad -ParameterFilter { $All }
+    }
+
+    It 'returns nothing for a node without children' {
+        Mock Get-DeviceChild -ModuleName LichiiGamepad { }
+        Invoke-InModule { Get-AudioDeviceEndpoint -InstanceId 'ROOT\MEDIA\0001' } | Should -BeNullOrEmpty
+        Should -Invoke Get-PlaybackEndpoint -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+}
+
+Describe 'Get-PlaybackDeviceName' {
+    It 'names the active playback devices in the order of Core Audio' {
+        Mock Get-PlaybackEndpoint -ModuleName LichiiGamepad {
+            [pscustomobject]@{ Id = $Realtek; Name = 'Lautsprecher (Realtek(R) Audio)'; State = 'Active' }
+            [pscustomobject]@{ Id = $Headset; Name = $null; State = 'Active' }
+            [pscustomobject]@{ Id = $FxSound; Name = 'Lautsprecher (FxSound Audio Enhancer)'; State = 'Active' }
+        }
+        Invoke-InModule { Get-PlaybackDeviceName } | Should -Be @('Lautsprecher (Realtek(R) Audio)', 'Lautsprecher (FxSound Audio Enhancer)')
+        Should -Invoke Get-PlaybackEndpoint -ModuleName LichiiGamepad -ParameterFilter { -not $All }
+    }
+}
+
 Describe 'Native helpers for the audio device' {
     It 'compile in this PowerShell' {
         Invoke-InModule { Import-AudioSetupNative }
         'LichiiGamepad.AudioSetup.RootDevice' -as [type] | Should -Not -BeNullOrEmpty
         'LichiiGamepad.AudioSetup.DefaultEndpoint' -as [type] | Should -Not -BeNullOrEmpty
+        'LichiiGamepad.AudioSetup.PlaybackEndpoint' -as [type] | Should -Not -BeNullOrEmpty
     }
 }

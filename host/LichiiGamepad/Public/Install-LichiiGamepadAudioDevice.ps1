@@ -16,8 +16,12 @@ function Install-LichiiGamepadAudioDevice {
           before and sets them back; when that fails it names the device to choose again.
         - Notes in audio-device.json which device it uses and what it created, so
           Uninstall-LichiiGamepadAudioDevice removes only that.
-        Returns Action (Install or Reuse), InstanceId and RebootRequired.
-        Lichii is not set to the device yet (#47, part 3).
+        - Finds the playback device of the device node by the device, not by its name (FxSound#701), and names
+          the command that sets Lichii to it. The command does not set it itself: Set-LichiiGamepadLichiiConfig
+          writes the other settings for the GamePad too, and the watcher (Wächter) takes the device only when it
+          is registered again.
+        Returns Action (Install or Reuse), InstanceId, EndpointName (the name Windows shows, or $null while Windows
+        does not list the device yet) and RebootRequired.
     .PARAMETER PackagePath
         Folder with the files of the package, loaded by hand (Save-LichiiGamepadAudioDriver -SourcePath).
         Without it the package is loaded from GitHub.
@@ -45,6 +49,23 @@ function Install-LichiiGamepadAudioDevice {
             'und spielt es hörbar ab. Als stilles Gerät taugt es dann nicht. Es wurde nichts geändert. Erst die App deinstallieren.')
     }
 
+    # The name of the playback device of the node, with the commands that set Lichii and toffee-cli to it.
+    $announce = {
+        param([string]$InstanceId)
+        $endpoint = $null
+        try { $endpoint = @(Get-AudioDeviceEndpoint -InstanceId $InstanceId) | Where-Object { $_.State -eq 'Active' -and $_.Name } | Select-Object -First 1 }
+        catch { Write-Verbose "Reading the playback device of $InstanceId failed: $_" }
+        if ($null -eq $endpoint) {
+            Write-Information -MessageData ("Windows meldet zum Gerät $InstanceId noch kein aktives Wiedergabegerät. " +
+                'Test-LichiiGamepadHost nennt es später, mit dem Befehl, der Lichii darauf stellt.') -InformationAction Continue
+            return $null
+        }
+        Write-Information -MessageData ("In Windows heißt das Tongerät `"$($endpoint.Name)`". Lichii am GamePad darauf stellen: " +
+            "Set-LichiiGamepadLichiiConfig -AudioDevice '$($endpoint.Name -replace "'", "''")'. " +
+            "Danach Register-LichiiGamepadWatcher erneut ausführen, damit toffee-cli es aufnimmt.") -InformationAction Continue
+        $endpoint.Name
+    }
+
     $state = Read-AudioDeviceState -Path $StatePath
     $plan = Get-AudioDeviceSetupPlan -Device @(Get-AudioDriverDevice -HardwareId $audio.HardwareId) -State $state -HardwareId $audio.HardwareId -Version $audio.Version
     foreach ($warning in $plan.Warnings) { Write-Warning $warning }
@@ -59,7 +80,8 @@ function Install-LichiiGamepadAudioDevice {
                 })
         }
         Write-Information -MessageData ("Es gibt schon ein Gerät $($audio.HardwareId): $($device.InstanceId). Die Einrichtung nutzt es mit und installiert nichts.") -InformationAction Continue
-        return [pscustomobject][ordered]@{ Action = 'Reuse'; InstanceId = $device.InstanceId; RebootRequired = $false }
+        $endpointName = & $announce $device.InstanceId
+        return [pscustomobject][ordered]@{ Action = 'Reuse'; InstanceId = $device.InstanceId; EndpointName = $endpointName; RebootRequired = $false }
     }
 
     $what = ("Treiber von FxSound $($audio.Version) installieren und Geräteknoten $($audio.HardwareId) anlegen (UAC-Abfrage), " +
@@ -101,7 +123,7 @@ function Install-LichiiGamepadAudioDevice {
     if ($result.RebootRequired) {
         Write-Warning 'Windows muss neu starten, damit der Treiber läuft.'
     }
-    Write-Information -MessageData ("Das Tongerät ist eingerichtet: $($result.InstanceId). Den Namen, den Windows ihm gibt, etwa `"Lautsprecher ($($audio.Name))`", " +
-        'mit Set-LichiiGamepadLichiiConfig -AudioDevice angeben.') -InformationAction Continue
-    [pscustomobject][ordered]@{ Action = 'Install'; InstanceId = $result.InstanceId; RebootRequired = [bool]$result.RebootRequired }
+    Write-Information -MessageData "Das Tongerät ist eingerichtet: $($result.InstanceId)." -InformationAction Continue
+    $endpointName = & $announce $result.InstanceId
+    [pscustomobject][ordered]@{ Action = 'Install'; InstanceId = $result.InstanceId; EndpointName = $endpointName; RebootRequired = [bool]$result.RebootRequired }
 }
