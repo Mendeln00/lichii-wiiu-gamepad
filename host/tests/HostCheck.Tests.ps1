@@ -368,6 +368,15 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Fix | Should -Match ([regex]::Escape('CABLE Input (VB-Audio Virtual Cable)'))
         }
 
+        It 'asks first to set up the silent audio device when the named device is gone, as after removing VB-CABLE' {
+            $state = New-TestState
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
+            $check = Get-Check $state 'audio-isolated'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -Match '^Install-LichiiGamepadAudioDevice'
+            $check.Fix | Should -Match ([regex]::Escape('Lautsprecher (Realtek(R) Audio)'))
+        }
+
         It 'warns when the playback devices could not be read' {
             $check = Get-Check (New-TestState @{ PlaybackDevices = $null }) 'audio-isolated'
             $check.Status | Should -Be 'Warn'

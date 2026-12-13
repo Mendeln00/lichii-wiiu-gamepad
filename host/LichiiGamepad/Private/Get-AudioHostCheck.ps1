@@ -134,7 +134,8 @@
     elseif ($State.PlaybackDevices -cnotcontains $output) {
         $fix = if ($null -ne $suggest) { & $setDevice $suggest.Name }
         elseif ($null -ne $State.AudioDevice -and $output.IndexOf($State.AudioDevice.Name, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $installFix }
-        else { "Set-LichiiGamepadLichiiConfig -AudioDevice mit einem dieser Namen ausführen: $($State.PlaybackDevices -join '; ')" }
+        # The list holds real speakers too, so the silent audio device comes first.
+        else { "$installFix Für ein anderes stilles Gerät Set-LichiiGamepadLichiiConfig -AudioDevice mit seinem Namen ausführen. Aktiv sind: $($State.PlaybackDevices -join '; ')" }
         New-HostCheck -Id 'audio-isolated' -Area Ton -Status Warn `
             -Message "Lichii soll auf `"$output`" spielen, aber kein aktives Wiedergabegerät heißt genau so. Lichii spielt dann ohne Meldung auf dem Standardgerät." -Fix $fix
     }
