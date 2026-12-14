@@ -29,5 +29,5 @@ Die fertige Lösung gibt es nur über GitHub Releases, signiert über SignPath u
 | Phase | Wann | Angebot |
 | --- | --- | --- |
 | Heute | — | `git clone` und das Host‑Modul, wie im README |
-| Tester‑Vorschau | nach dem Treiber von FxSound als Tongerät ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Tickets: [#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150) | Pre‑Release: ZIP mit Stückliste, unsigniert, gespiegelt auf GitLab.com |
-| 1.0 | nach M5, wenn das Tongerät entschieden ist | Setup, signiert über SignPath |
+| Tester‑Vorschau | als Nächstes. Der Treiber von FxSound als Tongerät ist fertig ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Tickets: [#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150) | Pre‑Release: ZIP mit Stückliste, unsigniert, gespiegelt auf GitLab.com |
+| 1.0 | nach M5. Das Tongerät ist entschieden: FxSound hat zugesagt ([#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46)) | Setup, signiert über SignPath |

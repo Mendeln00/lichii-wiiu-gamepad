@@ -142,13 +142,9 @@ Die Grenzwerte (70 %, 30°, 300 ms Ruhe, 3 s, höchstens 25 %, zwei Runden) sind
 
 ### Spielton auf ein eigenes Gerät legen
 
-Als Gerät taugt etwa [VB‑CABLE](https://vb-audio.com/Cable/). Der Name muss genau so lauten wie in den Windows‑Soundeinstellungen, sonst spielt Lichii ohne Meldung auf dem Standardgerät. Erst einstellen, wenn die Brücke dieses Gerät aufnimmt, sonst ist das Spiel nirgends zu hören. Toffee kann das seit v0.1.2, eingestellt wird es in Toffee ([bridge/README.md](../bridge/README.md#ton-im-direktmodus-nur-der-spielton)). Am GamePad ausprobiert ist das noch nicht. `-AudioDevice auto` stellt zurück:
+Als Gerät richtet das Host‑Modul den Treiber von FxSound ein, wie unten beschrieben. Er ersetzt VB‑CABLE ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Einrichten, Entfernen und die Prüfungen in `Test-LichiiGamepadHost` und im Wächter sind am PC und am GamePad geprüft (2026‑12‑14, [#160](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/160)). Ein anderes stilles Wiedergabegerät geht auch, dann mit seinem Namen. Der Name muss genau so lauten wie in den Windows‑Soundeinstellungen, sonst spielt Lichii ohne Meldung auf dem Standardgerät. Erst einstellen, wenn die Brücke dieses Gerät aufnimmt, sonst ist das Spiel nirgends zu hören. Der Wächter gibt `toffee-cli` dasselbe Gerät ([unten](#argumente-für-toffee-cli)), in der App von Toffee wählt man es selbst ([bridge/README.md](../bridge/README.md#ton-im-direktmodus-nur-der-spielton)). `-AudioDevice auto` stellt zurück.
 
-```powershell
-Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)'
-```
-
-Bald ersetzt der Treiber von FxSound VB‑CABLE als stilles Tongerät ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Das Host‑Modul lädt und installiert ihn schon. Einrichten und Entfernen sind am PC geprüft, die Prüfungen in `Test-LichiiGamepadHost` und im Wächter (unten) noch nicht. `Save-LichiiGamepadAudioDriver` holt `fxvad.inf`, `fxvad.sys` und `fxvadntamd64.cat` aus dem Repo der App von FxSound, am Commit aus der Stückliste (`host/LichiiGamepad/bill-of-materials.json`). Dazu kommen die Lizenztexte vom Tag des Quellcodes. Die INF bekommt CRLF als Zeilenende, denn nur diese Fassung passt zum Katalog. Danach prüft der Befehl die SHA‑256 jeder Datei. Stimmt eine nicht, speichert er nichts. Das Paket liegt dann in `%LOCALAPPDATA%\LichiiGamepad\audio-driver\14.1.0.0`.
+`Save-LichiiGamepadAudioDriver` holt `fxvad.inf`, `fxvad.sys` und `fxvadntamd64.cat` aus dem Repo der App von FxSound, am Commit aus der Stückliste (`host/LichiiGamepad/bill-of-materials.json`). Dazu kommen die Lizenztexte vom Tag des Quellcodes. Die INF bekommt CRLF als Zeilenende, denn nur diese Fassung passt zum Katalog. Danach prüft der Befehl die SHA‑256 jeder Datei. Stimmt eine nicht, speichert er nichts. Das Paket liegt dann in `%LOCALAPPDATA%\LichiiGamepad\audio-driver\14.1.0.0`.
 
 Klappt das Laden nicht, nennt der Befehl die Adressen der fünf Dateien. Dann sie von Hand in einen Ordner laden und ihn mit `-SourcePath` angeben. Geprüft wird genauso:
 
