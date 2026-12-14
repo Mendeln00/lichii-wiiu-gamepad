@@ -286,3 +286,26 @@ brightness = 2
 Für einen einzelnen Aufruf gibt es `--brightness <1-5>` ([main.cpp L204-L205](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/cli/main.cpp#L204-L205)). Mit `-ToffeeArgument` gehört es dort hinein.
 
 Am GamePad ändert HOME halten und Plus oder Minus drücken die Stufe ([input_controller.cpp L199-L206](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/inputs/input_controller.cpp#L199-L206), [Toffee setup.md L82-L84](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/docs/setup.md?plain=1#L82-L84)). Toffee reicht die Tasten dabei trotzdem per DSU weiter, Lichii bekommt also auch HOME und Plus oder Minus ([dsu_server.cpp L219-L232](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/dsu/dsu_server.cpp#L219-L232)). (belegt) `toffee-cli` merkt sich die so gewählte Stufe nicht, im Code gibt es dafür nichts. Beim nächsten Start gilt wieder die Angabe aus der Datei oder Stufe 3. (Schluss) Die Toffee‑App speichert die Stufe in ihren Einstellungen.
+
+### Zwischen Wii U und Lichii wechseln
+
+Das GamePad behält nur eine Kopplung. Wer es an der Wii U koppelt, muss es danach für Lichii neu mit der Brücke koppeln. Das geht bisher nur über die Toffee‑App, und die braucht den COM‑Port. Den hält aber der Wächter. Toffee meldet dann „Cannot open COM3: Zugriff verweigert“. Ein kürzerer Weg ist in Arbeit ([#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161), [research/wechsel-wii-u-und-lichii.md](../research/wechsel-wii-u-und-lichii.md)).
+
+Zur Wii U: Das GamePad dort neu koppeln, mit SYNC an Konsole und GamePad. Am PC ist nichts zu tun. Der Wächter wartet weiter auf das GamePad.
+
+Zurück zu Lichii, am PC am 2026‑12‑14 so durchgeführt:
+
+1. Den Wächter anhalten. Damit endet sein `toffee-cli`, und der Port wird frei:
+
+   ```powershell
+   Stop-LichiiGamepadWatcher
+   ```
+
+2. Die Wii U ausschalten.
+3. In der Toffee‑App den Port wählen und „Connect“ klicken. Dann „Pair new GamePad“ klicken, hinten am GamePad SYNC drücken und die vier Symbole eingeben. Der Status wird „GamePad ready“.
+4. Die Toffee‑App schließen, sonst hält sie den Port.
+5. Den Wächter wieder starten. Beim nächsten Einschalten des GamePads startet das Spiel:
+
+   ```powershell
+   Start-ScheduledTask LichiiGamepadWatcher
+   ```
