@@ -30,10 +30,7 @@
         return [pscustomobject][ordered]@{ Action = 'Install'; Device = $null; Warnings = @() }
     }
 
-    $chosen = $null
-    if ($null -ne $State) { $chosen = $devices | Where-Object { $_.InstanceId -eq $State.InstanceId } | Select-Object -First 1 }
-    if ($null -eq $chosen) { $chosen = $devices | Where-Object { $_.Problem -eq 0 } | Select-Object -First 1 }
-    if ($null -eq $chosen) { $chosen = $devices[0] }
+    $chosen = Select-AudioDriverDevice -Device $devices -State $State
 
     $warnings = @()
     if ($devices.Count -gt 1) {

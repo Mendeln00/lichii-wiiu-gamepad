@@ -5,6 +5,7 @@
     .DESCRIPTION
         Pure function: it only inspects the given state object and never touches the system.
         Each result has Id, Area (Basis/Bild/Ton/Eingabe), Status (Pass/Warn/Fail), Message and Fix.
+        The checks of the area Ton come from Get-AudioHostCheck.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -12,6 +13,9 @@
         [Parameter(Mandatory, ValueFromPipeline)][pscustomobject]$State
     )
     process {
+        # Ton comes last, also when the GamePad config is missing and the checks of its settings are left out.
+        $audioChecks = @(Get-AudioHostCheck -State $State)
+
         # --- Basis ---------------------------------------------------------
         # The direct mode streams through Toffee, not Apollo (ADR 0006), so Apollo is not checked.
         if ($State.LichiiExecutableFound) {
@@ -106,6 +110,7 @@
             }
             New-HostCheck -Id 'gamepad-config' -Area Basis -Status Warn `
                 -Message 'Die GamePad-Konfiguration fehlt. Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung.' -Fix $create
+            $audioChecks
             return
         }
         New-HostCheck -Id 'gamepad-config' -Area Basis -Status Pass -Message 'Die GamePad-Konfiguration ist angelegt.'
@@ -254,28 +259,7 @@
             }
         }
 
-        # --- Ton: Spielton auf einem eigenen Gerät (ADR 0004) -----------------
-        $audio = Get-ConfigValue -Table $State.LichiiConfig -Key 'Audio'
-        $device = Get-LichiiSetting -Section $audio -Key 'output_device' -Default 'auto'
-        if ($device -in @('auto', '')) {
-            New-HostCheck -Id 'audio-isolated' -Area Ton -Status Warn `
-                -Message 'Am GamePad spielt Lichii auf dem Windows-Standardgerät. Spielton und übriger PC-Ton lassen sich dann nicht trennen.' `
-                -Fix "Ein eigenes Wiedergabegerät einrichten (etwa VB-CABLE) und Set-LichiiGamepadLichiiConfig -AudioDevice '<Anzeigename>' ausführen (das Spiel am GamePad vorher beenden)."
-        }
-        elseif ($null -eq $State.PlaybackDevices) {
-            New-HostCheck -Id 'audio-isolated' -Area Ton -Status Warn `
-                -Message "Lichii soll auf `"$device`" spielen. Ob es dieses Gerät gibt, ließ sich nicht prüfen." `
-                -Fix 'In den Windows-Soundeinstellungen nachsehen, ob das Wiedergabegerät genau so heißt und aktiv ist.'
-        }
-        # Lichii (cubeb, SDL3) compares the exact friendly name of active devices and
-        # falls back to the default device without logging anything.
-        elseif ($State.PlaybackDevices -cnotcontains $device) {
-            New-HostCheck -Id 'audio-isolated' -Area Ton -Status Warn `
-                -Message "Lichii soll auf `"$device`" spielen, aber kein aktives Wiedergabegerät heißt genau so. Lichii spielt dann ohne Meldung auf dem Standardgerät." `
-                -Fix "Set-LichiiGamepadLichiiConfig -AudioDevice mit einem dieser Namen ausführen: $($State.PlaybackDevices -join '; ')"
-        }
-        else {
-            New-HostCheck -Id 'audio-isolated' -Area Ton -Status Pass -Message "Am GamePad spielt Lichii auf ein eigenes Gerät: $device."
-        }
+        # --- Ton (ADR 0004, FxSound#701) ------------------------------------
+        $audioChecks
     }
 }

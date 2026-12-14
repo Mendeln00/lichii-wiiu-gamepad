@@ -1,6 +1,7 @@
 // Native helpers to set up the audio device (Tongerät), issue #47. C# 5, so Add-Type in Windows PowerShell 5.1
 // compiles it too.
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -209,6 +210,148 @@ namespace LichiiGamepad.AudioSetup
             finally
             {
                 Marshal.ReleaseComObject(policy);
+            }
+        }
+    }
+
+    // One playback device as Core Audio reports it.
+    public sealed class PlaybackEndpointInfo
+    {
+        // Endpoint ID, e.g. {0.0.0.00000000}.{...}. Its device node is SWD\MMDEVAPI\<Id>.
+        public string Id;
+        // PKEY_Device_FriendlyName, the name the sound settings show and Lichii and toffee-cli compare.
+        // Null when the device has none.
+        public string Name;
+        // DEVICE_STATE_*: 1 active, 2 disabled, 4 not present, 8 unplugged.
+        public int State;
+    }
+
+    // Lists the playback devices (render endpoints) in the order Core Audio reports them, as Lichii and
+    // toffee-cli read them.
+    public static class PlaybackEndpoint
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PropertyKey { public Guid FormatId; public int PropertyId; }
+
+        // Large enough for PROPVARIANT on x86 (16 bytes) and x64 (24 bytes).
+        [StructLayout(LayoutKind.Explicit, Size = 24)]
+        private struct PropVariant { [FieldOffset(0)] public ushort VarType; [FieldOffset(8)] public IntPtr Pointer; }
+
+        // Only the vtable slots up to the last method used are declared.
+        [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IMMDeviceEnumerator
+        {
+            [PreserveSig] int EnumAudioEndpoints(int dataFlow, int stateMask, out IMMDeviceCollection devices);
+        }
+
+        [ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IMMDeviceCollection
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int Item(int index, out IMMDevice device);
+        }
+
+        [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IMMDevice
+        {
+            [PreserveSig] int Activate(ref Guid iid, int context, IntPtr parameters, out IntPtr instance);
+            [PreserveSig] int OpenPropertyStore(int access, out IPropertyStore store);
+            [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+            [PreserveSig] int GetState(out int state);
+        }
+
+        [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+        private interface IPropertyStore
+        {
+            [PreserveSig] int GetCount(out int count);
+            [PreserveSig] int GetAt(int index, out PropertyKey key);
+            [PreserveSig] int GetValue(ref PropertyKey key, out PropVariant value);
+        }
+
+        [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
+        private class MMDeviceEnumerator { }
+
+        [DllImport("ole32.dll")]
+        private static extern int PropVariantClear(ref PropVariant value);
+
+        private const int eRender = 0;
+        private const int STGM_READ = 0;
+        private const ushort VT_LPWSTR = 31;
+
+        // stateMask combines DEVICE_STATE_*; 15 lists all of them.
+        public static PlaybackEndpointInfo[] List(int stateMask)
+        {
+            PropertyKey friendlyName = new PropertyKey();
+            friendlyName.FormatId = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0");
+            friendlyName.PropertyId = 14;
+
+            List<PlaybackEndpointInfo> result = new List<PlaybackEndpointInfo>();
+            IMMDeviceEnumerator enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            try
+            {
+                IMMDeviceCollection devices;
+                Marshal.ThrowExceptionForHR(enumerator.EnumAudioEndpoints(eRender, stateMask, out devices));
+                try
+                {
+                    int count;
+                    Marshal.ThrowExceptionForHR(devices.GetCount(out count));
+                    for (int i = 0; i < count; i++)
+                    {
+                        IMMDevice device;
+                        Marshal.ThrowExceptionForHR(devices.Item(i, out device));
+                        try
+                        {
+                            PlaybackEndpointInfo item = new PlaybackEndpointInfo();
+                            Marshal.ThrowExceptionForHR(device.GetId(out item.Id));
+                            Marshal.ThrowExceptionForHR(device.GetState(out item.State));
+                            item.Name = ReadName(device, ref friendlyName);
+                            result.Add(item);
+                        }
+                        finally
+                        {
+                            Marshal.ReleaseComObject(device);
+                        }
+                    }
+                }
+                finally
+                {
+                    Marshal.ReleaseComObject(devices);
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(enumerator);
+            }
+            return result.ToArray();
+        }
+
+        // A device that is no longer present may have no name; then null.
+        private static string ReadName(IMMDevice device, ref PropertyKey key)
+        {
+            IPropertyStore store;
+            if (device.OpenPropertyStore(STGM_READ, out store) < 0)
+            {
+                return null;
+            }
+            try
+            {
+                PropVariant value;
+                if (store.GetValue(ref key, out value) < 0)
+                {
+                    return null;
+                }
+                try
+                {
+                    return value.VarType == VT_LPWSTR ? Marshal.PtrToStringUni(value.Pointer) : null;
+                }
+                finally
+                {
+                    PropVariantClear(ref value);
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(store);
             }
         }
     }

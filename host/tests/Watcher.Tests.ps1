@@ -873,6 +873,82 @@ Describe 'ConvertFrom-WatcherConfig' {
     }
 }
 
+Describe 'Game audio before each game' {
+    It 'reads the device toffee-cli records from its arguments, the last one counting' {
+        InModuleScope LichiiGamepad {
+            Get-ToffeeAudioDevice -Argument @('--dsu', '--audio-device', 'CABLE', '--audio-device=Spielton') | Should -Be 'Spielton'
+            Get-ToffeeAudioDevice -Argument @('--dsu') | Should -BeNullOrEmpty
+            Get-ToffeeAudioDevice -Argument @() | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'picks the device the way toffee-cli does: the first active one that contains the value, ignoring case' {
+        InModuleScope LichiiGamepad {
+            $devices = @('Lautsprecher (Realtek(R) Audio)', 'Lautsprecher (FxSound Audio Enhancer)')
+            Resolve-ToffeeAudioDevice -Device 'fxsound' -PlaybackDevice $devices | Should -Be 'Lautsprecher (FxSound Audio Enhancer)'
+            Resolve-ToffeeAudioDevice -Device 'Lautsprecher' -PlaybackDevice $devices | Should -Be 'Lautsprecher (Realtek(R) Audio)'
+            # A name with wildcard characters counts as text.
+            Resolve-ToffeeAudioDevice -Device '(R)' -PlaybackDevice $devices | Should -Be 'Lautsprecher (Realtek(R) Audio)'
+            Resolve-ToffeeAudioDevice -Device 'CABLE' -PlaybackDevice $devices | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'reads the GamePad config of a game profile from --config, the last one counting' {
+        InModuleScope LichiiGamepad {
+            Get-EdenCliConfigPath -Arguments '--config "C:\Users\<Name>\lichii gamepad.ini" -f -g "D:\Spiele\Mein Spiel.xci"' | Should -Be 'C:\Users\<Name>\lichii gamepad.ini'
+            Get-EdenCliConfigPath -Arguments '--config a.ini --config="C:\b c.ini" -f' | Should -Be 'C:\b c.ini'
+            Get-EdenCliConfigPath -Arguments '-f -g "D:\Spiele\Mein Spiel.xci"' | Should -BeNullOrEmpty
+        }
+    }
+
+    It 'reads the device of the game audio from the GamePad config, nothing while it follows the default device' {
+        InModuleScope LichiiGamepad {
+            Get-GamepadAudioDevice -LichiiConfig "[Audio]`r`noutput_device\default=false`r`noutput_device=Spielton" | Should -Be 'Spielton'
+            Get-GamepadAudioDevice -LichiiConfig "[Audio]`r`noutput_device\default=false`r`noutput_device=auto" | Should -BeNullOrEmpty
+            Get-GamepadAudioDevice -LichiiConfig "[Audio]`r`noutput_device\default=true`r`noutput_device=Spielton" | Should -BeNullOrEmpty
+            Get-GamepadAudioDevice -LichiiConfig '' | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'Assert-WatcherGameAudio' {
+        BeforeEach {
+            $script:AudioConfig = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).ini"
+            Set-Content -LiteralPath $AudioConfig -Encoding UTF8 -Value @('[Audio]', 'output_device\default=false', 'output_device=Lautsprecher (FxSound Audio Enhancer)')
+            Mock -ModuleName LichiiGamepad Get-WatcherGameCommand {
+                [pscustomobject]@{ FilePath = 'C:\Lichii\eden-cli.exe'; Arguments = "--config `"$script:AudioConfig`" -f -g `"D:\Spiele\Mein Spiel.xci`"" }
+            }
+            Mock -ModuleName LichiiGamepad Get-PlaybackDeviceName { 'Lautsprecher (Realtek(R) Audio)'; 'Lautsprecher (FxSound Audio Enhancer)' }
+            $script:Assert = { InModuleScope LichiiGamepad { Assert-WatcherGameAudio -GameProfilePath 'C:\L\game-profiles.json' -GameProfile '<Spiel>' } }
+        }
+
+        It 'lets the game start while the device of the GamePad config is active' {
+            $Assert | Should -Not -Throw
+            Should -Invoke -ModuleName LichiiGamepad Get-WatcherGameCommand -ParameterFilter { $GameProfile -eq '<Spiel>' }
+        }
+
+        It 'refuses the game when the device is not active, as after the uninstaller of the app of FxSound (FxSound#701)' {
+            Mock -ModuleName LichiiGamepad Get-PlaybackDeviceName { 'Lautsprecher (Realtek(R) Audio)' }
+            $Assert | Should -Throw -ExpectedMessage '*"Lautsprecher (FxSound Audio Enhancer)"*nicht aktiv*am PC*Test-LichiiGamepadHost*'
+        }
+
+        It 'compares the exact name, as Lichii does' {
+            Mock -ModuleName LichiiGamepad Get-PlaybackDeviceName { 'lautsprecher (fxsound audio enhancer)' }
+            $Assert | Should -Throw
+        }
+
+        It 'checks nothing while the game audio follows the default device, without a GamePad config, or when Windows lists no devices' {
+            Set-Content -LiteralPath $AudioConfig -Encoding UTF8 -Value @('[Audio]', 'output_device\default=true')
+            Mock -ModuleName LichiiGamepad Get-PlaybackDeviceName { }
+            $Assert | Should -Not -Throw
+            Remove-Item -LiteralPath $AudioConfig
+            $Assert | Should -Not -Throw
+            Set-Content -LiteralPath $AudioConfig -Encoding UTF8 -Value @('[Audio]', 'output_device\default=false', 'output_device=Spielton')
+            Mock -ModuleName LichiiGamepad Get-PlaybackDeviceName { throw 'Klasse nicht registriert' }
+            $Assert | Should -Not -Throw
+        }
+    }
+}
+
 Describe 'Join-CommandLineArgument' {
     # Expected strings after Microsoft's rules for parsing C++ command-line arguments, which
     # CommandLineToArgvW and the C runtime of toffee-cli and powershell.exe follow.
@@ -1094,6 +1170,20 @@ print $script:On
                 Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             $result.GameTrace | Should -BeNullOrEmpty
         }
+    }
+
+    It 'starts no game while the device of the game audio is not active, and says why (FxSound#701)' {
+        Set-Content -LiteralPath $script:GameConfig -Encoding UTF8 -Value @('[Audio]', 'output_device\default=false', 'output_device=Lautsprecher (FxSound Audio Enhancer)')
+        Mock -ModuleName LichiiGamepad Get-PlaybackDeviceName { 'Lautsprecher (Realtek(R) Audio)' }
+        try {
+            $ready = "print $script:On`nsleep 100`nprint $script:On"
+            $result = Invoke-WatcherRun "$ready`nwait-log Spiel nicht gestartet`nstop"
+        }
+        finally { Remove-Item -LiteralPath $script:GameConfig }
+
+        Find-LogLine $result.Log '*Spiel nicht gestartet: Das Tongerät "Lautsprecher (FxSound Audio Enhancer)" der GamePad-Konfiguration ist nicht aktiv*' |
+            Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+        $result.GameTrace | Should -BeNullOrEmpty
     }
 
     It 'starts no game while lichii.exe runs and says so in the log' {

@@ -3,8 +3,8 @@
     .SYNOPSIS
         Checks whether this PC is ready to stream Lichii to the Wii U GamePad in isolation.
     .DESCRIPTION
-        Reads ViGEmBus, Lichii, the game profiles, the displays, playback devices, Xbox controller and Game Bar settings
-        (read-only) and reports each check. Apollo is not needed and not checked (ADR 0006). Lichii's settings for the GamePad come from the GamePad config (ADR 0007),
+        Reads ViGEmBus, Lichii, the game profiles, the displays, playback devices, the silent audio device (Tongerät),
+        Xbox controller and Game Bar settings (read-only) and reports each check. Apollo is not needed and not checked (ADR 0006). Lichii's settings for the GamePad come from the GamePad config (ADR 0007),
         which is also compared with qt-config.ini.
         Use -Detailed to see the suggested fix for every warning or failure.
     .PARAMETER GameProfilePath
@@ -16,6 +16,8 @@
     .PARAMETER WatcherConfigPath
         The watcher's settings, read for the name of the game display (Spielanzeige).
         Defaults to "$env:LOCALAPPDATA\LichiiGamepad\watcher.json".
+    .PARAMETER AudioDeviceStatePath
+        The note of the setup on the audio device. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\audio-device.json".
     .EXAMPLE
         Test-LichiiGamepadHost
     .EXAMPLE
@@ -28,12 +30,13 @@
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
         [string]$WatcherConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json'),
+        [string]$AudioDeviceStatePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\audio-device.json'),
         [switch]$Detailed
     )
 
     $stateArgs = @{
         GameProfilePath = $GameProfilePath; LichiiConfigPath = $LichiiConfigPath
-        QtConfigPath = $QtConfigPath; WatcherConfigPath = $WatcherConfigPath
+        QtConfigPath = $QtConfigPath; WatcherConfigPath = $WatcherConfigPath; AudioDeviceStatePath = $AudioDeviceStatePath
     }
     if ($LichiiPath) { $stateArgs.LichiiPath = $LichiiPath }
     $checks = @(Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck)

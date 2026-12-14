@@ -18,10 +18,9 @@ function Get-WatcherToffeeArgument {
     [OutputType([string[]])]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$LichiiConfig)
 
-    $audio = Get-ConfigValue -Table (ConvertFrom-LichiiConfig -Text $LichiiConfig) -Key 'Audio'
-    $device = Get-LichiiSetting -Section $audio -Key 'output_device' -Default 'auto'
+    $device = Get-GamepadAudioDevice -LichiiConfig $LichiiConfig
     # Without an own device, toffee-cli would send all sound of the PC to the GamePad.
-    if ($device -in @('auto', '')) {
+    if (-not $device) {
         throw ("In der GamePad-Konfiguration folgt der Spielton dem Windows-Standardgerät. Erst ein eigenes Gerät festlegen, " +
             "etwa Set-LichiiGamepadLichiiConfig -AudioDevice 'CABLE Input (VB-Audio Virtual Cable)', oder die Argumente für toffee-cli mit -ToffeeArgument angeben.")
     }
