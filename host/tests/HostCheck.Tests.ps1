@@ -457,7 +457,18 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointState 'Disabled') }) 'audio-device'
             $check.Status | Should -Be 'Fail'
             $check.Message | Should -Match 'deaktiviert'
-            $check.Fix | Should -Match 'ms-settings:sound'
+            $check.Fix | Should -Match 'mmsys.cpl'
+        }
+
+        It 'points the checks of Lichii and toffee-cli to the disabled playback device, not to setting up or registering' {
+            $state = New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointState 'Disabled') }
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
+            $fix = (Get-Check $state 'audio-device').Fix
+            (Get-Check $state 'audio-isolated').Fix | Should -Be $fix
+            $bridge = Get-Check $state 'audio-bridge'
+            $bridge.Status | Should -Be 'Fail'
+            $bridge.Fix | Should -BeLike "$fix*"
+            $bridge.Fix | Should -Not -Match 'Register-LichiiGamepadWatcher'
         }
 
         It 'fails when Windows lists no playback device of the device' {
@@ -490,6 +501,15 @@ Describe 'Get-LichiiGamepadHostCheck' {
             (Get-Check $state 'audio-bridge').Status | Should -Be 'Pass'
             $state.ToffeeArguments = @('--audio-device', 'Lautsprecher')
             (Get-Check $state 'audio-bridge').Message | Should -Match ([regex]::Escape('"Lautsprecher (Realtek(R) Audio)"'))
+        }
+
+        It 'asks to set the device of Lichii first when toffee-cli records the same missing device, as after removing VB-CABLE' {
+            $state = New-TestState
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
+            $check = Get-Check $state 'audio-bridge'
+            $check.Status | Should -Be 'Fail'
+            $check.Fix | Should -Match '^Erst'
+            $check.Fix | Should -Match 'Register-LichiiGamepadWatcher'
         }
 
         It 'fails when no active device fits --audio-device, so toffee-cli does not start' {

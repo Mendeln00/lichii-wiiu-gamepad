@@ -31,6 +31,9 @@
     $silent = $null
     # The device to suggest for Lichii: not while the app of FxSound plays it on the PC.
     $suggest = $null
+    # The repair of audio-device, which the checks of Lichii and toffee-cli point to when Lichii plays on the device.
+    $deviceFix = $null
+    $outputOnDevice = $false
     if ($State.AudioDeviceError) {
         New-HostCheck -Id 'audio-device' -Area Ton -Status Warn -Message "Ob das stille Tongerät eingerichtet ist, ließ sich nicht prüfen: $($State.AudioDeviceError)" `
             -Fix 'Test-LichiiGamepadHost erneut ausführen. Bleibt der Fehler, im Geräte-Manager unter Audio-, Video- und Gamecontroller nachsehen (Start-Process devmgmt.msc).'
@@ -46,7 +49,8 @@
         $apps = @($setup.Apps | Where-Object { $null -ne $_ })
         if ($apps.Count -eq 0) { $suggest = $silent }
         $driverNames = @($devices | ForEach-Object { @($_.Endpoints) } | Where-Object { $null -ne $_ } | ForEach-Object { $_.Name })
-        $inUse = $null -ne $note -or ($ownDevice -and ($driverNames -ccontains $output -or $output.IndexOf($setup.Name, [System.StringComparison]::OrdinalIgnoreCase) -ge 0))
+        $outputOnDevice = $ownDevice -and ($driverNames -ccontains $output -or $output.IndexOf($setup.Name, [System.StringComparison]::OrdinalIgnoreCase) -ge 0)
+        $inUse = $null -ne $note -or $outputOnDevice
 
         if ($inUse) {
             if ($apps.Count -gt 0) {
@@ -61,27 +65,28 @@
             $install = 'Install-LichiiGamepadAudioDevice ausführen.'
             if ($null -ne $note -and @($devices | Where-Object { $_.InstanceId -eq $note.InstanceId }).Count -eq 0) {
                 if ($null -eq $chosen) {
+                    $deviceFix = "$install Es legt das Gerät neu an (UAC-Abfrage)."
                     New-HostCheck -Id 'audio-device' -Area Ton -Status Fail `
-                        -Message "Das Tongerät $($note.InstanceId) fehlt. Etwa der Deinstaller der App von FxSound entfernt es." `
-                        -Fix "$install Es legt das Gerät neu an (UAC-Abfrage)."
+                        -Message "Das Tongerät $($note.InstanceId) fehlt. Etwa der Deinstaller der App von FxSound entfernt es." -Fix $deviceFix
                 }
                 else {
+                    $deviceFix = "$install Es nutzt dann $($chosen.InstanceId) mit."
                     New-HostCheck -Id 'audio-device' -Area Ton -Status Warn `
-                        -Message "Das Tongerät $($note.InstanceId) fehlt. Es gibt aber $($chosen.InstanceId)." `
-                        -Fix "$install Es nutzt dann $($chosen.InstanceId) mit."
+                        -Message "Das Tongerät $($note.InstanceId) fehlt. Es gibt aber $($chosen.InstanceId)." -Fix $deviceFix
                 }
             }
             elseif ($null -eq $chosen) {
+                $deviceFix = $install
                 New-HostCheck -Id 'audio-device' -Area Ton -Status Fail `
-                    -Message "Lichii soll am GamePad auf `"$output`" spielen, aber es gibt kein Gerät $($setup.HardwareId)." -Fix $install
+                    -Message "Lichii soll am GamePad auf `"$output`" spielen, aber es gibt kein Gerät $($setup.HardwareId)." -Fix $deviceFix
             }
             elseif ($chosen.Problem -ne 0) {
                 # 14 is CM_PROB_NEED_RESTART.
-                $fix = if ($chosen.Problem -eq 14) { 'Den PC neu starten.' } else {
+                $deviceFix = if ($chosen.Problem -eq 14) { 'Den PC neu starten.' } else {
                     'Im Geräte-Manager unter Audio-, Video- und Gamecontroller nachsehen (Start-Process devmgmt.msc). Hat die Einrichtung das Gerät angelegt, richten es Uninstall-LichiiGamepadAudioDevice und danach Install-LichiiGamepadAudioDevice neu ein.'
                 }
                 New-HostCheck -Id 'audio-device' -Area Ton -Status Fail `
-                    -Message "Das Tongerät $($chosen.InstanceId) meldet im Geräte-Manager den Fehlercode $($chosen.Problem). Dann kommt kein Spielton an." -Fix $fix
+                    -Message "Das Tongerät $($chosen.InstanceId) meldet im Geräte-Manager den Fehlercode $($chosen.Problem). Dann kommt kein Spielton an." -Fix $deviceFix
             }
             elseif ($null -ne $silent) {
                 New-HostCheck -Id 'audio-device' -Area Ton -Status Pass -Message "Das stille Tongerät ist eingerichtet: `"$($silent.Name)`" ($($chosen.InstanceId))."
@@ -89,14 +94,14 @@
             else {
                 $disabled = @($chosen.Endpoints) | Where-Object { $_.State -eq 'Disabled' } | Select-Object -First 1
                 if ($null -ne $disabled) {
+                    $deviceFix = 'Es in der Systemsteuerung Sound wieder aktivieren (Start-Process mmsys.cpl): unter Wiedergabe mit der rechten Maustaste „Deaktivierte Geräte anzeigen“, dann am Gerät „Aktivieren“.'
                     New-HostCheck -Id 'audio-device' -Area Ton -Status Fail `
-                        -Message "Das Tongerät `"$($disabled.Name)`" ($($chosen.InstanceId)) ist in den Windows-Soundeinstellungen deaktiviert." `
-                        -Fix 'Es dort wieder aktivieren: Start-Process ms-settings:sound'
+                        -Message "Das Tongerät `"$($disabled.Name)`" ($($chosen.InstanceId)) ist in den Windows-Soundeinstellungen deaktiviert." -Fix $deviceFix
                 }
                 else {
+                    $deviceFix = 'Den PC neu starten. Hilft das nicht, Uninstall-LichiiGamepadAudioDevice und danach Install-LichiiGamepadAudioDevice ausführen.'
                     New-HostCheck -Id 'audio-device' -Area Ton -Status Fail `
-                        -Message "Windows meldet zum Tongerät $($chosen.InstanceId) kein aktives Wiedergabegerät." `
-                        -Fix 'Den PC neu starten. Hilft das nicht, Uninstall-LichiiGamepadAudioDevice und danach Install-LichiiGamepadAudioDevice ausführen.'
+                        -Message "Windows meldet zum Tongerät $($chosen.InstanceId) kein aktives Wiedergabegerät." -Fix $deviceFix
                 }
             }
 
@@ -133,6 +138,8 @@
     # falls back to the default device without logging anything.
     elseif ($State.PlaybackDevices -cnotcontains $output) {
         $fix = if ($null -ne $suggest) { & $setDevice $suggest.Name }
+        # The device is there but disabled, broken or gone: its repair comes first.
+        elseif ($deviceFix -and $outputOnDevice) { $deviceFix }
         elseif ($null -ne $State.AudioDevice -and $output.IndexOf($State.AudioDevice.Name, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) { $installFix }
         # The list holds real speakers too, so the silent audio device comes first.
         else { "$installFix Für ein anderes stilles Gerät Set-LichiiGamepadLichiiConfig -AudioDevice mit seinem Namen ausführen. Aktiv sind: $($State.PlaybackDevices -join '; ')" }
@@ -155,8 +162,12 @@
     if ($toffee.StartsWith('{') -or $null -eq $State.PlaybackDevices) { return }
     $picked = Resolve-ToffeeAudioDevice -Device $toffee -PlaybackDevice @($State.PlaybackDevices)
     if (-not $picked) {
+        # toffee-cli would record the device of Lichii once it is active again: then that device comes first.
+        $fix = if ($output.IndexOf($toffee, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { $register }
+        elseif ($deviceFix -and $outputOnDevice) { "$deviceFix Danach startet toffee-cli beim nächsten Versuch von selbst." }
+        else { "Erst das Tongerät von Lichii richten, wie bei der Warnung dazu genannt. Nennt die GamePad-Konfiguration danach ein anderes Gerät: $register" }
         New-HostCheck -Id 'audio-bridge' -Area Ton -Status Fail `
-            -Message "Kein aktives Wiedergabegerät passt zu `"$toffee`", das der Wächter toffee-cli mit --audio-device gibt. toffee-cli startet dann nicht." -Fix $register
+            -Message "Kein aktives Wiedergabegerät passt zu `"$toffee`", das der Wächter toffee-cli mit --audio-device gibt. toffee-cli startet dann nicht." -Fix $fix
     }
     elseif ($picked -cne $output) {
         New-HostCheck -Id 'audio-bridge' -Area Ton -Status Fail `

@@ -130,7 +130,8 @@ function Get-DeviceChild {
     .SYNOPSIS
         Returns the instance IDs of the child device nodes of a device node. Read-only.
     .DESCRIPTION
-        Thin wrapper around DEVPKEY_Device_Children. Nothing when the node has no children.
+        Thin wrapper around DEVPKEY_Device_Children. Nothing when the node has no children: Windows then reports
+        the property with type Empty and without Data.
     .PARAMETER InstanceId
         Instance ID of the device node, e.g. ROOT\MEDIA\0001.
     #>
@@ -141,10 +142,38 @@ function Get-DeviceChild {
     # Read-only, also in a dry run: see Get-AudioDriverDevice. And without the progress bar Get-PnpDeviceProperty shows.
     $WhatIfPreference = $false
     $ProgressPreference = 'SilentlyContinue'
-    $children = (Get-PnpDeviceProperty -InstanceId $InstanceId -KeyName 'DEVPKEY_Device_Children' -ErrorAction Stop).Data
-    foreach ($child in @($children)) {
+    $property = Get-PnpDeviceProperty -InstanceId $InstanceId -KeyName 'DEVPKEY_Device_Children' -ErrorAction Stop
+    $data = $property.PSObject.Properties['Data']
+    if ($null -eq $data) { return }
+    foreach ($child in @($data.Value)) {
         if ($child) { [string]$child }
     }
+}
+
+function Get-DeviceParent {
+    <#
+    .SYNOPSIS
+        Returns the instance ID of the parent of a device node. Read-only.
+    .DESCRIPTION
+        Thin wrapper around DEVPKEY_Device_Parent. Works for a node that is not present, such as the node of a
+        disabled endpoint. Nothing when Windows does not know the node or reports no parent.
+    .PARAMETER InstanceId
+        Instance ID of the device node, e.g. SWD\MMDEVAPI\<endpoint ID>.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][string]$InstanceId)
+
+    # Read-only, also in a dry run: see Get-AudioDriverDevice. And without the progress bar Get-PnpDeviceProperty shows.
+    $WhatIfPreference = $false
+    $ProgressPreference = 'SilentlyContinue'
+    try { $property = Get-PnpDeviceProperty -InstanceId $InstanceId -KeyName 'DEVPKEY_Device_Parent' -ErrorAction Stop }
+    catch {
+        Write-Verbose "No parent for ${InstanceId}: $_"
+        return
+    }
+    $data = $property.PSObject.Properties['Data']
+    if ($null -ne $data -and $data.Value) { [string]$data.Value }
 }
 
 function Get-AudioDeviceEndpoint {
@@ -153,8 +182,10 @@ function Get-AudioDeviceEndpoint {
         Returns the playback devices (endpoints) a device node provides, with Id, Name and State. Read-only.
     .DESCRIPTION
         Finds them by the device, not by their name, which users can change (FxSound#701). Windows lists each
-        endpoint as a child of the device that provides it, as SWD\MMDEVAPI\<endpoint ID>. Recording devices of
-        the node are left out.
+        endpoint as a child of the device that provides it, as SWD\MMDEVAPI\<endpoint ID>. A disabled endpoint
+        is no child: Windows removes its node, but the node keeps its parent. Only disabled endpoints are looked up
+        that way, since an endpoint that is not present may be left over from an earlier device with the same
+        instance ID. Recording devices of the node are left out.
     .PARAMETER InstanceId
         Instance ID of the device node, e.g. ROOT\MEDIA\0001 of Root\FXVAD.
     #>
@@ -164,8 +195,9 @@ function Get-AudioDeviceEndpoint {
 
     $children = @{}
     foreach ($child in @(Get-DeviceChild -InstanceId $InstanceId)) { $children[$child.ToUpperInvariant()] = $true }
-    if ($children.Count -eq 0) { return }
     foreach ($endpoint in @(Get-PlaybackEndpoint -All)) {
-        if ($children.ContainsKey("SWD\MMDEVAPI\$($endpoint.Id)".ToUpperInvariant())) { $endpoint }
+        $node = "SWD\MMDEVAPI\$($endpoint.Id)"
+        if ($children.ContainsKey($node.ToUpperInvariant())) { $endpoint }
+        elseif ($endpoint.State -eq 'Disabled' -and (Get-DeviceParent -InstanceId $node) -eq $InstanceId) { $endpoint }
     }
 }

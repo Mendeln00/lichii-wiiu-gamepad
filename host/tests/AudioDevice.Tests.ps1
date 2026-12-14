@@ -701,10 +701,48 @@ Describe 'Get-AudioDeviceEndpoint' {
         Should -Invoke Get-PlaybackEndpoint -ModuleName LichiiGamepad -ParameterFilter { $All }
     }
 
-    It 'returns nothing for a node without children' {
+    It 'finds a disabled playback device by its parent, as Windows removes it from the children of the node' {
+        # Seen on the PC on 2026-12-14: with its only endpoint disabled, ROOT\MEDIA\0000 had no children.
         Mock Get-DeviceChild -ModuleName LichiiGamepad { }
+        Mock Get-DeviceParent -ModuleName LichiiGamepad { 'ROOT\MEDIA\0000' }
+        Mock Get-DeviceParent -ModuleName LichiiGamepad { 'root\media\0001' } -ParameterFilter { $InstanceId -eq "SWD\MMDEVAPI\$FxSound" }
+        $endpoints = @(Invoke-InModule { Get-AudioDeviceEndpoint -InstanceId 'ROOT\MEDIA\0001' })
+        $endpoints.Count | Should -Be 1
+        $endpoints[0].Name | Should -Be 'Spielton'
+        # Only disabled endpoints are looked up: an active one would be a child, and an endpoint that is not
+        # present may be left over from a device that had the same instance ID before.
+        Should -Invoke Get-DeviceParent -ModuleName LichiiGamepad -Times 1 -Exactly
+    }
+
+    It 'leaves out a disabled playback device of another node, and one without a node' {
+        Mock Get-DeviceChild -ModuleName LichiiGamepad { }
+        Mock Get-DeviceParent -ModuleName LichiiGamepad { 'ROOT\MEDIA\0000' }
         Invoke-InModule { Get-AudioDeviceEndpoint -InstanceId 'ROOT\MEDIA\0001' } | Should -BeNullOrEmpty
-        Should -Invoke Get-PlaybackEndpoint -ModuleName LichiiGamepad -Times 0 -Exactly
+        Mock Get-DeviceParent -ModuleName LichiiGamepad { }
+        Invoke-InModule { Get-AudioDeviceEndpoint -InstanceId 'ROOT\MEDIA\0001' } | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Get-DeviceChild and Get-DeviceParent' {
+    It 'reads the children of a node' {
+        Mock Get-PnpDeviceProperty -ModuleName LichiiGamepad {
+            [pscustomobject]@{ KeyName = 'DEVPKEY_Device_Children'; Type = 'StringList'; Data = @('SWD\MMDEVAPI\a', 'SWD\MMDEVAPI\b') }
+        }
+        Invoke-InModule { Get-DeviceChild -InstanceId 'ROOT\MEDIA\0000' } | Should -Be @('SWD\MMDEVAPI\a', 'SWD\MMDEVAPI\b')
+        Should -Invoke Get-PnpDeviceProperty -ModuleName LichiiGamepad -ParameterFilter { $InstanceId -eq 'ROOT\MEDIA\0000' -and $KeyName -eq 'DEVPKEY_Device_Children' }
+    }
+
+    It 'reads no children when Windows reports the property as empty, without a Data property' {
+        # As on the PC on 2026-12-14 for a node whose only endpoint was disabled.
+        Mock Get-PnpDeviceProperty -ModuleName LichiiGamepad { [pscustomobject]@{ KeyName = 'DEVPKEY_Device_Children'; Type = 'Empty' } }
+        Invoke-InModule { Get-DeviceChild -InstanceId 'ROOT\MEDIA\0000' } | Should -BeNullOrEmpty
+    }
+
+    It 'reads the parent of a node, nothing for a node Windows does not know' {
+        Mock Get-PnpDeviceProperty -ModuleName LichiiGamepad { [pscustomobject]@{ KeyName = 'DEVPKEY_Device_Parent'; Type = 'String'; Data = 'ROOT\MEDIA\0000' } }
+        Invoke-InModule { Get-DeviceParent -InstanceId 'SWD\MMDEVAPI\{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}' } | Should -Be 'ROOT\MEDIA\0000'
+        Mock Get-PnpDeviceProperty -ModuleName LichiiGamepad { throw 'Es wurden keine Win32_PnPEntity-Objekte gefunden.' }
+        Invoke-InModule { Get-DeviceParent -InstanceId 'SWD\MMDEVAPI\{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}' } | Should -BeNullOrEmpty
     }
 }
 
