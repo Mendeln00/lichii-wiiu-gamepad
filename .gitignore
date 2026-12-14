@@ -2,6 +2,9 @@
 host/tests/testResults.xml
 coverage.xml
 
+# Release files built locally (tools/release/New-ReleasePackage.ps1)
+dist/
+
 # Python bytecode of the research tools
 __pycache__/
 
