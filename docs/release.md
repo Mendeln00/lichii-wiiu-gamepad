@@ -10,7 +10,7 @@ So entsteht ein Release. Entschieden in [ADR 0008](adr/0008-verbreitung-ueber-gi
 | `bill-of-materials.json` | die Stückliste, dieselbe Datei wie im Modul |
 | `SHA256SUMS.txt` | die SHA‑256 der beiden Dateien darüber, im Format von `sha256sum` |
 
-Für alle drei Dateien legt der Workflow einen Herkunftsnachweis an, mit GitHubs Artifact Attestations. Der Text des Releases kommt aus der Vorlage [`tools/release/release-notes.md`](../tools/release/release-notes.md): was drin ist, die Stückliste als Tabelle, der Link zur Anleitung für Tester und die bekannten Haken. Die Liesmich im ZIP kommt aus [`tools/release/zip-readme.txt`](../tools/release/zip-readme.txt). Beide Links zur Anleitung zeigen auf den Tag des Releases, beim Probelauf auf den Commit.
+Für alle drei Dateien legt der Workflow einen Herkunftsnachweis an, mit GitHubs Artifact Attestations. Der Text des Releases kommt aus der Vorlage [`tools/release/release-notes.md`](../tools/release/release-notes.md): was drin ist, die Stückliste als Tabelle, der Link zur [Anleitung für Tester](tester.md) und die bekannten Haken. Die Liesmich im ZIP kommt aus [`tools/release/zip-readme.txt`](../tools/release/zip-readme.txt). Beide Links zur Anleitung zeigen auf den Tag des Releases, beim Probelauf auf den Commit.
 
 ## Was ins ZIP darf
 
@@ -77,7 +77,6 @@ Der Workflow selbst hat keine Rechte (`permissions: {}`), `ci.yml` bleibt bei `c
 
 ## Offen
 
-- **Anleitung für Tester:** `docs/tester.md` entsteht in [#153](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/153). Bis dahin führen die Links ins Leere.
 - **Spiegel auf GitLab.com:** [#154](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/154). Dort kommt das Release mit denselben Dateien und demselben Text hinzu.
 - **Changelog:** Ob release-please ihn übernimmt, bleibt bis 1.0 offen (research/distribution.md, Abschnitt 7).
 - **Signatur:** über SignPath erst ab 1.0 (ADR 0008). Die Tester‑Vorschau erscheint unsigniert.
