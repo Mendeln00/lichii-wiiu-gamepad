@@ -46,6 +46,19 @@
     $lichiiCandidates += @($gameProfiles | Where-Object { $_.LichiiProgram } | ForEach-Object { $_.ExecutablePath })
     $lichiiFound = @($lichiiCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) }).Count -gt 0
 
+    # The bill of materials (Stückliste) of the module, which Lichii, toffee-cli and the audio device are compared with.
+    $billOfMaterials = $null
+    $billOfMaterialsError = $null
+    try { $billOfMaterials = Read-BillOfMaterials }
+    catch { $billOfMaterialsError = $_.Exception.Message }
+
+    # The first Lichii found, with the build in its file version.
+    $lichiiProgram = $null
+    $lichiiProgramPath = @($lichiiCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }) | Select-Object -First 1
+    if ($lichiiProgramPath) {
+        $lichiiProgram = [pscustomobject][ordered]@{ Path = $lichiiProgramPath; FileVersion = Get-ProgramVersion -Path $lichiiProgramPath }
+    }
+
     $lichiiConfig = $null
     if (Test-Path -LiteralPath $LichiiConfigPath -PathType Leaf) {
         $lichiiConfig = ConvertFrom-LichiiConfig -Text ([string](Get-Content -LiteralPath $LichiiConfigPath -Raw -Encoding UTF8))
@@ -92,18 +105,31 @@
         Write-Verbose "Reading the watcher's settings failed, taking the default game display: $_"
     }
 
-    # The arguments of toffee-cli, for the device it records. Nothing without a watcher.
+    # The arguments of toffee-cli, for the device it records, and its path. Nothing without a watcher.
     $toffeeArguments = $null
+    $watcherToffeeCli = $null
     if (Test-Path -LiteralPath $WatcherConfigPath -PathType Leaf) {
-        try { $toffeeArguments = [string[]]@((Get-WatcherSetting -Path $WatcherConfigPath).ToffeeArguments) }
+        try {
+            $watcher = Get-WatcherSetting -Path $WatcherConfigPath
+            $toffeeArguments = [string[]]@($watcher.ToffeeArguments)
+            $watcherToffeeCli = [string]$watcher.ToffeeCliPath
+        }
         catch { Write-Verbose "Reading the watcher's settings failed: $_" }
+    }
+
+    # toffee-cli with its version: the one the watcher starts, else the one in PATH.
+    $toffeeCli = $null
+    $toffeeCliPath = Find-ToffeeCli -WatcherPath $watcherToffeeCli
+    if ($toffeeCliPath) {
+        $toffeeCli = [pscustomobject][ordered]@{ Path = $toffeeCliPath; FileVersion = Get-ProgramVersion -Path $toffeeCliPath }
     }
 
     # The silent audio device of the setup, found by its hardware ID and its endpoints by the device (FxSound#701).
     $audioDevice = $null
     $audioDeviceError = $null
     try {
-        $audio = (Read-BillOfMaterials).Audio
+        if ($null -eq $billOfMaterials) { throw $billOfMaterialsError }
+        $audio = $billOfMaterials.Audio
         $devices = @(foreach ($device in @(Get-AudioDriverDevice -HardwareId $audio.HardwareId)) {
                 $endpoints = @(Get-AudioDeviceEndpoint -InstanceId $device.InstanceId)
                 $device | Add-Member -NotePropertyName Endpoints -NotePropertyValue $endpoints -PassThru
@@ -111,6 +137,7 @@
         $audioDevice = [pscustomobject][ordered]@{
             HardwareId = $audio.HardwareId
             Name       = $audio.Name
+            Version    = $audio.Version
             Note       = Read-AudioDeviceState -Path $AudioDeviceStatePath
             Devices    = $devices
             Apps       = @(Find-FxSoundApp -Program @(Get-InstalledProgram))
@@ -123,6 +150,10 @@
     [pscustomobject][ordered]@{
         ViGEmBusRunning       = $vigem
         LichiiExecutableFound = $lichiiFound
+        LichiiProgram         = $lichiiProgram
+        ToffeeCli             = $toffeeCli
+        BillOfMaterials       = $billOfMaterials
+        BillOfMaterialsError  = $billOfMaterialsError
         GameProfiles          = $gameProfiles
         GameProfileError      = $gameProfileError
         LichiiConfig          = $lichiiConfig

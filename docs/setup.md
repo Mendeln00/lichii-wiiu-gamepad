@@ -21,6 +21,8 @@ Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
 Test-LichiiGamepadHost -Detailed
 ```
 
+`Test-LichiiGamepadHost` vergleicht dabei den Build von Lichii, die Version von `toffee-cli` und den Treiber des Tongeräts mit der Stückliste (`host/LichiiGamepad/bill-of-materials.json`, Format in [research/distribution.md](../research/distribution.md#stückliste)). Unter dem kleinsten Build oder der kleinsten Version meldet es einen Fehler, bei einer anderen als der geprüften eine Warnung. `toffee-cli` sucht es dort, wo der Wächter es startet, sonst im `PATH`.
+
 **Von älteren Versionen**: `Set-LichiiGamepadApolloConfig` und der Parameter `-ApolloPath` fallen weg, `Test-LichiiGamepadHost` prüft Apollo und SudoVDA nicht mehr ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). Der Direktmodus braucht beides nicht.
 
 ## Spielprofile anlegen

@@ -13,7 +13,9 @@
         , [System.Text.Encoding]::ASCII.GetBytes($Text)
     }
 
-    # The audio section of a bill of materials, as JSON. Every part can be replaced.
+    $script:RepoBomPath = Join-Path $PSScriptRoot '..\LichiiGamepad\bill-of-materials.json'
+
+    # The bill of materials of the repo as JSON, with a test audio section. Every part of it can be replaced.
     function New-TestBillOfMaterialsJson {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
         param([hashtable]$Override = @{}, [System.Collections.IDictionary]$Package = $null, [System.Collections.IDictionary]$License = $null)
@@ -40,7 +42,9 @@
             for ($i = 0; $i -lt $parts.Count - 1; $i++) { $table = $table[$parts[$i]] }
             if ($null -eq $Override[$key]) { $table.Remove($parts[-1]) } else { $table[$parts[-1]] = $Override[$key] }
         }
-        [ordered]@{ audio = $audio } | ConvertTo-Json -Depth 5
+        $data = Get-Content -LiteralPath $script:RepoBomPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $data.audio = $audio
+        $data | ConvertTo-Json -Depth 6
     }
 
     function ConvertFrom-TestBillOfMaterials {

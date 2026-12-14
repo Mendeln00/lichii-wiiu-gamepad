@@ -5,7 +5,8 @@
     .DESCRIPTION
         Pure function: it only inspects the given state object and never touches the system.
         Each result has Id, Area (Basis/Bild/Ton/Eingabe), Status (Pass/Warn/Fail), Message and Fix.
-        The checks of the area Ton come from Get-AudioHostCheck.
+        The versions of Lichii and toffee-cli against the bill of materials (Stückliste) come from
+        Get-BillOfMaterialsHostCheck, the checks of the area Ton from Get-AudioHostCheck.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -25,6 +26,9 @@
             New-HostCheck -Id 'lichii-found' -Area Basis -Status Fail -Message 'lichii.exe wurde nicht gefunden.' `
                 -Fix 'Lichii von https://github.com/zortos293/Lichii/releases entpacken und den Pfad mit -LichiiPath angeben.'
         }
+
+        # Lichii and toffee-cli against the bill of materials (#151).
+        Get-BillOfMaterialsHostCheck -State $State
 
         # --- Bild: Spielanzeige (#120) -----------------------------------------
         # Toffee's display, found by the name toffee-cli streams. The watcher refuses to start a game on

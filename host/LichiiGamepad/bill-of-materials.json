@@ -1,4 +1,19 @@
 {
+  "lichii": {
+    "minBuild": 596,
+    "testedBuild": 596
+  },
+  "bridge": {
+    "name": "Toffee",
+    "repository": "Gavwalsh15/toffee_wiiu",
+    "minVersion": "0.2.0",
+    "testedVersion": "0.2.0",
+    "sha256": {
+      "toffee-v0.2.0-windows-x64.exe": "1dfa227240d9c6b6a65a17e58eb2db8530af35457a7af3f18c666d82e63b495f",
+      "toffee-cli-v0.2.0-windows-x64.exe": "48d29aa1c5e054bf9602b3f018c59c23f061775d45440b4b29dbea96a24cc019",
+      "toffee-v0.2.0-firmware.zip": "32d2cb3b23020eb4eebaf3a3bd36312982d94ed6f192917f7ec23af6f6619b93"
+    }
+  },
   "audio": {
     "device": "fxsound",
     "name": "FxSound Audio Enhancer",
@@ -22,5 +37,8 @@
         "license.rtf": "0c6da8bfb327a607258afe81a24a84814187ceb4ad164e1a07cd5c07969bfd66"
       }
     }
-  }
+  },
+  "boards": [
+    "Waveshare ESP32-C5-Zero"
+  ]
 }
