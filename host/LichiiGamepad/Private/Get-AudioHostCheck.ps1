@@ -161,17 +161,20 @@
     # An endpoint ID; toffee-cli finds the device by it, the names here cannot tell which one.
     if ($toffee.StartsWith('{') -or $null -eq $State.PlaybackDevices) { return }
     $picked = Resolve-ToffeeAudioDevice -Device $toffee -PlaybackDevice @($State.PlaybackDevices)
+    # While the device of Lichii is not active, it comes first: registering would take over its missing name.
+    $lichiiFirst = if ($deviceFix -and $outputOnDevice) { $deviceFix } else { 'Erst das Tongerät von Lichii richten, wie bei der Warnung dazu genannt.' }
     if (-not $picked) {
         # toffee-cli would record the device of Lichii once it is active again: then that device comes first.
         $fix = if ($output.IndexOf($toffee, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { $register }
         elseif ($deviceFix -and $outputOnDevice) { "$deviceFix Danach startet toffee-cli beim nächsten Versuch von selbst." }
-        else { "Erst das Tongerät von Lichii richten, wie bei der Warnung dazu genannt. Nennt die GamePad-Konfiguration danach ein anderes Gerät: $register" }
+        else { "$lichiiFirst Nennt die GamePad-Konfiguration danach ein anderes Gerät: $register" }
         New-HostCheck -Id 'audio-bridge' -Area Ton -Status Fail `
             -Message "Kein aktives Wiedergabegerät passt zu `"$toffee`", das der Wächter toffee-cli mit --audio-device gibt. toffee-cli startet dann nicht." -Fix $fix
     }
     elseif ($picked -cne $output) {
+        $fix = if ($State.PlaybackDevices -ccontains $output) { $register } else { "$lichiiFirst Nimmt toffee-cli danach noch ein anderes Gerät auf: $register" }
         New-HostCheck -Id 'audio-bridge' -Area Ton -Status Fail `
-            -Message "toffee-cli nimmt `"$picked`" auf, Lichii spielt am GamePad aber auf `"$output`". Am GamePad fehlt dann der Spielton." -Fix $register
+            -Message "toffee-cli nimmt `"$picked`" auf, Lichii spielt am GamePad aber auf `"$output`". Am GamePad fehlt dann der Spielton." -Fix $fix
     }
     else {
         New-HostCheck -Id 'audio-bridge' -Area Ton -Status Pass -Message "toffee-cli nimmt das Gerät auf, auf dem Lichii spielt: $output."

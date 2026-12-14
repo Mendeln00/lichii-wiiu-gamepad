@@ -503,6 +503,18 @@ Describe 'Get-LichiiGamepadHostCheck' {
             (Get-Check $state 'audio-bridge').Message | Should -Match ([regex]::Escape('"Lautsprecher (Realtek(R) Audio)"'))
         }
 
+        It 'asks to set the device of Lichii first when its device was renamed and toffee-cli still finds it by a part of the name' {
+            $renamed = 'Spielton (FxSound Audio Enhancer)'
+            $state = New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointName $renamed) }
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)', $renamed)
+            $state.ToffeeArguments = @('--dsu', '--audio-device', 'FxSound Audio Enhancer')
+            $check = Get-Check $state 'audio-bridge'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape("`"$renamed`""))
+            $check.Fix | Should -Match '^Erst'
+            $check.Fix | Should -Match 'Register-LichiiGamepadWatcher'
+        }
+
         It 'asks to set the device of Lichii first when toffee-cli records the same missing device, as after removing VB-CABLE' {
             $state = New-TestState
             $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
