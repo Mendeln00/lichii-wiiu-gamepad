@@ -109,7 +109,7 @@ Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 
 ### Doku
 
-[Einrichtung](docs/setup.md) · [Architektur](docs/architecture.md) · [Tastenbelegung](docs/input-mapping.md) · [Entscheidungen](docs/adr/) · [Recherchen](research/) · [Glossar](GLOSSARY.md) · [Verwandte Projekte](docs/related-projects.md)
+[Anleitung für Tester](docs/tester.md) · [Einrichtung](docs/setup.md) · [Architektur](docs/architecture.md) · [Tastenbelegung](docs/input-mapping.md) · [Entscheidungen](docs/adr/) · [Recherchen](research/) · [Glossar](GLOSSARY.md) · [Verwandte Projekte](docs/related-projects.md)
 
 Im Repo: `host/` PowerShell‑Modul für den PC · `bridge/` Brücke · `wiiu/` Plan B · `research/` Recherchen und Spikes · `docs/` Doku
 
@@ -125,7 +125,7 @@ Die Einrichtung lädt den Treiber „FxSound Audio Enhancer“ von [FxSound](htt
 
 Got a GamePad gathering dust? The goal: it shows video and audio from the Switch emulator [Lichii](https://github.com/zortos293/Lichii) and sends your input back to the PC. Instead of the console, a small **bridge** does the radio work and poses as a Wii U.
 
-[Status](#status) · [Quick start](#quick-start) · [Contribute](#contribute) · [Docs](#docs)
+[Status](#status) · [Quick start](#quick-start) · [Tester preview](#tester-preview) · [Contribute](#contribute) · [Docs](#docs)
 
 > [!NOTE]
 > **In testing, Lichii already runs on the GamePad, without a Wii U.** FxSound's silent audio device is done and tested on the GamePad. A tester preview comes next.
@@ -208,6 +208,18 @@ Commands that change something support `-WhatIf` and back up existing files. The
 > [!CAUTION]
 > `prod.keys` and `title.keys` are private. Never share them, not even in issues, logs or screenshots.
 
+### Tester preview
+
+The tester preview is a pre-release on the [releases page](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150)): an unsigned ZIP of the PowerShell module, with the bill of materials and known issues. The [tester guide](docs/tester.md) (German) leads from the ZIP to a game on the GamePad. In short:
+
+1. **What you need:** a Waveshare ESP32-C5-Zero board, a USB data cable, the GamePad, Windows 10/11, and Lichii and Toffee in the versions of the bill of materials. Install Lichii yourself from its official source. This project never ships Lichii, keys, firmware or games.
+2. **Download and check** `lichii-wiiu-gamepad-<version>.zip`, `bill-of-materials.json` and `SHA256SUMS.txt`. Compare the checksums with `Get-FileHash`. Optionally verify the provenance with `gh attestation verify <file> --repo Mendeln00/lichii-wiiu-gamepad --signer-workflow Mendeln00/lichii-wiiu-gamepad/.github/workflows/release.yml`.
+3. **Unpack and load:** run `Unblock-File` on the ZIP, since the preview is unsigned, and extract it to a folder that stays. In PowerShell as a normal user, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` (this window only), then `Import-Module .\LichiiGamepad` in that folder.
+4. **Set up** the bridge, the audio device, the GamePad settings, game profiles, game display and watcher, step by step with links into the setup guide. Finish with `Test-LichiiGamepadHost -Detailed`.
+5. **Known issues:** the audio crackles ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), block artifacts in the picture ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)), gyro up and down swapped ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)), no on-screen keyboard in `eden-cli` ([#155](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/155)).
+6. **Feedback:** use the templates for [bugs](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml) and [hardware reports](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml). Attach Toffee's logs and `eden_log.txt`, after removing user names, paths and game names. English is welcome.
+7. **Remove:** `Unregister-LichiiGamepadWatcher`, `Uninstall-LichiiGamepadAudioDevice`, then delete the module folder, `%LOCALAPPDATA%\LichiiGamepad` and the input profile `WiiU GamePad.ini` in Lichii. Nothing of this project stays on the PC.
+
 ### Contribute
 
 What helps most right now is **real hardware**. No coding required.
@@ -218,7 +230,7 @@ What helps most right now is **real hardware**. No coding required.
 
 ### Docs
 
-The docs are written in German: [setup](docs/setup.md) · [architecture](docs/architecture.md) · [button mapping](docs/input-mapping.md) · [decisions](docs/adr/) · [research](research/) · [glossary](GLOSSARY.md) · [related projects](docs/related-projects.md)
+The docs are written in German: [tester guide](docs/tester.md) · [setup](docs/setup.md) · [architecture](docs/architecture.md) · [button mapping](docs/input-mapping.md) · [decisions](docs/adr/) · [research](research/) · [glossary](GLOSSARY.md) · [related projects](docs/related-projects.md)
 
 In the repo: `host/` PowerShell module for the PC · `bridge/` bridge · `wiiu/` plan B · `research/` research and spikes · `docs/` documentation
 
