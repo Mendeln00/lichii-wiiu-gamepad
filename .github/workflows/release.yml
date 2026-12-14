@@ -1,0 +1,79 @@
+name: Release
+
+# A tag v* builds the files of the release, attests their provenance and drafts the release: a pre-release
+# for 0.x. The maintainer publishes it by hand. A dry run by hand (workflow_dispatch) only builds and attests
+# the files and leaves them as an artifact of the run. Flow: docs/release.md.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+# Each job asks for what it needs, nothing more.
+permissions: {}
+
+jobs:
+  build:
+    name: Build and attest
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      prerelease: ${{ steps.build.outputs.prerelease }}
+      package: ${{ steps.build.outputs.package }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build
+        id: build
+        env:
+          # Only a tag checks the version. A dry run, also one started on a tag, does not.
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: |
+          $result = ./tools/release/New-ReleasePackage.ps1 -OutputPath dist -Tag $env:TAG
+          $result | Format-List Version, Tag, Prerelease, Commit | Out-String | Write-Output
+          Write-Output $result.Sha256
+      - name: Attest provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            dist/${{ steps.build.outputs.package }}
+            dist/bill-of-materials.json
+            dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ steps.build.outputs.version }}
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: dist
+      - name: Draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+          PACKAGE: ${{ needs.build.outputs.package }}
+        run: |
+          $options = @('--draft', '--verify-tag', '--title', $env:TAG, '--notes-file', 'dist/release-notes.md')
+          if ($env:PRERELEASE -eq 'true') { $options += '--prerelease' }
+          gh release create $env:TAG @options "dist/$env:PACKAGE" dist/bill-of-materials.json dist/SHA256SUMS.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

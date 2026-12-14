@@ -166,6 +166,8 @@ Sie sind der einzige Kanal (ADR 0008). Ein Release enthält:
 - `SHA256SUMS.txt` und die Stückliste
 - einen Herkunftsnachweis je Datei. GitHubs Artifact Attestations belegen, aus welchem Workflow und Commit eine Datei stammt, prüfbar mit `gh attestation verify` ([GitHub Docs][gh-attest]). (belegt)
 
+Gebaut in [#152](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/152): ZIP, Stückliste, `SHA256SUMS.txt` und Herkunftsnachweis, das Setup erst mit 1.0. Ablauf in [docs/release.md](../docs/release.md).
+
 ### Spiegel auf GitLab.com
 
 - **Push aus der CI:**

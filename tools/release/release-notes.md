@@ -1,0 +1,35 @@
+Host‑Modul `LichiiGamepad` {{version}}: Lichii auf dem Wii U GamePad spielen, ohne Wii U und isoliert vom restlichen PC.
+
+> **Vorschau für Tester.** Unsigniert und mit bekannten Haken (unten). Die [Anleitung für Tester]({{tester-guide}}) führt vom Download bis zum Spiel am GamePad.
+
+## Was drin ist
+
+| Datei | Inhalt |
+| --- | --- |
+| `{{package}}` | das Host‑Modul `LichiiGamepad` mit der Stückliste, dazu `LICENSE`, `NOTICE` und `README.txt` |
+| `bill-of-materials.json` | die Stückliste, dieselbe Datei wie im Modul |
+| `SHA256SUMS.txt` | die SHA‑256 der beiden Dateien darüber |
+
+Im Release liegt nur Code dieses Projekts. Lichii, Toffee und den Treiber von FxSound holst du aus ihrer offiziellen Quelle, in der Version aus der Stückliste. Schlüssel, Firmware und Spiele liefert das Projekt nie mit.
+
+**Prüfen:** Die Prüfsumme vergleichst du mit `SHA256SUMS.txt`. Woher die Datei stammt, belegt GitHubs Herkunftsnachweis:
+
+```powershell
+Get-FileHash .\{{package}} -Algorithm SHA256
+gh attestation verify {{package}} --repo {{repository}}
+```
+
+## Getestet mit
+
+{{bill-of-materials}}
+
+## Bekannte Haken
+
+- **Ton:** Der Ton am GamePad kratzt. Die Ursache liegt im Weg über Toffee (#119, Gavwalsh15/toffee_wiiu#11).
+- **Bild:** Spiele auf der Spielanzeige zeigen zeitweise Blockfehler, die nach einer Weile verschwinden (#110).
+- **Gyro:** Hoch und runter sind vertauscht und legen nur den halben Weg zurück (#106).
+- **Tastatur:** `eden-cli` zeigt am GamePad keine Bildschirmtastatur, wenn ein Spiel Text verlangt (#155).
+
+## In English
+
+Host module `LichiiGamepad` {{version}}, a preview for testers: unsigned, with the known issues above. The ZIP holds only this project's code. Get Lichii, Toffee and FxSound's driver from their official sources, in the versions of the bill of materials. Keys, firmware and games are never included. The [tester guide]({{tester-guide}}) is in German.
