@@ -108,8 +108,11 @@
             if ($devices.Count -gt 1) {
                 $others = @($devices | Where-Object { $_.InstanceId -ne $chosen.InstanceId })
                 $fix = if ($apps.Count -gt 0) { 'Erst die App von FxSound deinstallieren, dann Test-LichiiGamepadHost erneut ausführen.' } else {
-                    'Das überzählige Gerät in einem Terminal mit Adminrechten entfernen: ' + (($others | ForEach-Object { "pnputil /remove-device `"$($_.InstanceId)`"" }) -join '; ')
+                    'Das überzählige Gerät in einem Terminal mit Adminrechten entfernen: ' + (($others | ForEach-Object { "pnputil /remove-device `"$($_.InstanceId)`"" }) -join '; ') + '.'
                 }
+                # Adding a device renewed the playback device of the first one with a new ID (seen on 2026-12-14).
+                # toffee-cli resolves --audio-device only at its start and then records the Windows default device.
+                $fix += ' Fehlt danach am GamePad der Spielton, das GamePad einmal aus- und wieder einschalten: Der Wächter startet toffee-cli dann neu, und es sucht das Gerät neu.'
                 New-HostCheck -Id 'audio-device-single' -Area Ton -Status Warn `
                     -Message ("Es gibt $($devices.Count) Geräte $($setup.HardwareId): $(($devices | ForEach-Object { $_.InstanceId }) -join ', '). " +
                         "Die Einrichtung nutzt $($chosen.InstanceId). Ein weiteres legt etwa der Installer der App von FxSound an.") -Fix $fix

@@ -435,8 +435,16 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check = Get-Check (New-FxTestState -AudioDevice @{ Device = $devices }) 'audio-device-single'
             $check.Status | Should -Be 'Warn'
             $check.Message | Should -Match ([regex]::Escape('nutzt ROOT\MEDIA\0001'))
-            $check.Fix | Should -BeLike '*pnputil /remove-device "ROOT\MEDIA\0002"'
+            $check.Fix | Should -BeLike '*pnputil /remove-device "ROOT\MEDIA\0002". *'
             $check.Fix | Should -Not -Match '0001'
+        }
+
+        It 'tells to switch the GamePad off and on when its sound is missing, since Windows renewed the playback device' {
+            $devices = @((New-TestFxDevice), (New-TestFxDevice -InstanceId 'ROOT\MEDIA\0002'))
+            $app = @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' })
+            foreach ($state in (New-FxTestState -AudioDevice @{ Device = $devices }), (New-FxTestState -AudioDevice @{ Device = $devices; App = $app })) {
+                (Get-Check $state 'audio-device-single').Fix | Should -Match 'Fehlt danach am GamePad der Spielton, das GamePad einmal aus- und wieder einschalten'
+            }
         }
 
         It 'asks to uninstall the app of FxSound first when its device is the second one' {
