@@ -7,6 +7,7 @@
         - fxsound-app, audio-device, audio-device-single: the silent audio device of the setup (Root\FXVAD), as
           FxSound asks (FxSound#701). Only when the setup uses it: it noted a device, or the GamePad config plays on
           a device of the driver. Missing, duplicate, broken or disabled, each with a repair.
+        - audio-device-version: the driver of that device against the bill of materials (Stückliste), when Windows reports it.
         - audio-isolated: Lichii plays on an active device of its own. Only with a GamePad config.
         - audio-bridge: toffee-cli records the device Lichii plays on. Only with a GamePad config, a device of its
           own and a watcher (Wächter).
@@ -102,6 +103,18 @@
                     $deviceFix = 'Den PC neu starten. Hilft das nicht, Uninstall-LichiiGamepadAudioDevice und danach Install-LichiiGamepadAudioDevice ausführen.'
                     New-HostCheck -Id 'audio-device' -Area Ton -Status Fail `
                         -Message "Windows meldet zum Tongerät $($chosen.InstanceId) kein aktives Wiedergabegerät." -Fix $deviceFix
+                }
+            }
+
+            # The driver against the bill of materials (#151). The setup reuses a device as it is (Get-AudioDeviceSetupPlan).
+            if ($null -ne $chosen -and $chosen.DriverVersion) {
+                if ($chosen.DriverVersion -ne $setup.Version) {
+                    New-HostCheck -Id 'audio-device-version' -Area Ton -Status Warn `
+                        -Message "Das Tongerät $($chosen.InstanceId) nutzt den Treiber $($chosen.DriverVersion), geprüft ist $($setup.Version) (Stückliste)." `
+                        -Fix 'Kommt der Spielton am GamePad an, ist nichts zu tun. Die Einrichtung tauscht den Treiber eines vorhandenen Geräts nicht aus.'
+                }
+                else {
+                    New-HostCheck -Id 'audio-device-version' -Area Ton -Status Pass -Message "Das Tongerät nutzt den Treiber $($chosen.DriverVersion), wie in der Stückliste."
                 }
             }
 

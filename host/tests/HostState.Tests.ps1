@@ -218,4 +218,58 @@ Describe 'Get-LichiiGamepadHostState' {
             $state.QtConfig | Should -BeNullOrEmpty
         }
     }
+
+    Context 'versions for the bill of materials' {
+        BeforeEach {
+            Mock Get-PlaybackDeviceName -ModuleName LichiiGamepad { }
+            Mock Find-ToffeeCli -ModuleName LichiiGamepad { }
+            Mock Get-ProgramVersion -ModuleName LichiiGamepad { }
+            $script:Lichii = Join-Path $TestDrive 'eden-cli.exe'
+            Set-Content -LiteralPath $Lichii -Value ''
+        }
+
+        It 'reads the bill of materials of the module' {
+            $state = Get-LichiiGamepadHostState @StateArgs
+            $state.BillOfMaterialsError | Should -BeNullOrEmpty
+            $state.BillOfMaterials.Lichii.TestedBuild | Should -BeGreaterThan 0
+            $state.BillOfMaterials.Bridge.Name | Should -Be 'Toffee'
+            $state.AudioDevice.Version | Should -Be $state.BillOfMaterials.Audio.Version
+        }
+
+        It 'keeps the error when the bill of materials cannot be read, also for the audio device' {
+            Mock Read-BillOfMaterials -ModuleName LichiiGamepad { throw 'In der Stückliste fehlt lichii.' }
+            $state = Get-LichiiGamepadHostState @StateArgs
+            $state.BillOfMaterials | Should -BeNullOrEmpty
+            $state.BillOfMaterialsError | Should -Match 'fehlt lichii'
+            $state.AudioDeviceError | Should -Match 'fehlt lichii'
+        }
+
+        It 'reads the file version of the Lichii it finds' {
+            Mock Get-ProgramVersion -ModuleName LichiiGamepad -ParameterFilter { $Path -eq $Lichii } { 'build-596' }
+            $state = Get-LichiiGamepadHostState @StateArgs -LichiiPath $Lichii
+            $state.LichiiProgram.Path | Should -Be $Lichii
+            $state.LichiiProgram.FileVersion | Should -Be 'build-596'
+        }
+
+        It 'has no Lichii program when none was found' {
+            (Get-LichiiGamepadHostState @StateArgs -LichiiPath (Join-Path $TestDrive 'fehlt.exe')).LichiiProgram | Should -BeNullOrEmpty
+        }
+
+        It 'looks for toffee-cli where the watcher starts it and reads its file version' {
+            $script:StateArgs.WatcherConfigPath = Join-Path $TestDrive 'watcher.json'
+            @{ GameProfile = 'A'; ToffeeCliPath = 'C:\Toffee\toffee-cli.exe'; ToffeeArguments = @('--dsu') } | ConvertTo-Json |
+                Set-Content -LiteralPath $StateArgs.WatcherConfigPath -Encoding UTF8
+            Mock Find-ToffeeCli -ModuleName LichiiGamepad -ParameterFilter { $WatcherPath -eq 'C:\Toffee\toffee-cli.exe' } { 'C:\Toffee\toffee-cli.exe' }
+            Mock Get-ProgramVersion -ModuleName LichiiGamepad -ParameterFilter { $Path -eq 'C:\Toffee\toffee-cli.exe' } { '0.2.0' }
+            $state = Get-LichiiGamepadHostState @StateArgs
+            $state.ToffeeCli.Path | Should -Be 'C:\Toffee\toffee-cli.exe'
+            $state.ToffeeCli.FileVersion | Should -Be '0.2.0'
+        }
+
+        It 'looks for toffee-cli also without a watcher, and has none when it is nowhere' {
+            $state = Get-LichiiGamepadHostState @StateArgs
+            Should -Invoke Find-ToffeeCli -ModuleName LichiiGamepad -ParameterFilter { -not $WatcherPath }
+            $state.ToffeeCli | Should -BeNullOrEmpty
+        }
+    }
 }

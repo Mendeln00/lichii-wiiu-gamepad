@@ -18,12 +18,24 @@
         [pscustomobject]@{ GdiName = $GdiName; Name = $Name; Primary = $Primary; X = $X; Y = $Y; Width = $Width; Height = $Height }
     }
 
+    # A bill of materials as ConvertFrom-BillOfMaterials returns it, with the smallest and the tested version apart.
+    $script:TestBom = [pscustomobject]@{
+        Lichii = [pscustomobject]@{ MinBuild = 457; TestedBuild = 596 }
+        Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '0.2.0'; TestedVersion = '0.3.0'; Sha256 = [ordered]@{} }
+        Boards = @('Waveshare ESP32-C5-Zero')
+    }
+
     function New-TestState {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
         param([hashtable]$Override = @{})
         $state = [ordered]@{
             ViGEmBusRunning       = $true
             LichiiExecutableFound = $true
+            # Lichii and toffee-cli in the versions the bill of materials tested.
+            BillOfMaterials       = $script:TestBom
+            BillOfMaterialsError  = $null
+            LichiiProgram         = [pscustomobject]@{ Path = 'C:\L\eden-cli.exe'; FileVersion = 'build-596' }
+            ToffeeCli             = [pscustomobject]@{ Path = 'C:\Toffee\toffee-cli.exe'; FileVersion = '0.3.0' }
             GameProfiles          = @(
                 New-TestProfile
             )
@@ -74,17 +86,18 @@
     # A Root\FXVAD device as Get-LichiiGamepadHostState lists it, with its playback devices.
     function New-TestFxDevice {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
-        param([string]$InstanceId = 'ROOT\MEDIA\0001', [int]$Problem = 0, [string]$EndpointState = 'Active', [string]$EndpointName = $script:FxName)
+        param([string]$InstanceId = 'ROOT\MEDIA\0001', [int]$Problem = 0, [string]$EndpointState = 'Active', [string]$EndpointName = $script:FxName, [string]$DriverVersion = '14.1.0.0')
         $endpoints = @()
         if ($EndpointState) { $endpoints = @([pscustomobject]@{ Id = '{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}'; Name = $EndpointName; State = $EndpointState }) }
-        [pscustomobject]@{ InstanceId = $InstanceId; Name = 'FxSound Audio Enhancer'; Problem = $Problem; DriverVersion = '14.1.0.0'; InfName = 'oem42.inf'; Endpoints = $endpoints }
+        if (-not $DriverVersion) { $DriverVersion = $null }
+        [pscustomobject]@{ InstanceId = $InstanceId; Name = 'FxSound Audio Enhancer'; Problem = $Problem; DriverVersion = $DriverVersion; InfName = 'oem42.inf'; Endpoints = $endpoints }
     }
 
     # The silent audio device as Get-LichiiGamepadHostState reads it: by default the one the setup created.
     function New-TestAudioDevice {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
         param([AllowEmptyCollection()][object[]]$Device = @(New-TestFxDevice), [AllowNull()][object]$Note = ([pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; CreatedDevice = $true }), [object[]]$App = @())
-        [pscustomobject]@{ HardwareId = 'Root\FXVAD'; Name = 'FxSound Audio Enhancer'; Note = $Note; Devices = $Device; Apps = $App }
+        [pscustomobject]@{ HardwareId = 'Root\FXVAD'; Name = 'FxSound Audio Enhancer'; Version = '14.1.0.0'; Note = $Note; Devices = $Device; Apps = $App }
     }
 
     # A host whose game audio plays on the silent audio device of the setup, recorded by toffee-cli.
@@ -139,6 +152,98 @@ Describe 'Get-LichiiGamepadHostCheck' {
 
     It 'fails when no Lichii executable was found' {
         (Get-Check (New-TestState @{ LichiiExecutableFound = $false }) 'lichii-found').Status | Should -Be 'Fail'
+    }
+
+    Context 'versions from the bill of materials' {
+        BeforeAll {
+            function New-VersionState {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+                param([AllowNull()][AllowEmptyString()][string]$Lichii = 'build-596', [AllowNull()][AllowEmptyString()][string]$Toffee = '0.3.0')
+                New-TestState @{
+                    LichiiProgram = [pscustomobject]@{ Path = 'C:\L\eden-cli.exe'; FileVersion = $Lichii }
+                    ToffeeCli     = [pscustomobject]@{ Path = 'C:\Toffee\toffee-cli.exe'; FileVersion = $Toffee }
+                }
+            }
+        }
+
+        It 'passes Lichii and toffee-cli in the tested versions, right after lichii-found' {
+            $checks = @(Get-LichiiGamepadHostCheck -State (New-VersionState))
+            $ids = @($checks | ForEach-Object { $_.Id })
+            $ids[0..2] | Should -Be @('lichii-found', 'lichii-build', 'toffee-version')
+            ($checks | Where-Object Id -eq 'lichii-build').Message | Should -Match 'Build 596'
+            ($checks | Where-Object Id -eq 'toffee-version').Message | Should -Match 'v0\.3\.0'
+            $checks | Where-Object { $_.Id -in 'lichii-build', 'toffee-version' -and $_.Status -ne 'Pass' } | Should -BeNullOrEmpty
+        }
+
+        It 'fails for a Lichii build below the smallest one' {
+            $check = Get-Check (New-VersionState -Lichii 'build-453') 'lichii-build'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'Build 453.*Build 457'
+            $check.Fix | Should -Match 'Build 596'
+        }
+
+        It 'warns for a Lichii build that is not the tested one: <Build>' -ForEach @(
+            @{ Build = 'build-457' }
+            @{ Build = 'build-600' }
+        ) {
+            $check = Get-Check (New-VersionState -Lichii $Build) 'lichii-build'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'geprüft ist Build 596'
+        }
+
+        It 'warns when the file version of Lichii names no build: <Version>' -ForEach @(
+            @{ Version = '' }
+            @{ Version = '1.0.0' }
+        ) {
+            $check = Get-Check (New-VersionState -Lichii $Version) 'lichii-build'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match ([regex]::Escape('C:\L\eden-cli.exe'))
+        }
+
+        It 'leaves out the build when Lichii was not found, which lichii-found reports' {
+            Get-Check (New-TestState @{ LichiiExecutableFound = $false; LichiiProgram = $null }) 'lichii-build' | Should -BeNullOrEmpty
+        }
+
+        It 'fails for a toffee-cli below the smallest version: <Version>' -ForEach @(
+            @{ Version = '0.1.2' }
+            @{ Version = '0.1.2-dev' }
+        ) {
+            $check = Get-Check (New-VersionState -Toffee $Version) 'toffee-version'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'mindestens v0\.2\.0'
+            $check.Fix | Should -Match ([regex]::Escape('https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v0.3.0'))
+        }
+
+        It 'warns for a toffee-cli that is not the tested version, comparing by number: <Version>' -ForEach @(
+            @{ Version = '0.2.0' }
+            @{ Version = '0.10.0' }
+            @{ Version = '0.3.0-dev' }
+        ) {
+            $check = Get-Check (New-VersionState -Toffee $Version) 'toffee-version'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'geprüft ist v0\.3\.0'
+        }
+
+        It 'warns when the file version of toffee-cli names no version' {
+            $check = Get-Check (New-VersionState -Toffee '') 'toffee-version'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match ([regex]::Escape('C:\Toffee\toffee-cli.exe'))
+        }
+
+        It 'warns when toffee-cli was not found, neither for the watcher nor in PATH' {
+            $check = Get-Check (New-TestState @{ ToffeeCli = $null }) 'toffee-version'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -Match 'Register-LichiiGamepadWatcher.*-ToffeeCliPath'
+            $check.Fix | Should -Match ([regex]::Escape('releases/tag/v0.3.0'))
+        }
+
+        It 'warns once and compares nothing when the bill of materials cannot be read' {
+            $checks = @(Get-LichiiGamepadHostCheck -State (New-TestState @{ BillOfMaterials = $null; BillOfMaterialsError = 'In der Stückliste fehlt lichii.' }))
+            $check = $checks | Where-Object Id -eq 'bill-of-materials'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'fehlt lichii'
+            $checks | Where-Object { $_.Id -in 'lichii-build', 'toffee-version' } | Should -BeNullOrEmpty
+        }
     }
 
     Context 'game display' {
@@ -389,8 +494,19 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $checks = @(Get-LichiiGamepadHostCheck -State (New-FxTestState))
             $checks | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
             $ton = @($checks | Where-Object Area -eq 'Ton' | ForEach-Object { $_.Id })
-            $ton | Should -Be @('fxsound-app', 'audio-device', 'audio-device-single', 'audio-isolated', 'audio-bridge')
+            $ton | Should -Be @('fxsound-app', 'audio-device', 'audio-device-version', 'audio-device-single', 'audio-isolated', 'audio-bridge')
             (Get-Check (New-FxTestState) 'audio-device').Message | Should -Match ([regex]::Escape("`"$FxName`" (ROOT\MEDIA\0001)"))
+        }
+
+        It 'warns when the device uses another driver than the bill of materials, which the setup leaves as it is' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -DriverVersion '14.2.0.0') }) 'audio-device-version'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match '14\.2\.0\.0.*14\.1\.0\.0'
+            $check.Fix | Should -Match 'nichts zu tun'
+        }
+
+        It 'leaves out the driver version when Windows does not report it' {
+            Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -DriverVersion '') }) 'audio-device-version' | Should -BeNullOrEmpty
         }
 
         It 'checks nothing of FxSound while the setup noted no device and Lichii plays on another one' {

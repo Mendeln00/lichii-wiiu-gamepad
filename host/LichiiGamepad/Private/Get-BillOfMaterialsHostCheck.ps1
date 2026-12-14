@@ -1,0 +1,88 @@
+﻿function Get-BillOfMaterialsHostCheck {
+    <#
+    .SYNOPSIS
+        Compares Lichii and toffee-cli on this PC with the bill of materials (Stückliste) and returns the checks.
+    .DESCRIPTION
+        Pure function, part of Get-LichiiGamepadHostCheck, area Basis (#151, ADR 0008).
+        - bill-of-materials: only when the bill of materials of the module cannot be read. Then nothing is compared.
+        - lichii-build: the build in the file version of Lichii ("build-596"). Below the smallest build a Fail,
+          another than the tested build a Warn. Left out when Lichii was not found, which lichii-found reports.
+        - toffee-version: the file version of toffee-cli ("0.2.0"). Below the smallest version a Fail, another than
+          the tested version a Warn. A version with a suffix ("0.2.0-dev", "1.0.0-rc1") is an own build or a
+          pre-release: only its number is compared with the smallest version, and it never counts as tested.
+        The version of the driver of the audio device is compared by Get-AudioHostCheck.
+    .PARAMETER State
+        A host state from Get-LichiiGamepadHostState.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseSingularNouns', '', Justification = 'A bill of materials is one list.')]
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param([Parameter(Mandatory)][pscustomobject]$State)
+
+    $bom = $State.BillOfMaterials
+    if ($null -eq $bom) {
+        New-HostCheck -Id 'bill-of-materials' -Area Basis -Status Warn `
+            -Message "Die Stückliste des Moduls ließ sich nicht lesen: $($State.BillOfMaterialsError) Lichii und toffee-cli werden nicht mit ihr verglichen." `
+            -Fix 'Das Modul neu holen: das ZIP des Releases neu entpacken oder den Stand des Repos neu laden.'
+        return
+    }
+
+    # --- Lichii -----------------------------------------------------------------
+    $lichii = $bom.Lichii
+    $program = $State.LichiiProgram
+    if ($null -ne $program) {
+        $tested = "Lichii Build $($lichii.TestedBuild) nehmen, damit ist die Lösung geprüft (Stückliste)."
+        if ([string]$program.FileVersion -notmatch '^build-(\d+)$') {
+            New-HostCheck -Id 'lichii-build' -Area Basis -Status Warn `
+                -Message "Der Build von Lichii ließ sich nicht lesen: $($program.Path) hat die Dateiversion `"$($program.FileVersion)`"." -Fix $tested
+        }
+        else {
+            $build = [int]$Matches[1]
+            if ($build -lt $lichii.MinBuild) {
+                New-HostCheck -Id 'lichii-build' -Area Basis -Status Fail `
+                    -Message "Lichii ist Build $build ($($program.Path)). Nötig ist mindestens Build $($lichii.MinBuild)." `
+                    -Fix "Lichii auf Build $($lichii.TestedBuild) bringen, damit ist die Lösung geprüft (Stückliste)."
+            }
+            elseif ($build -ne $lichii.TestedBuild) {
+                New-HostCheck -Id 'lichii-build' -Area Basis -Status Warn `
+                    -Message "Lichii ist Build $build, geprüft ist Build $($lichii.TestedBuild) (Stückliste)." `
+                    -Fix "Läuft etwas nicht wie erwartet, zuerst mit Lichii Build $($lichii.TestedBuild) versuchen."
+            }
+            else {
+                New-HostCheck -Id 'lichii-build' -Area Basis -Status Pass -Message "Lichii ist Build $build, wie in der Stückliste."
+            }
+        }
+    }
+
+    # --- toffee-cli -------------------------------------------------------------
+    $bridge = $bom.Bridge
+    $release = "https://github.com/$($bridge.Repository)/releases/tag/v$($bridge.TestedVersion)"
+    $download = "$($bridge.Name) v$($bridge.TestedVersion) laden ($release). App, toffee-cli und Firmware stammen aus demselben Release, das Board danach mit der App neu flashen."
+    $toffee = $State.ToffeeCli
+    if ($null -eq $toffee) {
+        New-HostCheck -Id 'toffee-version' -Area Basis -Status Warn `
+            -Message 'toffee-cli wurde nicht gefunden, weder in den Einstellungen des Wächters noch im PATH. Seine Version ließ sich nicht prüfen.' `
+            -Fix "$download Dann Register-LichiiGamepadWatcher mit -ToffeeCliPath ausführen."
+    }
+    elseif ([string]$toffee.FileVersion -notmatch '^v?(\d+\.\d+\.\d+)([-+][0-9A-Za-z.+-]+)?$') {
+        New-HostCheck -Id 'toffee-version' -Area Basis -Status Warn `
+            -Message "Die Version von toffee-cli ließ sich nicht lesen: $($toffee.Path) hat die Dateiversion `"$($toffee.FileVersion)`"." -Fix $download
+    }
+    else {
+        $number = [version]$Matches[1]
+        $version = $toffee.FileVersion -replace '^v', ''
+        if ($number -lt [version]$bridge.MinVersion) {
+            New-HostCheck -Id 'toffee-version' -Area Basis -Status Fail `
+                -Message "toffee-cli ist v$version ($($toffee.Path)). Nötig ist mindestens v$($bridge.MinVersion), ältere Versionen senden die Sticks mit eigener Deadzone (#74)." `
+                -Fix $download
+        }
+        elseif ($version -ne $bridge.TestedVersion) {
+            New-HostCheck -Id 'toffee-version' -Area Basis -Status Warn `
+                -Message "toffee-cli ist v$version, geprüft ist v$($bridge.TestedVersion) (Stückliste)." `
+                -Fix "Läuft etwas nicht wie erwartet, zuerst die geprüfte Version nehmen: $download"
+        }
+        else {
+            New-HostCheck -Id 'toffee-version' -Area Basis -Status Pass -Message "toffee-cli ist v$version, wie in der Stückliste."
+        }
+    }
+}

@@ -1,14 +1,20 @@
 ﻿function ConvertFrom-BillOfMaterials {
     <#
     .SYNOPSIS
-        Reads the bill of materials (Stückliste) and checks the data of the audio device (Tongerät).
+        Reads the bill of materials (Stückliste): the versions of Lichii, bridge, audio device and board tested together.
     .DESCRIPTION
-        Pure function. Today the bill of materials holds only the driver of FxSound (#47); #151 adds Lichii,
-        the bridge and the board. Returns an object with Audio: Device, Name, HardwareId, Version, Package
-        (Repository, Commit, Path, Sha256) and Source (Repository, Tag, Sha256). Package names the signed
-        driver package at a fixed commit, Source the source code at its tag, with the license texts.
-        Each Sha256 maps a file name to its checksum in lower case, in the order of the file. For an INF it is
-        the checksum of its CRLF version, the one the catalog signs.
+        Pure function (ADR 0008, #151). Returns an object with
+        - Lichii: MinBuild and TestedBuild, whole numbers. Below MinBuild the solution does not work, TestedBuild
+          is the one tested on hardware.
+        - Bridge: Name, Repository, MinVersion, TestedVersion (major.minor.patch) and Sha256, the files of the
+          tested release from its SHA256SUMS.txt. App, toffee-cli and firmware come from one release, so every
+          file name carries "v" and the tested version.
+        - Audio: Device, Name, HardwareId, Version, Package (Repository, Commit, Path, Sha256) and Source
+          (Repository, Tag, Sha256). Package names the signed driver package at a fixed commit, Source the
+          source code at its tag, with the license texts (#47). For an INF the checksum is the one of its CRLF
+          version, the one the catalog signs.
+        - Boards: the names of the tested boards.
+        Each Sha256 maps a file name to its checksum in lower case, in the order of the file.
         Throws and names the field when one is missing or malformed.
     .PARAMETER Json
         Text of bill-of-materials.json.
@@ -75,23 +81,72 @@
         throw "audio.package.commit in der Stückliste ist kein vollständiger Commit-Hash (40 Hexziffern): $commit"
     }
 
-    [pscustomobject]@{
-        Audio = [pscustomobject][ordered]@{
-            Device     = & $read 'audio.device' $safeName
-            Name       = [string](& $read 'audio.name')
-            HardwareId = [string](& $read 'audio.hardwareId')
-            Version    = & $read 'audio.version' '^\d+(\.\d+){1,3}$'
-            Package    = [pscustomobject][ordered]@{
-                Repository = & $read 'audio.package.repository' $repository
-                Commit     = $commit.ToLowerInvariant()
-                Path       = & $read 'audio.package.path' '^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$'
-                Sha256     = $packageFiles
-            }
-            Source     = [pscustomobject][ordered]@{
-                Repository = & $read 'audio.source.repository' $repository
-                Tag        = & $read 'audio.source.tag' $safeName
-                Sha256     = & $readFiles 'audio.source.sha256'
-            }
+    $audio = [pscustomobject][ordered]@{
+        Device     = & $read 'audio.device' $safeName
+        Name       = [string](& $read 'audio.name')
+        HardwareId = [string](& $read 'audio.hardwareId')
+        Version    = & $read 'audio.version' '^\d+(\.\d+){1,3}$'
+        Package    = [pscustomobject][ordered]@{
+            Repository = & $read 'audio.package.repository' $repository
+            Commit     = $commit.ToLowerInvariant()
+            Path       = & $read 'audio.package.path' '^[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*$'
+            Sha256     = $packageFiles
         }
+        Source     = [pscustomobject][ordered]@{
+            Repository = & $read 'audio.source.repository' $repository
+            Tag        = & $read 'audio.source.tag' $safeName
+            Sha256     = & $readFiles 'audio.source.sha256'
+        }
+    }
+
+    # --- Lichii: builds as whole numbers (file version "build-596") ---------
+    $readBuild = {
+        param([string]$Path)
+        $value = & $read $Path
+        if (-not ($value -is [int] -or $value -is [long]) -or $value -lt 1) {
+            throw "$Path in der Stückliste ist keine ganze Zahl über 0: $value"
+        }
+        [int]$value
+    }
+    $minBuild = & $readBuild 'lichii.minBuild'
+    $testedBuild = & $readBuild 'lichii.testedBuild'
+    if ($minBuild -gt $testedBuild) {
+        throw "lichii.minBuild ($minBuild) in der Stückliste liegt über lichii.testedBuild ($testedBuild)."
+    }
+
+    # --- Bridge: one release of Toffee --------------------------------------
+    $semver = '^\d+\.\d+\.\d+$'
+    $minVersion = & $read 'bridge.minVersion' $semver
+    $testedVersion = & $read 'bridge.testedVersion' $semver
+    if ([version]$minVersion -gt [version]$testedVersion) {
+        throw "bridge.minVersion ($minVersion) in der Stückliste liegt über bridge.testedVersion ($testedVersion)."
+    }
+    $bridgeFiles = & $readFiles 'bridge.sha256'
+    foreach ($name in $bridgeFiles.Keys) {
+        if ($name.IndexOf("v$testedVersion", [System.StringComparison]::Ordinal) -lt 0) {
+            throw "Die Datei $name in bridge.sha256 der Stückliste stammt nicht aus dem geprüften Release v$testedVersion."
+        }
+    }
+
+    # --- Boards ---------------------------------------------------------------
+    # Read directly: a script block would unroll a list of one board into a single name.
+    $boards = $null
+    $property = $data.PSObject.Properties['boards']
+    if ($null -ne $property) { $boards = $property.Value }
+    if ($boards -isnot [array] -or $boards.Count -eq 0 -or @($boards | Where-Object { $_ -isnot [string] -or $_.Trim() -eq '' }).Count -gt 0) {
+        throw 'boards in der Stückliste muss eine Liste mit den Namen der geprüften Boards sein.'
+    }
+
+    [pscustomobject][ordered]@{
+        Lichii = [pscustomobject][ordered]@{ MinBuild = $minBuild; TestedBuild = $testedBuild }
+        Bridge = [pscustomobject][ordered]@{
+            Name          = [string](& $read 'bridge.name')
+            Repository    = & $read 'bridge.repository' $repository
+            MinVersion    = $minVersion
+            TestedVersion = $testedVersion
+            Sha256        = $bridgeFiles
+        }
+        Audio  = $audio
+        Boards = [string[]]@($boards)
     }
 }

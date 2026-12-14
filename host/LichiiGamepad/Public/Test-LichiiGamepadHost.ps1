@@ -5,7 +5,8 @@
     .DESCRIPTION
         Reads ViGEmBus, Lichii, the game profiles, the displays, playback devices, the silent audio device (Tongerät),
         Xbox controller and Game Bar settings (read-only) and reports each check. Apollo is not needed and not checked (ADR 0006). Lichii's settings for the GamePad come from the GamePad config (ADR 0007),
-        which is also compared with qt-config.ini.
+        which is also compared with qt-config.ini. The build of Lichii, the version of toffee-cli and the driver of
+        the audio device are compared with the bill of materials (Stückliste) of the module.
         Use -Detailed to see the suggested fix for every warning or failure.
     .PARAMETER GameProfilePath
         Path to the list of game profiles. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\game-profiles.json".

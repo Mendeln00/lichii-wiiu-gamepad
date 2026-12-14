@@ -1,6 +1,6 @@
 # Verbreitung der fertigen Lösung
 
-Stand: 2026-12-02. Am 2026‑12‑09 nachgetragen: die Antwort von FxSound, die Prüfung der Lizenzen von `fxvad` gegen SignPaths Bedingungen und die Anfrage an SignPath. Am 2026‑12‑11: wann die Tester‑Vorschau kommt (Abschnitt 8). Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
+Stand: 2026-12-02. Am 2026‑12‑09 nachgetragen: die Antwort von FxSound, die Prüfung der Lizenzen von `fxvad` gegen SignPaths Bedingungen und die Anfrage an SignPath. Am 2026‑12‑11: wann die Tester‑Vorschau kommt (Abschnitt 8). Am 2026‑12‑14: das Format der Stückliste (Abschnitt 3). Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
 
 Bezug: [ADR 0008](../docs/adr/0008-verbreitung-ueber-github-releases.md) (Entscheidung), [#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18) (Ein‑Klick‑Einrichtung), [#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46) und [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) (Treiber von FxSound), [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) (Plattform der Brücke), [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) (Abnahmetest Isolation).
 
@@ -109,29 +109,40 @@ Was die Einrichtung am PC ändert, zeigt sie vorher als Liste. SignPath verlangt
 
 ### Stückliste
 
-Jedes Release nennt die geprüfte Kombination. `Test-LichiiGamepadHost` vergleicht damit, und das README zeigt sie als „Getestet mit“. Skizze, Format offen (Schluss):
+Jedes Release nennt die geprüfte Kombination. `Test-LichiiGamepadHost` vergleicht damit, und das README zeigt sie als „Getestet mit“.
+
+Festgelegt in [#151](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/151): eine Datei, [`host/LichiiGamepad/bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json). Sie liegt im Modul und kommt so mit ins Release. Gekürzt:
 
 ```json
 {
-  "release": "1.0.0",
-  "lichii": { "minBuild": 457, "testedBuild": 457 },
+  "lichii": { "minBuild": 596, "testedBuild": 596 },
   "bridge": {
-    "name": "toffee",
-    "version": "0.1.2",
-    "asset": "toffee-v0.1.2-windows-x64.exe",
-    "sha256": "<aus SHA256SUMS.txt>"
+    "name": "Toffee",
+    "repository": "Gavwalsh15/toffee_wiiu",
+    "minVersion": "0.2.0",
+    "testedVersion": "0.2.0",
+    "sha256": { "toffee-v0.2.0-windows-x64.exe": "<…>", "toffee-cli-v0.2.0-windows-x64.exe": "<…>", "toffee-v0.2.0-firmware.zip": "<…>" }
   },
-  "audio": {
-    "device": "<fxsound | vb-cable>",
-    "version": "<Treiberversion>",
-    "commit": "<Commit in fxsound-app, nur fxsound>",
-    "sha256": { "fxvad.inf": "<…>", "fxvad.sys": "<…>", "fxvadntamd64.cat": "<…>" }
-  },
-  "board": "Waveshare ESP32-C5-Zero"
+  "audio": { "device": "fxsound", "version": "14.1.0.0", "package": { "commit": "<…>", "sha256": { "…": "<…>" } }, "source": { "tag": "v14.1.0.0", "sha256": { "…": "<…>" } } },
+  "boards": [ "Waveshare ESP32-C5-Zero" ]
 }
 ```
 
-Den Teil `audio` gibt es seit [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) als [`host/LichiiGamepad/bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json). Er nennt das Treiberpaket am Commit in fxsound‑app und den Quellcode am Tag in fxsound‑driver, jeweils mit den SHA‑256 der Dateien. Für die INF ist das die Prüfsumme der Fassung mit CRLF. [#151](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/151) ergänzt die übrigen Teile in derselben Datei und legt das Format fest.
+- **`lichii`**: kleinster und geprüfter Build als Zahl. Lichii trägt den Build als Dateiversion, etwa `build-596`, in `lichii.exe` und `eden-cli.exe`. (gemessen an Build 457 und 596)
+- **`bridge`**: kleinste und geprüfte Version von Toffee, dazu die Dateien des geprüften Releases mit SHA‑256 aus Toffees `SHA256SUMS.txt`. App, `toffee-cli` und Firmware stammen aus einem Release (`bridge/README.md`), deshalb trägt jeder Dateiname die geprüfte Version. `toffee-cli` trägt die Version als Dateiversion, etwa `0.2.0` ([windows.rc.in][tf-rc], [ProjectVersion.cmake][tf-version]). (belegt, gemessen an v0.2.0)
+- **`audio`**: das Treiberpaket am Commit in fxsound‑app und der Quellcode am Tag in fxsound‑driver, jeweils mit den SHA‑256 der Dateien ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Für die INF ist das die Prüfsumme der Fassung mit CRLF.
+- **`boards`**: die geprüften Boards. Das Mini kommt erst nach [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145) dazu (ADR 0006).
+- **Keine Release‑Nummer**: Die Version des Releases ist `ModuleVersion` des Moduls. Die Stückliste liegt im Modul, eine zweite Angabe könnte davon abweichen.
+
+`Test-LichiiGamepadHost` vergleicht damit (Schluss aus dem Code):
+
+| Prüfung | Fail | Warn |
+| --- | --- | --- |
+| `lichii-build` | unter `minBuild` | anderer Build als `testedBuild`, oder kein Build lesbar |
+| `toffee-version` | unter `minVersion` | andere Version als `testedVersion`, eine Vorab‑ oder eigene Version (`0.2.0-dev`), kein `toffee-cli` gefunden oder keine Version lesbar |
+| `audio-device-version` | – | anderer Treiber als `audio.version` |
+
+`toffee-cli` sucht die Prüfung dort, wo der Wächter es startet, sonst im `PATH`. Die Firmware am Board prüft sie nicht, dafür müsste sie den COM‑Port öffnen. Ein Test hält die Zeile „Getestet mit“ im README und die Datei gleich.
 
 ### Diagnosepaket
 
@@ -370,14 +381,13 @@ Andere Projekte stellen ähnliche Fragen öffentlich im Repo der Website von Sig
 - Welches Werkzeug das Setup baut
 - Ob Apollo im Toffee‑Weg wegfällt (#33)
 - Releases auf GitLab: Umfang des Tokens, Ablage der Dateien
-- Format der Stückliste
 
 ## Quellen
 
 Abgerufen am 2026‑12‑02.
 
 - **Upstream:**
-  - Toffee [`26c483c`][tf-commit] und [Releases][tf-releases]
+  - Toffee [`26c483c`][tf-commit] und [Releases][tf-releases]; Dateiversion am Tag v0.2.0 ([`94de3c6`][tf-rc]), abgerufen am 2026‑12‑14
   - Barista [`47ed208`][ba-commit]
   - Apollo [v0.4.6][apollo-rel]
   - Lichii [Build 457][lichii-457]
@@ -415,6 +425,8 @@ Abgerufen am 2026‑12‑02.
 [tf-board]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L29-L34
 [tf-extra]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L91-L96
 [tf-cli]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/framework.md?plain=1#L13-L18
+[tf-rc]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/cmake/windows.rc.in#L5-L22
+[tf-version]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/cmake/ProjectVersion.cmake#L3-L5
 [tf-notices]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/THIRD_PARTY_NOTICES.md?plain=1#L7-L24
 [tf-releases]: https://github.com/Gavwalsh15/toffee_wiiu/releases
 [ba-commit]: https://github.com/BetaZay/Barista/tree/47ed20865bd3c0f65794c26087235c3794b354fc
