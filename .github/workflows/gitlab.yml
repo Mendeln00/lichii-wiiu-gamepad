@@ -1,0 +1,88 @@
+name: GitLab mirror
+
+# Mirrors main and every tag to GitLab.com, and a release as soon as the maintainer publishes it here, so that a
+# block on GitHub does not make the project disappear (ADR 0008, #154). GitLab has no draft releases, so drafts stay
+# here. Flow, first push and the token: docs/release.md, section "Spiegel auf GitLab.com".
+on:
+  push:
+    branches: [main]
+    tags: ['**']
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Force push: overwrite main and the tags on GitLab (first push, docs/release.md)'
+        type: boolean
+        default: false
+      tag:
+        description: 'Also mirror the published release of this tag, e.g. v0.1.0'
+        type: string
+        default: ''
+
+# Each job asks for what it needs, nothing more. The token for GitLab reaches only the steps that use it.
+permissions: {}
+
+env:
+  GITLAB_PROJECT: Mendeln00/lichii-wiiu-gamepad
+
+jobs:
+  push:
+    name: Push main and tags
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # One push at a time. A waiting push may be replaced by a newer one, which carries everything the older one would.
+    concurrency:
+      group: gitlab-push
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # origin/main and all tags, as the mirror takes them.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Push
+        shell: pwsh
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: ./tools/release/Push-GitLabMirror.ps1 -Project $env:GITLAB_PROJECT -Force:($env:FORCE -eq 'true')
+
+  release:
+    name: Mirror release
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The release needs its tag on GitLab. The job push may not have run yet, or may wait behind another push.
+      - name: Push the tag
+        shell: pwsh
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: ./tools/release/Push-GitLabMirror.ps1 -Project $env:GITLAB_PROJECT -Tag $env:TAG
+      # Only a published release is visible with contents: read. A draft fails here and never reaches GitLab.
+      - name: Download the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release download "$TAG" --dir release-files
+          gh release view "$TAG" --json name --jq .name > release-name.txt
+          gh release view "$TAG" --json body --jq .body > release-notes.md
+          ls -l release-files
+      - name: Publish on GitLab
+        shell: pwsh
+        env:
+          GITLAB_TOKEN: ${{ secrets.GITLAB_TOKEN }}
+        run: |
+          $name = (Get-Content -LiteralPath release-name.txt -Raw).Trim()
+          ./tools/release/Publish-GitLabRelease.ps1 -Project $env:GITLAB_PROJECT -Tag $env:TAG -Path release-files -Name $name -DescriptionPath release-notes.md

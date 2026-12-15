@@ -113,6 +113,8 @@ Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 
 Im Repo: `host/` PowerShell‑Modul für den PC · `bridge/` Brücke · `wiiu/` Plan B · `research/` Recherchen und Spikes · `docs/` Doku
 
+Spiegel mit Code, Tags und Releases: [gitlab.com/Mendeln00/lichii-wiiu-gamepad](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad)
+
 ### Lizenz
 
 [GPL‑3.0‑or‑later](LICENSE). Kein offizielles Nintendo‑Produkt, nicht mit Nintendo verbunden; Wii U ist eine Marke von Nintendo.
@@ -233,6 +235,8 @@ What helps most right now is **real hardware**. No coding required.
 The docs are written in German: [tester guide](docs/tester.md) · [setup](docs/setup.md) · [architecture](docs/architecture.md) · [button mapping](docs/input-mapping.md) · [decisions](docs/adr/) · [research](research/) · [glossary](GLOSSARY.md) · [related projects](docs/related-projects.md)
 
 In the repo: `host/` PowerShell module for the PC · `bridge/` bridge · `wiiu/` plan B · `research/` research and spikes · `docs/` documentation
+
+Mirror with code, tags and releases: [gitlab.com/Mendeln00/lichii-wiiu-gamepad](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad)
 
 ### License
 
