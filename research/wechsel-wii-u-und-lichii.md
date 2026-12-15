@@ -1,6 +1,6 @@
 # Wechsel zwischen Wii U und Lichii
 
-Stand: 2026-12-14. Frage: Wie kommt das GamePad nach dem Spielen an der Wii U ohne Umweg zurück zu Lichii? Heute steht dabei der belegte COM‑Port der Brücke im Weg.
+Stand: 2026-12-14. Am 2026‑12‑15 nachgetragen: F3 aus dem Code der Toffee‑App, was der Code für F1 und F2 erwarten lässt, und die Prüfliste fürs Board. Frage: Wie kommt das GamePad nach dem Spielen an der Wii U ohne Umweg zurück zu Lichii? Heute steht dabei der belegte COM‑Port der Brücke im Weg.
 
 Bezug: [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) (dieses Vorhaben), [#82](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/82) (Wächter), [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) (Upstream an Toffee: Ein‑ und Ausschalten verfolgbar machen).
 
@@ -15,6 +15,10 @@ Toffee‑Stand: v0.2.0, Tag bei [`94de3c6`][tf-tag]. Die Links auf `main.cpp` ze
 | Braucht der Wechsel zurück zu Lichii eine neue Kopplung? | **Ja.** Das GamePad behält nur eine Kopplung. (am PC) |
 | Warum ist der Port im Weg? | Koppeln geht heute nur über die Toffee‑App. Den Port hält aber der Wächter. (am PC) |
 | Kann `toffee-cli` selbst koppeln? | **Ja**, mit `toffee-cli pair`. (belegt) |
+| Wann öffnet die Toffee‑App den Port? | Bei **„Connect“**. Ist der Modus „Second screen“ an, versucht sie es von selbst jede Sekunde. Start und „Refresh“ öffnen ihn nicht. (belegt, [unten](#die-toffee-app-und-der-port)) |
+| Geht „Connect“ nach der Freigabe ohne Neustart der App? | **Ja**, laut Code. (Schluss) Am Board: F3. |
+| Gibt die App den Port beim Schließen frei? | **Ja**, das Fenster zu schließen beendet die App. (Schluss) Am Board: F3. |
+| Was tut `toffee-cli`, wenn die App den Port hält? | Es versucht es nicht erneut und meldet „Connection stopped“. Der Wächter startet es dann nicht neu. (Schluss, [unten](#toffee-cli-bei-belegtem-port)) |
 | Weg C, eine Kopplung für Wii U und Brücke | **Verworfen**, siehe [unten](#weg-c-verworfen). |
 | Weg A oder B? | **offen.** Der Vergleich folgt dem [Plan](#plan-für-den-vergleich). |
 
@@ -33,6 +37,39 @@ Toffee‑Stand: v0.2.0, Tag bei [`94de3c6`][tf-tag]. Die Links auf `main.cpp` ze
 - **`stream`** meldet die Symbole ebenso, alle 250 ms geprüft, sobald die Brücke koppelt ([L403-L411][tf-stream-tick]). (belegt) Der Wächter liest die Ereignisse von `stream` schon. (am PC)
 - **Prozessnamen**: Die App läuft als `toffee-v0.2.0-windows-x64`, `toffee-cli` als `toffee-cli-v0.2.0-windows-x64`. Der Name trägt also die Version. (am PC)
 
+## Die Toffee-App und der Port
+
+Das ist F3 aus dem Code, gelesen am 2026‑12‑15 am Tag v0.2.0. Am Board bestätigt das die [Prüfliste](#prüfliste-fürs-board).
+
+- **Start und „Refresh“ öffnen den Port nicht.** Sie lesen nur die Liste der Ports ([frontend_controller.cpp L6-L33][tf-refresh]). Solange die App nicht verbunden ist, liest sie die Liste alle 1,5 s neu ([Main.qml L92-L97][tf-main-timer]). (belegt)
+- **Den Port öffnet nur `connectDevice`** ([stream_session.cpp L15-L47][tf-connectdevice]). Aufgerufen wird es:
+  - beim Klick auf „Connect“ ([ConnectPage.qml L177-L190][tf-connect-button]), (belegt)
+  - im Modus „Second screen“, jede Sekunde und schon gleich nach dem Start, solange die App nicht verbunden ist ([SecondScreen.qml L12][tf-second-on], [L69-L80][tf-second-timer]), (belegt)
+  - beim Wiederaufbau nach einem Abbruch: bis zu 60 Versuche, einer je Sekunde. Das geschieht nur, wenn die App im selben Lauf schon einmal verbunden war ([L368-L375][tf-rearm], [L382-L404][tf-reconnect], [L12][tf-attempts]). (belegt)
+- **Der Fehler erscheint bei „Connect“.** Ist der Port belegt, meldet die App „Cannot open COM3:“ mit dem Text von Windows dahinter ([device_transport.cpp L50-L53][tf-transport-open]). (belegt) Ist „Second screen“ an, kommt der Fehler schon nach dem Start und danach jede Sekunde wieder. (Schluss) „Zugriff verweigert“ stand am 2026‑12‑14 am PC da. (am PC)
+- **„Connect“ geht nach der Freigabe ohne Neustart.** Nach dem Fehler steht die App auf „Connection stopped“ ([L252-L296][tf-finishstop]). `connectDevice` lehnt nur ab, wenn die App schon verbunden ist, gerade stoppt oder ihr Encoder läuft ([L17-L18][tf-connectdevice]). Ein zweiter Klick öffnet den Port also neu. Mit „Second screen“ verbindet sich die App von selbst, sobald der Port frei ist. (Schluss)
+- **Beim Schließen gibt die App den Port frei.** Sie hat kein Symbol im Infobereich, also endet sie mit ihrem Fenster ([application.cpp L31-L49][tf-app-run]). Beim Beenden trennt sie die Verbindung und schließt den Port. Auf ausstehende Daten wartet sie dabei höchstens 2 s ([stream_controller.cpp L88-L98][tf-quit]). Spätestens mit dem Ende des Prozesses gibt Windows den Port frei. (Schluss)
+- **„Pair new GamePad“** schickt der Brücke den Befehl, ihr GamePad zu vergessen. Sie startet neu, und die App verbindet sich von selbst wieder ([L331-L343][tf-forget-app]). (belegt)
+
+## Was der Code für F1 und F2 erwarten lässt
+
+**F1: `toffee-cli pair --json`** ([main.cpp L549-L592][tf-pair])
+
+- Die Zeilen kommen in dieser Folge: `connecting` mit dem Port, `pair`, `pairing` mit den Symbolen im Feld `code`, `paired`. Danach endet der Befehl mit 0. (belegt)
+- **Es gibt kein Zeitlimit.** Nach `pair` wartet der Befehl, bis das GamePad gekoppelt ist oder Strg+C kommt. (belegt) Weg A braucht also ein eigenes Zeitlimit. (Schluss)
+- **Strg+C** beendet den Befehl mit 1 ([L40-L44][tf-interrupt], [L561][tf-pair]). (belegt) Die Brücke hat ihr altes GamePad dann schon vergessen. Ob sie weiter auf eine Kopplung wartet, entscheidet ihre Firmware. offen
+- **Hält die App den Port**, endet `pair` nach 5 s mit „Could not open the bridge's port“ und 1 ([L573-L577][tf-pair-port]). (belegt)
+
+**F2: `toffee-cli stream --json`, das GamePad an der Wii U** ([main.cpp L451-L466][tf-stream-report])
+
+- Jede Sekunde kommt eine Zeile `status` mit `ready: false` und `streaming: false`, Text „Port open · waiting for GamePad“ ([stream_session.cpp L44][tf-connectdevice]). So sieht es auch aus, wenn das GamePad aus ist. (Schluss) Ob die Brücke die beiden Fälle unterscheidet, zeigt höchstens ihr Text im Sitzungslog. offen
+
+### toffee-cli bei belegtem Port
+
+Startet `stream`, während die App den Port hält, scheitert das Öffnen. Einen neuen Versuch macht `toffee-cli` dann nicht. Der Wiederaufbau setzt voraus, dass der Port im selben Lauf schon einmal offen war ([L42][tf-connectdevice], [L368-L375][tf-rearm]). Es meldet jede Sekunde „Connection stopped“ und schreibt den Fehler nach stderr. (Schluss) Der Wächter startet `toffee-cli` nur nach „Disconnected“ neu, nicht nach „Connection stopped“ ([Step-Watcher.ps1][watcher-blocker], Ereignis `Status`). Er hinge also fest, bis jemand ihn anhält. (Schluss)
+
+Heute passiert das nur, wenn der Wächter startet, während die App noch offen ist. Weg B muss das ausschließen: Der Wächter startet `toffee-cli` erst, wenn der Prozess der App beendet ist.
+
 ## Wege
 
 ### Weg A: Koppeln über den Wächter
@@ -41,6 +78,7 @@ Ein Befehl im Host‑Modul bittet den laufenden Wächter um eine Kopplung. Der W
 
 - Dafür spricht: `pair` ist ein Befehl von `toffee-cli` mit JSON‑Ausgabe (belegt). Das Modul hängt damit nur an der Kommandozeile, nicht am Verhalten der App. (Schluss)
 - Offen: Wie erreicht der Befehl den Wächter? Beide laufen in derselben Anmeldung. Wo erscheinen die Symbole ohne Terminal: im Fenster des Befehls, als Benachrichtigung von Windows oder in einem eigenen Fenster? Was gilt nach einem Abbruch?
+- Zu bedenken: `pair` wartet ohne Zeitlimit. Der Wächter muss es selbst beenden und dann wieder `stream` starten. (belegt, [oben](#was-der-code-für-f1-und-f2-erwarten-lässt))
 - Risiko: Ein versehentlicher Aufruf löscht die bestehende Kopplung. (Schluss, aus [L567-L572][tf-pair-forget])
 
 ### Weg B: Der Wächter weicht der App
@@ -48,8 +86,9 @@ Ein Befehl im Host‑Modul bittet den laufenden Wächter um eine Kopplung. Der W
 Der Wächter erkennt die laufende Toffee‑App. Dann beendet er `toffee-cli`, schreibt das ins Log und wartet, bis die App geschlossen ist. Danach startet er `toffee-cli` wieder. Gekoppelt wird wie bisher in der App.
 
 - Dafür spricht: Die App bleibt die Oberfläche fürs Koppeln, mit Symbolen und Status. Der Wächter prüft schon jetzt, ob `lichii.exe` oder `eden-cli` läuft, bevor er ein Spiel startet ([Step-Watcher.ps1][watcher-blocker]). B folgt demselben Muster. (Schluss)
-- Offen: Öffnet die App den Port beim Start, bei „Refresh“ oder erst bei „Connect“? Geht „Connect“, sobald der Port frei ist, ohne die App neu zu starten? Gibt sie den Port beim Schließen sofort frei?
-- Risiko: Die Erkennung hängt am Prozessnamen, und der ändert sich mit jeder Version. Solange die App offen bleibt, startet kein Spiel. (Schluss)
+- Aus dem Code geklärt ([oben](#die-toffee-app-und-der-port)): Die App öffnet den Port erst bei „Connect“, mit „Second screen“ von selbst. Ein zweites „Connect“ geht ohne Neustart. Beim Schließen gibt sie den Port frei. Am Board bestätigt das F3.
+- Ablauf mit B: App öffnen, der Wächter gibt den Port frei, „Connect“, „Pair new GamePad“, SYNC und Symbole, App schließen. Wer „Connect“ klickt, bevor der Wächter den Port freigegeben hat, sieht den Fehler und klickt noch einmal. Mit „Second screen“ entfällt der Klick. (Schluss)
+- Risiko: Die Erkennung hängt am Prozessnamen, und der ändert sich mit jeder Version. Solange die App offen bleibt, startet kein Spiel. Startet der Wächter `toffee-cli`, solange die App den Port noch hält, hängt es ([oben](#toffee-cli-bei-belegtem-port)). (Schluss)
 
 ### Weg C verworfen
 
@@ -82,7 +121,8 @@ Grenzen für beide Wege: Toffee wird nur konfiguriert ([ADR 0006](../docs/adr/00
 2. **Fakten am Board klären.** Der Maintainer prüft mit angehaltenem Wächter, je wenige Minuten:
    - F1: `toffee-cli pair --json`. Welche Zeilen kommen, wie lange bis `paired`? Welcher Exit‑Code nach Strg+C? Koppelt die Brücke nach dem Abbruch weiter?
    - F2: `toffee-cli stream --json`, während das GamePad an der Wii U gekoppelt ist. Welche Zeilen kommen? Lässt sich „GamePad aus“ von „GamePad an der Wii U“ unterscheiden?
-   - F3: Toffee‑App bei belegtem Port. Wann meldet sie den Fehler: beim Start, bei „Refresh“ oder bei „Connect“? Geht „Connect“ nach der Freigabe ohne Neustart der App? Vorher liest ein Agent dazu den Quellcode der App.
+   - F3: Toffee‑App bei belegtem Port. Wann meldet sie den Fehler: beim Start, bei „Refresh“ oder bei „Connect“? Geht „Connect“ nach der Freigabe ohne Neustart der App? Den Quellcode der App hat ein Agent am 2026‑12‑15 gelesen ([oben](#die-toffee-app-und-der-port)).
+   - Ablauf und Erwartungen: [Prüfliste fürs Board](#prüfliste-fürs-board).
 3. **Zwei Prototypen als Entwurfs‑PRs**, je ein Branch von `main`, je mit Tests, so klein wie möglich. Sie werden nicht gemergt.
    - A: Ein Befehl (Arbeitsname `Start-LichiiGamepadPairing`) bittet den Wächter um eine Kopplung. Die Symbole erscheinen zuerst im Fenster des Befehls.
    - B: Der Wächter erkennt die Toffee‑App und gibt den Port frei, bis sie geschlossen ist.
@@ -99,9 +139,77 @@ Grenzen für beide Wege: Toffee wird nur konfiguriert ([ADR 0006](../docs/adr/00
 | K4 Abhängigkeit von Toffee | offen | offen |
 | K5 Aufwand im Host‑Modul | offen | offen |
 
+## Prüfliste fürs Board
+
+Zum Plan, Schritt 2, etwa 25 Minuten. Die Reihenfolge folgt der Kopplung: F2 braucht das GamePad an der Wii U, F1 holt es zurück an die Brücke. Ergebnisse kommen als Kommentar in [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161), mit der Uhrzeit, Zeilen aus der Ausgabe und Exit‑Codes.
+
+**Vorher:** Das GamePad ist an der Brücke gekoppelt, der Wächter läuft. Ein Fenster von PowerShell im Ordner von `toffee-cli`:
+
+```powershell
+Set-Location '<Toffee-Ordner>'
+```
+
+### F2: GamePad an der Wii U
+
+1. Den Wächter anhalten: `Stop-LichiiGamepadWatcher`.
+2. Die Wii U einschalten und das GamePad dort koppeln (SYNC an Konsole und GamePad). Kurz im Menü der Wii U bleiben.
+3. Den Stream mit Zeitstempeln starten und 30 s laufen lassen:
+
+   ```powershell
+   .\toffee-cli.exe stream --json | ForEach-Object { "$(Get-Date -Format HH:mm:ss.fff) $_" }
+   ```
+
+4. Ohne den Befehl zu beenden: erst die Wii U ausschalten, 30 s warten, dann das GamePad ausschalten, 30 s warten. Dann Strg+C.
+5. Notieren: Ändern sich `message` oder `ready`, als die Wii U ausging und als das GamePad ausging? Die neueste Datei aus `%LOCALAPPDATA%\Toffee\Toffee\logs` anhängen, falls `toffee-cli` dort eine geschrieben hat.
+
+Erwartung: durchweg `"message":"Port open · waiting for GamePad"` mit `ready: false`. Offen ist, ob das Sitzungslog die Fälle unterscheidet.
+
+### F3: Toffee‑App bei belegtem Port
+
+Die Wii U bleibt aus, das GamePad auch.
+
+1. Den Wächter starten und 10 s warten. Danach hält sein `toffee-cli` den Port:
+
+   ```powershell
+   Start-ScheduledTask -TaskName "LichiiGamepadWatcher-$([Security.Principal.WindowsIdentity]::GetCurrent().User)"
+   ```
+
+2. Die Toffee‑App öffnen. Notieren: Ist „Second screen“ an? Steht gleich nach dem Start ein Fehler da? Erwartung: nur mit „Second screen“.
+3. „Refresh“ klicken. Erwartung: kein Fehler.
+4. „Connect“ klicken. Erwartung: „Cannot open COM3: Zugriff verweigert“.
+5. In PowerShell `Stop-LichiiGamepadWatcher`. In der App, ohne sie neu zu starten, noch einmal „Connect“ klicken. Erwartung: „Port open · waiting for GamePad“. Mit „Second screen“ verbindet sie sich schon vorher von selbst.
+6. Das Fenster der App schließen und sofort prüfen, ob der Port frei ist. Strg+C nach der ersten Zeile `status`:
+
+   ```powershell
+   .\toffee-cli.exe input --json
+   ```
+
+   Erwartung: `"message":"Port open · waiting for GamePad"`, kein „Cannot open“.
+7. Die umgekehrte Lage, also `toffee-cli` bei belegtem Port: die App wieder öffnen und „Connect“ klicken. Dann in PowerShell:
+   - `.\toffee-cli.exe input --json` starten und 10 s laufen lassen. Erwartung: jede Sekunde `"message":"Connection stopped"` und „Cannot open COM3“. Dann die App schließen und 10 s warten. Erwartung: Es bleibt bei „Connection stopped“, ein neuer Versuch kommt nicht. Strg+C.
+   - Die App noch einmal öffnen, „Connect“, dann `.\toffee-cli.exe pair --json`, danach `$LASTEXITCODE`. Erwartung: nach 5 s „Could not open the bridge's port“ und 1. Die App schließen.
+
+### F1: Koppeln mit toffee-cli
+
+Das GamePad ist seit F2 an der Wii U gekoppelt, die Wii U ist aus.
+
+1. **Abbruch:** `.\toffee-cli.exe pair --json` starten. Sobald die Zeile `pairing` mit den Symbolen kommt, Strg+C, danach `$LASTEXITCODE`. Erwartung: `connecting`, `pair`, `pairing`, Exit‑Code 1.
+2. **Koppelt die Brücke nach dem Abbruch weiter?** `.\toffee-cli.exe input --json` starten. Notieren: Kommt wieder eine Zeile `pairing`, mit denselben Symbolen? Dann das GamePad einschalten, SYNC drücken und die Symbole eingeben. Kommt `ready: true`? Strg+C. Das ist offen.
+3. **Ganzer Durchgang mit Zeiten:**
+
+   ```powershell
+   .\toffee-cli.exe pair --json | ForEach-Object { "$(Get-Date -Format HH:mm:ss.fff) $_" }
+   $LASTEXITCODE
+   ```
+
+   Am GamePad SYNC drücken und die Symbole eingeben, sobald sie da sind. Erwartung: `connecting`, `pair`, `pairing`, `paired`, Exit‑Code 0. Notieren: die Sekunden von `pair` bis `pairing` und vom Eingeben der Symbole bis `paired`.
+
+**Danach:** Den Wächter starten, mit `Start-ScheduledTask` wie in F3 Schritt 1. Das GamePad aus- und wieder einschalten. Das Spiel startet am GamePad.
+
 ## Offene Fragen
 
-- F1 bis F3 aus dem Plan.
+- F1 und F2 am Board, F3 als Bestätigung des Codes. Ablauf: [Prüfliste](#prüfliste-fürs-board).
+- Was die Brücke nach einem abgebrochenen `pair` tut (F1, Schritt 2).
 - Weg A: Wie erreicht ein Befehl den laufenden Wächter, und wo erscheinen die Symbole ohne Terminal?
 - Stört die wartende Brücke die Verbindung zwischen Wii U und GamePad? Am 2026‑12‑14 fiel nichts auf, gemessen ist es nicht.
 
@@ -115,7 +223,25 @@ Grenzen für beide Wege: Toffee wird nur konfiguriert ([ADR 0006](../docs/adr/00
 [tf-paired]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/cli/main.cpp#L582-L587
 [tf-connectpage]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/ui/qml/ConnectPage.qml#L172-L176
 [watcher-blocker]: ../host/LichiiGamepad/Private/Step-Watcher.ps1
+[tf-refresh]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/app/frontend_controller.cpp#L6-L33
+[tf-main-timer]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/ui/qml/Main.qml#L92-L97
+[tf-connect-button]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/ui/qml/ConnectPage.qml#L177-L190
+[tf-second-on]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/ui/qml/SecondScreen.qml#L12
+[tf-second-timer]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/ui/qml/SecondScreen.qml#L69-L80
+[tf-connectdevice]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_session.cpp#L15-L47
+[tf-attempts]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_session.cpp#L12
+[tf-finishstop]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_session.cpp#L252-L296
+[tf-forget-app]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_session.cpp#L331-L343
+[tf-rearm]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_session.cpp#L368-L375
+[tf-reconnect]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_session.cpp#L382-L404
+[tf-transport-open]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/transport/device_transport.cpp#L50-L53
+[tf-quit]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/stream/stream_controller.cpp#L88-L98
+[tf-app-run]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/app/application.cpp#L31-L49
+[tf-interrupt]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/cli/main.cpp#L40-L44
+[tf-pair]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/cli/main.cpp#L549-L592
+[tf-stream-report]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/cli/main.cpp#L451-L466
 
 - Toffee v0.2.0: [`src/cli/main.cpp`][tf-tag] am Tag, gelesen am 2026‑12‑14
+- Toffee v0.2.0, gelesen am 2026‑12‑15: App (`src/app`, `src/ui/qml`), Sitzung und Port (`src/stream`, `src/transport`), dazu `pair` und `stream` in `src/cli/main.cpp`
 - Toffee `26c483c`: [ConnectPage.qml][tf-connectpage]
 - Am PC: `toffee-cli --help` (v0.2.0), `watcher.log` und Prozessliste vom 2026‑12‑14, [Prüfliste Schritt 1](../bridge/board-checklist.md#1-board-flashen-und-gamepad-koppeln)
