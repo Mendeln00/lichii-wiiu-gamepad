@@ -230,6 +230,15 @@ Describe 'New-LichiiGamepadGameProfile' {
             ($warnings -join "`n") | Should -Match 'Spiel D Update\.nsp.*-BaseGame.*Update'
         }
 
+        It 'still names the profiles when nothing is new but a file is unknown, without claiming every game has one (#172)' {
+            Invoke-Profile 3>$null | Out-Null
+            $null = New-LichiiGamepadGameProfile -GamePath $Games -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false -InformationVariable info 3>$null 6>$null
+            $text = ($info | ForEach-Object { "$_" }) -join "`n"
+            $text | Should -Match "(?m)^  'Spiel D'\r?$"
+            $text | Should -BeLike '*Tab*'
+            $text | Should -Not -BeLike '*schon ein Spielprofil*'
+        }
+
         It 'does not warn again about a file that has a profile since a run with -BaseGame' {
             Invoke-Profile -Extra @{ LichiiPath = $Lichii; BaseGame = 'Spiel G.nsp', 'Spiel H [v0].nsp' } 3>$null | Out-Null
             Invoke-Profile -WarningVariable warnings 3>$null | Out-Null

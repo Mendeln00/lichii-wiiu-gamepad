@@ -102,9 +102,14 @@
     }
     # Names come from file names and carry commas, apostrophes and brackets (#172): one per line, quoted to copy.
     $hint = 'Den Wächter richtet Register-LichiiGamepadWatcher -GameProfile ein. Dort ergänzt die Tab-Taste den Namen.'
-    if ($games.Count -gt 0 -and $result.Added.Count -eq 0 -and $unknown.Count -eq 0) {
+    if ($games.Count -gt 0 -and $result.Added.Count -eq 0) {
+        # A file of unknown kind has no profile, so not every game has one. The names still help.
+        $lead = if ($unknown.Count -eq 0) { 'Alle Spiele im Ordner haben schon ein Spielprofil. ' } else { 'Kein neues Spielprofil. ' }
         $listed = @($profiles | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { '  ' + (ConvertTo-PowerShellLiteral -Text $_.Name) })
-        Write-Information -MessageData ("Alle Spiele im Ordner haben schon ein Spielprofil. In der Liste stehen:`n" + ($listed -join "`n") + "`n$hint") -InformationAction Continue
+        if ($listed.Count) {
+            Write-Information -MessageData ("$($lead)In der Liste stehen:`n" + ($listed -join "`n") + "`n$hint") -InformationAction Continue
+        }
+        elseif ($unknown.Count -eq 0) { Write-Information -MessageData $lead.TrimEnd() -InformationAction Continue }
     }
     if ($result.Added.Count -eq 0) { return }
 

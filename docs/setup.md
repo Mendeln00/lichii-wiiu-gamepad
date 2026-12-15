@@ -33,7 +33,7 @@ Der Befehl legt für jedes Spiel im Spieleordner ein Spielprofil an, in der **Li
 New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii.exe'
 ```
 
-Die neuen Profile nennt der Befehl je in einer Zeile, in Anführungszeichen zum Kopieren. Die Namen kommen aus den Dateinamen und enthalten oft Kommas, Apostrophe und eckige Klammern. Haben alle Spiele schon ein Profil, nennt er die Profile der Liste ([#172](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/172)).
+Die neuen Profile nennt der Befehl je in einer Zeile, in Anführungszeichen zum Kopieren. Die Namen kommen aus den Dateinamen und enthalten oft Kommas, Apostrophe und eckige Klammern. Ist nichts neu, nennt er die Profile der Liste ([#172](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/172)).
 
 Jedes Profil hat einen Namen (`name`), das Spiel (`game`) und den Befehl, der es startet (`command`). Der Befehl startet nicht `lichii.exe`, sondern `eden-cli.exe` aus Lichiis Ordner, mit der [GamePad‑Konfiguration](#einstellungen-fürs-gamepad) ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)):
 
