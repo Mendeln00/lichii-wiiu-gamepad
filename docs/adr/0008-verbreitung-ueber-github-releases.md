@@ -1,6 +1,6 @@
 # 0008: Verbreitung über GitHub Releases, signiert über SignPath, gespiegelt auf GitLab
 
-- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät).
+- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät), Spiegel im [Nachtrag 2026‑12‑15](#nachtrag-2026-12-15-spiegel-auf-gitlab).
 - Datum: 2026-12-02
 
 ## Kontext
@@ -63,3 +63,12 @@ Heute richtet man die PC‑Seite per `git clone` ein. Die fertige Lösung soll a
 - **Zeilenenden:** Bis FxSound die INF mit CRLF ablegt (angekündigt in fxsound-app#701), passt die geladene INF nicht zum Katalog. Wie die Einrichtung das überbrückt, regelt [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47).
 - **SignPath gefragt:** Am 2026‑12‑09 ging eine Anfrage an SignPath: Darf das Paket doch ins Setup, darf die Einrichtung es laden, und signiert die Foundation PowerShell‑Skripte? Die Antwort wird hier nachgetragen.
 - VB‑CABLE bleibt der Rückfall.
+
+## Nachtrag 2026-12-15: Spiegel auf GitLab
+
+Gebaut in [#154](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/154), Ablauf in [docs/release.md](../release.md), Abschnitt „Spiegel auf GitLab.com“.
+
+- **Token statt Deploy‑Key.** Ein Legacy‑Token des Maintainers mit dem Scope `api` dient der Release‑API und darf auch per HTTPS pushen ([GitLab: Personal access tokens](https://docs.gitlab.com/user/profile/personal_access_tokens/)). Ein Deploy‑Key müsste dagegen erst in den Branch‑Regeln von `main` freigeschaltet werden ([GitLab: Deploy keys](https://docs.gitlab.com/user/project/deploy_keys/)). Ein Secret statt zwei. Die Folge oben, „per Deploy‑Key“, gilt damit nicht mehr.
+- **Dateien im Paketregister.** Die Release‑Dateien liegen in GitLabs Paketregister für generische Pakete, das es auch im kostenlosen Angebot gibt ([GitLab: Generic packages](https://docs.gitlab.com/user/packages/generic_packages/)). Ein Link auf GitHub hülfe bei einer Sperre dort nicht.
+- **Release erst nach der Freigabe.** GitLab kennt weder Entwürfe noch Pre‑Releases ([GitLab: Releases API](https://docs.gitlab.com/api/releases/)). Ein Release geht deshalb erst nach GitLab, wenn der Maintainer es auf GitHub veröffentlicht hat, mit demselben Titel, demselben Text und denselben Dateien. Dass es eine Vorschau ist, sagt der Text.
+- **Herkunftsnachweis nur auf GitHub.** Auf GitLab bleibt die Prüfsumme in `SHA256SUMS.txt`.

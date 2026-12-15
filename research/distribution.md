@@ -178,6 +178,7 @@ Gebaut in [#152](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/152): Z
   - Projekt‑Tokens setzen auf GitLab.com Premium voraus ([GitLab: Project access tokens][gl-pat]). (belegt)
   - Releases über die API brauchen also einen persönlichen Token des Maintainers, mit kleinem Umfang und Ablaufdatum. (Schluss)
   - Ob die Dateien selbst in GitLabs Paketregister passen, ist offen.
+- **Umgesetzt** in [#154](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/154), 2026‑12‑15: Die CI pusht mit dem Token statt per Deploy‑Key, die Dateien liegen im Paketregister für generische Pakete. Ablauf in [docs/release.md](../docs/release.md), Abschnitt „Spiegel auf GitLab.com“.
 - **KI‑Hinweis:** GitLabs Nutzungsregeln verbieten, KI‑Ausgaben als rein menschlich auszugeben ([GitLab AUP][gl-aup]). (belegt) In den Nutzungsbedingungen und der AUP fand sich keine Regel gegen KI‑geschriebene Projekte. Ob GitLab anderswo eine hat: offen. Das README nennt den KI‑Anteil weiter offen.
 - **Rechtlicher Schutz:** GitLab ist eine US‑Firma mit eigenem DMCA‑Verfahren. Eine Sperre auf GitHub trifft den Spiegel nicht von selbst. (Schluss)
 
@@ -382,7 +383,7 @@ Andere Projekte stellen ähnliche Fragen öffentlich im Repo der Website von Sig
 - Antwort von SignPath auf die Anfrage vom 2026‑12‑09: PowerShell‑Skripte, Treiber von FxSound im Setup oder geladen (Abschnitt 6)
 - Welches Werkzeug das Setup baut
 - Ob Apollo im Toffee‑Weg wegfällt (#33)
-- Releases auf GitLab: Umfang des Tokens, Ablage der Dateien
+- ~~Releases auf GitLab: Umfang des Tokens, Ablage der Dateien~~ Geklärt in [#154](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/154): ein Legacy‑Token mit `api` für Push und Releases, die Dateien im Paketregister für generische Pakete ([ADR 0008, Nachtrag 2026‑12‑15](../docs/adr/0008-verbreitung-ueber-github-releases.md#nachtrag-2026-12-15-spiegel-auf-gitlab))
 
 ## Quellen
 

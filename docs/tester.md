@@ -26,7 +26,7 @@ Das Projekt liefert nur eigenen Code ([ADR 0008](adr/0008-verbreitung-ueber-gith
 
 ## Herunterladen und prüfen
 
-Unter [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) die drei Dateien der Vorschau in einen leeren Ordner laden:
+Unter [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) die drei Dateien der Vorschau in einen leeren Ordner laden. Dieselben Dateien liegen im Spiegel auf [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases), falls GitHub einmal nicht erreichbar ist:
 
 - `lichii-wiiu-gamepad-<version>.zip`, etwa `lichii-wiiu-gamepad-0.1.0.zip`
 - `bill-of-materials.json`
