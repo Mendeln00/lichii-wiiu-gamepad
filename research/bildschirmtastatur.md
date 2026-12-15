@@ -12,7 +12,7 @@ Begriffe hier: Die **eingebaute Tastatur** (HLE) ist Lichiis eigener Ersatz. Die
 
 ## Ergebnis
 
-**Die Tastatur der Firmware trägt heute nicht.** Sie erscheint am GamePad und nimmt den Text an. Nach dem Bestätigen hängt aber das Spiel, in `eden-cli` wie im normalen Lichii. Die GamePad‑Konfiguration bleibt deshalb bei der eingebauten Tastatur und damit bei „Eden“. Der Fehler geht als Meldung an Lichii ([Entwurf](#entwurf-der-meldung-an-lichii)).
+**Die Tastatur der Firmware trägt heute nicht.** Sie erscheint am GamePad und nimmt den Text an. Nach dem Bestätigen hängt aber das Spiel, in `eden-cli` wie im normalen Lichii. Die GamePad‑Konfiguration bleibt deshalb bei der eingebauten Tastatur und damit bei „Eden“. Der Fehler ist an Lichii gemeldet ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532), [Text](#meldung-an-lichii)).
 
 | Frage | Stand |
 | --- | --- |
@@ -95,7 +95,7 @@ LLE trägt heute nicht, und selbst behoben braucht es Firmware und Schlüssel au
 
 | Weg | Wer | Deckt ab | Braucht | Stand |
 | --- | --- | --- | --- | --- |
-| A. Hänger in Lichii beheben | Lichii | jede Eingabe, mit Tastatur der Switch | Firmware und passende Schlüssel | Meldung als [Entwurf](#entwurf-der-meldung-an-lichii) |
+| A. Hänger in Lichii beheben | Lichii | jede Eingabe, mit Tastatur der Switch | Firmware und passende Schlüssel | gemeldet als [Lichii#3532](https://github.com/zortos293/Lichii/issues/3532) |
 | B. Eigene Tastatur in `eden-cli` | Lichii (Feature Request) | jede Eingabe, ohne Firmware | eine Tastatur, die `eden-cli` selbst ins Bild zeichnet und per Controller bedient | offen. Vorbild: Lichiis Android‑Oberfläche meldet eine eigene Tastatur an ([native.cpp L299-L310][li-android]) |
 | C. Text per Argument oder Einstellung statt „Eden“ | Lichii (Feature Request) | einen festen Text, etwa den Namen des Spielers | eine Option in `eden-cli` oder `[LibraryApplet]` | offen |
 | D. Qt‑Oberfläche statt `eden-cli` | – | jede Eingabe, mit dem Dialog der Qt‑Oberfläche | – | **verworfen** in ADR 0007 |
@@ -105,7 +105,7 @@ LLE trägt heute nicht, und selbst behoben braucht es Firmware und Schlüssel au
 - **C** ist klein. `DefaultSoftwareKeyboardApplet` nimmt heute einen festen Text ([software_keyboard.cpp L66-L106][li-eden]). Eine Option dafür reicht für Spielernamen. Für Suchfelder oder Passwörter reicht sie nicht. (Schluss)
 - **D** bringt die Probleme zurück, die ADR 0007 löst: Die Einstellungen fürs GamePad stünden wieder in der globalen `qt-config.ini` oder in einer zweiten Installation. Dazu käme der Dialog als eigenes Fenster, nicht im Spielbild. (Schluss)
 
-Empfehlung: zuerst A melden. Über B oder C entscheidet der Maintainer, wenn klar ist, ob und wann A kommt.
+A ist gemeldet ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532)). Über B oder C entscheidet der Maintainer, wenn klar ist, ob und wann A kommt.
 
 ## Testablauf
 
@@ -125,9 +125,9 @@ So lief der Test am 2026‑12‑15. Er geht ohne Änderung am Host‑Modul.
    - `Cannot decrypt` oder `needs system archive`, das sind Gründe für den Rückfall
 5. Danach die Sicherung zurückspielen.
 
-## Entwurf der Meldung an Lichii
+## Meldung an Lichii
 
-Gepostet wird erst nach Freigabe. Form: Lichiis Vorlage „Bug report“. Das Log hängt der Maintainer selbst an. Die Pfade darin zeigen nur `C:\Users\user`.
+Gepostet am 2026‑12‑15 als [Lichii#3532](https://github.com/zortos293/Lichii/issues/3532), in Lichiis Vorlage „Bug report“. Dazu kamen Auszüge aus zwei Logs: `eden-cli` mit `Service.AM:Debug` und „Tennisäöü“, dazu das normale Lichii. Hier der Text ohne die Auszüge.
 
 > **Title:** [Bug] Game freezes after the real software keyboard applet closes
 >
@@ -150,7 +150,7 @@ Gepostet wird erst nach Freigabe. Form: Lichiis Vorlage „Bug report“. Das Lo
 > **Steps to reproduce:**
 >
 > 1. Install firmware (20.1.1 here) and set Software keyboard to "Real applet".
-> 2. Start Pokémon: Let's Go, Eevee! and go to a name entry ([Stelle der Namenseingabe]).
+> 2. Start Pokémon: Let's Go, Eevee! and go to the player name entry at the start of the game, where you introduce yourself.
 > 3. Type a name in the keyboard and confirm it.
 >
 > Happens every time: 3 out of 3, twice in eden-cli (with "Tennisäöü" and with plain "Tennis") and once in the Qt frontend.
@@ -162,17 +162,17 @@ Gepostet wird erst nach Freigabe. Form: Lichiis Vorlage „Bug report“. Das Lo
 >
 > I'm happy to test a build with a fix or with extra logging.
 >
-> **Log file:** eden_log.txt from the Qt run, and one from eden-cli with `Service.AM:Debug`
+> **Log file:** Excerpts from two runs below. I can attach the full eden_log.txt files if that helps.
 >
 > **Video or screenshot:** none
 
-Die Stelle der Namenseingabe in Schritt 2 trägt der Maintainer ein. Die beiden Häkchen der Vorlage („searched existing issues“, „dumped from my own console“) setzt der Maintainer selbst. Gesucht wurde am 2026‑12‑15 nach „real applet keyboard“, „keyboard freeze“, „software keyboard hang“, „applet freezes“ und „keyboard LLE“. Nichts passte.
+Beide Häkchen der Vorlage („searched existing issues“, „dumped from my own console“) sind gesetzt, das zweite hat der Maintainer bestätigt. Gesucht wurde am 2026‑12‑15 nach „real applet keyboard“, „keyboard freeze“, „software keyboard hang“, „applet freezes“ und „keyboard LLE“. Nichts passte.
 
 ## Offene Fragen
 
 - [ ] Sticks und Touch in der Tastatur der Firmware (am GamePad)
 - [ ] Die eingebettete Tastatur mit LLE, in einem Spiel, das sie nutzt
-- [ ] Woran das Spiel nach dem Ende der Tastatur hängt (Lichii)
+- [ ] Woran das Spiel nach dem Ende der Tastatur hängt ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532))
 - [ ] Ob andere Applets auf LLE, etwa die Nutzerauswahl, nach ihrem Ende ebenso hängen
 
 ## Quellen
