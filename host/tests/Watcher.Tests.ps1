@@ -31,18 +31,26 @@
     function Get-ToffeeExit([double]$At, [int]$Code) { @{ Kind = 'ToffeeExited'; Time = $At * 1000; ExitCode = $Code } }
     function Get-GameExit([double]$At) { @{ Kind = 'GameExited'; Time = $At * 1000 } }
     # The game started, meant for the game display Display (a GDI name) as Lichii's display number Index.
-    function Get-GameStart([double]$At, [string]$Display, [int]$Index = 1) {
-        $started = @{ Kind = 'GameStarted'; Time = $At * 1000 }
+    # Fullscreen: its profile starts eden-cli with -f.
+    function Get-GameStart([double]$At, [string]$Display, [int]$Index = 1, [switch]$Fullscreen) {
+        $started = @{ Kind = 'GameStarted'; Time = $At * 1000; Fullscreen = [bool]$Fullscreen }
         if ($Display) { $started.Display = $Display; $started.Index = $Index }
         $started
     }
     function Get-GameFailure([double]$At, [string]$Message) { @{ Kind = 'GameFailed'; Time = $At * 1000; Message = $Message } }
     # Where the window of the game lies: a GDI name, or nothing while there is no window. A minimized window
     # lies where it was before. Pinned: in front of all windows on its display and not minimizable, as the watcher
-    # keeps it; only the tests of that pass -Pinned $false.
-    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Pinned = $true) {
-        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Pinned = $Pinned }
+    # keeps it; only the tests of that pass -Pinned $false. Style: its window style (GWL_STYLE), nothing when unknown.
+    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Pinned = $true, [object]$Style = $null) {
+        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Pinned = $Pinned; Style = $Style }
     }
+    # Window styles of eden-cli, as SDL 3 sets them (SDL_windowswindow.c L71-L77): framed as measured on 2026-12-15
+    # (#178), fullscreen with the minimize box SDL gives it, and fullscreen as the watcher pins it.
+    $script:FramedStyle = 0x16CD0000
+    $script:FullscreenStyle = 0x96020000
+    $script:PinnedFullscreenStyle = 0x96000000
+    # Framed as the watcher pinned it: the minimize box is gone.
+    $script:PinnedFramedStyle = 0x16CC0000
 
     # Feeds the events in order and returns every action but Log as "<seconds> <kind>".
     function Invoke-Watcher([hashtable]$State, [object[]]$EventList) {
@@ -614,6 +622,177 @@ Describe 'Step-Watcher' {
                 Get-GameWindow 6 '\\.\DISPLAY19' -Pinned $false
             ) | Should -Be @('2 StartGame', '4 RestartToffee', '5 CloseGame')
         }
+
+        It 'says it pinned the game only once its window shows it pinned' {
+            $log = @(Get-WatcherLog (Get-RunningWatcher) @(
+                    Get-Status 1 $true
+                    Get-Status 2 $true
+                    Get-GameStart 2 '\\.\DISPLAY19'
+                    Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+                ))
+
+            $log | Should -Not -Contain 'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.'
+        }
+
+        It 'pins a game without -f right away, framed or not' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+            ) | Should -Be @('2 StartGame', '3 PinGame')
+        }
+    }
+
+    Context 'game started in fullscreen' {
+        # eden-cli -f: SDL switches the window to fullscreen right after it opened it. The watcher reads the style
+        # and writes it back without the minimize box. In between SDL may switch: the old framed style came back
+        # and the game kept frame and title bar on the GamePad (#178).
+        It 'pins the game only once its window has the fullscreen style' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                Get-GameWindow 4 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                Get-GameWindow 5 '\\.\DISPLAY19' -Pinned $false -Style $script:FullscreenStyle
+                Get-GameWindow 6 '\\.\DISPLAY19' -Style $script:PinnedFullscreenStyle
+            ) | Should -Be @('2 StartGame', '5 PinGame')
+        }
+
+        It 'says once that it waits for the fullscreen style, and when the game is pinned' {
+            $log = @(Get-WatcherLog (Get-RunningWatcher) @(
+                    Get-Status 1 $true
+                    Get-Status 2 $true
+                    Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                    Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                    Get-GameWindow 4 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                    Get-GameWindow 5 '\\.\DISPLAY19' -Pinned $false -Style $script:FullscreenStyle
+                    Get-GameWindow 6 '\\.\DISPLAY19' -Style $script:PinnedFullscreenStyle
+                ))
+
+            $log[-3..-1] | Should -Be @(
+                'Das Spiel liegt auf der Spielanzeige.'
+                'Das Spiel ist noch nicht im Vollbild (Stil 0x16CD0000). Der Wächter heftet es erst an, wenn es so weit ist, spätestens nach 10 s.'
+                'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.'
+            )
+        }
+
+        It 'pins it right away when its window opens in fullscreen' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FullscreenStyle
+            ) | Should -Be @('2 StartGame', '3 PinGame')
+        }
+
+        It 'pins it anyway after 10 s without the fullscreen style, and says so' {
+            # Lichii falls back on a maximized window when fullscreen fails (emu_window_sdl3.cpp L250-L284).
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                Get-GameWindow 12.9 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 13 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                Get-GameWindow 14 '\\.\DISPLAY19' -Style $script:PinnedFramedStyle
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '13 PinGame')
+            $log = @(Get-WatcherLog (Get-RunningWatcher) $events)
+            $log[-2..-1] | Should -Be @(
+                'Das Spiel ist nach 10 s noch nicht im Vollbild (Stil 0x16CD0000). Der Wächter heftet es trotzdem an, mit Rahmen und Titelleiste.'
+                'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.'
+            )
+        }
+
+        It 'waits for the style also while it is unknown' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 4 '\\.\DISPLAY19' -Pinned $false
+            ) | Should -Be @('2 StartGame')
+            (Get-WatcherLog (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false
+            ))[-1] | Should -BeLike '*noch nicht im Vollbild (Stil unbekannt)*'
+        }
+
+        It 'counts it as pinned only when its window keeps the fullscreen style after the pin' {
+            # The race of #178: the window shows no minimize box, but the framed style is back.
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FullscreenStyle
+                Get-GameWindow 4 '\\.\DISPLAY19' -Style $script:PinnedFramedStyle
+                Get-GameWindow 5 '\\.\DISPLAY19' -Style $script:PinnedFramedStyle
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '3 PinGame')
+            $log = @(Get-WatcherLog (Get-RunningWatcher) $events)
+            $log | Should -Not -Contain 'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.'
+            $log[-1] | Should -Be 'Das Spiel hat wieder Rahmen und Titelleiste (Stil 0x16CC0000), obwohl es im Vollbild lief. Am GamePad ist das Bild nicht mehr voll.'
+        }
+
+        It 'says once when the frame of the game is back, and once when it is fullscreen again' {
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FullscreenStyle
+                Get-GameWindow 4 '\\.\DISPLAY19' -Style $script:PinnedFullscreenStyle
+                Get-GameWindow 10 '\\.\DISPLAY19' -Style $script:PinnedFramedStyle
+                Get-GameWindow 11 '\\.\DISPLAY19' -Style $script:PinnedFramedStyle
+                Get-GameWindow 12 '\\.\DISPLAY19' -Style $script:PinnedFullscreenStyle
+                Get-GameWindow 13 '\\.\DISPLAY19' -Style $script:PinnedFullscreenStyle
+            )
+
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be @('2 StartGame', '3 PinGame')
+            @(Get-WatcherLog (Get-RunningWatcher) $events)[-3..-1] | Should -Be @(
+                'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.'
+                'Das Spiel hat wieder Rahmen und Titelleiste (Stil 0x16CC0000), obwohl es im Vollbild lief. Am GamePad ist das Bild nicht mehr voll.'
+                'Das Spiel ist wieder im Vollbild.'
+            )
+        }
+
+        It 'pins it again right away when it came loose after it was fullscreen once' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FullscreenStyle
+                Get-GameWindow 4 '\\.\DISPLAY19' -Style $script:PinnedFullscreenStyle
+                Get-GameWindow 10 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+            ) | Should -Be @('2 StartGame', '3 PinGame', '10 PinGame')
+        }
+
+        It 'restores a minimized game while it waits for the fullscreen style' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Minimized -Pinned $false -Style $script:FramedStyle
+            ) | Should -Be @('2 StartGame', '3 RestoreGame')
+        }
+
+        It 'says nothing about the style of a game without -f' {
+            $log = @(Get-WatcherLog (Get-RunningWatcher) @(
+                    Get-Status 1 $true
+                    Get-Status 2 $true
+                    Get-GameStart 2 '\\.\DISPLAY19'
+                    Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                    Get-GameWindow 4 '\\.\DISPLAY19' -Style $script:FullscreenStyle
+                    Get-GameWindow 5 '\\.\DISPLAY19' -Style $script:PinnedFramedStyle
+                ))
+
+            $log | Where-Object { $_ -like '*Vollbild*' -or $_ -like '*Rahmen*' } | Should -BeNullOrEmpty
+        }
     }
 
     Context 'minimized game' {
@@ -980,6 +1159,24 @@ Describe 'Split-CommandLine' {
 
         $result.FilePath | Should -BeExactly $FilePath
         $result.Arguments | Should -BeExactly $Arguments
+    }
+}
+
+Describe 'Test-EdenCliFullscreen' {
+    # eden-cli reads -f and --fullscreen with getopt_long (launch_params.cpp at 4c0e80c).
+    It 'finds fullscreen in <Name>' -ForEach @(
+        @{ Name = 'a profile of New-LichiiGamepadGameProfile'; Arguments = '--display 1 --config "C:\Users\<Name>\lichii gamepad.ini" -f -g "D:\Spiele\Mein Spiel.xci"'; Expected = $true }
+        @{ Name = 'the long option'; Arguments = '--fullscreen -g "D:\Spiele\Mein Spiel.xci"'; Expected = $true }
+        @{ Name = 'a quoted option'; Arguments = '"-f" -g x.xci'; Expected = $true }
+        @{ Name = 'a profile without it'; Arguments = '--config "C:\x.ini" -g "D:\Spiele\-f.xci"'; Expected = $false }
+        @{ Name = 'a path with a space and -f'; Arguments = '-g "D:\Spiele\a -f b.xci"'; Expected = $false }
+        @{ Name = 'another case'; Arguments = '-F --FULLSCREEN'; Expected = $false }
+        @{ Name = 'no arguments'; Arguments = ''; Expected = $false }
+    ) {
+        InModuleScope LichiiGamepad -Parameters @{ Arguments = $Arguments } {
+            param($Arguments)
+            Test-EdenCliFullscreen -Arguments $Arguments
+        } | Should -Be $Expected
     }
 }
 
