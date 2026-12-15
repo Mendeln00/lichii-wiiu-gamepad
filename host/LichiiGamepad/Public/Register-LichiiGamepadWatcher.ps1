@@ -20,7 +20,8 @@ function Register-LichiiGamepadWatcher {
         A running watcher ends and starts again with the new settings.
     .PARAMETER GameProfile
         Name of the game profile (Spielprofil) that the watcher starts. It has to start eden-cli
-        with the GamePad config (New-LichiiGamepadGameProfile).
+        with the GamePad config (New-LichiiGamepadGameProfile). Tab completes the name from the list of game
+        profiles, quoted for PowerShell (#172). An unknown name lists the profiles to choose from.
     .PARAMETER ToffeeCliPath
         Path to toffee-cli.exe. Defaults to toffee-cli.exe from PATH.
     .PARAMETER ToffeeArgument
@@ -152,4 +153,14 @@ function Register-LichiiGamepadWatcher {
     if (($Start -or $wasRunning) -and $PSCmdlet.ShouldProcess($script:WatcherTaskName, 'Wächter jetzt starten')) {
         Start-ScheduledTask -TaskName $script:WatcherTaskName -TaskPath '\'
     }
+}
+
+# Tab completes -GameProfile from the list of game profiles (#172). Registered when the module loads, so the
+# script block runs in the module and sees its private functions. One in [ArgumentCompleter()] would not.
+Register-ArgumentCompleter -CommandName Register-LichiiGamepadWatcher -ParameterName GameProfile -ScriptBlock {
+    param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
+    $null = $commandName, $parameterName, $commandAst
+    $list = if ($fakeBoundParameters.ContainsKey('GameProfilePath')) { [string]$fakeBoundParameters['GameProfilePath'] }
+    else { Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json' }
+    Get-GameProfileCompletion -GameProfilePath $list -WordToComplete $wordToComplete
 }

@@ -16,9 +16,16 @@
     if (-not (Test-Path -LiteralPath $GameProfilePath -PathType Leaf)) {
         throw "Die Liste der Spielprofile fehlt: $GameProfilePath. New-LichiiGamepadGameProfile legt sie an."
     }
-    $profiles = @([System.IO.File]::ReadAllText($GameProfilePath) | ConvertFrom-GameProfileList | Where-Object { $_.Name -eq $GameProfile })
+    $all = @([System.IO.File]::ReadAllText($GameProfilePath) | ConvertFrom-GameProfileList)
+    $profiles = @($all | Where-Object { $_.Name -eq $GameProfile })
     if ($profiles.Count -eq 0) {
-        throw "Das Spielprofil `"$GameProfile`" gibt es nicht ($GameProfilePath)."
+        # Names from file names carry commas, apostrophes and brackets (#172): one per line, quoted to copy.
+        $choices = @($all | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { '  ' + (ConvertTo-PowerShellLiteral -Text $_.Name) })
+        $hint = if ($choices.Count) {
+            "Zur Wahl stehen:`n$($choices -join "`n")`nNach -GameProfile ergänzt die Tab-Taste den Namen."
+        }
+        else { 'Kein Spielprofil startet eden-cli. New-LichiiGamepadGameProfile legt welche an.' }
+        throw "Das Spielprofil `"$GameProfile`" gibt es nicht ($GameProfilePath). $hint"
     }
     if ($profiles[0].LichiiProgram -ne 'eden-cli') {
         throw "Das Spielprofil `"$GameProfile`" startet nicht eden-cli mit der GamePad-Konfiguration ($GameProfilePath)."

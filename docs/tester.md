@@ -101,10 +101,15 @@ Die Schritte bauen aufeinander auf. Was jeder Befehl genau tut, steht im verlink
    ```
 
    Bleiben die Sticks später nicht in der Mitte, hilft die [Stick‑Kalibrierung](setup.md#sticks-kalibrieren).
-4. **Spielprofile:** ein Spielprofil für jedes Spiel im Spieleordner ([Spielprofile anlegen](setup.md#spielprofile-anlegen)). Die Namen der neuen Profile nennt der Befehl unter „Angelegt“:
+4. **Spielprofile:** ein Spielprofil für jedes Spiel im Spieleordner ([Spielprofile anlegen](setup.md#spielprofile-anlegen)). Der Befehl nennt jedes neue Profil in einer eigenen Zeile unter „Angelegt“. Die Namen kommen aus den Dateinamen und stehen in Anführungszeichen, so wie PowerShell sie braucht:
 
    ```powershell
    New-LichiiGamepadGameProfile -GamePath '<Spieleordner>' -LichiiPath '<Lichii-Ordner>\lichii.exe'
+   ```
+
+   ```text
+   Angelegt:
+     'Lisa''s Garten, Teil 2! [0100XXXXXXXXX000][v0]'
    ```
 
 5. **Spielanzeige:** Die virtuelle Anzeige aus Schritt 1 in den Windows‑Anzeigeeinstellungen erweitern, dann legt der Befehl sie an eine Ecke, damit die Maus am PC bleibt ([Spielanzeige einrichten](setup.md#spielanzeige-einrichten)):
@@ -113,11 +118,13 @@ Die Schritte bauen aufeinander auf. Was jeder Befehl genau tut, steht im verlink
    Set-LichiiGamepadGameDisplay
    ```
 
-6. **Wächter:** Er startet das Spielprofil, sobald du das GamePad einschaltest, und beendet das Spiel, wenn das GamePad aus bleibt ([GamePad einschalten startet das Spiel](setup.md#gamepad-einschalten-startet-das-spiel)):
+6. **Wächter:** Er startet das Spielprofil, sobald du das GamePad einschaltest, und beendet das Spiel, wenn das GamePad aus bleibt ([GamePad einschalten startet das Spiel](setup.md#gamepad-einschalten-startet-das-spiel)). Er startet immer dieses eine Spiel:
 
    ```powershell
    Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toffee-Ordner>\toffee-cli.exe' -Start
    ```
+
+   Den Namen musst du nicht abtippen. Nach `-GameProfile` und einem Leerzeichen setzt die Tab‑Taste den Namen eines Spielprofils samt Anführungszeichen ein, jedes weitere Tab den nächsten. Tippst du vorher den Anfang, etwa `-GameProfile Lis`, kommen nur passende Namen. Oder du kopierst den Namen aus der Ausgabe von Schritt 4 mitsamt den Anführungszeichen. Für ein anderes Spiel rufst du den Befehl später erneut auf.
 
 7. **Prüfen:** Zum Schluss den PC prüfen ([Modul laden und PC prüfen](setup.md#modul-laden-und-pc-prüfen)). Der Befehl vergleicht Lichii, Toffee und den Treiber mit der Stückliste und nennt zu jedem Befund, was zu tun ist. Ein Fehler muss weg, eine Warnung ist ein Hinweis:
 
