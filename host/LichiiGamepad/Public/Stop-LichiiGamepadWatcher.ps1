@@ -4,7 +4,8 @@
         Ends the running watcher (Wächter) of this session and waits until it has ended.
     .DESCRIPTION
         The watcher ends its toffee-cli. A running game stays. The scheduled task starts the watcher again at
-        the next logon; Start-ScheduledTask LichiiGamepadWatcher starts it right away.
+        the next logon. Right away it starts with
+        Start-ScheduledTask -TaskName "LichiiGamepadWatcher-$([Security.Principal.WindowsIdentity]::GetCurrent().User)".
     .PARAMETER TimeoutSeconds
         How long to wait for the watcher to end.
     .EXAMPLE

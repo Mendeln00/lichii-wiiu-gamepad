@@ -236,7 +236,9 @@ Ohne `-Start` läuft der Wächter ab der nächsten Anmeldung. Liegt `toffee-cli.
 - `LichiiGamepadWatcher.exe`: ein kleiner Starter ohne Fenster, gebaut mit dem C#‑Compiler von .NET Framework, den jedes Windows mitbringt. PowerShell selbst würde bei der Anmeldung kurz ein Konsolenfenster zeigen.
 - `watcher.log`: was der Wächter tut. Über 1 MB wandert das alte Log nach `watcher.log.1`.
 
-Dazu kommt die Aufgabe `LichiiGamepadWatcher` in der Aufgabenplanung. Sie startet bei deiner Anmeldung, läuft ohne Zeitgrenze und auch auf Akku, startet nach einem Absturz neu und startet nie ein zweites Mal. Die Aufgabe lädt das Modul aus dem Ordner, in dem es beim Einrichten lag. Wer das Repo verschiebt, ruft `Register-LichiiGamepadWatcher` erneut auf.
+Dazu kommt die Aufgabe `LichiiGamepadWatcher-<SID>` in der Aufgabenplanung, mit der SID deines Windows‑Kontos. Sie startet bei deiner Anmeldung, läuft ohne Zeitgrenze und auch auf Akku, startet nach einem Absturz neu und startet nie ein zweites Mal. Die Aufgabe lädt das Modul aus dem Ordner, in dem es beim Einrichten lag. Wer das Repo verschiebt, ruft `Register-LichiiGamepadWatcher` erneut auf.
+
+Jedes Windows‑Konto bekommt eine eigene Aufgabe, denn die Aufgabe eines Kontos kann ein anderes weder sehen noch ersetzen ([#170](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/170)). Bis dahin hieß sie für alle Konten `LichiiGamepadWatcher`. Eine solche alte Aufgabe entfernt der Befehl, wenn sie deinem Konto gehört. Sind zwei Konten zugleich angemeldet, bekommt nur der Wächter eines Kontos den COM‑Port des Boards.
 
 So arbeitet der Wächter:
 
@@ -315,5 +317,5 @@ Zurück zu Lichii, am PC am 2026‑12‑14 so durchgeführt:
 5. Den Wächter wieder starten. Beim nächsten Einschalten des GamePads startet das Spiel:
 
    ```powershell
-   Start-ScheduledTask LichiiGamepadWatcher
+   Start-ScheduledTask -TaskName "LichiiGamepadWatcher-$([Security.Principal.WindowsIdentity]::GetCurrent().User)"
    ```

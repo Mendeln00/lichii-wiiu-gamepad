@@ -1270,6 +1270,8 @@ Describe 'Register-LichiiGamepadWatcher' {
         $script:Toffee = Join-Path $TestDrive 'Toffee\toffee-cli.exe'
         $null = New-Item -ItemType File -Path $script:Toffee -Force
         $script:User = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        # One task per account (#170): the root folder of the task scheduler is shared by all accounts.
+        $script:TaskName = 'LichiiGamepadWatcher-' + [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
         # The GamePad config after Set-LichiiGamepadLichiiConfig -AudioDevice.
         $script:GamepadConfig = Join-Path $TestDrive 'lichii-gamepad.ini'
         Set-Content -LiteralPath $script:GamepadConfig -Encoding UTF8 -Value @(
@@ -1285,6 +1287,7 @@ Describe 'Register-LichiiGamepadWatcher' {
         Mock -ModuleName LichiiGamepad Register-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Get-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Start-ScheduledTask { }
+        Mock -ModuleName LichiiGamepad Unregister-ScheduledTask { }
     }
 
     It 'writes watcher.json and builds the starter' {
@@ -1326,7 +1329,7 @@ Describe 'Register-LichiiGamepadWatcher' {
 
         $starter = Join-Path $script:Folder 'LichiiGamepadWatcher.exe'
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
-            $TaskName -eq 'LichiiGamepadWatcher' -and
+            $TaskName -eq $script:TaskName -and $TaskPath -eq '\' -and
             "$($Principal.LogonType)" -eq 'Interactive' -and "$($Principal.RunLevel)" -eq 'Limited' -and
             $Principal.UserId -eq $script:User -and
             @($Trigger).Count -eq 1 -and $Trigger[0].CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' -and $Trigger[0].UserId -eq $script:User -and
@@ -1339,10 +1342,26 @@ Describe 'Register-LichiiGamepadWatcher' {
         Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 0 -Exactly
     }
 
+    It 'takes over the task of <Name> from before #170: removes it = <Removed>' -ForEach @(
+        @{ Name = 'the own account'; UserId = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name; Removed = $true }
+        @{ Name = 'another account'; UserId = 'NT AUTHORITY\SYSTEM'; Removed = $false }
+    ) {
+        $owner = $UserId
+        Mock -ModuleName LichiiGamepad Get-ScheduledTask {
+            [pscustomobject]@{ TaskName = $TaskName; State = 'Ready'; Principal = [pscustomobject]@{ UserId = $owner } }
+        } -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
+
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+
+        Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq $script:TaskName }
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times ([int]$Removed) -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' -and $TaskPath -eq '\' }
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 0 -Exactly -ParameterFilter { $TaskName -eq $script:TaskName }
+    }
+
     It 'starts the task right away with -Start' {
         Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -Start
 
-        Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
+        Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq $script:TaskName }
     }
 
     It 'refuses <Name> and writes nothing' -ForEach @(
@@ -1373,22 +1392,58 @@ Describe 'Register-LichiiGamepadWatcher' {
 }
 
 Describe 'Unregister-LichiiGamepadWatcher' {
+    BeforeAll {
+        $script:TaskName = 'LichiiGamepadWatcher-' + [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    }
+
     BeforeEach {
         $script:Folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
         $null = New-Item -ItemType Directory -Path $script:Folder
         $script:Config = Join-Path $script:Folder 'watcher.json'
         Set-Content -LiteralPath $script:Config -Value '{}'
         $null = New-Item -ItemType File -Path (Join-Path $script:Folder 'LichiiGamepadWatcher.exe')
-        Mock -ModuleName LichiiGamepad Get-ScheduledTask { [pscustomobject]@{ TaskName = 'LichiiGamepadWatcher'; State = 'Ready' } }
+        Mock -ModuleName LichiiGamepad Get-ScheduledTask { [pscustomobject]@{ TaskName = $TaskName; State = 'Ready' } } -ParameterFilter { $TaskName -eq $script:TaskName }
+        Mock -ModuleName LichiiGamepad Get-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Unregister-ScheduledTask { }
     }
 
-    It 'removes the task and the starter, and keeps the settings' {
+    It 'removes the task of the own account and the starter, and keeps the settings' {
         Unregister-LichiiGamepadWatcher -ConfigPath $script:Config
 
-        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq $script:TaskName -and $TaskPath -eq '\' }
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Not -Exist
         $script:Config | Should -Exist
+    }
+
+    It 'also removes the task that the own account registered before #170, named as <Name>' -ForEach @(
+        @{ Name = 'account'; UserId = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name }
+        @{ Name = 'user name alone'; UserId = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name.Split('\')[-1] }
+    ) {
+        $owner = $UserId
+        Mock -ModuleName LichiiGamepad Get-ScheduledTask {
+            [pscustomobject]@{ TaskName = $TaskName; State = 'Ready'; Principal = [pscustomobject]@{ UserId = $owner } }
+        } -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
+
+        Unregister-LichiiGamepadWatcher -ConfigPath $script:Config
+
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' -and $TaskPath -eq '\' }
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq $script:TaskName }
+    }
+
+    It 'leaves the old task of <Name>, which a window with admin rights sees' -ForEach @(
+        @{ Name = 'another account'; UserId = 'NT AUTHORITY\SYSTEM' }
+        @{ Name = 'an account that does not resolve'; UserId = 'ANDERER-PC\Fremd' }
+        @{ Name = 'no account'; UserId = $null }
+    ) {
+        $owner = $UserId
+        Mock -ModuleName LichiiGamepad Get-ScheduledTask {
+            [pscustomobject]@{ TaskName = $TaskName; State = 'Ready'; Principal = [pscustomobject]@{ UserId = $owner } }
+        } -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
+
+        Unregister-LichiiGamepadWatcher -ConfigPath $script:Config
+
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 0 -Exactly -ParameterFilter { $TaskName -eq 'LichiiGamepadWatcher' }
+        Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq $script:TaskName }
     }
 
     It 'changes nothing with -WhatIf' {
