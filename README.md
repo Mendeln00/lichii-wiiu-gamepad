@@ -66,7 +66,7 @@ Die Brücke ist ein ESP32‑C5‑Board am USB‑Port mit [Toffee](https://github
 
 Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die Sticks mit [eigener Deadzone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), bis v0.1.1 [vertauschen sie zudem acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 596, Toffee v0.2.0 (App, `toffee-cli` und Firmware), Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v0.2.0. `Test-LichiiGamepadHost` vergleicht den PC damit.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 650, Toffee v0.2.0 (App, `toffee-cli` und Firmware), Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v0.2.0. `Test-LichiiGamepadHost` vergleicht den PC damit.
 
 ### Schnellstart
 
@@ -177,7 +177,7 @@ The bridge is an ESP32-C5 board on a USB port running [Toffee](https://github.co
 
 Known snags: Toffee needs v0.2.0 or later. Older versions send the sticks with [their own dead zone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), and up to v0.1.1 they also [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
 
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 596, Toffee v0.2.0 (app, `toffee-cli` and firmware), FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v0.2.0. `Test-LichiiGamepadHost` compares the PC with it.
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 650, Toffee v0.2.0 (app, `toffee-cli` and firmware), FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v0.2.0. `Test-LichiiGamepadHost` compares the PC with it.
 
 ### Quick start
 

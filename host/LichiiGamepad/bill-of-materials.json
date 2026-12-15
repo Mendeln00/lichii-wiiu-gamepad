@@ -1,7 +1,7 @@
 {
   "lichii": {
     "minBuild": 596,
-    "testedBuild": 596
+    "testedBuild": 650
   },
   "bridge": {
     "name": "Toffee",
