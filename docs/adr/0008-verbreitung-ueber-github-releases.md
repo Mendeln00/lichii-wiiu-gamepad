@@ -1,6 +1,6 @@
 # 0008: Verbreitung über GitHub Releases, signiert über SignPath, gespiegelt auf GitLab
 
-- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät), Spiegel im [Nachtrag 2026‑12‑15](#nachtrag-2026-12-15-spiegel-auf-gitlab).
+- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät), Spiegel im [Nachtrag 2026‑12‑15](#nachtrag-2026-12-15-spiegel-auf-gitlab). Die Signatur verschiebt der [Nachtrag 2026‑12‑15: Antwort von SignPath](#nachtrag-2026-12-15-antwort-von-signpath) auf die Zeit nach 1.0.
 - Datum: 2026-12-02
 
 ## Kontext
@@ -61,7 +61,7 @@ Heute richtet man die PC‑Seite per `git clone` ein. Die fertige Lösung soll a
 - **Die Einrichtung lädt den Treiber.** Sie holt INF, SYS und CAT des signierten Pakets aus dem Repo der App von FxSound, am Commit aus der Stückliste, und prüft die Prüfsummen. Das ist derselbe Weg wie bei den anderen fremden Teilen. Die Dateien kommen nicht ins Repo.
 - **Neue Versionen** des Treibers kommen erst nach dem Test auf Hardware in die Stückliste, mit neuem Commit, neuen Prüfsummen und dem Link zum Quellcode am neuen Tag. Die Zusage von FxSound ist an keine Version gebunden.
 - **Zeilenenden:** Bis FxSound die INF mit CRLF ablegt (angekündigt in fxsound-app#701), passt die geladene INF nicht zum Katalog. Wie die Einrichtung das überbrückt, regelt [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47).
-- **SignPath gefragt:** Am 2026‑12‑09 ging eine Anfrage an SignPath: Darf das Paket doch ins Setup, darf die Einrichtung es laden, und signiert die Foundation PowerShell‑Skripte? Die Antwort wird hier nachgetragen.
+- **SignPath gefragt:** Am 2026‑12‑09 ging eine Anfrage an SignPath: Darf das Paket doch ins Setup, darf die Einrichtung es laden, und signiert die Foundation PowerShell‑Skripte? Die Antwort steht im [Nachtrag 2026‑12‑15: Antwort von SignPath](#nachtrag-2026-12-15-antwort-von-signpath).
 - VB‑CABLE bleibt der Rückfall.
 
 ## Nachtrag 2026-12-15: Spiegel auf GitLab
@@ -72,3 +72,17 @@ Gebaut in [#154](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/154), A
 - **Dateien im Paketregister.** Die Release‑Dateien liegen in GitLabs Paketregister für generische Pakete, das es auch im kostenlosen Angebot gibt ([GitLab: Generic packages](https://docs.gitlab.com/user/packages/generic_packages/)). Ein Link auf GitHub hülfe bei einer Sperre dort nicht.
 - **Release erst nach der Freigabe.** GitLab kennt weder Entwürfe noch Pre‑Releases ([GitLab: Releases API](https://docs.gitlab.com/api/releases/)). Ein Release geht deshalb erst nach GitLab, wenn der Maintainer es auf GitHub veröffentlicht hat, mit demselben Titel, demselben Text und denselben Dateien. Dass es eine Vorschau ist, sagt der Text.
 - **Herkunftsnachweis nur auf GitHub.** Auf GitLab bleibt die Prüfsumme in `SHA256SUMS.txt`.
+
+## Nachtrag 2026-12-15: Antwort von SignPath
+
+SignPath hat dem Maintainer auf die Anfrage vom 2026‑12‑09 per E‑Mail geantwortet. Einzelheiten in [research/distribution.md](../../research/distribution.md), Abschnitt 6, „Anfrage an SignPath“.
+
+- **Keine Vorabprüfung.** SignPath prüft ein Projekt erst, wenn es über das [Formular](https://signpath.org/apply) beantragt ist. Keine der drei Fragen ist beantwortet.
+- **Bekanntheit entscheidet.** Neue oder wenig bekannte Projekte lehnt SignPath nach eigener Aussage in der Regel ab, auch bei gutem Code. Gemeint sind Sichtbarkeit und eine Community: Sterne, Forks, Mitwirkende, Erwähnungen von anderen, Rückhalt durch Institutionen. Am 2026‑12‑15 hatte das Repo einen Stern, keine Forks, einen Mitwirkenden und noch kein Release.
+- **1.0 erscheint unsigniert.** Ein Antrag zu 1.0 hätte nach dieser Antwort kaum Aussicht. Die Signatur über SignPath bleibt das Ziel. Der Antrag folgt, wenn das Projekt bekannter ist ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)). Die Entscheidung oben, „Signatur über die SignPath Foundation“, gilt damit erst ab dem Antrag, nicht für 1.0.
+- **Verworfen:** ein Antrag schon zu 1.0. Er kostet wenig, wäre aber nach der Antwort voraussichtlich abgelehnt. Certum bleibt verworfen (Kosten, Klarname im Zertifikat).
+- **Folgen von unsigniert:** SmartScreen warnt, Smart App Control blockiert das Setup. PowerShell lädt Skripte aus dem Internet ohne Signatur nur, wenn der Nutzer sie freigibt, wie heute bei der [Tester‑Vorschau](../tester.md#entpacken-und-laden).
+- **Seiten:** „Code signing policy“ und die Rollen kommen erst mit dem Antrag. Die Datenschutzerklärung hängt nicht an SignPath und bleibt für 1.0 geplant.
+- **Treiber von FxSound:** Die Antwort verlangt die OSI‑Lizenz für die Bestandteile in den signierten Dateien. Das passt zum Laden aus dem Nachtrag 2026‑12‑09, ist aber keine Zusage. Es bleibt beim Laden.
+- **PowerShell‑Skripte:** weiter offen. Die Bedingungen nennen nur Binärdateien, Pakete und Installer. Beide Fragen gehören in den Antrag (#174).
+- **Die übrigen Punkte der Antwort:** Lizenz und CI passen, GPL‑3.0‑or‑later und GitHub Actions. Ein veröffentlichtes Release gibt es mit der Tester‑Vorschau ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150)).
