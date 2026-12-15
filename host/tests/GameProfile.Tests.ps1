@@ -146,10 +146,22 @@ Describe 'New-LichiiGamepadGameProfile' {
         @((Read-ProfileList).profiles).Count | Should -Be 3
     }
 
-    It 'says that every game already has a profile on a second run' {
+    It 'names each new profile on its own line, ready to copy, and that Tab completes it for the watcher (#172)' {
+        $null = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false -InformationVariable info 6>$null
+        $text = ($info | ForEach-Object { "$_" }) -join "`n"
+        foreach ($name in 'Spiel A', 'Spiel B', 'Spiel C.DUMP') {
+            $text | Should -Match "(?m)^  '$([regex]::Escape($name))'\r?$"
+        }
+        $text | Should -BeLike '*Register-LichiiGamepadWatcher -GameProfile*Tab*'
+    }
+
+    It 'says that every game already has a profile on a second run, and names the profiles (#172)' {
         Invoke-Profile | Out-Null
-        $messages = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
-        "$messages" | Should -BeLike '*schon ein Spielprofil*'
+        $null = New-LichiiGamepadGameProfile -GamePath $Games -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false -InformationVariable info 6>$null
+        $text = ($info | ForEach-Object { "$_" }) -join "`n"
+        $text | Should -BeLike '*schon ein Spielprofil*'
+        $text | Should -Match "(?m)^  'Spiel A'\r?$"
+        $text | Should -BeLike '*Tab*'
     }
 
     It 'says that it found no game, instead of claiming that every game has a profile' {

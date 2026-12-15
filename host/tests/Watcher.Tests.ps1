@@ -1377,6 +1377,60 @@ Describe 'Register-LichiiGamepadWatcher' {
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
     }
 
+    It 'names the game profiles to choose from when the name is unknown, one per line, ready to copy' {
+        $thrown = { Register-LichiiGamepadWatcher -GameProfile '<Kein Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
+            Should -Throw -PassThru
+        $message = $thrown.Exception.Message
+        $message | Should -BeLike '*<Kein Spiel>*gibt es nicht*'
+        $message | Should -Match "(?m)^  '<Spiel>'\r?$"
+        # A profile that starts lichii.exe cannot be chosen.
+        $message | Should -Not -BeLike '*<Spiel am PC>*'
+        $message | Should -BeLike '*Tab*'
+    }
+
+    Context 'completing -GameProfile with Tab (#172)' {
+        BeforeAll {
+            $script:TabFolder = Join-Path $TestDrive 'tab'
+            $script:TabList = Join-Path $script:TabFolder 'LichiiGamepad\game-profiles.json'
+            $null = New-Item -ItemType Directory -Path (Split-Path $script:TabList) -Force
+            $eden = '"C:\Lichii\eden-cli.exe" --config "C:\x\lichii-gamepad.ini" -f -g "D:\Spiele\x.xci"'
+            @{ profiles = @(
+                    @{ name = "Lisa's Garten, Teil 2! [0100XXXXXXXXX000][v0]"; game = 'D:\Spiele\x.xci'; command = $eden }
+                    @{ name = 'Spiel B'; game = 'D:\Spiele\x.xci'; command = $eden }
+                    @{ name = 'Spiel am PC'; game = 'D:\Spiele\x.xci'; command = '"C:\Lichii\lichii.exe" -g "D:\Spiele\x.xci"' }
+                )
+            } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:TabList -Encoding UTF8
+            $script:Garden = "'Lisa''s Garten, Teil 2! [0100XXXXXXXXX000][v0]'"
+
+            function Get-Completion([string]$Line) {
+                @((TabExpansion2 -inputScript $Line -cursorColumn $Line.Length).CompletionMatches | ForEach-Object CompletionText)
+            }
+        }
+
+        It 'offers each profile that starts eden-cli, quoted for PowerShell' {
+            Get-Completion "Register-LichiiGamepadWatcher -GameProfilePath '$script:TabList' -GameProfile " |
+                Should -Be @($script:Garden, "'Spiel B'")
+        }
+
+        It 'narrows down to what was typed: <Typed>' -ForEach @(
+            @{ Typed = 'Lis' }
+            @{ Typed = "'lis" }
+            @{ Typed = '"Lisa''s G' }
+        ) {
+            Get-Completion "Register-LichiiGamepadWatcher -GameProfilePath '$script:TabList' -GameProfile $Typed" |
+                Should -Be @($script:Garden)
+        }
+
+        It 'reads the list in the profile without -GameProfilePath' {
+            $saved = $env:LOCALAPPDATA
+            try {
+                $env:LOCALAPPDATA = $script:TabFolder
+                Get-Completion 'Register-LichiiGamepadWatcher -GameProfile Spiel' | Should -Be @("'Spiel B'")
+            }
+            finally { $env:LOCALAPPDATA = $saved }
+        }
+    }
+
     It 'refuses a missing list of game profiles with a hint to create it, and writes nothing' {
         { Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath (Join-Path $TestDrive 'fehlt.json') -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config } |
             Should -Throw -ExpectedMessage '*New-LichiiGamepadGameProfile*'

@@ -33,6 +33,8 @@ Der Befehl legt für jedes Spiel im Spieleordner ein Spielprofil an, in der **Li
 New-LichiiGamepadGameProfile -GamePath 'D:\Spiele' -LichiiPath 'C:\Lichii\lichii.exe'
 ```
 
+Die neuen Profile nennt der Befehl je in einer Zeile, in Anführungszeichen zum Kopieren. Die Namen kommen aus den Dateinamen und enthalten oft Kommas, Apostrophe und eckige Klammern. Haben alle Spiele schon ein Profil, nennt er die Profile der Liste ([#172](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/172)).
+
 Jedes Profil hat einen Namen (`name`), das Spiel (`game`) und den Befehl, der es startet (`command`). Der Befehl startet nicht `lichii.exe`, sondern `eden-cli.exe` aus Lichiis Ordner, mit der [GamePad‑Konfiguration](#einstellungen-fürs-gamepad) ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)):
 
 ```json
@@ -230,7 +232,7 @@ Der PC muss wach sein, das GamePad weckt ihn nicht.
 Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toffee-Ordner>\toffee-cli.exe' -Start
 ```
 
-Ohne `-Start` läuft der Wächter ab der nächsten Anmeldung. Liegt `toffee-cli.exe` im `PATH`, kann `-ToffeeCliPath` entfallen. Eine andere Liste der Spielprofile nennt `-GameProfilePath`. `-WhatIf` zeigt vorher, was passiert. Der Befehl legt in `%LOCALAPPDATA%\LichiiGamepad` drei Dateien an:
+Den Namen des Spielprofils setzt die Tab‑Taste nach `-GameProfile` ein, aus der Liste der Spielprofile und samt Anführungszeichen. Ein angegebenes `-GameProfilePath` gilt dabei schon. Bei einem unbekannten Namen nennt der Befehl die Profile, die zur Wahl stehen ([#172](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/172)). Ohne `-Start` läuft der Wächter ab der nächsten Anmeldung. Liegt `toffee-cli.exe` im `PATH`, kann `-ToffeeCliPath` entfallen. Eine andere Liste der Spielprofile nennt `-GameProfilePath`. `-WhatIf` zeigt vorher, was passiert. Der Befehl legt in `%LOCALAPPDATA%\LichiiGamepad` drei Dateien an:
 
 - `watcher.json`: die Einstellungen
 - `LichiiGamepadWatcher.exe`: ein kleiner Starter ohne Fenster, gebaut mit dem C#‑Compiler von .NET Framework, den jedes Windows mitbringt. PowerShell selbst würde bei der Anmeldung kurz ein Konsolenfenster zeigen.

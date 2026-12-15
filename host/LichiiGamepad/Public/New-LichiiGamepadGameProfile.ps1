@@ -100,12 +100,15 @@
     if ($games.Count -eq 0) {
         Write-Information -MessageData "Im Ordner wurde kein Spiel gefunden: $GamePath" -InformationAction Continue
     }
-    elseif ($result.Added.Count -eq 0 -and $unknown.Count -eq 0) {
-        Write-Information -MessageData 'Alle Spiele im Ordner haben schon ein Spielprofil.' -InformationAction Continue
+    # Names come from file names and carry commas, apostrophes and brackets (#172): one per line, quoted to copy.
+    $hint = 'Den Wächter richtet Register-LichiiGamepadWatcher -GameProfile ein. Dort ergänzt die Tab-Taste den Namen.'
+    if ($games.Count -gt 0 -and $result.Added.Count -eq 0 -and $unknown.Count -eq 0) {
+        $listed = @($profiles | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { '  ' + (ConvertTo-PowerShellLiteral -Text $_.Name) })
+        Write-Information -MessageData ("Alle Spiele im Ordner haben schon ein Spielprofil. In der Liste stehen:`n" + ($listed -join "`n") + "`n$hint") -InformationAction Continue
     }
     if ($result.Added.Count -eq 0) { return }
 
-    $summary = 'Angelegt: ' + (($result.Added | ForEach-Object { $_.Name }) -join ', ')
+    $summary = "Angelegt:`n" + (@($result.Added | ForEach-Object { '  ' + (ConvertTo-PowerShellLiteral -Text $_.Name) }) -join "`n")
     if (-not $PSCmdlet.ShouldProcess($listFile, "Spielprofile ergänzen (mit Backup). $summary")) { return }
     $note = ''
     if ($exists) {
@@ -117,6 +120,6 @@
         $null = New-Item -ItemType Directory -Path (Split-Path -Path $listFile -Parent) -Force
     }
     [System.IO.File]::WriteAllText($listFile, $result.Json, [System.Text.UTF8Encoding]::new($false))
-    Write-Information -MessageData "$summary. Liste: $listFile.$note" -InformationAction Continue
+    Write-Information -MessageData "$summary`nListe: $listFile.$note`n$hint" -InformationAction Continue
     $result.Added
 }
