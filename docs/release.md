@@ -124,4 +124,4 @@ Beide Workflows haben selbst keine Rechte (`permissions: {}`), `ci.yml` bleibt b
 
 - **Herkunftsnachweis auf GitLab:** Auf dem Spiegel fehlt er, dort bleibt nur die Prüfsumme. Ob das Bündel des Nachweises als eigene Datei ins Release kommt und sich die Herkunft damit auch ohne GitHub prüfen lässt, ist offen.
 - **Changelog:** Ob release-please ihn übernimmt, bleibt bis 1.0 offen (research/distribution.md, Abschnitt 7).
-- **Signatur:** über SignPath erst ab 1.0 (ADR 0008). Die Tester‑Vorschau erscheint unsigniert.
+- **Signatur:** über SignPath erst, wenn das Projekt bekannt genug für einen Antrag ist ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174), ADR 0008, Nachtrag 2026‑12‑15). Bis dahin erscheinen alle Releases unsigniert, auch 1.0.

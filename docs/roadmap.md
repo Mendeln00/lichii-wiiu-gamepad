@@ -24,10 +24,11 @@ M1 und M2 laufen parallel: M1 ist reine Software auf dem Host, M2 braucht Hardwa
 
 ## Verbreitung
 
-Die fertige Lösung gibt es nur über GitHub Releases, signiert über SignPath und gespiegelt auf GitLab.com ([ADR 0008](adr/0008-verbreitung-ueber-github-releases.md)). Ein Release enthält nur eigenen Code und eine Stückliste. Gründe und Quellen: [research/distribution.md](../research/distribution.md).
+Die fertige Lösung gibt es nur über GitHub Releases, gespiegelt auf GitLab.com ([ADR 0008](adr/0008-verbreitung-ueber-github-releases.md)). Signiert wird über SignPath, sobald das Projekt bekannt genug für einen Antrag ist. Ein Release enthält nur eigenen Code und eine Stückliste. Gründe und Quellen: [research/distribution.md](../research/distribution.md).
 
 | Phase | Wann | Angebot |
 | --- | --- | --- |
 | Heute | — | `git clone` und das Host‑Modul, wie im README |
 | Tester‑Vorschau | als Nächstes. Der Treiber von FxSound als Tongerät ist fertig ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Tickets: [#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150) | Pre‑Release: ZIP mit Stückliste, unsigniert, gespiegelt auf GitLab.com |
-| 1.0 | nach M5. Das Tongerät ist entschieden: FxSound hat zugesagt ([#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46)) | Setup, signiert über SignPath |
+| 1.0 | nach M5. Das Tongerät ist entschieden: FxSound hat zugesagt ([#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46)) | Setup, unsigniert |
+| Signatur | wenn das Projekt bekannter ist. SignPath lehnt neue, wenig bekannte Projekte in der Regel ab ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)) | Setup, signiert über SignPath |
