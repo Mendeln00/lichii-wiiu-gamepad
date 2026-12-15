@@ -1,4 +1,8 @@
-﻿$script:WatcherTaskName = 'LichiiGamepadWatcher'
+﻿# One task per account (#170). The root folder of the task scheduler is shared by all accounts, and a task
+# that one account registered can neither be seen nor replaced by another. The SID stays when the account is
+# renamed. Before #170 the task was named LichiiGamepadWatcher.
+$script:WatcherTaskName = 'LichiiGamepadWatcher-' + [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$script:LegacyWatcherTaskName = 'LichiiGamepadWatcher'
 
 function Register-LichiiGamepadWatcher {
     <#
@@ -6,9 +10,10 @@ function Register-LichiiGamepadWatcher {
         Sets up the watcher (Wächter): a scheduled task starts it at logon, without a window and without admin.
     .DESCRIPTION
         Writes the settings to watcher.json, builds the starter LichiiGamepadWatcher.exe next to it from
-        C# source with csc.exe of .NET Framework, and registers the task LichiiGamepadWatcher for the own
+        C# source with csc.exe of .NET Framework, and registers the task LichiiGamepadWatcher-<SID> for the own
         account: at logon, logon type interactive, no time limit (PT0S), no second instance (IgnoreNew),
-        restart on failure, start and keep running on battery.
+        restart on failure, start and keep running on battery. Each account has its own task (#170). The task
+        LichiiGamepadWatcher from before #170 is removed when it is the own account's.
         The starter is a Windows program without console that runs Windows PowerShell without a window,
         imports this module from where it is now and runs Start-LichiiGamepadWatcher. Run this command again
         after moving the module. Running it again replaces the settings; times not given take the defaults.
@@ -136,6 +141,13 @@ function Register-LichiiGamepadWatcher {
         }
         $null = Register-ScheduledTask @task
         Write-Information -MessageData "Aufgabe $($script:WatcherTaskName) angelegt. Log: $(Join-Path $folder 'watcher.log')" -InformationAction Continue
+    }
+    # The task from before #170 would start a second watcher at logon. Another account's one stays.
+    $legacy = Get-ScheduledTask -TaskName $script:LegacyWatcherTaskName -TaskPath '\' -ErrorAction SilentlyContinue
+    if ($legacy -and (Test-OwnScheduledTask -Task $legacy) -and
+        $PSCmdlet.ShouldProcess($script:LegacyWatcherTaskName, 'Alte Aufgabe von vor #170 entfernen')) {
+        Unregister-ScheduledTask -TaskName $script:LegacyWatcherTaskName -TaskPath '\' -Confirm:$false
+        Write-Information -MessageData "Alte Aufgabe $($script:LegacyWatcherTaskName) entfernt." -InformationAction Continue
     }
     if (($Start -or $wasRunning) -and $PSCmdlet.ShouldProcess($script:WatcherTaskName, 'Wächter jetzt starten')) {
         Start-ScheduledTask -TaskName $script:WatcherTaskName -TaskPath '\'

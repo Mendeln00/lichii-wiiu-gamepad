@@ -4,7 +4,8 @@
         Removes the watcher (Wächter): ends it, removes its scheduled task and its starter. Needs no admin.
     .DESCRIPTION
         A running game stays. watcher.json and watcher.log stay, so Register-LichiiGamepadWatcher can set it up
-        again; delete the folder to remove them too.
+        again; delete the folder to remove them too. Removes the task of the own account, also the one from before
+        #170 (LichiiGamepadWatcher). The tasks of other accounts stay.
     .PARAMETER ConfigPath
         The watcher.json that Register-LichiiGamepadWatcher wrote; the starter lies next to it.
         Defaults to "$env:LOCALAPPDATA\LichiiGamepad\watcher.json".
@@ -19,9 +20,13 @@
     $starter = Join-Path $folder 'LichiiGamepadWatcher.exe'
 
     if (Test-WatcherRunning) { Stop-LichiiGamepadWatcher }
-    $task = Get-ScheduledTask -TaskName $script:WatcherTaskName -TaskPath '\' -ErrorAction SilentlyContinue
-    if ($task -and $PSCmdlet.ShouldProcess($script:WatcherTaskName, 'Aufgabe entfernen')) {
-        Unregister-ScheduledTask -TaskName $script:WatcherTaskName -TaskPath '\' -Confirm:$false
+    foreach ($name in $script:WatcherTaskName, $script:LegacyWatcherTaskName) {
+        $task = Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
+        # The task from before #170 has a name for the whole PC. Another account's one stays.
+        if ($task -and $name -eq $script:LegacyWatcherTaskName -and -not (Test-OwnScheduledTask -Task $task)) { continue }
+        if ($task -and $PSCmdlet.ShouldProcess($name, 'Aufgabe entfernen')) {
+            Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false
+        }
     }
     if ((Test-Path -LiteralPath $starter) -and $PSCmdlet.ShouldProcess($starter, 'Starter löschen')) {
         # The starter ends right after the watcher it waits for.
