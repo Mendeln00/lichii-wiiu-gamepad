@@ -73,6 +73,23 @@ function Test-WindowMinimized {
     [LichiiGamepad.DisplayNative]::IsWindowMinimized($Handle)
 }
 
+function Get-WindowStyle {
+    <#
+    .SYNOPSIS
+        Returns the window style of a window (GWL_STYLE), such as 0x96000000 for eden-cli in fullscreen.
+    .DESCRIPTION
+        Thin wrapper around GetWindowLong. 0 for a window that is gone.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    [LichiiGamepad.DisplayNative]::GetWindowStyle($Handle)
+}
+
 function Restore-WindowInBackground {
     <#
     .SYNOPSIS

@@ -39,12 +39,13 @@ function Invoke-WatcherGame {
         Starts the game of a game profile (Spielprofil) and returns its process.
     .DESCRIPTION
         Thin wrapper. Reads the list of game profiles anew on each start, so a changed profile counts.
+        Returns Process and Fullscreen (eden-cli started with -f, Test-EdenCliFullscreen).
     .PARAMETER DisplayIndex
         Lichii's number of the game display (Select-GameDisplay). It replaces any --display in the
         profile. Below 0 the command stays as it is.
     #>
     [CmdletBinding()]
-    [OutputType([System.Diagnostics.Process])]
+    [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$GameProfilePath,
         [Parameter(Mandatory)][string]$GameProfile,
@@ -64,5 +65,8 @@ function Invoke-WatcherGame {
         PassThru         = $true
     }
     if ($command.Arguments) { $start.ArgumentList = $command.Arguments }
-    Start-Process @start
+    [pscustomobject]@{
+        Process    = Start-Process @start
+        Fullscreen = Test-EdenCliFullscreen -Arguments $command.Arguments
+    }
 }

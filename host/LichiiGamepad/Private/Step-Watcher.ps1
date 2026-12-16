@@ -15,6 +15,12 @@ $script:WatcherDefault = [ordered]@{
 $script:WatcherWindowSeconds = 30
 # How long the watcher keeps restoring a minimized game before it gives up until the game was back once (#16).
 $script:WatcherRestoreSeconds = 5
+# How long the watcher waits for the fullscreen style of a game started with -f before it pins it anyway (#178).
+# SDL switches right after it opened the window (EmuWindow_SDL3, Fullscreen()). Reasoned, not measured.
+$script:WatcherFullscreenSeconds = 10
+# Window styles (winuser.h): SDL 3 gives a fullscreen window WS_POPUP and no WS_CAPTION (SDL_windowswindow.c L71-L77).
+$script:WindowStylePopup = 0x80000000
+$script:WindowStyleCaption = 0x00C00000
 
 function New-WatcherState {
     <#
@@ -65,18 +71,66 @@ function New-WatcherWindow {
     .DESCRIPTION
         Pure function. Display is the game display (GDI name) the window has to lie on, Since when the game
         started, Checked whether the window was seen there (#120). Pinned whether the watcher pinned it to the
-        game display, MinimizedSince since when it is minimized there ($null while it is not) and GaveUp whether
-        the watcher stopped restoring it (#16).
+        game display, Held whether a report showed it pinned with the style the watcher expected,
+        MinimizedSince since when it is minimized there ($null while it is not) and GaveUp whether the watcher
+        stopped restoring it (#16).
+        Fullscreen whether eden-cli started with -f, FullscreenSeen whether its window had the fullscreen style
+        once, WaitSince since when the watcher waits for that style before it pins the window ($null before),
+        PinAnyway whether it stopped waiting, and Framed whether the framed style came back after fullscreen (#178).
+    .PARAMETER Fullscreen
+        eden-cli started with -f: the watcher pins the window only once it is fullscreen.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object only.')]
     [CmdletBinding()]
     [OutputType([hashtable])]
     param(
         [Parameter(Mandatory)][string]$Display,
-        [Parameter(Mandatory)][double]$Since
+        [Parameter(Mandatory)][double]$Since,
+        [bool]$Fullscreen = $false
     )
 
-    @{ Display = $Display; Since = $Since; Checked = $false; Pinned = $false; MinimizedSince = $null; GaveUp = $false }
+    @{
+        Display        = $Display
+        Since          = $Since
+        Checked        = $false
+        Pinned         = $false
+        Held           = $false
+        MinimizedSince = $null
+        GaveUp         = $false
+        Fullscreen     = $Fullscreen
+        FullscreenSeen = $false
+        WaitSince      = $null
+        PinAnyway      = $false
+        Framed         = $false
+    }
+}
+
+function Test-FullscreenStyle {
+    <#
+    .SYNOPSIS
+        Returns whether a window style (GWL_STYLE) is the fullscreen style SDL 3 gives a window: WS_POPUP, no WS_CAPTION.
+    .DESCRIPTION
+        Pure function. False for $null, a style that could not be read.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([AllowNull()][object]$Style)
+
+    if ($null -eq $Style) { return $false }
+    (($Style -band $script:WindowStylePopup) -ne 0) -and (($Style -band $script:WindowStyleCaption) -eq 0)
+}
+
+function Format-WindowStyle {
+    <#
+    .SYNOPSIS
+        Returns a window style for the log, as 0x16CD0000, or "unbekannt" for $null.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([AllowNull()][object]$Style)
+
+    if ($null -eq $Style) { return 'unbekannt' }
+    '0x{0:X8}' -f $Style
 }
 
 function Step-Watcher {
@@ -91,11 +145,13 @@ function Step-Watcher {
         - ToffeeExited: toffee-cli ended by itself, with ExitCode.
         - GameExited: eden-cli ended, by itself or after CloseGame or KillGame.
         - GameStarted: StartGame started eden-cli, with Display (the GDI name of the game display it was
-          started on) and Index (its --display), both missing when the watcher knows no game display.
+          started on) and Index (its --display), both missing when the watcher knows no game display, and
+          Fullscreen (it started with -f).
         - GameFailed: StartGame did not start it, with Message.
         - GameWindow: where the window of the game lies, with Display (a GDI name, or nothing while there
-          is no window; a minimized window lies where it was before), Minimized and Pinned (in front of all
-          windows on its display and without a minimize box). The caller sends it while State.Window is set.
+          is no window; a minimized window lies where it was before), Minimized, Pinned (in front of all
+          windows on its display and without a minimize box) and Style (its window style, GWL_STYLE, or
+          nothing when unknown). The caller sends it while State.Window is set.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
@@ -192,7 +248,7 @@ function Step-Watcher {
         }
         'GameStarted' {
             if ($WatcherEvent['Display']) {
-                $State.Window = New-WatcherWindow -Display ([string]$WatcherEvent.Display) -Since $now
+                $State.Window = New-WatcherWindow -Display ([string]$WatcherEvent.Display) -Since $now -Fullscreen ([bool]$WatcherEvent['Fullscreen'])
                 $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel startet auf der Spielanzeige $($WatcherEvent.Display) (--display $($WatcherEvent.Index))." })
             }
         }
@@ -236,16 +292,53 @@ function Step-Watcher {
             # display is let go and stays minimized, it would cover the PC's screen.
             $onGameDisplay = $display -eq $window.Display
             $running = $State.Phase -in 'Playing', 'Grace'
-            if ($onGameDisplay -and $running -and -not $WatcherEvent['Pinned']) {
-                if (-not $window.Pinned) {
-                    $window.Pinned = $true
+            if ($onGameDisplay -and $running) {
+                # Pinning reads the style and writes it back without the minimize box. eden-cli -f opens its window
+                # framed and SDL switches it to fullscreen right after: pinned in between, the framed style came
+                # back and stayed, as the window then had no minimize box (#178). So the watcher waits for the
+                # fullscreen style, and says when a game that was fullscreen shows its frame again.
+                $style = $WatcherEvent['Style']
+                $fullscreen = Test-FullscreenStyle -Style $style
+                if ($window.Fullscreen -and $fullscreen) {
+                    $window.FullscreenSeen = $true
+                    if ($window.Framed) {
+                        $window.Framed = $false
+                        $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist wieder im Vollbild.' })
+                    }
+                }
+                elseif ($window.Fullscreen -and $window.FullscreenSeen -and -not $window.Framed -and $null -ne $style) {
+                    $window.Framed = $true
+                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel hat wieder Rahmen und Titelleiste (Stil $(Format-WindowStyle -Style $style)), obwohl es im Vollbild lief. Am GamePad ist das Bild nicht mehr voll." })
+                }
+                if (-not $WatcherEvent['Pinned']) {
+                    $pin = $true
+                    if ($window.Fullscreen -and -not $window.FullscreenSeen -and -not $window.PinAnyway) {
+                        if ($null -eq $window.WaitSince) {
+                            $window.WaitSince = $now
+                            $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist noch nicht im Vollbild (Stil $(Format-WindowStyle -Style $style)). Der Wächter heftet es erst an, wenn es so weit ist, spätestens nach $script:WatcherFullscreenSeconds s." })
+                        }
+                        if ($now - $window.WaitSince -ge $script:WatcherFullscreenSeconds * 1000) {
+                            # Lichii falls back on a maximized window when fullscreen fails: better pinned than covered.
+                            $window.PinAnyway = $true
+                            $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist nach $script:WatcherFullscreenSeconds s noch nicht im Vollbild (Stil $(Format-WindowStyle -Style $style)). Der Wächter heftet es trotzdem an, mit Rahmen und Titelleiste." })
+                        }
+                        else { $pin = $false }
+                    }
+                    if ($pin) {
+                        $window.Pinned = $true
+                        # Again on each report while it is loose, as when SDL gave the minimize box back or a window lies above it.
+                        $actions.Add(@{ Kind = 'PinGame' })
+                    }
+                }
+                elseif ($window.Pinned -and -not $window.Held -and -not ($window.FullscreenSeen -and -not $fullscreen)) {
+                    # Pinned counts once the window shows it with the style the watcher expected.
+                    $window.Held = $true
                     $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.' })
                 }
-                # Again on each report while it is loose, as when SDL gave the minimize box back or a window lies above it.
-                $actions.Add(@{ Kind = 'PinGame' })
             }
             elseif ($display -and -not $onGameDisplay -and $window.Pinned) {
                 $window.Pinned = $false
+                $window.Held = $false
                 $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel liegt auf $display statt auf der Spielanzeige. Der Wächter löst es: nicht mehr vor allen Fenstern, wieder minimierbar." })
                 $actions.Add(@{ Kind = 'UnpinGame' })
             }

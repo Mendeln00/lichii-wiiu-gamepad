@@ -320,6 +320,12 @@ namespace LichiiGamepad
             return ShowWindowAsync(window, ShowNoActivate);
         }
 
+        // The window style (GWL_STYLE), as SDL 3 sets it: WS_POPUP in fullscreen, WS_CAPTION and more in a window.
+        public static int GetWindowStyle(IntPtr window)
+        {
+            return GetWindowLong(window, WindowStyle);
+        }
+
         // Whether a window is pinned to its display: topmost, without a minimize box, and no visible window of
         // another program lies above it there.
         public static bool IsWindowPinned(IntPtr window)
@@ -359,6 +365,9 @@ namespace LichiiGamepad
         // leaves alone, and a topmost window stays above the desktop; HWND_TOPMOST also lays it over the taskbar
         // of its display. Asynchronous, so a hanging program does not hold the caller. False when Windows could
         // not pass it on, as for a window that is gone.
+        // Reading and writing the style is no single step: should the program switch its style in between, as SDL
+        // does when it goes fullscreen, the old style comes back. The watcher pins eden-cli -f only once it is
+        // fullscreen, and checks the style afterwards (#178).
         public static bool PinWindow(IntPtr window, bool pin)
         {
             int style = GetWindowLong(window, WindowStyle);
