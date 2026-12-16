@@ -101,3 +101,7 @@ _Avoid_: Drift (das ist die Folge im Spiel)
 **Stückliste**:
 Die Versionen von Lichii, Brücke, Tongerät und Board, die für ein Release gemeinsam auf echter Hardware geprüft sind.
 _Avoid_: Kompatibilitätsliste, Manifest, Einkaufsliste (die nennt nur, was man kaufen muss)
+
+**Einrichtung**:
+Der Lauf von `Install-LichiiGamepad`, der den Host in zehn Schritten fürs GamePad vorbereitet, vom Laden der Brücke bis zum Wächter. Ein neuer Lauf überspringt, was erledigt ist, und macht dort weiter, wo der vorige abgebrochen hat.
+_Avoid_: Installer, Setup (das kommt erst mit Einträgen im Startmenü), Ein‑Klick‑Einrichtung

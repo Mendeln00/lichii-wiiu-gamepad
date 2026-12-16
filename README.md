@@ -31,7 +31,7 @@ Das GamePad liegt nur herum? Hier soll es Bild und Ton vom Switch‑Emulator [Li
 - 🎮 **Ohne Wii U.** Die Brücke koppelt und bedient das GamePad allein.
 - 🖥️ **Dein PC bleibt frei.** Lichii läuft isoliert, mit eigener Anzeige, eigenem Ton und eigener Eingabe.
 - 🕹️ **Alles dran.** Tasten, Sticks, Gyro und Touch steuern Lichii, und nur Lichii.
-- 🧰 **Einrichten per Befehl.** PC prüfen, Lichii fürs GamePad einstellen, Spielprofile anlegen, Wächter einrichten.
+- 🧰 **Einrichten mit einem Befehl.** Brücke laden, GamePad koppeln, Lichii fürs GamePad einstellen, Spielprofile und Wächter einrichten.
 
 ### So funktioniert's
 
@@ -70,13 +70,18 @@ Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die S
 
 ### Schnellstart
 
-Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief. Apollo brauchst du nicht, gestreamt wird über Toffee. Die Brücke richtest du nach der [Prüfliste](bridge/board-checklist.md) ein. PowerShell öffnen. Administratorrechte braucht es nur einmal, für den Treiber des Tongeräts:
+Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief und einen Spieleordner kennt, dazu Board, USB‑Datenkabel und GamePad. Apollo brauchst du nicht, gestreamt wird über Toffee. PowerShell öffnen, als normaler Benutzer. Administratorrechte braucht es nur einmal, für den Treiber des Tongeräts. Ein Befehl führt durch alles, vom Laden der Brücke bis zum Spiel am GamePad ([Einrichtung in einem Lauf](docs/setup.md#einrichtung-in-einem-lauf)):
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
 cd lichii-wiiu-gamepad
 Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
+Install-LichiiGamepad
+```
 
+Von Hand geht es auch, Befehl für Befehl. Die Brücke richtest du dann nach der [Prüfliste](bridge/board-checklist.md) ein:
+
+```powershell
 # Ist der PC bereit?
 Test-LichiiGamepadHost -Detailed
 

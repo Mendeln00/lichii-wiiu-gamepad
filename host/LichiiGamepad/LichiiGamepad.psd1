@@ -11,6 +11,7 @@
         'ConvertTo-LichiiInputProfile'
         'Get-LichiiGamepadHostCheck'
         'Get-LichiiGamepadHostState'
+        'Install-LichiiGamepad'
         'Install-LichiiGamepadAudioDevice'
         'Merge-LichiiConfig'
         'New-LichiiGamepadGameProfile'

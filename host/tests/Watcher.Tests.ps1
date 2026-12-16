@@ -118,6 +118,12 @@ Describe 'ConvertFrom-ToffeeLine' {
         $result.Message | Should -Be 'Pair the GamePad: press its SYNC button'
         $result.Ready | Should -BeNullOrEmpty
     }
+
+    It 'gives the code of the pairing event, and none for other events (#18)' {
+        (& $script:ConvertLine -Line '{"code":"spade heart diamond club","event":"pairing","message":"x"}').Code | Should -BeExactly 'spade heart diamond club'
+        (& $script:ConvertLine -Line '{"event":"paired","message":"x"}').Code | Should -BeNullOrEmpty
+        (& $script:ConvertLine -Line '{"code":7,"event":"pairing"}').Code | Should -BeNullOrEmpty
+    }
 }
 
 Describe 'Step-Watcher' {

@@ -1,0 +1,786 @@
+﻿BeforeAll {
+    Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+
+    function Invoke-InModule {
+        param([scriptblock]$ScriptBlock, [hashtable]$Parameters = @{})
+        InModuleScope LichiiGamepad -Parameters $Parameters -ScriptBlock $ScriptBlock
+    }
+
+    # The [UI] part of a qt-config.ini as Lichii build-650 writes it, with the folders Lichii adds itself.
+    function New-QtConfigText {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([string[]]$Entry)
+        $lines = @('[UI]', "Paths\gamedirs\size=$($Entry.Count)")
+        $lines += $Entry
+        ($lines -join "`r`n") + "`r`n"
+    }
+
+    # A step of a plan, picked by its Id.
+    function Get-PlanStep {
+        param([object[]]$Plan, [string]$Id)
+        @($Plan | Where-Object { $_.Id -eq $Id })[0]
+    }
+
+    # What Install-LichiiGamepad finds on a fresh PC: nothing done yet.
+    function New-SetupState {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([hashtable]$Override = @{})
+        $state = [ordered]@{
+            BridgeVersion = '0.2.0'; BridgeFolder = 'C:\Daten\Toffee\0.2.0'; BridgeFromToffeePath = $false
+            BridgeMissing = @('toffee-v0.2.0-windows-x64.exe', 'toffee-cli-v0.2.0-windows-x64.exe', 'toffee-v0.2.0-firmware.zip')
+            FlashedVersion = $null; Paired = $false; Redo = @(); WatcherRunning = $false
+            AudioAction = 'Install'; AudioName = 'FxSound Audio Enhancer'; AudioVersion = '14.1.0.0'; AudioHardwareId = 'Root\FXVAD'
+            LichiiConfigPath = 'C:\Daten\lichii-gamepad.ini'; LichiiConfigExists = $false; InputProfilePath = 'C:\Lichii\config\input\WiiU GamePad.ini'
+            GameFolder = @([pscustomobject]@{ Path = 'D:\Spiele'; DeepScan = $false }, [pscustomobject]@{ Path = 'E:\Switch'; DeepScan = $true })
+            GameProfilePath = 'C:\Daten\game-profiles.json'
+            GameDisplayName = 'VDD by MTT'; GameDisplayActive = $false
+            WatcherCurrent = $false; WatcherGameProfile = $null; WatcherTaskName = 'LichiiGamepadWatcher-S-1-5-21'; WatcherConfigPath = 'C:\Daten\watcher.json'
+        }
+        foreach ($key in $Override.Keys) { $state[$key] = $Override[$key] }
+        [pscustomobject]$state
+    }
+
+    function Get-Plan {
+        param([pscustomobject]$State)
+        @(Invoke-InModule { param($State) Get-SetupPlan -State $State } @{ State = $State })
+    }
+
+    # Starts a stand-in for toffee-cli: a batch file that prints lines, writes stderr and ends with a code.
+    function Start-FakeToffee {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([string[]]$Line = @(), [string]$ErrorLine = '', [int]$ExitCode = 0, [int]$WaitSeconds = 0)
+        $folder = Join-Path $TestDrive ([guid]::NewGuid())
+        $null = New-Item -ItemType Directory -Path $folder
+        [System.IO.File]::WriteAllLines((Join-Path $folder 'lines.txt'), $Line)
+        $batch = @('@echo off', 'type "%~dp0lines.txt"')
+        if ($ErrorLine) { $batch += "echo $ErrorLine 1>&2" }
+        if ($WaitSeconds -gt 0) { $batch += "ping -n $($WaitSeconds + 1) 127.0.0.1 >nul" }
+        $batch += "exit /b $ExitCode"
+        $file = Join-Path $folder 'toffee.cmd'
+        [System.IO.File]::WriteAllLines($file, $batch)
+
+        $info = [System.Diagnostics.ProcessStartInfo]::new()
+        $info.FileName = 'cmd.exe'
+        $info.Arguments = "/d /c `"$file`""
+        $info.UseShellExecute = $false
+        $info.CreateNoWindow = $true
+        $info.RedirectStandardOutput = $true
+        $info.RedirectStandardError = $true
+        $process = [System.Diagnostics.Process]::Start($info)
+        [pscustomobject]@{ Process = $process; ErrorTask = $process.StandardError.ReadToEndAsync(); ReadTask = $null }
+    }
+}
+
+Describe 'Get-LichiiGameFolder' {
+    It 'reads the games folders from [UI] and skips SDMC, UserNAND and SysNAND (Lichii build-650)' {
+        $text = New-QtConfigText -Entry @(
+            'Paths\gamedirs\1\path=SDMC', 'Paths\gamedirs\1\deep_scan\default=true', 'Paths\gamedirs\1\deep_scan=false'
+            'Paths\gamedirs\2\path=UserNAND', 'Paths\gamedirs\3\path=SysNAND'
+            'Paths\gamedirs\4\path=D:/Spiele', 'Paths\gamedirs\4\deep_scan\default=true', 'Paths\gamedirs\4\deep_scan=false'
+        )
+        $folders = @(Invoke-InModule { param($Text) Get-LichiiGameFolder -QtConfig $Text } @{ Text = $text })
+        $folders | Should -HaveCount 1
+        $folders[0].Path | Should -Be 'D:\Spiele'
+        $folders[0].DeepScan | Should -BeFalse
+    }
+
+    It 'reads deep_scan as Lichii does: only while deep_scan\default is not true' {
+        $text = New-QtConfigText -Entry @(
+            'Paths\gamedirs\1\path=D:/Tief', 'Paths\gamedirs\1\deep_scan\default=false', 'Paths\gamedirs\1\deep_scan=true'
+            'Paths\gamedirs\2\path=D:/Standard', 'Paths\gamedirs\2\deep_scan\default=true', 'Paths\gamedirs\2\deep_scan=true'
+            'Paths\gamedirs\3\path=D:/OhneMarke', 'Paths\gamedirs\3\deep_scan=true'
+        )
+        $folders = @(Invoke-InModule { param($Text) Get-LichiiGameFolder -QtConfig $Text } @{ Text = $text })
+        $folders.DeepScan | Should -Be @($true, $false, $true)
+    }
+
+    It 'drops the quotes Lichii puts around a path with special characters, and keeps a UNC path' {
+        $text = New-QtConfigText -Entry @(
+            'Paths\gamedirs\1\path="D:/Spiele, neu/Switch.Sammlung"'
+            'Paths\gamedirs\2\path=//nas/spiele'
+        )
+        $folders = @(Invoke-InModule { param($Text) Get-LichiiGameFolder -QtConfig $Text } @{ Text = $text })
+        $folders.Path | Should -Be @('D:\Spiele, neu\Switch.Sammlung', '\\nas\spiele')
+    }
+
+    It 'reads only as many entries as size says, and each folder once' {
+        $text = New-QtConfigText -Entry @(
+            'Paths\gamedirs\1\path=D:/Spiele', 'Paths\gamedirs\2\path=d:/spiele/'
+        )
+        $text = $text.Replace('size=2', 'size=2') + "Paths\gamedirs\3\path=E:/Alt`r`n"
+        $folders = @(Invoke-InModule { param($Text) Get-LichiiGameFolder -QtConfig $Text } @{ Text = $text })
+        $folders.Path | Should -Be @('D:\Spiele')
+    }
+
+    It 'returns nothing without [UI] or without games folders' {
+        @(Invoke-InModule { Get-LichiiGameFolder -QtConfig "[Controls]`r`nfoo=bar`r`n" }) | Should -HaveCount 0
+        @(Invoke-InModule { Get-LichiiGameFolder -QtConfig '' }) | Should -HaveCount 0
+    }
+}
+
+Describe 'Get-BridgeFile' {
+    It 'lists app, toffee-cli and firmware of the tested release with address, checksum and short name' {
+        $files = @(Invoke-InModule { Get-BridgeFile -Bridge (Read-BillOfMaterials).Bridge })
+        $files | Should -HaveCount 3
+        $cli = @($files | Where-Object { $_.Kind -eq 'Cli' })[0]
+        $cli.Name | Should -Be 'toffee-cli-v0.2.0-windows-x64.exe'
+        $cli.ShortName | Should -Be 'toffee-cli.exe'
+        $cli.Url | Should -Be 'https://github.com/Gavwalsh15/toffee_wiiu/releases/download/v0.2.0/toffee-cli-v0.2.0-windows-x64.exe'
+        $cli.Sha256 | Should -Be '48d29aa1c5e054bf9602b3f018c59c23f061775d45440b4b29dbea96a24cc019'
+        @($files | Where-Object { $_.Kind -eq 'App' })[0].ShortName | Should -Be 'toffee.exe'
+        @($files | Where-Object { $_.Kind -eq 'Firmware' })[0].Name | Should -Be 'toffee-v0.2.0-firmware.zip'
+    }
+
+    It 'names the page of the release' {
+        Invoke-InModule { Get-BridgeReleaseUrl -Bridge (Read-BillOfMaterials).Bridge } |
+            Should -Be 'https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v0.2.0'
+    }
+}
+
+Describe 'Get-BridgeFolderState and Save-BridgeRelease' {
+    BeforeAll {
+        # A bridge of two small files, with the checksums of their content.
+        function Get-Sha256 {
+            param([string]$Text)
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
+            $stream = [System.IO.MemoryStream]::new($bytes)
+            (Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        $script:Content = @{ 'toffee-cli-v9.9.9-windows-x64.exe' = 'cli'; 'toffee-v9.9.9-windows-x64.exe' = 'app' }
+        $sha = [ordered]@{}
+        foreach ($name in $Content.Keys) { $sha[$name] = Get-Sha256 $Content[$name] }
+        $bridge = [pscustomobject]@{ Repository = 'Gavwalsh15/toffee_wiiu'; TestedVersion = '9.9.9'; Sha256 = $sha }
+        $script:Files = @(Invoke-InModule { param($Bridge) Get-BridgeFile -Bridge $Bridge } @{ Bridge = $bridge })
+    }
+
+    BeforeEach {
+        $script:Folder = Join-Path $TestDrive ([guid]::NewGuid())
+        Mock Save-WebFile -ModuleName LichiiGamepad {
+            $name = Split-Path -Leaf $Uri
+            [System.IO.File]::WriteAllText($Path, $script:Content[$name])
+        }
+    }
+
+    It 'finds nothing in a folder that is not there' {
+        $state = @(Invoke-InModule { param($Path, $File) Get-BridgeFolderState -Path $Path -File $File } @{ Path = $Folder; File = $Files })
+        $state.Status | Should -Be @('Missing', 'Missing')
+        $state[0].Path | Should -Be (Join-Path $Folder $Files[0].Name)
+    }
+
+    It 'loads the missing files, checks them and keeps them under their name' {
+        $state = @(Invoke-InModule { param($Path, $File) Get-BridgeFolderState -Path $Path -File $File } @{ Path = $Folder; File = $Files })
+        Invoke-InModule { param($State) Save-BridgeRelease -State $State -ReleaseUrl 'https://example.invalid/tag' -Confirm:$false 6>$null } @{ State = $state }
+        $again = @(Invoke-InModule { param($Path, $File) Get-BridgeFolderState -Path $Path -File $File } @{ Path = $Folder; File = $Files })
+        $again.Status | Should -Be @('Valid', 'Valid')
+        @(Get-ChildItem -LiteralPath $Folder -Filter '*.download') | Should -HaveCount 0
+    }
+
+    It 'deletes a loaded file with a wrong checksum and stops' {
+        Mock Save-WebFile -ModuleName LichiiGamepad { [System.IO.File]::WriteAllText($Path, 'manipuliert') }
+        $state = @(Invoke-InModule { param($Path, $File) Get-BridgeFolderState -Path $Path -File $File } @{ Path = $Folder; File = $Files })
+        { Invoke-InModule { param($State) Save-BridgeRelease -State $State -ReleaseUrl 'https://example.invalid/tag' -Confirm:$false 6>$null } @{ State = $state } } |
+            Should -Throw '*nicht die geprüfte Datei*gelöscht*'
+        @(Get-ChildItem -LiteralPath $Folder -File) | Should -HaveCount 0
+    }
+
+    It 'names the way by hand when a file cannot be loaded, for example while the release is missing upstream' {
+        Mock Save-WebFile -ModuleName LichiiGamepad { throw 'Der Remoteserver hat einen Fehler zurückgegeben: (404) Nicht gefunden.' }
+        $state = @(Invoke-InModule { param($Path, $File) Get-BridgeFolderState -Path $Path -File $File } @{ Path = $Folder; File = $Files })
+        { Invoke-InModule { param($State) Save-BridgeRelease -State $State -ReleaseUrl 'https://example.invalid/tag' -Confirm:$false 6>$null } @{ State = $state } } |
+            Should -Throw "*404*https://example.invalid/tag*Install-LichiiGamepad -ToffeePath*"
+        @(Get-ChildItem -LiteralPath $Folder -File) | Should -HaveCount 0
+    }
+
+    It 'replaces a wrong file in its own folder, and loads nothing that is valid' {
+        $null = New-Item -ItemType Directory -Path $Folder
+        [System.IO.File]::WriteAllText((Join-Path $Folder $Files[0].Name), 'kaputt')
+        [System.IO.File]::WriteAllText((Join-Path $Folder $Files[1].Name), $Content[$Files[1].Name])
+        $state = @(Invoke-InModule { param($Path, $File) Get-BridgeFolderState -Path $Path -File $File } @{ Path = $Folder; File = $Files })
+        $state.Status | Should -Be @('Invalid', 'Valid')
+        Invoke-InModule { param($State) Save-BridgeRelease -State $State -ReleaseUrl 'https://example.invalid/tag' -Confirm:$false 6>$null } @{ State = $state }
+        Should -Invoke Save-WebFile -ModuleName LichiiGamepad -Times 1 -Exactly
+        [System.IO.File]::ReadAllText((Join-Path $Folder $Files[0].Name)) | Should -Be $Content[$Files[0].Name]
+    }
+
+    It 'takes toffee-cli renamed to toffee-cli.exe in a folder loaded by hand' {
+        $null = New-Item -ItemType Directory -Path $Folder
+        $cli = @($Files | Where-Object { $_.Kind -eq 'Cli' })[0]
+        [System.IO.File]::WriteAllText((Join-Path $Folder 'toffee-cli.exe'), $Content[$cli.Name])
+        $state = @(Invoke-InModule { param($Path, $File) Get-BridgeFolderState -Path $Path -File $File -ShortName } @{ Path = $Folder; File = $Files })
+        $found = @($state | Where-Object { $_.Kind -eq 'Cli' })[0]
+        $found.Status | Should -Be 'Valid'
+        $found.Path | Should -Be (Join-Path $Folder 'toffee-cli.exe')
+        $plain = @(Invoke-InModule { param($Path, $File) Get-BridgeFolderState -Path $Path -File $File } @{ Path = $Folder; File = $Files })
+        @($plain | Where-Object { $_.Kind -eq 'Cli' })[0].Status | Should -Be 'Missing'
+    }
+}
+
+Describe 'ConvertTo-PairingCode' {
+    It 'shows the symbols of the GamePad with their German names' {
+        Invoke-InModule { ConvertTo-PairingCode -Code 'spade heart diamond club' } |
+            Should -Be "$([char]0x2660) $([char]0x2665) $([char]0x2666) $([char]0x2663)  (Pik, Herz, Karo, Kreuz)"
+    }
+
+    It 'keeps a name it does not know, and returns nothing for no code' {
+        Invoke-InModule { ConvertTo-PairingCode -Code 'club star' } | Should -Be "$([char]0x2663) star  (Kreuz, star)"
+        Invoke-InModule { ConvertTo-PairingCode -Code '' } | Should -Be ''
+    }
+}
+
+Describe 'Get-PairingResult' {
+    It 'is paired once toffee-cli reported paired' {
+        $result = Invoke-InModule { Get-PairingResult -EventName @('connecting', 'pair', 'pairing', 'paired') -ExitCode 0 }
+        $result.Status | Should -Be 'Paired'
+        $result.Message | Should -Be ''
+    }
+
+    It 'says after the time limit that the old pairing is gone and how to pair anew' {
+        $result = Invoke-InModule { Get-PairingResult -EventName @('connecting', 'pair', 'pairing') -ExitCode $null -TimedOut -TimeoutSeconds 300 }
+        $result.Status | Should -Be 'Timeout'
+        $result.Message | Should -BeLike '*300 s*schon vergessen*Install-LichiiGamepad erneut*'
+    }
+
+    It 'says the board is missing when toffee-cli ends with 3' {
+        $result = Invoke-InModule { Get-PairingResult -EventName @() -ExitCode 3 -ErrorText 'No bridge found. Plug it in, or give --port. See: toffee-cli ports' }
+        $result.Status | Should -Be 'NoBridge'
+        $result.Message | Should -BeLike '*No bridge found*einstecken*'
+        $result.Message | Should -Not -BeLike '*vergessen*'
+    }
+
+    It 'names the app or the watcher when another program holds the port' {
+        $result = Invoke-InModule { Get-PairingResult -EventName @('connecting') -ExitCode 1 -ErrorText "Could not open the bridge's port" }
+        $result.Status | Should -Be 'PortBusy'
+        $result.Message | Should -BeLike '*Toffee-App*Wächter*'
+    }
+
+    It 'says how toffee-cli ended otherwise, for example after Ctrl+C' {
+        $result = Invoke-InModule { Get-PairingResult -EventName @('connecting', 'pair', 'pairing') -ExitCode 1 }
+        $result.Status | Should -Be 'Failed'
+        $result.Message | Should -BeLike '*mit 1*vergessen*erneut*'
+    }
+}
+
+Describe 'Invoke-ToffeePairing' {
+    It 'shows the symbols and ends paired' {
+        Mock Invoke-ToffeeCli -ModuleName LichiiGamepad {
+            Start-FakeToffee -Line @(
+                '{"event":"connecting","message":"Connecting to COM3","port":"COM3"}'
+                '{"event":"pair","message":"The bridge is restarting into pairing (Ctrl+C to stop waiting)"}'
+                '{"code":"spade heart diamond club","event":"pairing","message":"Pair the GamePad"}'
+                '{"event":"paired","message":"GamePad paired"}'
+            )
+        }
+        $result = Invoke-InModule { Invoke-ToffeePairing -FilePath 'C:\Toffee\toffee-cli.exe' -TimeoutSeconds 30 -InformationVariable info 6>$null; $info } -Parameters @{}
+        $paired = @($result)[0]
+        $paired.Status | Should -Be 'Paired'
+        Should -Invoke Invoke-ToffeeCli -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Command -eq 'pair' -and $FilePath -eq 'C:\Toffee\toffee-cli.exe' }
+        (@($result)[1..(@($result).Count - 1)] -join "`n") | Should -BeLike "*$([char]0x2660) $([char]0x2665)*SYNC*"
+    }
+
+    It 'passes on how toffee-cli ended without a pairing' {
+        Mock Invoke-ToffeeCli -ModuleName LichiiGamepad {
+            Start-FakeToffee -Line @('{"event":"connecting","message":"Connecting to COM3","port":"COM3"}') -ErrorLine "Could not open the bridge's port" -ExitCode 1
+        }
+        $result = Invoke-InModule { Invoke-ToffeePairing -FilePath 'toffee-cli.exe' -TimeoutSeconds 30 6>$null }
+        $result.Status | Should -Be 'PortBusy'
+    }
+
+    It 'ends toffee-cli after its time limit, since pair has none' {
+        Mock Invoke-ToffeeCli -ModuleName LichiiGamepad {
+            Start-FakeToffee -Line @('{"event":"pair","message":"restarting"}') -WaitSeconds 30
+        }
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $result = Invoke-InModule { Invoke-ToffeePairing -FilePath 'toffee-cli.exe' -TimeoutSeconds 1 6>$null }
+        $clock.Elapsed.TotalSeconds | Should -BeLessThan 15
+        $result.Status | Should -Be 'Timeout'
+        $result.Message | Should -BeLike '*schon vergessen*'
+    }
+}
+
+Describe 'ConvertFrom-SetupNote' {
+    It 'reads an empty note as nothing done' {
+        $note = Invoke-InModule { ConvertFrom-SetupNote -Json '' }
+        $note.FlashedVersion | Should -BeNullOrEmpty
+        $note.Paired | Should -BeFalse
+    }
+
+    It 'reads back what it wrote' {
+        $note = Invoke-InModule {
+            ConvertFrom-SetupNote -Json (ConvertTo-SetupNote -Note ([pscustomobject]@{ FlashedVersion = '0.2.0'; Paired = $true }))
+        }
+        $note.FlashedVersion | Should -Be '0.2.0'
+        $note.Paired | Should -BeTrue
+    }
+
+    It 'refuses a text that is no JSON object, and Read-SetupNote names the file and the way out' {
+        { Invoke-InModule { ConvertFrom-SetupNote -Json '[1,2]' } } | Should -Throw '*kein JSON-Objekt*'
+        $path = Join-Path $TestDrive 'setup.json'
+        [System.IO.File]::WriteAllText($path, 'kaputt')
+        { Invoke-InModule { param($Path) Read-SetupNote -Path $Path } @{ Path = $path } } | Should -Throw "*$path*löschen*"
+    }
+
+    It 'writes the note as UTF-8 without BOM, creating its folder' {
+        $path = Join-Path $TestDrive 'neu\setup.json'
+        Invoke-InModule { param($Path) Save-SetupNote -Path $Path -Note ([pscustomobject]@{ FlashedVersion = '0.2.0'; Paired = $false }) } @{ Path = $path }
+        [System.IO.File]::ReadAllBytes($path)[0] | Should -Be ([byte][char]'{')
+        (Invoke-InModule { param($Path) Read-SetupNote -Path $Path } @{ Path = $path }).FlashedVersion | Should -Be '0.2.0'
+    }
+}
+
+Describe 'Answers to the questions of the setup' {
+    It 'lists game profiles with numbers, right-aligned' {
+        $names = @(1..10 | ForEach-Object { "Spiel $_" })
+        $menu = Invoke-InModule { param($Name) Format-GameProfileMenu -Name $Name } @{ Name = $names }
+        ($menu -split "`n")[0] | Should -Be '   1  Spiel 1'
+        ($menu -split "`n")[9] | Should -Be '  10  Spiel 10'
+    }
+
+    It 'takes a number of the list, and nothing else: <Answer>' -ForEach @(
+        @{ Answer = '2'; Expected = "Lisa's Garten, Teil 2! [0100XXXXXXXXX000]" }
+        @{ Answer = ' 1 '; Expected = 'Spiel A' }
+        @{ Answer = '3'; Expected = $null }
+        @{ Answer = '0'; Expected = $null }
+        @{ Answer = '-1'; Expected = $null }
+        @{ Answer = 'Spiel A'; Expected = $null }
+        @{ Answer = ''; Expected = $null }
+    ) {
+        $names = @('Spiel A', "Lisa's Garten, Teil 2! [0100XXXXXXXXX000]")
+        Invoke-InModule { param($Name, $Answer) Resolve-GameProfileChoice -Name $Name -Answer $Answer } @{ Name = $names; Answer = $Answer } |
+            Should -Be $Expected
+    }
+
+    It 'reads yes and no: <Answer>' -ForEach @(
+        @{ Answer = ''; Expected = $true }
+        @{ Answer = 'j'; Expected = $true }
+        @{ Answer = 'Ja'; Expected = $true }
+        @{ Answer = 'y'; Expected = $true }
+        @{ Answer = 'n'; Expected = $false }
+        @{ Answer = 'NEIN'; Expected = $false }
+        @{ Answer = 'vielleicht'; Expected = $null }
+    ) {
+        Invoke-InModule { param($Answer) ConvertFrom-YesNoAnswer -Answer $Answer } @{ Answer = $Answer } | Should -Be $Expected
+    }
+
+    It 'turns the answer for lichii.exe into a path: <Answer>' -ForEach @(
+        @{ Answer = 'C:\Lichii\lichii.exe'; Expected = 'C:\Lichii\lichii.exe' }
+        @{ Answer = '"C:\Program Files\Lichii\lichii.exe"'; Expected = 'C:\Program Files\Lichii\lichii.exe' }
+        @{ Answer = 'C:\Lichii\'; Expected = 'C:\Lichii\lichii.exe' }
+        @{ Answer = 'X:\Gibt es nicht'; Expected = 'X:\Gibt es nicht\lichii.exe' }
+        @{ Answer = '  '; Expected = $null }
+    ) {
+        Invoke-InModule { param($Answer) Resolve-LichiiPathAnswer -Answer $Answer } @{ Answer = $Answer } | Should -Be $Expected
+    }
+}
+
+Describe 'Get-SetupPlan and Format-SetupPlan' {
+    It 'plans every step on a fresh PC and lists what each one changes' {
+        $plan = Get-Plan (New-SetupState)
+        $plan.Number | Should -Be (1..10)
+        @($plan | Where-Object { $_.Status -eq 'ReadOnly' }).Id | Should -Be @('Check', 'Diagnose')
+        @($plan | Where-Object { $_.Status -eq 'Pending' }).Id | Should -Be @('Bridge', 'Flash', 'Pair', 'AudioDevice', 'LichiiConfig', 'GameProfiles', 'GameDisplay', 'Watcher')
+        (Get-PlanStep $plan 'Bridge').Change | Should -BeLike '*Toffee 0.2.0*toffee-cli-v0.2.0-windows-x64.exe*C:\Daten\Toffee\0.2.0*'
+        (Get-PlanStep $plan 'Pair').Change | Should -BeLike '*vergisst*Wii U*'
+        (Get-PlanStep $plan 'AudioDevice').Change | Should -BeLike '*FxSound 14.1.0.0*UAC*'
+        (Get-PlanStep $plan 'GameProfiles').Change | Should -BeLike '*D:\Spiele; E:\Switch (mit Unterordnern)*'
+        (Get-PlanStep $plan 'GameDisplay').Change | Should -BeLike '*Anzeigeeinstellungen*VDD by MTT*erweitern*'
+        (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*LichiiGamepadWatcher-S-1-5-21*fragt die Einrichtung*'
+    }
+
+    It 'skips on a second run what is done, and says why' {
+        $plan = Get-Plan (New-SetupState -Override @{
+                BridgeMissing = @(); FlashedVersion = '0.2.0'; Paired = $true; WatcherRunning = $true; AudioAction = 'Reuse'
+                LichiiConfigExists = $true; GameDisplayActive = $true; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A'
+            })
+        @($plan | Where-Object { $_.Status -eq 'Done' }).Id | Should -Be @('Bridge', 'Flash', 'Pair', 'AudioDevice', 'Watcher')
+        (Get-PlanStep $plan 'Bridge').Note | Should -BeLike '*geprüft*'
+        (Get-PlanStep $plan 'Pair').Note | Should -BeLike '*-Redo Pair*'
+        (Get-PlanStep $plan 'Watcher').Note | Should -BeLike '*Spiel A*'
+        (Get-PlanStep $plan 'LichiiConfig').Change[0] | Should -BeLike '*abgleichen*'
+        (Get-PlanStep $plan 'GameDisplay').Change | Should -BeLike '*an eine Ecke*falls*'
+    }
+
+    It 'repeats flashing and pairing with Redo, and stops the running watcher first' {
+        $plan = Get-Plan (New-SetupState -Override @{ FlashedVersion = '0.2.0'; Paired = $true; Redo = @('Pair'); WatcherRunning = $true; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A' })
+        (Get-PlanStep $plan 'Flash').Status | Should -Be 'Done'
+        (Get-PlanStep $plan 'Pair').Status | Should -Be 'Pending'
+        (Get-PlanStep $plan 'Pair').Change[0] | Should -BeLike '*Wächter anhalten*'
+        # Step 9 starts it again, so the watcher needs no change of its own.
+        (Get-PlanStep $plan 'Watcher').Status | Should -Be 'Done'
+    }
+
+    It 'flashes again when the board has the firmware of an older Toffee' {
+        $plan = Get-Plan (New-SetupState -Override @{ FlashedVersion = '0.1.2'; Paired = $true })
+        (Get-PlanStep $plan 'Flash').Status | Should -Be 'Pending'
+        (Get-PlanStep $plan 'Flash').Change | Should -BeLike '*bisher*0.1.2*'
+        (Get-PlanStep $plan 'Pair').Status | Should -Be 'Done'
+    }
+
+    It 'loads nothing with -ToffeePath and starts a registered watcher that does not run' {
+        $plan = Get-Plan (New-SetupState -Override @{ BridgeFromToffeePath = $true; BridgeMissing = @(); BridgeFolder = 'D:\Downloads\Toffee'; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A'; FlashedVersion = '0.2.0'; Paired = $true })
+        (Get-PlanStep $plan 'Bridge').Status | Should -Be 'Done'
+        (Get-PlanStep $plan 'Bridge').Note | Should -BeLike '*D:\Downloads\Toffee*'
+        (Get-PlanStep $plan 'Watcher').Status | Should -Be 'Pending'
+        (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*starten*Spiel A*'
+    }
+
+    It 'leaves the game display when the watcher streams a window' {
+        $plan = Get-Plan (New-SetupState -Override @{ GameDisplayName = $null })
+        (Get-PlanStep $plan 'GameDisplay').Status | Should -Be 'Done'
+    }
+
+    It 'writes the changes first, each on its own line, then what is done' {
+        $plan = Get-Plan (New-SetupState -Override @{ BridgeMissing = @(); AudioAction = 'Reuse' })
+        $text = Invoke-InModule { param($Step) Format-SetupPlan -Step $Step } @{ Step = $plan }
+        $text | Should -BeLike 'Diese Änderungen nimmt die Einrichtung an diesem PC vor:*'
+        $text | Should -Match '(?m)^   3  Board flashen, Anzeigetreiber$'
+        $text | Should -Match '(?m)^      - Die Toffee-App starten'
+        $text | Should -Match '(?ms)Schon erledigt, das überspringt sie:.*^   2  Brücke laden: Toffee 0.2.0 liegt geprüft'
+        $text | Should -Match '(?m)^   5  Tongerät: Das Tongerät ist da'
+        $text | Should -Not -BeLike '*PC prüfen*'
+    }
+}
+
+Describe 'Get-WatcherSetupState and Merge-ToffeeAudioArgument' {
+    BeforeAll {
+        function Get-State {
+            param($Setting, [bool]$Task = $true, [string]$Cli = 'C:\Daten\Toffee\0.2.0\toffee-cli-v0.2.0-windows-x64.exe', [string[]]$Names = @('Spiel A', 'Spiel B'), [string]$Audio = 'Lautsprecher (FxSound Audio Enhancer)')
+            Invoke-InModule { param($Setting, $Task, $Cli, $Names, $Audio) Get-WatcherSetupState -Setting $Setting -TaskRegistered $Task -ToffeeCliPath $Cli -ProfileName $Names -AudioDevice $Audio } @{
+                Setting = $Setting; Task = $Task; Cli = $Cli; Names = $Names; Audio = $Audio
+            }
+        }
+        $script:Setting = [ordered]@{
+            GameProfile     = 'Spiel B'
+            ToffeeCliPath   = 'c:\daten\toffee\0.2.0\TOFFEE-CLI-v0.2.0-windows-x64.exe'
+            ToffeeArguments = [string[]]@('--dsu', '--display', 'VDD by MTT', '--audio-device', 'Lautsprecher (FxSound Audio Enhancer)')
+        }
+    }
+
+    It 'is current with the task, the loaded toffee-cli, a game profile in the list and the audio device of the GamePad config' {
+        $state = Get-State $Setting
+        $state.Current | Should -BeTrue
+        $state.GameProfile | Should -Be 'Spiel B'
+    }
+
+    It 'is not current, but keeps the game, when <Case>' -ForEach @(
+        @{ Case = 'the task is missing'; Task = $false; Cli = 'C:\Daten\Toffee\0.2.0\toffee-cli-v0.2.0-windows-x64.exe'; Audio = 'Lautsprecher (FxSound Audio Enhancer)' }
+        @{ Case = 'it starts another toffee-cli'; Task = $true; Cli = 'D:\Toffee\toffee-cli.exe'; Audio = 'Lautsprecher (FxSound Audio Enhancer)' }
+        @{ Case = 'the audio device changed'; Task = $true; Cli = 'C:\Daten\Toffee\0.2.0\toffee-cli-v0.2.0-windows-x64.exe'; Audio = 'Lautsprecher 2 (FxSound Audio Enhancer)' }
+    ) {
+        $state = Get-State $Setting -Task $Task -Cli $Cli -Audio $Audio
+        $state.Current | Should -BeFalse
+        $state.GameProfile | Should -Be 'Spiel B'
+    }
+
+    It 'forgets a game profile that is no longer in the list, and works without settings' {
+        (Get-State $Setting -Names @('Spiel A')).GameProfile | Should -BeNullOrEmpty
+        $none = Get-State $null
+        $none.Current | Should -BeFalse
+        $none.GameProfile | Should -BeNullOrEmpty
+    }
+
+    It 'sets the audio device in arguments given by hand and keeps the rest' {
+        $arguments = Invoke-InModule { Merge-ToffeeAudioArgument -Argument @('--dsu-port', '26761', '--audio-device', 'Alt', '--display', 'VDD by MTT', '--audio-device=Älter') -Device 'Neu' }
+        $arguments | Should -Be @('--dsu-port', '26761', '--display', 'VDD by MTT', '--audio-device', 'Neu')
+        $only = Invoke-InModule { Merge-ToffeeAudioArgument -Argument @() -Device 'Neu' }
+        $only | Should -Be @('--audio-device', 'Neu')
+    }
+}
+
+Describe 'Install-LichiiGamepad' {
+    BeforeEach {
+        $script:Root = Join-Path $TestDrive ([guid]::NewGuid())
+        $script:Data = Join-Path $Root 'LichiiGamepad'
+        $script:LichiiDir = Join-Path $Root 'Lichii'
+        $script:Lichii = Join-Path $LichiiDir 'lichii.exe'
+        $script:QtConfig = Join-Path $Root 'lichii\config\qt-config.ini'
+        $script:GameProfiles = Join-Path $Data 'game-profiles.json'
+        $script:GamepadConfig = Join-Path $Data 'lichii-gamepad.ini'
+        $script:WatcherConfig = Join-Path $Data 'watcher.json'
+        $script:Games = Join-Path $Root 'Spiele'
+        $script:DeepGames = Join-Path $Root 'Switch'
+        $script:Cli = Join-Path $Data 'Toffee\0.2.0\toffee-cli-v0.2.0-windows-x64.exe'
+        $script:App = Join-Path $Data 'Toffee\0.2.0\toffee-v0.2.0-windows-x64.exe'
+        foreach ($folder in $LichiiDir, $Games, $DeepGames, (Split-Path $QtConfig), $Data) { $null = New-Item -ItemType Directory -Path $folder -Force }
+        foreach ($file in $Lichii, (Join-Path $LichiiDir 'eden-cli.exe')) { [System.IO.File]::WriteAllText($file, '') }
+        [System.IO.File]::WriteAllText($QtConfig, (New-QtConfigText -Entry @(
+                    'Paths\gamedirs\1\path=SDMC', 'Paths\gamedirs\2\path=UserNAND', 'Paths\gamedirs\3\path=SysNAND'
+                    "Paths\gamedirs\4\path=$($Games.Replace('\', '/'))"
+                    "Paths\gamedirs\5\path=$($DeepGames.Replace('\', '/'))", 'Paths\gamedirs\5\deep_scan\default=false', 'Paths\gamedirs\5\deep_scan=true'
+                )))
+        $script:Bridge = 'Missing'
+        $script:Answers = [System.Collections.Generic.Queue[string]]::new()
+        $script:AudioDevices = @()
+        $script:WatcherRunning = $false
+        $script:TaskRegistered = $false
+        $script:DisplayActive = $true
+        $script:Pairing = [pscustomobject]@{ Status = 'Paired'; Message = '' }
+
+        Mock Test-Windows64Bit -ModuleName LichiiGamepad { $true }
+        Mock Read-SetupAnswer -ModuleName LichiiGamepad { $script:Answers.Dequeue() }
+        Mock Get-BridgeFolderState -ModuleName LichiiGamepad {
+            foreach ($item in $File) {
+                $where = Join-Path $Path $item.Name
+                if ($ShortName -and $item.Kind -eq 'Cli') { $where = Join-Path $Path 'toffee-cli.exe' }
+                [pscustomobject]@{ Name = $item.Name; Kind = $item.Kind; Url = $item.Url; Sha256 = $item.Sha256; Path = $where; Status = $script:Bridge; Actual = $null }
+            }
+        }
+        Mock Save-BridgeRelease -ModuleName LichiiGamepad { }
+        Mock Get-InstalledProgram -ModuleName LichiiGamepad { }
+        Mock Get-AudioDriverDevice -ModuleName LichiiGamepad { $script:AudioDevices }
+        Mock Test-AudioDriverPackage -ModuleName LichiiGamepad { $false }
+        Mock Test-InternetAccess -ModuleName LichiiGamepad { $true }
+        Mock Test-WatcherRunning -ModuleName LichiiGamepad { $script:WatcherRunning }
+        Mock Test-WatcherTask -ModuleName LichiiGamepad { $script:TaskRegistered }
+        Mock Get-DisplayLayout -ModuleName LichiiGamepad {
+            [pscustomobject]@{ GdiName = '\\.\DISPLAY1'; Name = 'Dell U2415'; Primary = $true }
+            if ($script:DisplayActive) { [pscustomobject]@{ GdiName = '\\.\DISPLAY2'; Name = 'VDD by MTT'; Primary = $false } }
+        }
+        Mock Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad { $script:WatcherRunning = $false }
+        Mock Get-ToffeeAppProcess -ModuleName LichiiGamepad { }
+        Mock Start-ToffeeApp -ModuleName LichiiGamepad { }
+        Mock Wait-ToffeeAppExit -ModuleName LichiiGamepad { }
+        Mock Invoke-ToffeePairing -ModuleName LichiiGamepad { $script:Pairing }
+        Mock Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad {
+            [pscustomobject]@{ Action = 'Install'; InstanceId = 'ROOT\MEDIA\0001'; EndpointName = 'Lautsprecher (FxSound Audio Enhancer)'; RebootRequired = $false }
+        }
+        Mock Set-LichiiGamepadLichiiConfig -ModuleName LichiiGamepad {
+            [System.IO.File]::WriteAllText($LichiiConfigPath, "[Audio]`r`noutput_device\default=false`r`noutput_device=$AudioDevice`r`n")
+        }
+        Mock Set-LichiiGamepadInputProfile -ModuleName LichiiGamepad { }
+        # The list as New-LichiiGamepadGameProfile leaves it: two games, from the plain and the deep folder.
+        function Write-TestProfileList {
+            $eden = Join-Path $script:LichiiDir 'eden-cli.exe'
+            $list = @(
+                [ordered]@{ name = 'Spiel A'; game = 'D:\Spiele\Spiel A.xci'; command = "`"$eden`" --config `"x`" -f -g `"D:\Spiele\Spiel A.xci`"" }
+                [ordered]@{ name = "Lisa's Garten"; game = 'D:\Switch\Lisa.nsp'; command = "`"$eden`" --config `"x`" -f -g `"D:\Switch\Lisa.nsp`"" }
+            )
+            [System.IO.File]::WriteAllText($script:GameProfiles, (@{ profiles = $list } | ConvertTo-Json -Depth 5))
+        }
+        Mock New-LichiiGamepadGameProfile -ModuleName LichiiGamepad {
+            Write-TestProfileList
+            if ($Recurse) { [pscustomobject]@{ Name = "Lisa's Garten"; Path = 'D:\Switch\Lisa.nsp' } }
+            else { [pscustomobject]@{ Name = 'Spiel A'; Path = 'D:\Spiele\Spiel A.xci' } }
+        }
+        Mock Open-DisplaySetting -ModuleName LichiiGamepad { }
+        Mock Set-LichiiGamepadGameDisplay -ModuleName LichiiGamepad { }
+        Mock Register-LichiiGamepadWatcher -ModuleName LichiiGamepad { }
+        Mock Start-WatcherTask -ModuleName LichiiGamepad { }
+        Mock Test-LichiiGamepadHost -ModuleName LichiiGamepad { [pscustomobject]@{ Status = 'Pass'; Area = 'Lichii'; Message = 'ok'; Fix = '' } }
+
+        function Invoke-Setup {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+            param([hashtable]$Extra = @{})
+            $arguments = @{
+                LichiiPath = $script:Lichii; QtConfigPath = $script:QtConfig; LichiiConfigPath = $script:GamepadConfig; GameProfilePath = $script:GameProfiles
+                WatcherConfigPath = $script:WatcherConfig; AudioDeviceStatePath = (Join-Path $script:Data 'audio-device.json'); DataPath = $script:Data
+                Confirm = $false
+            }
+            foreach ($key in $Extra.Keys) { $arguments[$key] = $Extra[$key] }
+            Install-LichiiGamepad @arguments
+        }
+
+        # The text of the information or warning records in what a run wrote with 6>&1 or 3>&1.
+        function Get-RecordText {
+            param([object[]]$Output, [type]$Type)
+            @($Output | Where-Object { $_ -is $Type } | ForEach-Object { if ($_ -is [System.Management.Automation.InformationRecord]) { "$($_.MessageData)" } else { "$($_.Message)" } }) -join "`n"
+        }
+
+        # The PC after a full run: what a second run finds.
+        function Set-DoneState {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+            param()
+            $script:Bridge = 'Valid'
+            $script:AudioDevices = @([pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; Name = 'FxSound Audio Enhancer'; Problem = 0; DriverVersion = '14.1.0.0'; InfName = 'oem42.inf' })
+            $script:WatcherRunning = $true
+            $script:TaskRegistered = $true
+            [System.IO.File]::WriteAllText((Join-Path $script:Data 'setup.json'), '{"flashedVersion":"0.2.0","paired":true}')
+            Write-TestProfileList
+            [System.IO.File]::WriteAllText($script:GamepadConfig, "[Audio]`r`noutput_device\default=false`r`noutput_device=Lautsprecher (FxSound Audio Enhancer)`r`n")
+            $watcher = [ordered]@{
+                GameProfile = 'Spiel A'; ToffeeCliPath = $script:Cli; GameProfilePath = $script:GameProfiles
+                ToffeeArguments = @('--dsu', '--display', 'VDD by MTT', '--audio-device', 'Lautsprecher (FxSound Audio Enhancer)')
+            }
+            [System.IO.File]::WriteAllText($script:WatcherConfig, ($watcher | ConvertTo-Json))
+        }
+    }
+
+    It 'shows the list of changes with -WhatIf and changes nothing' {
+        $null = Install-LichiiGamepad -LichiiPath $Lichii -QtConfigPath $QtConfig -LichiiConfigPath $GamepadConfig -GameProfilePath $GameProfiles `
+            -WatcherConfigPath $WatcherConfig -DataPath $Data -WhatIf -InformationVariable info 6>$null
+        ($info -join "`n") | Should -BeLike '*Diese Änderungen nimmt die Einrichtung an diesem PC vor:*Brücke laden*Wächter*'
+        foreach ($command in 'Save-BridgeRelease', 'Start-ToffeeApp', 'Invoke-ToffeePairing', 'Install-LichiiGamepadAudioDevice', 'Set-LichiiGamepadLichiiConfig',
+            'New-LichiiGamepadGameProfile', 'Set-LichiiGamepadGameDisplay', 'Register-LichiiGamepadWatcher', 'Stop-LichiiGamepadWatcher') {
+            Should -Invoke $command -ModuleName LichiiGamepad -Times 0 -Exactly
+        }
+        Test-Path -LiteralPath (Join-Path $Data 'setup.json') | Should -BeFalse
+    }
+
+    It 'runs through every step on a fresh PC and carries the names from one to the next' {
+        $Answers.Enqueue('j')   # flash complete
+        $Answers.Enqueue('2')   # the second game profile
+        $checks = @(Invoke-Setup 6>$null)
+
+        Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Start-ToffeeApp -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Path -eq $script:App }
+        Should -Invoke Wait-ToffeeAppExit -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $FilePath -eq $script:Cli -and $TimeoutSeconds -eq 300 }
+        Should -Invoke Set-LichiiGamepadLichiiConfig -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $AudioDevice -eq 'Lautsprecher (FxSound Audio Enhancer)' }
+        Should -Invoke Set-LichiiGamepadInputProfile -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke New-LichiiGamepadGameProfile -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { -not $Recurse -and "$GamePath" -eq $script:Games -and $LichiiPath -eq $script:Lichii }
+        Should -Invoke New-LichiiGamepadGameProfile -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Recurse -and "$GamePath" -eq $script:DeepGames }
+        Should -Invoke Set-LichiiGamepadGameDisplay -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Open-DisplaySetting -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $GameProfile -eq "Lisa's Garten" -and $ToffeeCliPath -eq $script:Cli -and $Start -and -not $PSBoundParameters.ContainsKey('ToffeeArgument')
+        }
+        Should -Invoke Test-LichiiGamepadHost -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Detailed -and $LichiiPath -eq $script:Lichii }
+        $checks[0].Status | Should -Be 'Pass'
+        $note = Get-Content -LiteralPath (Join-Path $Data 'setup.json') -Raw | ConvertFrom-Json
+        $note.flashedVersion | Should -Be '0.2.0'
+        $note.paired | Should -BeTrue
+    }
+
+    It 'skips on a second run what is done, says so and creates nothing twice' {
+        Set-DoneState
+        $output = Invoke-Setup 6>&1
+        foreach ($command in 'Save-BridgeRelease', 'Start-ToffeeApp', 'Invoke-ToffeePairing', 'Register-LichiiGamepadWatcher', 'Stop-LichiiGamepadWatcher', 'Start-WatcherTask', 'Read-SetupAnswer') {
+            Should -Invoke $command -ModuleName LichiiGamepad -Times 0 -Exactly
+        }
+        $text = Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord])
+        $text | Should -BeLike '*Schon erledigt*Brücke laden*Board flashen*GamePad koppeln*Tongerät*Wächter*'
+        $text | Should -BeLike '*Erledigt: Der Wächter ist angemeldet und startet "Spiel A"*'
+        # The audio device is there; the command only reads its name.
+        Should -Invoke Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 1 -Exactly
+    }
+
+    It 'asks for lichii.exe when neither the parameter nor a game profile names it' {
+        $Answers.Enqueue('"' + $LichiiDir + '"')
+        $Answers.Enqueue('j')
+        $Answers.Enqueue('1')
+        $null = Invoke-Setup -Extra @{ LichiiPath = '' } 6>$null
+        Should -Invoke Test-LichiiGamepadHost -ModuleName LichiiGamepad -ParameterFilter { $LichiiPath -eq $script:Lichii }
+    }
+
+    It 'stops before any change when <Case>' -ForEach @(
+        @{ Case = 'Windows is 32-bit'; Expected = '*64 Bit*' }
+        @{ Case = 'Lichii has no games folder'; Expected = '*kein Spieleordner*hinzufügen*neu starten*' }
+        @{ Case = 'no games folder of Lichii is there'; Expected = '*Keinen der Spieleordner*' }
+        @{ Case = 'qt-config.ini is missing'; Expected = '*qt-config.ini*Lichii einmal starten*' }
+        @{ Case = 'eden-cli.exe is missing'; Expected = '*eden-cli.exe fehlt*' }
+        @{ Case = 'GitHub cannot be reached'; Expected = '*GitHub ist nicht erreichbar*-ToffeePath*' }
+        @{ Case = 'the app of FxSound is installed'; Expected = '*App von FxSound*' }
+    ) {
+        switch ($Case) {
+            'Windows is 32-bit' { Mock Test-Windows64Bit -ModuleName LichiiGamepad { $false } }
+            'Lichii has no games folder' { [System.IO.File]::WriteAllText($QtConfig, (New-QtConfigText -Entry @('Paths\gamedirs\1\path=SDMC'))) }
+            'no games folder of Lichii is there' { Remove-Item -LiteralPath $Games, $DeepGames -Recurse }
+            'qt-config.ini is missing' { Remove-Item -LiteralPath $QtConfig }
+            'eden-cli.exe is missing' { Remove-Item -LiteralPath (Join-Path $LichiiDir 'eden-cli.exe') }
+            'GitHub cannot be reached' { Mock Test-InternetAccess -ModuleName LichiiGamepad { $false } }
+            'the app of FxSound is installed' { Mock Get-InstalledProgram -ModuleName LichiiGamepad { [pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' } } }
+        }
+        { Invoke-Setup 3>$null 6>$null } | Should -Throw "$Expected"
+        { Invoke-Setup 3>$null 6>$null } | Should -Throw '*Die Einrichtung hat nichts geändert.'
+        Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'checks the checksums of a folder given with -ToffeePath, loads nothing, and takes toffee-cli.exe from it' {
+        $script:Bridge = 'Valid'
+        $folder = Join-Path $Root 'Downloads\Toffee'
+        $Answers.Enqueue('j')
+        $Answers.Enqueue('1')
+        $null = Invoke-Setup -Extra @{ ToffeePath = $folder } 6>$null
+        Should -Invoke Get-BridgeFolderState -ModuleName LichiiGamepad -ParameterFilter { $ShortName -and $Path -eq $folder }
+        Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -ParameterFilter { $FilePath -eq (Join-Path $folder 'toffee-cli.exe') }
+    }
+
+    It 'stops before any change when a file in -ToffeePath has another checksum' {
+        $script:Bridge = 'Invalid'
+        { Invoke-Setup -Extra @{ ToffeePath = (Join-Path $Root 'Downloads') } 6>$null } | Should -Throw '*stimmt Toffee 0.2.0 nicht*Prüfsumme*nichts geändert*'
+    }
+
+    It 'ends after the time limit of pairing with the way to pair anew, and starts the stopped watcher again' {
+        Set-DoneState
+        $script:Pairing = [pscustomobject]@{ Status = 'Timeout'; Message = 'Das GamePad hat sich in 300 s nicht gekoppelt. Neu koppeln: Install-LichiiGamepad erneut ausführen.' }
+        { Invoke-Setup -Extra @{ Redo = 'Pair' } 6>$null } | Should -Throw '*Schritt 4 (GamePad koppeln)*Neu koppeln*neuer Lauf*'
+        Should -Invoke Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Start-WatcherTask -ModuleName LichiiGamepad -Times 1 -Exactly
+        (Get-Content -LiteralPath (Join-Path $Data 'setup.json') -Raw | ConvertFrom-Json).paired | Should -BeFalse
+        Should -Invoke Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'stops at flashing when the app did not show "Flash complete", and notes nothing' {
+        $Answers.Enqueue('vielleicht')
+        $Answers.Enqueue('n')
+        { Invoke-Setup 6>$null } | Should -Throw '*Schritt 3*nicht geflasht*'
+        Test-Path -LiteralPath (Join-Path $Data 'setup.json') | Should -BeFalse
+        Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'waits for the Toffee app to close before pairing' {
+        $script:Bridge = 'Valid'
+        [System.IO.File]::WriteAllText((Join-Path $Data 'setup.json'), '{"flashedVersion":"0.2.0","paired":false}')
+        Mock Get-ToffeeAppProcess -ModuleName LichiiGamepad { [pscustomobject]@{ ProcessName = 'toffee-v0.2.0-windows-x64' } }
+        $Answers.Enqueue('1')
+        $null = Invoke-Setup 6>$null
+        Should -Invoke Wait-ToffeeAppExit -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Start-ToffeeApp -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'asks for a restart when Windows lists no playback device of the audio device yet' {
+        Mock Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad { [pscustomobject]@{ Action = 'Install'; InstanceId = 'ROOT\MEDIA\0001'; EndpointName = $null; RebootRequired = $true } }
+        $Answers.Enqueue('j')
+        { Invoke-Setup 6>$null } | Should -Throw '*Schritt 5 (Tongerät)*neu starten*erneut*'
+        Should -Invoke Set-LichiiGamepadLichiiConfig -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'leads through extending the game display when it is not active, and asks again' {
+        $script:DisplayActive = $false
+        $script:Calls = 0
+        Mock Read-SetupAnswer -ModuleName LichiiGamepad {
+            $script:Calls++
+            if ($Prompt -like 'Enter*' -and $script:Calls -ge 3) { $script:DisplayActive = $true }
+            $script:Answers.Dequeue()
+        }
+        $Answers.Enqueue('j')
+        $Answers.Enqueue('')
+        $Answers.Enqueue('')
+        $Answers.Enqueue('1')
+        $output = Invoke-Setup 6>&1
+        Should -Invoke Open-DisplaySetting -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Set-LichiiGamepadGameDisplay -ModuleName LichiiGamepad -Times 1 -Exactly
+        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*noch nicht aktiv*Dell U2415*'
+    }
+
+    It 'registers the watcher anew for the loaded toffee-cli and keeps its game, arguments and times' {
+        Set-DoneState
+        $watcher = [ordered]@{
+            GameProfile = 'Spiel A'; ToffeeCliPath = 'D:\Alt\toffee-cli.exe'; GraceSeconds = 120
+            ToffeeArguments = @('--dsu-port', '26761', '--display', 'VDD by MTT', '--audio-device', 'Alt')
+        }
+        [System.IO.File]::WriteAllText($WatcherConfig, ($watcher | ConvertTo-Json))
+        $null = Invoke-Setup 6>$null
+        Should -Invoke Read-SetupAnswer -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $GameProfile -eq 'Spiel A' -and $ToffeeCliPath -eq $script:Cli -and $GraceSeconds -eq 120 -and -not $PSBoundParameters.ContainsKey('KillSeconds') -and
+            ($ToffeeArgument -join '|') -eq '--dsu-port|26761|--display|VDD by MTT|--audio-device|Lautsprecher (FxSound Audio Enhancer)'
+        }
+    }
+
+    It 'takes the game of -GameProfile and refuses one that is not in the list' {
+        $Answers.Enqueue('j')
+        $null = Invoke-Setup -Extra @{ GameProfile = 'Spiel A' } 6>$null
+        Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $GameProfile -eq 'Spiel A' }
+        $Answers.Enqueue('j')
+        { Invoke-Setup -Extra @{ GameProfile = 'Gibt es nicht' } 6>$null } | Should -Throw "*Schritt 9*Gibt es nicht*Spiel A*Lisa's Garten*"
+    }
+
+    It 'warns when the diagnosis reports a failure' {
+        Set-DoneState
+        Mock Test-LichiiGamepadHost -ModuleName LichiiGamepad { [pscustomobject]@{ Status = 'Fail'; Area = 'Display'; Message = 'x'; Fix = 'y' } }
+        $output = Invoke-Setup 3>&1 6>$null
+        Get-RecordText -Output $output -Type ([System.Management.Automation.WarningRecord]) | Should -BeLike '*1 Fehler*Fix*'
+    }
+}

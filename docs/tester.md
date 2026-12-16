@@ -16,7 +16,7 @@ Diese Anleitung führt dich vom ZIP der Tester‑Vorschau bis zum Spiel am GameP
 
 - Windows 10 oder 11, 64 Bit, mit einem freien USB‑Port und Internet. Die Einrichtung lädt den Treiber des Tongeräts.
 - [Lichii](https://github.com/zortos293/Lichii) in dem Build, den die Stückliste nennt, eingerichtet und einmal gestartet. Lichii installierst du selbst, aus seiner offiziellen Quelle.
-- [Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) in der Version aus der Stückliste: App, `toffee-cli` und Firmware aus demselben Release.
+- [Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) in der Version aus der Stückliste: App, `toffee-cli` und Firmware aus demselben Release. Die Einrichtung lädt und prüft sie selbst.
 
 Welche Versionen zusammen geprüft sind, steht im Text des Releases unter „Getestet mit“ und in der Stückliste `bill-of-materials.json`. Nicht nötig sind Apollo und VB‑CABLE: Apollo gehört nur zum Plan B, VB‑CABLE zu älteren Ständen.
 
@@ -80,7 +80,28 @@ Diese drei Zeilen brauchst du in jedem neuen PowerShell‑Fenster, in dem du ein
 
 ## Einrichten
 
-Die Schritte bauen aufeinander auf. Was jeder Befehl genau tut, steht im verlinkten Abschnitt der [Einrichtung am PC](setup.md). Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien.
+Ein Befehl führt durch die ganze Einrichtung, im PowerShell‑Fenster mit geladenem Modul ([oben](#entpacken-und-laden)). Vorher Lichii einmal starten und dort mindestens einen Spieleordner eintragen. Board, USB‑Datenkabel und das geladene GamePad bereitlegen:
+
+```powershell
+Install-LichiiGamepad
+```
+
+Zuerst prüft er den PC und zeigt, was er ändern wird. Erst nach deinem Ja ändert er etwas. Dann führt er durch die Schritte ([Einrichtung in einem Lauf](setup.md#einrichtung-in-einem-lauf)):
+
+- Er lädt Toffee und prüft die Dateien.
+- Er startet die Toffee‑App. Dort flashst du das Board, installierst den Treiber der virtuellen Anzeige und schließt die App. Die Handgriffe zeigt der Befehl an.
+- Zum Koppeln zeigt er vier Symbole. GamePad einschalten, SYNC hinten am GamePad drücken und die Symbole am GamePad eingeben.
+- Für das Tongerät fragt Windows einmal über UAC nach.
+- Er öffnet die Windows‑Anzeigeeinstellungen. Dort erweiterst du die Spielanzeige.
+- Zum Schluss wählst du das Spiel, das der Wächter startet, und er prüft den PC.
+
+Bricht er ab, nennt er den Grund. Ein neuer Lauf macht dort weiter und überspringt, was schon erledigt ist. `Install-LichiiGamepad -WhatIf` zeigt nur die Liste der Änderungen. Für ein anderes Spiel rufst du ihn später mit `-GameProfile` auf. Nach `-GameProfile` und einem Leerzeichen setzt die Tab‑Taste den Namen eines Spielprofils ein.
+
+Den Befehl gibt es ab der Vorschau nach v0.1.0. Findet `Get-Command Install-LichiiGamepad` ihn nicht, gilt der Weg von Hand.
+
+### Von Hand
+
+Ohne `Install-LichiiGamepad` richtest du den PC Befehl für Befehl ein. Die Schritte bauen aufeinander auf. Was jeder Befehl genau tut, steht im verlinkten Abschnitt der [Einrichtung am PC](setup.md). Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien.
 
 1. **Brücke:**
    - Toffee in der Version aus der Stückliste laden und die Dateien mit `Get-FileHash` gegen Toffees `SHA256SUMS.txt` prüfen. `toffee-cli-<Version>-windows-x64.exe` in einen festen Ordner legen und in `toffee-cli.exe` umbenennen.
@@ -182,4 +203,4 @@ Remove-Item "$env:USERPROFILE\lichii-wiiu-gamepad" -Recurse
 Remove-Item "$env:APPDATA\lichii\config\input\WiiU GamePad.ini"
 ```
 
-Der erste Ordner enthält Spielprofile, GamePad‑Konfiguration, Treiberpaket und die Dateien des Wächters, der zweite das Modul. Danach ist der PC sauber: Vom Projekt bleibt nichts zurück. Lichii mit seinen eigenen Einstellungen, Toffee mit seinem Anzeigetreiber und deine Spiele bleiben. Sie gehören nicht zum Projekt.
+Der erste Ordner enthält Spielprofile, GamePad‑Konfiguration, Treiberpaket und die Dateien des Wächters, dazu das Toffee, das die Einrichtung geladen hat, und ihre Notiz `setup.json`. Der zweite enthält das Modul. Danach ist der PC sauber: Vom Projekt bleibt nichts zurück. Lichii mit seinen eigenen Einstellungen, Toffees Anzeigetreiber und Einstellungen und deine Spiele bleiben. Sie gehören nicht zum Projekt.
