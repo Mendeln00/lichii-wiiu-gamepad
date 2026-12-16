@@ -1348,12 +1348,33 @@ print $script:On
             # The stand-in for eden-cli opens minimized, like a game after "Show desktop".
             Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
 
-            $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel ist wieder zu sehen.`nstop" $script:ToGameDisplay
+            $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel ist wieder zu sehen.`nwait-log Das Spiel liegt jetzt vor allen Fenstern`nstop" $script:ToGameDisplay
 
             Find-LogLine $result.Log '*Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            # Its profile starts it with -f, and its window has the fullscreen style: the watcher waits for nothing (#178).
+            Find-LogLine $result.Log '*noch nicht im Vollbild*' | Should -Be -1 -Because ($result.Log -join "`n")
             Find-LogLine $result.Log '*Das Spiel wurde minimiert*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             Find-LogLine $result.Log '*Das Spiel ist wieder zu sehen.*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             $result.GameTrace | Should -Contain 'restored'
+        }
+
+        It 'reads the window style of the game: fullscreen with -f, framed without' {
+            $styles = foreach ($argument in @('-f', '-g')) {
+                $fake = Start-Process -FilePath $script:FakeGame -ArgumentList $argument -PassThru
+                try {
+                    for ($i = 0; $i -lt 100 -and $fake.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
+                        Start-Sleep -Milliseconds 100
+                        $fake.Refresh()
+                    }
+                    InModuleScope LichiiGamepad -Parameters @{ Handle = $fake.MainWindowHandle } {
+                        param($Handle)
+                        Test-FullscreenStyle -Style (Get-WindowStyle -Handle $Handle)
+                    }
+                }
+                finally { Stop-Process -Id $fake.Id -Force -ErrorAction SilentlyContinue }
+            }
+
+            $styles | Should -Be @($true, $false)
         }
 
         It 'starts no game while the game display is missing, and says why' {

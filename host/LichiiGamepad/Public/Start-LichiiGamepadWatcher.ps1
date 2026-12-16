@@ -20,8 +20,10 @@ function Start-LichiiGamepadWatcher {
         display, and ends the game at once when its window opens on another display (#120). While the game
         runs there, it pins its window to that display, in front of all windows and without a minimize box, so
         "Show desktop" neither minimizes nor covers it, and restores it should it be minimized anyway, both
-        without activating it (#16). It starts no game either when the playback device of the GamePad config is
-        not active: Lichii would play the game audio on the PC (#47).
+        without activating it (#16). A game started with -f it pins only once its window is fullscreen, at the
+        latest after 10 s, and it logs when the window shows frame and title bar again (#178). It starts no game
+        either when the playback device of the GamePad config is not active: Lichii would play the game audio
+        on the PC (#47).
         Runs until Stop-LichiiGamepadWatcher or the end of the session. A second watcher in the same
         session does nothing. Writes its log next to watcher.json (watcher.log).
         The scheduled task of Register-LichiiGamepadWatcher starts it at logon, without a window.
@@ -122,7 +124,7 @@ function Start-LichiiGamepadWatcher {
                 $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
             }
             elseif ($game -and $state.Window) {
-                $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false }
+                $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Style = $null }
                 try {
                     $game.Refresh()
                     $gameWindow = $game.MainWindowHandle
@@ -130,11 +132,12 @@ function Start-LichiiGamepadWatcher {
                         $windowEvent.Display = Get-WindowDisplay -Handle $gameWindow
                         $windowEvent.Minimized = Test-WindowMinimized -Handle $gameWindow
                         $windowEvent.Pinned = Test-WindowPinned -Handle $gameWindow
+                        $windowEvent.Style = Get-WindowStyle -Handle $gameWindow
                     }
                 }
                 catch {
                     $gameWindow = [IntPtr]::Zero
-                    $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false }
+                    $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Style = $null }
                 }
                 $windowEvent.Time = $clock.Elapsed.TotalMilliseconds
                 $queue.Enqueue($windowEvent)
@@ -176,7 +179,9 @@ function Start-LichiiGamepadWatcher {
                                     $started.Display = $display.GdiName
                                     $started.Index = $index
                                 }
-                                $game = Invoke-WatcherGame -GameProfilePath $setting.GameProfilePath -GameProfile $setting.GameProfile -DisplayIndex $index
+                                $launch = Invoke-WatcherGame -GameProfilePath $setting.GameProfilePath -GameProfile $setting.GameProfile -DisplayIndex $index
+                                $game = $launch.Process
+                                $started.Fullscreen = $launch.Fullscreen
                                 $started.Time = $clock.Elapsed.TotalMilliseconds
                                 $queue.Enqueue($started)
                             }
