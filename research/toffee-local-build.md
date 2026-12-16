@@ -92,7 +92,7 @@ subst W: /D
 - `build\pc-mini\toffee.exe` flasht nur das Mini. Ob die Firmware dort läuft, ist offen, bis das Board da ist.
 - Danach `local\toffee` wieder auf den Branch von Toffee#7 stellen. Der Branch `mini-kit-firmware` bleibt nur lokal.
 
-## Firmware für die externe Antenne des C5‑Zero
+## Firmware für die externe Antenne des C5-Zero
 
 Für [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110): Liegt es am Funk, wenn das Bild Blockfehler zeigt? Das C5‑Zero schaltet über GPIO26 zwischen Keramikantenne und IPEX‑Buchse um, low wählt die Keramikantenne, high die IPEX‑Buchse ([Waveshare, Abschnitt „Antenna Switching“](https://docs.waveshare.com/ESP32-C5-Zero#antenna-switching), Hinweis im Bild). (belegt) Toffee zieht GPIO26 fest auf low ([wifi_setup.cpp L14-L18](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/firmware/src/network/wifi_setup.cpp#L14-L18)). (belegt)
 
