@@ -12,8 +12,9 @@
       counters at the start of each stream, so the last value of a stream is its total.
     - Rssi, Snr: what the bridge measured when the GamePad joined. The firmware logs them only then;
       for a fresh value turn the GamePad off and on.
-    - Antenna: the line a firmware with the external antenna option writes at boot. Only in the log
-      if the board restarted while Toffee had the port open ("Restart ESP").
+    - Antenna, Firmware: the line a firmware with the external antenna option writes at boot, and the
+      version and build time the firmware reports then. Only in the log if the board started while
+      Toffee had the port open, for example after "Restart ESP" or after plugging the board in.
 
     Research tool for issue #110. Needs no build and no installation.
 .PARAMETER Path
@@ -40,7 +41,7 @@ function Get-EmptyStreamRow {
         AckMaxMs = 0.0; Frames = 0; RecoveryRequests = 0; Rejected = 0; Retries = 0; Exhausted = 0
         Rssi = New-Object System.Collections.Generic.List[int]
         Snr = New-Object System.Collections.Generic.List[int]
-        Antenna = $null
+        Antenna = $null; Firmware = $null
     }
 }
 
@@ -61,36 +62,48 @@ function Format-StreamRow($row) {
         Rssi             = ($row.Rssi -join ' ')
         Snr              = ($row.Snr -join ' ')
         Antenna          = $row.Antenna
+        Firmware         = $row.Firmware
     }
 }
 
 $invariant = [Globalization.CultureInfo]::InvariantCulture
 $row = Get-EmptyStreamRow
-foreach ($line in [IO.File]::ReadLines($Path, [Text.Encoding]::UTF8)) {
-    if ($line -match 'C5-Zero antenna: (?<antenna>.+)$') { $row.Antenna = $Matches.antenna }
-    if ($line -match '\brssi:(?<rssi>-\d+)') { $row.Rssi.Add([int]$Matches.rssi) }
-    if ($line -match 'wifi:\(trc\)phytype:.*\bsnr:(?<snr>\d+)') { $row.Snr.Add([int]$Matches.snr) }
-    if ($line -match 'PC_TX_PRESSURE:.*\brejected=(?<n>\d+)') { $row.Rejected = [int]$Matches.n }
-    if ($line -match 'PC_VIDEO_STATS:.*\bretries=(?<r>\d+).*\bretry_exhausted=(?<e>\d+)') {
-        $row.Retries = [int]$Matches.r
-        $row.Exhausted = [int]$Matches.e
-    }
-    if ($line -match '^(?<time>\S+) HOST (?<stopped>Stopped: )?[\d.]+ fps\S* \S+ (?<mbit>[\d.]+) Mbit/s \S+ (?<frames>\d+) frames \S+ ACK max (?<ack>[\d.]+) ms.*?(?<rr>\d+) recovery requests') {
-        if (-not $row.Start) { $row.Start = $Matches.time }
-        $row.End = $Matches.time
-        $row.Frames = [int]$Matches.frames
-        $row.RecoveryRequests = [int]$Matches.rr
-        $ack = [double]::Parse($Matches.ack, $invariant)
-        if ($ack -gt $row.AckMaxMs) { $row.AckMaxMs = $ack }
-        if ($Matches.stopped) {
-            Format-StreamRow $row
-            $antenna = $row.Antenna
-            $row = Get-EmptyStreamRow
-            $row.Antenna = $antenna
-        } else {
-            $row.Seconds++
-            $row.Mbit.Add([double]::Parse($Matches.mbit, $invariant))
+# toffee-cli keeps its log open while it runs, so share the file with the writer.
+$stream = New-Object IO.FileStream($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read,
+    ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+$reader = New-Object IO.StreamReader($stream, [Text.Encoding]::UTF8)
+try {
+    while ($null -ne ($line = $reader.ReadLine())) {
+        if ($line -match 'app_init: App version:\s+(?<version>\S+)') { $row.Firmware = $Matches.version }
+        if ($line -match 'app_init: Compile time:\s+(?<time>.+?)\s*$') { $row.Firmware += ", $($Matches.time)" }
+        if ($line -match 'C5-Zero antenna: (?<antenna>.+)$') { $row.Antenna = $Matches.antenna }
+        if ($line -match '\brssi:(?<rssi>-\d+)') { $row.Rssi.Add([int]$Matches.rssi) }
+        if ($line -match 'wifi:\(trc\)phytype:.*\bsnr:(?<snr>\d+)') { $row.Snr.Add([int]$Matches.snr) }
+        if ($line -match 'PC_TX_PRESSURE:.*\brejected=(?<n>\d+)') { $row.Rejected = [int]$Matches.n }
+        if ($line -match 'PC_VIDEO_STATS:.*\bretries=(?<r>\d+).*\bretry_exhausted=(?<e>\d+)') {
+            $row.Retries = [int]$Matches.r
+            $row.Exhausted = [int]$Matches.e
+        }
+        if ($line -match '^(?<time>\S+) HOST (?<stopped>Stopped: )?[\d.]+ fps\S* \S+ (?<mbit>[\d.]+) Mbit/s \S+ (?<frames>\d+) frames \S+ ACK max (?<ack>[\d.]+) ms.*?(?<rr>\d+) recovery requests') {
+            if (-not $row.Start) { $row.Start = $Matches.time }
+            $row.End = $Matches.time
+            $row.Frames = [int]$Matches.frames
+            $row.RecoveryRequests = [int]$Matches.rr
+            $ack = [double]::Parse($Matches.ack, $invariant)
+            if ($ack -gt $row.AckMaxMs) { $row.AckMaxMs = $ack }
+            if ($Matches.stopped) {
+                Format-StreamRow $row
+                $boot = $row
+                $row = Get-EmptyStreamRow
+                $row.Antenna = $boot.Antenna
+                $row.Firmware = $boot.Firmware
+            } else {
+                $row.Seconds++
+                $row.Mbit.Add([double]::Parse($Matches.mbit, $invariant))
+            }
         }
     }
+} finally {
+    $reader.Dispose()
 }
 if ($row.Start) { Format-StreamRow $row }
