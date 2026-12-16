@@ -92,6 +92,23 @@ subst W: /D
 - `build\pc-mini\toffee.exe` flasht nur das Mini. Ob die Firmware dort läuft, ist offen, bis das Board da ist.
 - Danach `local\toffee` wieder auf den Branch von Toffee#7 stellen. Der Branch `mini-kit-firmware` bleibt nur lokal.
 
+## Firmware für die externe Antenne des C5-Zero
+
+Für [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110): Liegt es am Funk, wenn das Bild Blockfehler zeigt? Das C5‑Zero schaltet über GPIO26 zwischen Keramikantenne und IPEX‑Buchse um, low wählt die Keramikantenne, high die IPEX‑Buchse ([Waveshare, Abschnitt „Antenna Switching“](https://docs.waveshare.com/ESP32-C5-Zero#antenna-switching), Hinweis im Bild). (belegt) Toffee zieht GPIO26 fest auf low ([wifi_setup.cpp L14-L18](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/firmware/src/network/wifi_setup.cpp#L14-L18)). (belegt)
+
+Der Branch `zero-board-external-antenna` in `local\toffee` (auf `v0.2.0`, als [Toffee#14](https://github.com/Gavwalsh15/toffee_wiiu/pull/14) bei Toffee) ergänzt die Option `CONFIG_ZERO_BOARD_EXTERNAL_ANTENNA`, standardmäßig aus. Ist sie an, setzt die Firmware GPIO26 auf high und schreibt beim Start „C5-Zero antenna: external (IPEX)“ ins Log. Darauf liegt der nur lokale Branch `external-antenna-test`, der die Option in `firmware\sdkconfig.defaults` einschaltet. Am 2026‑12‑16 so gebaut (belegt):
+
+```powershell
+git -C local\toffee switch external-antenna-test
+powershell -NoProfile -ExecutionPolicy Bypass -File "$PWD\local\toffee\tools\package-firmware.ps1"
+Move-Item local\toffee\build\firmware-app local\toffee-firmware-ext-antenna
+```
+
+- **Aus PowerShell bauen, nicht aus Git Bash.** Unter Git Bash meldet `idf.py` „MSys/Mingw is no longer supported“ und baut nichts. `package-firmware.ps1` packt trotzdem, was in `build\firmware` liegt, hier die Mini‑Firmware vom 2026‑12‑04, und meldet „App firmware bundle ready“. Nach jedem Bau prüfen, ob `firmware.bin` im Bündel das Datum des Baus trägt und `build\firmware-config\release.sdkconfig` die erwartete Option.
+- In `release.sdkconfig` stehen dann `CONFIG_ZERO_BOARD=y` und `CONFIG_ZERO_BOARD_EXTERNAL_ANTENNA=y`. Die Logzeile steckt als Text in `firmware.bin`.
+
+Die App mit diesem Bündel nach `build\pc-ext`, wie beim Mini, mit `-DTOFFEE_FIRMWARE_BUNDLE_DIR=W:/toffee-firmware-ext-antenna`. Die ganze `firmware.bin` steckt danach byte‑gleich in `build\pc-ext\toffee.exe`. `build\pc-ext\toffee.exe` flasht nur die Firmware für die externe Antenne. Zurück geht es mit „Flash firmware“ in `toffee-v0.2.0-windows-x64.exe` aus dem Release.
+
 ## Prüfen ohne Board
 
 `toffee-cli dsu --simulate` sendet per DSU einen Controller, dessen linker Stick kreist, mit etwa 87 % Ausschlag. `tools/Measure-DsuSticks.ps1` liest acht Sekunden mit und zeigt je Achse, welche Werte nahe der Mitte (116 bis 140) ankommen:
