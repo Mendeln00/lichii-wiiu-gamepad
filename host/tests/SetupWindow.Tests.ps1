@@ -171,6 +171,24 @@ Describe 'The window of the setup' {
     }
 }
 
+Describe 'Get-SetupRunParameter' {
+    It 'confirms with the click of the window, or only shows with WhatIf' {
+        $run = Invoke-InModule { Get-SetupRunParameter }
+        $run.Keys | Should -Be @('Confirm')
+        $run.Confirm | Should -BeFalse
+        $show = Invoke-InModule { Get-SetupRunParameter -ShowOnly }
+        $show.Keys | Should -Be @('WhatIf')
+        $show.WhatIf | Should -BeTrue
+    }
+
+    It 'hands the lichii.exe of an earlier run to the next one' {
+        $run = Invoke-InModule { Get-SetupRunParameter -LichiiPath 'C:\Lichii\lichii.exe' }
+        $run.LichiiPath | Should -Be 'C:\Lichii\lichii.exe'
+        $run.Confirm | Should -BeFalse
+        (Invoke-InModule { Get-SetupRunParameter -LichiiPath '' }).ContainsKey('LichiiPath') | Should -BeFalse
+    }
+}
+
 Describe 'Save-SetupLog' {
     It 'writes the log as UTF-8 with BOM, creating its folder' {
         $path = Join-Path $TestDrive 'neu\setup.log'

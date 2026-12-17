@@ -305,6 +305,26 @@ function Add-SetupWindowMessage {
     }
 }
 
+function Get-SetupRunParameter {
+    <#
+    .SYNOPSIS
+        The parameters of one run of Install-LichiiGamepad from the window.
+    .DESCRIPTION
+        With -ShowOnly the run only shows its changes (WhatIf). Otherwise the click on "Einrichtung starten" stands
+        for the confirmation. A lichii.exe chosen in an earlier run of the same window goes along: until step 7 has
+        made game profiles, nothing else names Lichii, and "Erneut versuchen" would ask again.
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [switch]$ShowOnly,
+        [string]$LichiiPath
+    )
+    $parameters = if ($ShowOnly) { @{ WhatIf = $true } } else { @{ Confirm = $false } }
+    if ($LichiiPath) { $parameters.LichiiPath = $LichiiPath }
+    $parameters
+}
+
 function Save-SetupLog {
     <#
     .SYNOPSIS

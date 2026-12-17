@@ -43,7 +43,7 @@
     Set-SetupWindowMode -Window $window -Mode Ready
 
     # Mutable state of the run; the handlers below read and change it.
-    $run = @{ PowerShell = $null; Handle = $null; Sync = $null; Information = 0; Warning = 0; Closing = $false }
+    $run = @{ PowerShell = $null; Handle = $null; Sync = $null; Information = 0; Warning = 0; Closing = $false; LichiiPath = $null }
     $modulePath = Get-WatcherModulePath
     $logPath = Join-Path $env:LOCALAPPDATA 'LichiiGamepad\setup.log'
     $timer = New-Object System.Windows.Forms.Timer
@@ -56,7 +56,7 @@
         $window.Detail.Text = ''
         $window.Symbols.Visible = $false
         $run.Sync = [hashtable]::Synchronized(@{ Request = $null; Answer = $null })
-        $parameters = if ($whatIf) { @{ WhatIf = $true } } else { @{ Confirm = $false } }
+        $parameters = Get-SetupRunParameter -ShowOnly:$whatIf -LichiiPath $run.LichiiPath
         $powershell = [System.Management.Automation.PowerShell]::Create()
         $powershell.Runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
         $powershell.Runspace.Open()
@@ -159,7 +159,10 @@
                         $dialog = New-Object System.Windows.Forms.OpenFileDialog
                         $dialog.Title = 'lichii.exe wählen'
                         $dialog.Filter = 'lichii.exe|lichii.exe|Programme (*.exe)|*.exe'
-                        if ($dialog.ShowDialog($window.Form) -eq [System.Windows.Forms.DialogResult]::OK) { $run.Sync.Answer = $dialog.FileName }
+                        if ($dialog.ShowDialog($window.Form) -eq [System.Windows.Forms.DialogResult]::OK) {
+                            $run.LichiiPath = $dialog.FileName
+                            $run.Sync.Answer = $dialog.FileName
+                        }
                         else {
                             $run.Sync.Answer = ''
                             & $stopRun
