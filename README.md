@@ -70,7 +70,9 @@ Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die S
 
 ### Schnellstart
 
-Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief und einen Spieleordner kennt, dazu Board, USB‑Datenkabel und GamePad. Apollo brauchst du nicht, gestreamt wird über Toffee. PowerShell öffnen, als normaler Benutzer. Administratorrechte braucht es nur einmal, für den Treiber des Tongeräts. Ein Befehl führt durch alles, vom Laden der Brücke bis zum Spiel am GamePad ([Einrichtung in einem Lauf](docs/setup.md#einrichtung-in-einem-lauf)):
+Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief und einen Spieleordner kennt, dazu Board, USB‑Datenkabel und GamePad. Apollo brauchst du nicht, gestreamt wird über Toffee. Am einfachsten lädst du `LichiiGamepad-Einrichtung-<Version>.exe` aus den [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) und startest es per Doppelklick. Ein Fenster führt durch alles, vom Laden der Brücke bis zum Spiel am GamePad. Windows fragt dabei zweimal über UAC nach, für das Tongerät und den Anzeigetreiber ([Einrichtung in einem Lauf](docs/setup.md#einrichtung-in-einem-lauf)).
+
+Aus dem Repo geht dasselbe in PowerShell, als normaler Benutzer:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git

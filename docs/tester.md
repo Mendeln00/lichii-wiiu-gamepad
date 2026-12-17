@@ -1,6 +1,6 @@
 # Anleitung für Tester
 
-Diese Anleitung führt dich vom ZIP der Tester‑Vorschau bis zum Spiel am GamePad. Die Vorschau ist ein Pre‑Release: unsigniert und mit bekannten Haken ([unten](#bekannte-haken)). Programmieren musst du nicht, Git brauchst du nicht. Die Begriffe stehen im [Glossar](../GLOSSARY.md), alle Optionen der Befehle in der [Einrichtung am PC](setup.md).
+Diese Anleitung führt dich vom Download der Tester‑Vorschau bis zum Spiel am GamePad. Die Vorschau ist ein Pre‑Release: unsigniert und mit bekannten Haken ([unten](#bekannte-haken)). Programmieren musst du nicht, Git brauchst du nicht. Die Begriffe stehen im [Glossar](../GLOSSARY.md), alle Optionen der Befehle in der [Einrichtung am PC](setup.md).
 
 ## Was du brauchst
 
@@ -14,7 +14,7 @@ Diese Anleitung führt dich vom ZIP der Tester‑Vorschau bis zum Spiel am GameP
 
 **Am PC:**
 
-- Windows 10 oder 11, 64 Bit, mit einem freien USB‑Port und Internet. Die Einrichtung lädt den Treiber des Tongeräts.
+- Windows 10 oder 11, 64 Bit, mit einem freien USB‑Port und Internet. Die Einrichtung lädt Toffee und die Treiber für Tongerät und Spielanzeige. Dein Windows‑Konto braucht Adminrechte, oder du kennst das Kennwort eines Admins: Windows fragt zweimal über UAC nach.
 - [Lichii](https://github.com/zortos293/Lichii) in dem Build, den die Stückliste nennt, eingerichtet und einmal gestartet. Lichii installierst du selbst, aus seiner offiziellen Quelle.
 - [Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) in der Version aus der Stückliste: App, `toffee-cli` und Firmware aus demselben Release. Die Einrichtung lädt und prüft sie selbst.
 
@@ -26,82 +26,88 @@ Das Projekt liefert nur eigenen Code ([ADR 0008](adr/0008-verbreitung-ueber-gith
 
 ## Herunterladen und prüfen
 
-Unter [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) die drei Dateien der Vorschau in einen leeren Ordner laden. Dieselben Dateien liegen im Spiegel auf [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases), falls GitHub einmal nicht erreichbar ist:
+Unter [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) diese Dateien der Vorschau in einen leeren Ordner laden. Dieselben Dateien liegen im Spiegel auf [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases), falls GitHub einmal nicht erreichbar ist:
 
-- `lichii-wiiu-gamepad-<version>.zip`, etwa `lichii-wiiu-gamepad-0.1.0.zip`
-- `bill-of-materials.json`
-- `SHA256SUMS.txt`
+- `LichiiGamepad-Einrichtung-<version>.exe`, das Programm der Einrichtung, etwa `LichiiGamepad-Einrichtung-0.1.0.exe`
+- `SHA256SUMS.txt` zum Prüfen
+
+Das ZIP `lichii-wiiu-gamepad-<version>.zip` brauchst du nur für den [Weg in PowerShell](#befehle-in-powershell). Es steckt auch im Programm.
 
 In diesem Ordner PowerShell öffnen (unter Windows 11 Rechtsklick in den Ordner → „Im Terminal öffnen“, unter Windows 10 im Explorer Datei → „Windows PowerShell öffnen“) und die Prüfsummen vergleichen:
 
 ```powershell
 foreach ($line in Get-Content .\SHA256SUMS.txt) {
     $hash, $file = $line -split '\s+\*?', 2
+    if (-not (Test-Path -LiteralPath $file)) { continue }
     if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $hash) { "OK      $file" } else { "FALSCH  $file" }
 }
 ```
 
-Beide Zeilen müssen `OK` zeigen. Steht dort `FALSCH`, die Datei löschen und neu laden. Bleibt es falsch, [melde es](#rückmeldung) und nutze die Datei nicht.
+Jede geladene Datei muss `OK` zeigen. Steht dort `FALSCH`, die Datei löschen und neu laden. Bleibt es falsch, [melde es](#rückmeldung) und nutze die Datei nicht.
 
 Wahlweise prüfst du auch die Herkunft. GitHubs Herkunftsnachweis belegt, dass die Datei aus dem Release‑Workflow dieses Repos stammt. Dafür brauchst du die [GitHub CLI](https://cli.github.com), angemeldet mit `gh auth login`:
 
 ```powershell
-gh attestation verify lichii-wiiu-gamepad-<version>.zip --repo Mendeln00/lichii-wiiu-gamepad --signer-workflow Mendeln00/lichii-wiiu-gamepad/.github/workflows/release.yml
+gh attestation verify LichiiGamepad-Einrichtung-<version>.exe --repo Mendeln00/lichii-wiiu-gamepad --signer-workflow Mendeln00/lichii-wiiu-gamepad/.github/workflows/release.yml
 ```
 
-Dasselbe geht mit `bill-of-materials.json`. Mehr dazu in [release.md](release.md#prüfen).
+Dasselbe geht mit dem ZIP und mit `bill-of-materials.json`. Mehr dazu in [release.md](release.md#prüfen).
 
-## Entpacken und laden
+## Einrichten
 
-Die Vorschau ist unsigniert. Windows merkt sich bei Dateien aus dem Internet, woher sie stammen, und PowerShell lädt solche Skripte ohne Signatur nicht. Der Wächter startet PowerShell später mit der Richtlinie `RemoteSigned`, und die prüft genau das. Deshalb das ZIP vor dem Entpacken freigeben. Dann in einen Ordner entpacken, der bleibt, denn der Wächter lädt das Modul von dort:
+Vorher Lichii einmal starten und dort mindestens einen Spieleordner eintragen. Das Board mit dem USB‑Datenkabel am nativen USB‑Port des PCs einstecken und das geladene GamePad bereitlegen.
+
+1. `LichiiGamepad-Einrichtung-<version>.exe` doppelklicken. Die Vorschau ist unsigniert, deshalb zeigt Windows beim ersten Start „Der Computer wurde durch Windows geschützt“. Dort „Weitere Informationen“ und dann „Trotzdem ausführen“ wählen. Blockiert Windows das Programm ganz, ist Smart App Control an. Dann gilt der [Weg in PowerShell](#befehle-in-powershell).
+2. Im Fenster „Einrichtung starten“ klicken.
+
+Links siehst du die zehn Schritte, rechts, was gerade passiert ([Einrichtung in einem Lauf](setup.md#einrichtung-in-einem-lauf)):
+
+- Sie prüft den PC, lädt Toffee und prüft die Dateien.
+- Sie flasht das Board. Das dauert etwa eine halbe Minute.
+- Zum Koppeln zeigt sie vier Symbole in großer Schrift. GamePad einschalten, SYNC hinten am GamePad drücken und die Symbole am GamePad eingeben.
+- Für das Tongerät fragt Windows über UAC nach. Mit „Ja“ bestätigen.
+- Fehlt der Anzeigetreiber, fragt Windows ein zweites Mal. Danach schaltet sie die Spielanzeige ein, ohne Windows‑Einstellungen.
+- Gibt es mehrere Spielprofile, wählst du das Spiel, das der Wächter startet.
+- Zum Schluss prüft sie den PC und meldet „Fertig“.
+
+Bricht sie ab, steht der Grund im Fenster. „Erneut versuchen“ macht dort weiter und überspringt, was schon erledigt ist. Das Protokoll des letzten Laufs liegt in `%LOCALAPPDATA%\LichiiGamepad\setup.log`, häng es an eine [Rückmeldung](#rückmeldung) an. Für ein anderes Spiel später: `Install-LichiiGamepad -GameProfile '<Spielprofil>'` in PowerShell ([unten](#befehle-in-powershell)). Nach `-GameProfile` und einem Leerzeichen setzt die Tab‑Taste den Namen eines Spielprofils ein.
+
+## Befehle in PowerShell
+
+Für ein anderes Spiel, zum [Entfernen](#entfernen) oder ohne das Programm brauchst du das Modul in PowerShell, als normaler Benutzer, nicht als Administrator. Windows führt ab Werk keine Skripte aus (`Restricted`). Die erste Zeile erlaubt sie nur in diesem Fenster ([research/distribution.md](../research/distribution.md#setup-für-windows)). Deine Einstellung für Windows bleibt, wie sie ist.
+
+Hat das Programm die Einrichtung schon gemacht, lädst du das Modul, das es entpackt hat, den neuesten Ordner unter `%LOCALAPPDATA%\LichiiGamepad\Modul`:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+$module = Get-ChildItem "$env:LOCALAPPDATA\LichiiGamepad\Modul" -Directory | Sort-Object LastWriteTime | Select-Object -Last 1
+Import-Module (Join-Path $module.FullName 'LichiiGamepad')
+```
+
+Diese Zeilen brauchst du in jedem neuen PowerShell‑Fenster, in dem du einen Befehl des Moduls aufrufst. Die Version zeigt `(Get-Module LichiiGamepad).Version`.
+
+### Entpacken und laden
+
+Ohne das Programm nimmst du das ZIP. PowerShell lädt Skripte aus dem Internet ohne Signatur nicht, und der Wächter startet PowerShell später mit der Richtlinie `RemoteSigned`, die genau das prüft. Deshalb das ZIP vor dem Entpacken freigeben. Dann in einen Ordner entpacken, der bleibt, denn der Wächter lädt das Modul von dort:
 
 ```powershell
 Unblock-File .\lichii-wiiu-gamepad-<version>.zip
 Expand-Archive .\lichii-wiiu-gamepad-<version>.zip -DestinationPath "$env:USERPROFILE\lichii-wiiu-gamepad"
-```
-
-Im Ordner liegen `LichiiGamepad\` (das Modul mit der Stückliste), `LICENSE`, `NOTICE` und `README.txt`. Hast du schon mit dem Explorer entpackt, ohne das ZIP freizugeben, gibst du den Ordner frei:
-
-```powershell
-Get-ChildItem "$env:USERPROFILE\lichii-wiiu-gamepad" -Recurse | Unblock-File
-```
-
-Jetzt das Modul laden, in PowerShell als normaler Benutzer, nicht als Administrator. Das Fenster von eben passt. Die Einrichtung legt ihre Dateien in deinem Benutzerprofil an, und den einen Schritt mit Adminrechten, den Treiber des Tongeräts, fragt der Befehl selbst über UAC an.
-
-Windows führt ab Werk keine Skripte aus (`Restricted`). Die erste Zeile erlaubt sie nur in diesem Fenster ([research/distribution.md](../research/distribution.md#setup-für-windows)). Deine Einstellung für Windows bleibt, wie sie ist:
-
-```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-Set-Location "$env:USERPROFILE\lichii-wiiu-gamepad"
-Import-Module .\LichiiGamepad
+Import-Module "$env:USERPROFILE\lichii-wiiu-gamepad\LichiiGamepad"
 ```
 
-Diese drei Zeilen brauchst du in jedem neuen PowerShell‑Fenster, in dem du einen Befehl des Moduls aufrufst. Die Version der Vorschau zeigt `(Get-Module LichiiGamepad).Version`.
-
-## Einrichten
-
-Ein Befehl führt durch die ganze Einrichtung, im PowerShell‑Fenster mit geladenem Modul ([oben](#entpacken-und-laden)). Vorher Lichii einmal starten und dort mindestens einen Spieleordner eintragen. Board, USB‑Datenkabel und das geladene GamePad bereitlegen:
+Hast du schon mit dem Explorer entpackt, ohne das ZIP freizugeben, gibst du den Ordner frei: `Get-ChildItem "$env:USERPROFILE\lichii-wiiu-gamepad" -Recurse | Unblock-File`. Dann richtet ein Befehl alles ein, in der Konsole statt im Fenster. Er zeigt zuerst, was er ändern wird, und fragt nach:
 
 ```powershell
 Install-LichiiGamepad
 ```
 
-Zuerst prüft er den PC und zeigt, was er ändern wird. Erst nach deinem Ja ändert er etwas. Dann führt er durch die Schritte ([Einrichtung in einem Lauf](setup.md#einrichtung-in-einem-lauf)):
-
-- Er lädt Toffee und prüft die Dateien.
-- Er startet die Toffee‑App. Dort flashst du das Board, installierst den Treiber der virtuellen Anzeige und schließt die App. Die Handgriffe zeigt der Befehl an.
-- Zum Koppeln zeigt er vier Symbole. GamePad einschalten, SYNC hinten am GamePad drücken und die Symbole am GamePad eingeben.
-- Für das Tongerät fragt Windows einmal über UAC nach.
-- Er öffnet die Windows‑Anzeigeeinstellungen. Dort erweiterst du die Spielanzeige.
-- Zum Schluss wählst du das Spiel, das der Wächter startet, und er prüft den PC.
-
-Bricht er ab, nennt er den Grund. Ein neuer Lauf macht dort weiter und überspringt, was schon erledigt ist. `Install-LichiiGamepad -WhatIf` zeigt nur die Liste der Änderungen. Für ein anderes Spiel rufst du ihn später mit `-GameProfile` auf. Nach `-GameProfile` und einem Leerzeichen setzt die Tab‑Taste den Namen eines Spielprofils ein.
-
-Den Befehl gibt es ab der Vorschau nach v0.1.0. Findet `Get-Command Install-LichiiGamepad` ihn nicht, gilt der Weg von Hand.
+`Show-LichiiGamepadSetup` öffnet stattdessen das Fenster des Programms. `-WhatIf` zeigt bei beiden nur die Liste der Änderungen.
 
 ### Von Hand
 
-Ohne `Install-LichiiGamepad` richtest du den PC Befehl für Befehl ein. Die Schritte bauen aufeinander auf. Was jeder Befehl genau tut, steht im verlinkten Abschnitt der [Einrichtung am PC](setup.md). Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien.
+Ohne die Einrichtung richtest du den PC Befehl für Befehl ein, mit geladenem Modul ([oben](#befehle-in-powershell)). Die Schritte bauen aufeinander auf. Was jeder Befehl genau tut, steht im verlinkten Abschnitt der [Einrichtung am PC](setup.md). Befehle, die etwas ändern, kennen `-WhatIf` zum Vorab‑Ansehen und sichern vorhandene Dateien.
 
 1. **Brücke:**
    - Toffee in der Version aus der Stückliste laden und die Dateien mit `Get-FileHash` gegen Toffees `SHA256SUMS.txt` prüfen. `toffee-cli-<Version>-windows-x64.exe` in einen festen Ordner legen und in `toffee-cli.exe` umbenennen.
@@ -186,7 +192,7 @@ Den Ordner öffnet etwa `explorer "$env:LOCALAPPDATA\Toffee\Toffee\logs"`. Keine
 
 ## Entfernen
 
-Erst den Wächter abmelden, dann das Tongerät entfernen. In einem PowerShell‑Fenster mit geladenem Modul ([oben](#entpacken-und-laden)):
+Erst den Wächter abmelden, dann das Tongerät entfernen. In einem PowerShell‑Fenster mit geladenem Modul ([oben](#befehle-in-powershell)):
 
 ```powershell
 Unregister-LichiiGamepadWatcher
@@ -203,4 +209,6 @@ Remove-Item "$env:USERPROFILE\lichii-wiiu-gamepad" -Recurse
 Remove-Item "$env:APPDATA\lichii\config\input\WiiU GamePad.ini"
 ```
 
-Der erste Ordner enthält Spielprofile, GamePad‑Konfiguration, Treiberpaket und die Dateien des Wächters, dazu das Toffee, das die Einrichtung geladen hat, und ihre Notiz `setup.json`. Der zweite enthält das Modul. Danach ist der PC sauber: Vom Projekt bleibt nichts zurück. Lichii mit seinen eigenen Einstellungen, Toffees Anzeigetreiber und Einstellungen und deine Spiele bleiben. Sie gehören nicht zum Projekt.
+Der erste Ordner enthält Spielprofile, GamePad‑Konfiguration, Treiberpakete und die Dateien des Wächters, dazu das Toffee, das die Einrichtung geladen hat, ihre Notiz `setup.json` und das Modul, das das Programm entpackt hat. Den zweiten gibt es nur, wenn du das ZIP entpackt hast. Lichii mit seinen eigenen Einstellungen, Toffees Einstellungen und deine Spiele bleiben. Sie gehören nicht zum Projekt.
+
+Den Anzeigetreiber hat die Einrichtung mit Toffees Installer eingerichtet, die Toffee‑App nutzt denselben. Brauchst du ihn nicht mehr: im Geräte‑Manager unter „Grafikkarten“ den „Virtual Display Driver“ deinstallieren und dabei den Treiber entfernen, dann den Ordner `C:\VirtualDisplayDriver` löschen.

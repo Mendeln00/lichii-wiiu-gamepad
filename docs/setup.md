@@ -27,32 +27,46 @@ Test-LichiiGamepadHost -Detailed
 
 ## Einrichtung in einem Lauf
 
-`Install-LichiiGamepad` führt in einem Lauf durch die ganze Einrichtung, vom Laden der Brücke bis zum Spiel am GamePad ([#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18)). Die Einrichtung ruft die Befehle der folgenden Abschnitte auf und reicht die Namen von einem zum nächsten weiter, etwa den Namen des Tongeräts. Die Abschnitte danach beschreiben dieselben Schritte als Weg von Hand, mit allen Optionen.
+Die Einrichtung führt in einem Lauf durch alles, vom Laden der Brücke bis zum Spiel am GamePad ([#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18)). Sie ruft die Befehle der folgenden Abschnitte auf und reicht die Namen von einem zum nächsten weiter, etwa den Namen des Tongeräts. Die Abschnitte danach beschreiben dieselben Schritte als Weg von Hand, mit allen Optionen.
+
+Vorher Lichii selbst installieren, einmal starten und dort mindestens einen Spieleordner eintragen. Das Board mit einem USB‑Datenkabel am nativen USB‑Port einstecken und das GamePad bereitlegen. Windows fragt zweimal über UAC nach: für das Tongerät und für den Anzeigetreiber. Sonst braucht die Einrichtung keine Adminrechte.
+
+**Per Doppelklick:** `LichiiGamepad-Einrichtung-<Version>.exe` aus dem Release starten, das [Programm der Einrichtung](adr/0010-einrichtung-per-doppelklick.md). Es entpackt das Modul nach `%LOCALAPPDATA%\LichiiGamepad\Modul\<Version>-<Prüfsumme>` und öffnet ein Fenster:
+
+- Links stehen die zehn Schritte, rechts, was gerade passiert, darunter das Protokoll.
+- Fragen stellt das Fenster selbst: `lichii.exe` im Dateidialog, das Spiel des Wächters in einer Liste, die Symbole zum Koppeln in großer Schrift.
+- „Abbrechen“ hält die Einrichtung an. „Erneut versuchen“ startet einen neuen Lauf, der dort weitermacht.
+- Das Protokoll des letzten Laufs liegt in `%LOCALAPPDATA%\LichiiGamepad\setup.log`.
+
+Das Programm ist noch unsigniert. SmartScreen warnt deshalb beim ersten Start („Weitere Informationen“, dann „Trotzdem ausführen“), und Smart App Control blockiert es ganz ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)).
+
+**In PowerShell**, mit geladenem Modul, im selben Fenster oder in der Konsole:
 
 ```powershell
-Install-LichiiGamepad
+Show-LichiiGamepadSetup   # das Fenster
+Install-LichiiGamepad     # in der Konsole
 ```
-
-Vorher Lichii selbst installieren, einmal starten und dort mindestens einen Spieleordner eintragen. Board, USB‑Datenkabel und GamePad bereitlegen. PowerShell als normaler Benutzer öffnen, nicht als Administrator. Adminrechte braucht nur das Tongerät, dafür fragt Windows einmal über UAC nach.
 
 | Schritt | Was passiert | Befehl dahinter |
 | --- | --- | --- |
 | 1. PC prüfen | Fragt nach `lichii.exe`, wenn kein Spielprofil es nennt. Prüft Windows mit 64 Bit, `qt-config.ini`, die Spieleordner aus Lichii und, wenn etwas zu laden ist, die Verbindung zu GitHub. Ändert nichts. | |
 | 2. Brücke laden | Lädt App, `toffee-cli` und Firmware von Toffee in der Version der Stückliste aus Toffees GitHub‑Release und prüft ihre SHA‑256 gegen die Stückliste. Ablage: `%LOCALAPPDATA%\LichiiGamepad\Toffee\<Version>` | |
-| 3. Board flashen, Anzeigetreiber | Startet die Toffee‑App und leitet an: Board flashen, Treiber der virtuellen Anzeige installieren, App schließen. Weiter geht es erst, wenn die App beendet ist, denn sie hält den Port des Boards. | Toffee‑App |
+| 3. Board flashen | Wartet, bis das Board am USB‑Port steckt, und flasht die Firmware aus Toffees Firmware‑Paket mit dem `esptool` darin, wie die Toffee‑App. Den Port erkennt sie wie Toffee am USB‑Hersteller Espressif (`303A`). Läuft die Toffee‑App, wartet sie, bis die App zu ist, denn sie hält den Port. | `esptool write_flash` |
 | 4. GamePad koppeln | Die vier Symbole erscheinen im Fenster, etwa `♠ ♥ ♦ ♣  (Pik, Herz, Karo, Kreuz)`. Zeitlimit 300 s, `-PairTimeoutSeconds` ändert es. | `toffee-cli pair --json` |
 | 5. Tongerät | Richtet das stille Gerät für den Spielton ein und übernimmt seinen Namen. | `Install-LichiiGamepadAudioDevice` |
 | 6. Lichii einstellen | DSU, Spielton auf das Gerät aus Schritt 5, Spieler 1 aufs GamePad | `Set-LichiiGamepadLichiiConfig -AudioDevice`, `Set-LichiiGamepadInputProfile` |
 | 7. Spielprofile | Für jeden Spieleordner, der in Lichii eingetragen ist | `New-LichiiGamepadGameProfile` |
-| 8. Spielanzeige | Öffnet die Windows‑Anzeigeeinstellungen und leitet zum Erweitern an, dann kommt die Anzeige an eine Ecke. | `Set-LichiiGamepadGameDisplay` |
+| 8. Spielanzeige | Fehlt der Anzeigetreiber, lädt sie den Virtual Display Driver aus seinem Release, prüft ihn gegen die Stückliste und installiert ihn mit Toffees Installer (UAC). Dann schaltet sie die Spielanzeige ein wie die Toffee‑App und legt sie an eine Ecke. Nur wenn das Einschalten scheitert, leitet sie an: Win+P, „Erweitern“. | `toffee --install-display-driver`, `Set-LichiiGamepadGameDisplay` |
 | 9. Wächter | Nummerierte Liste der Spielprofile, fragt nach einem | `Register-LichiiGamepadWatcher -ToffeeCliPath … -Start` |
 | 10. Diagnose | Befunde mit Reparatur, die Einrichtung gibt sie zurück | `Test-LichiiGamepadHost -Detailed` |
 
-Nach Schritt 1 zeigt die Einrichtung die Liste der Änderungen an diesem PC und fragt nach. `-WhatIf` zeigt nur die Liste und ändert nichts.
+Nach Schritt 1 zeigt die Einrichtung die Liste der Änderungen an diesem PC. In der Konsole fragt sie dann nach, im Fenster gilt der Klick auf „Einrichtung starten“. `-WhatIf` zeigt nur die Liste und ändert nichts, auch beim Fenster.
 
 **Ein zweiter Lauf** überspringt, was erledigt ist, und nennt es: Brücke geladen und geprüft, Board geflasht, GamePad gekoppelt, Tongerät da, Wächter angemeldet. Lichiis Einstellungen, Spielprofile und Spielanzeige vergleicht er und ändert nur, was abweicht. Neue Spiele in den Spieleordnern bekommen dabei ein Profil. Flashen und Koppeln hinterlassen am PC nichts, was sich prüfen ließe. Deshalb vermerkt die Einrichtung sie in `%LOCALAPPDATA%\LichiiGamepad\setup.json`. `-Redo Flash`, `-Redo Pair` oder `-Redo Flash, Pair` wiederholt sie, etwa für ein anderes GamePad. Läuft der Wächter, hält die Einrichtung ihn dafür an und startet ihn danach wieder.
 
 **Bricht ein Schritt ab**, nennt die Einrichtung den Grund. Ein neuer Lauf macht an dieser Stelle weiter. Schritt 1 ändert nie etwas. Beim Koppeln vergisst die Brücke ihr bisheriges GamePad schon zu Beginn. Nach dem Zeitlimit ist das GamePad also nicht gekoppelt, und ein neuer Lauf koppelt es erneut.
+
+**Findet die Einrichtung kein Board**, wartet sie drei Minuten. Dann prüfen: Ein reines Ladekabel reicht nicht. Erscheint das Board auch mit einem Datenkabel nicht im Geräte‑Manager unter „Anschlüsse (COM & LPT)“, BOOT am Board halten, einstecken und BOOT loslassen. Scheitert das Flashen, nennt sie die letzten Zeilen von `esptool`.
 
 **Lässt sich Toffee nicht laden**, etwa weil das Release fehlt, nennt die Einrichtung die Seite des Releases. Dort die drei Dateien von Hand laden und den Ordner angeben. Die Prüfsummen prüft die Einrichtung auch dann. `toffee-cli` darf dort auch `toffee-cli.exe` heißen:
 
@@ -64,7 +78,7 @@ Eine geladene Datei, deren Prüfsumme nicht stimmt, löscht die Einrichtung. In 
 
 **Die Spieleordner** liest die Einrichtung aus Lichiis `qt-config.ini`, Abschnitt `[UI]`. Lichiis eigene Ordner `SDMC`, `UserNAND` und `SysNAND` überspringt sie. Einen Ordner, den es nicht gibt, überspringt sie mit einer Warnung. Gibt es keinen, bricht sie ab. Durchsucht Lichii bei einem Ordner auch die Unterordner („Scan Subfolders“ im Kontextmenü, `deep_scan` in `qt-config.ini`), gibt sie ihn mit `-Recurse` an `New-LichiiGamepadGameProfile` ([unten](#spielprofile-anlegen)).
 
-**Den Wächter** meldet ein neuer Lauf nur neu an, wenn sich etwas geändert hat: der Ordner von `toffee-cli`, das Tongerät oder der Ordner, aus dem du das Modul lädst. Die Aufgabe des Wächters lädt das Modul nämlich aus dem Ordner, aus dem du es beim Anmelden geladen hast. Dabei behält er das Spiel, eigene Argumente für `toffee-cli` und eigene Zeiten. Nur das Tongerät nimmt er aus der GamePad‑Konfiguration. Gibt es nur ein Spielprofil, fragt er nicht. Ein anderes Spiel wählt `-GameProfile '<Spielprofil>'`, auch mit der Tab‑Taste.
+**Den Wächter** meldet ein neuer Lauf nur neu an, wenn sich etwas geändert hat: der Ordner von `toffee-cli`, das Tongerät oder der Ordner, aus dem du das Modul lädst. Die Aufgabe des Wächters lädt das Modul nämlich aus dem Ordner, aus dem du es beim Anmelden geladen hast. Eine neue Version des Programms der Einrichtung entpackt in einen neuen Ordner und meldet den Wächter deshalb dort neu an. Dabei behält er das Spiel, eigene Argumente für `toffee-cli` und eigene Zeiten. Nur das Tongerät nimmt er aus der GamePad‑Konfiguration. Gibt es nur ein Spielprofil, fragt er nicht. Ein anderes Spiel wählt `-GameProfile '<Spielprofil>'`, auch mit der Tab‑Taste.
 
 Weitere Optionen: `-LichiiPath` statt der Frage nach `lichii.exe`, `-QtConfigPath` für ein portables Lichii, dazu `-LichiiConfigPath`, `-GameProfilePath` und `-WatcherConfigPath` wie bei den einzelnen Befehlen. `Get-Help Install-LichiiGamepad -Full` nennt alle. Lichii und Toffee ruft die Einrichtung nur auf und stellt sie ein, sie ändert keins von beiden ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). Entfernen geht noch Befehl für Befehl ([Anleitung für Tester](tester.md#entfernen)).
 
@@ -246,8 +260,8 @@ Einstellungen pro Spiel aus Lichiis „Game settings“ (Rechtsklick aufs Spiel 
 
 Die **Spielanzeige** ist die virtuelle Anzeige von Toffee. Auf ihr läuft das Spiel, und `toffee-cli` schickt ihr Bild ans GamePad ([ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md)). So richtest du sie ein:
 
-1. In der Toffee‑App den Treiber der virtuellen Anzeige installieren ([bridge/board-checklist.md](../bridge/board-checklist.md#0-vorher-ohne-board)).
-2. Die Anzeige in den Windows‑Anzeigeeinstellungen erweitern. Hauptanzeige bleibt der Bildschirm des PCs. `toffee-cli sources` listet sie als `VDD by MTT`.
+1. In der Toffee‑App den Treiber der virtuellen Anzeige installieren ([bridge/board-checklist.md](../bridge/board-checklist.md#0-vorher-ohne-board)). Die [Einrichtung](#einrichtung-in-einem-lauf) lädt ihn selbst aus seinem Release und installiert ihn mit Toffees Installer.
+2. Die Anzeige in den Windows‑Anzeigeeinstellungen erweitern, oder mit Win+P und „Erweitern“. Hauptanzeige bleibt der Bildschirm des PCs. Fragt Windows danach „Änderungen beibehalten?“, innerhalb von 15 Sekunden bestätigen, sonst stellt es zurück. `toffee-cli sources` listet sie als `VDD by MTT`. Die Einrichtung schaltet sie ohne diese Rückfrage ein.
 3. Sie an eine Ecke legen:
 
 ```powershell

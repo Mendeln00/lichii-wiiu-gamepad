@@ -21,6 +21,7 @@
         'Set-LichiiGamepadInputProfile'
         'Set-LichiiGamepadLichiiConfig'
         'Set-LichiiGamepadStickCalibration'
+        'Show-LichiiGamepadSetup'
         'Start-LichiiGamepadWatcher'
         'Stop-LichiiGamepadWatcher'
         'Test-LichiiGamepadHost'

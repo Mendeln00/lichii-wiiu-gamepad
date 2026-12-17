@@ -41,10 +41,27 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         $bom.Boards | Should -Be @('Waveshare ESP32-C5-Zero')
     }
 
+    It 'reads the display driver: one ZIP of a GitHub release' {
+        $driver = (ConvertFrom-TestBillOfMaterials -Json (New-TestBillOfMaterialsJson)).DisplayDriver
+        $driver.Repository | Should -Be 'VirtualDrivers/Virtual-Display-Driver'
+        $driver.Tag | Should -Be '25.7.23'
+        $driver.HardwareId | Should -Be 'Root\MttVDD'
+        $driver.Asset | Should -Be 'VirtualDisplayDriver-x86.Driver.Only.zip'
+        $driver.Sha256[$driver.Asset] | Should -Match '^[0-9a-f]{64}$'
+    }
+
+    It 'refuses a display driver without exactly one ZIP' {
+        $two = [pscustomobject]@{ 'a.zip' = 'a' * 64; 'b.zip' = 'b' * 64 }
+        { ConvertFrom-TestBillOfMaterials -Json (New-TestBillOfMaterialsJson -Override @{ 'displayDriver.sha256' = $two }) } | Should -Throw '*displayDriver.sha256*'
+        $exe = [pscustomobject]@{ 'driver.exe' = 'a' * 64 }
+        { ConvertFrom-TestBillOfMaterials -Json (New-TestBillOfMaterialsJson -Override @{ 'displayDriver.sha256' = $exe }) } | Should -Throw '*displayDriver.sha256*'
+    }
+
     It 'names a missing section: <Section>' -ForEach @(
         @{ Section = 'lichii' }
         @{ Section = 'bridge' }
         @{ Section = 'boards' }
+        @{ Section = 'displayDriver' }
     ) {
         $json = New-TestBillOfMaterialsJson -Override @{ $Section = $null }
         { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw "*$Section*"

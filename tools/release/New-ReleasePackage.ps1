@@ -1,21 +1,24 @@
 ﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
-    Builds the files of a release: the ZIP of the module, the bill of materials, SHA256SUMS.txt and the text of
-    the release.
+    Builds the files of a release: the ZIP of the module, the program of the setup, the bill of materials,
+    SHA256SUMS.txt and the text of the release.
 
 .DESCRIPTION
     Takes the files git tracks, picks those on the allow list (Get-ReleaseFile in Release.psm1) and writes into
     OutputPath:
     - lichii-wiiu-gamepad-<version>.zip: the module LichiiGamepad, LICENSE, NOTICE and README.txt
+    - LichiiGamepad-Einrichtung-<version>.exe: the program of the setup, with the ZIP inside (ADR 0010).
+      SetupLauncher.cs, built with the C# compiler of .NET Framework 4, so only on Windows.
     - bill-of-materials.json: the bill of materials (Stückliste) of the module, unchanged
-    - SHA256SUMS.txt: the SHA-256 of the two files above
+    - SHA256SUMS.txt: the SHA-256 of the three files above
     - release-notes.md: the text of the release, from the template release-notes.md
 
     The version is ModuleVersion of LichiiGamepad.psd1. With -Tag the build stops when the tag does not match.
     The bill of materials is read with the module's own check, so a broken one stops the build too.
     Every entry of the ZIP carries the time of the commit, so the same commit built with the same PowerShell
-    gives the same ZIP. In GitHub Actions the script sets the step outputs version, tag, prerelease and package.
+    gives the same ZIP; the program is not built byte for byte the same. In GitHub Actions the script sets the step
+    outputs version, tag, prerelease, package and setup-program.
 
     Flow of a release: docs/release.md.
 
@@ -85,6 +88,7 @@ $ref = if ($Tag) { $Tag } else { $commit }
 $values = @{
     'version'           = $release.Version
     'package'           = $release.Package
+    'setup-program'     = $release.SetupProgram
     'repository'        = $Repository
     'tester-guide'      = "https://github.com/$Repository/blob/$ref/docs/tester.md"
     'bill-of-materials' = Format-ReleaseBillOfMaterials -BillOfMaterials $bom
@@ -121,9 +125,22 @@ try {
 }
 finally { $stream.Dispose() }
 
+# The program of the setup: the launcher with the ZIP and the version as resources.
+$versionPath = Join-Path ([System.IO.Path]::GetTempPath()) "lichii-gamepad-version-$([guid]::NewGuid()).txt"
+[System.IO.File]::WriteAllText($versionPath, $release.Version, $utf8)
+try {
+    & $module {
+        param($Source, $Output, $Zip, $Version)
+        Invoke-CSharpCompiler -SourcePath $Source -OutputPath $Output -Target winexe `
+            -Reference 'System.Windows.Forms.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll' `
+            -Resource "$Zip,LichiiGamepad.zip", "$Version,LichiiGamepad.version"
+    } (Join-Path $PSScriptRoot 'SetupLauncher.cs') (Join-Path $output $release.SetupProgram) $zipPath $versionPath
+}
+finally { Remove-Item -LiteralPath $versionPath -ErrorAction SilentlyContinue }
+
 Copy-Item -LiteralPath $bomPath -Destination (Join-Path $output 'bill-of-materials.json')
 $hashes = [ordered]@{}
-foreach ($name in $release.Package, 'bill-of-materials.json') {
+foreach ($name in $release.Package, $release.SetupProgram, 'bill-of-materials.json') {
     $hashes[$name] = (Get-FileHash -LiteralPath (Join-Path $output $name) -Algorithm SHA256).Hash
 }
 $sums = Format-Sha256SumList -Hash $hashes
@@ -137,6 +154,7 @@ if ($GitHubOutputPath) {
         "tag=$($release.Tag)"
         "prerelease=$("$($release.Prerelease)".ToLowerInvariant())"
         "package=$($release.Package)"
+        "setup-program=$($release.SetupProgram)"
     )
 }
 
@@ -146,6 +164,6 @@ if ($GitHubOutputPath) {
     Prerelease = $release.Prerelease
     Commit     = $commit
     Path       = $output
-    Files      = @($release.Package, 'bill-of-materials.json', 'SHA256SUMS.txt', 'release-notes.md')
+    Files      = @($release.Package, $release.SetupProgram, 'bill-of-materials.json', 'SHA256SUMS.txt', 'release-notes.md')
     Sha256     = $sums
 }

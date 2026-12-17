@@ -9,15 +9,16 @@
         2. Brücke laden: app, toffee-cli and firmware of Toffee in the version of the bill of materials, from its
            GitHub release, checked against the SHA-256 of the bill of materials. They go to
            %LOCALAPPDATA%\LichiiGamepad\Toffee\<version>. -ToffeePath takes a folder loaded before, checked the same way.
-        3. Board flashen, Anzeigetreiber: starts the Toffee app and leads through flashing the board and installing
-           the driver of the virtual display. Goes on once the app is closed, because it holds the port of the board.
+        3. Board flashen: waits for the board on a USB port and flashes the firmware of Toffee's release with the
+           esptool packed with it, as the Toffee app does (Write-BridgeFirmware).
         4. GamePad koppeln: toffee-cli pair, with the four symbols in this window and a time limit of its own.
         5. Tongerät: Install-LichiiGamepadAudioDevice (one UAC prompt), and takes the name of the device.
         6. Lichii einstellen: Set-LichiiGamepadLichiiConfig with that name, and Set-LichiiGamepadInputProfile.
         7. Spielprofile: New-LichiiGamepadGameProfile for every games folder entered in Lichii (qt-config.ini, [UI]).
            A folder with "deep scan" in Lichii is searched with its subfolders (-Recurse).
-        8. Spielanzeige: opens the display settings and leads through extending the game display, then
-           Set-LichiiGamepadGameDisplay.
+        8. Spielanzeige: loads the Virtual Display Driver from its release when Windows has none, checks it and
+           installs it with Toffee (one UAC prompt). Turns the game display on as the Toffee app does, and only
+           when that fails leads through extending it by hand. Then Set-LichiiGamepadGameDisplay.
         9. Wächter: lists the game profiles with numbers, asks for one and runs Register-LichiiGamepadWatcher with the
            loaded toffee-cli and -Start.
         10. Diagnose: Test-LichiiGamepadHost -Detailed, whose checks it returns.
@@ -27,7 +28,7 @@
         and only what differs changes. A watcher whose task imports the module from another folder is registered anew.
         Flashing and pairing leave nothing on the PC to check, so the setup notes them in setup.json; -Redo repeats
         them. When a step fails, the setup stops, says what is missing, and a new run goes on from there.
-        Needs no admin rights; only the audio device asks through UAC. Lichii and Toffee are only called and
+        Needs no admin rights; only the audio device and the display driver ask through UAC. Lichii and Toffee are only called and
         configured, never changed (ADR 0006). Lichii is installed by the user.
     .PARAMETER LichiiPath
         Path to lichii.exe. Without it the setup takes Lichii from the game profiles, else it asks.
@@ -104,6 +105,7 @@
         $billOfMaterials = Read-BillOfMaterials
         $bridge = $billOfMaterials.Bridge
         $audio = $billOfMaterials.Audio
+        $displayDriver = $billOfMaterials.DisplayDriver
         $version = $bridge.TestedVersion
         $releaseUrl = Get-BridgeReleaseUrl -Bridge $bridge
 
@@ -117,7 +119,7 @@
                     Join-Path (Split-Path -Parent $_.ExecutablePath) 'lichii.exe'
                 } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }) | Select-Object -First 1
             for ($try = 1; -not $LichiiPath; $try++) {
-                $answer = Resolve-LichiiPathAnswer -Answer (Read-SetupAnswer -Prompt 'Pfad zu lichii.exe oder zum Ordner von Lichii')
+                $answer = Resolve-LichiiPathAnswer -Answer (Read-SetupAnswer -Prompt 'Pfad zu lichii.exe oder zum Ordner von Lichii' -Kind LichiiPath)
                 if ($answer -and (Test-Path -LiteralPath $answer -PathType Leaf)) {
                     $LichiiPath = $answer
                     break
@@ -161,6 +163,7 @@
         }
         $cli = @($bridgeFiles | Where-Object { $_.Kind -eq 'Cli' })[0].Path
         $app = @($bridgeFiles | Where-Object { $_.Kind -eq 'App' })[0].Path
+        $firmware = @($bridgeFiles | Where-Object { $_.Kind -eq 'Firmware' })[0].Path
 
         # The audio device: the app of FxSound would make it audible (Install-LichiiGamepadAudioDevice).
         $fxSound = @(Find-FxSoundApp -Program @(Get-InstalledProgram))
@@ -170,16 +173,28 @@
         }
         $audioPlan = Get-AudioDeviceSetupPlan -Device @(Get-AudioDriverDevice -HardwareId $audio.HardwareId) -State (Read-AudioDeviceState -Path $AudioDeviceStatePath) -HardwareId $audio.HardwareId -Version $audio.Version
 
+        # The game display, by the name the watcher gives toffee-cli.
+        $displayName = $script:ToffeeGameDisplay
+        try { $displayName = Get-GameDisplayName -WatcherConfigPath $WatcherConfigPath }
+        catch { Write-Verbose "Reading the watcher's settings failed, taking the default game display: $_" }
+        $displayActive = $false
+        $displayDriverPresent = $true
+        if ($displayName) {
+            try { $displayActive = @(Find-GameDisplay -Display @(Get-DisplayLayout) -Name $displayName).Count -gt 0 }
+            catch { Write-Verbose "Reading the displays failed: $_" }
+            if (-not $displayActive) { $displayDriverPresent = Test-DisplayDriverDevice -HardwareId $displayDriver.HardwareId }
+        }
         # The internet, only when something is to be loaded.
         $missing = @($bridgeFiles | Where-Object { $_.Status -ne 'Valid' } | ForEach-Object { $_.Name })
         $driverFolder = Join-Path $env:LOCALAPPDATA "LichiiGamepad\audio-driver\$($audio.Version)"
         $loadDriver = $audioPlan.Action -eq 'Install' -and -not (Test-AudioDriverPackage -Path $driverFolder -Audio $audio)
-        if (($missing.Count -gt 0 -or $loadDriver) -and -not (Test-InternetAccess)) {
+        if (($missing.Count -gt 0 -or $loadDriver -or -not $displayDriverPresent) -and -not (Test-InternetAccess)) {
             $message = 'GitHub ist nicht erreichbar. Von dort lädt die Einrichtung'
             $what = @()
             if ($missing.Count -gt 0) { $what += "Toffee $version" }
             if ($loadDriver) { $what += 'den Treiber des Tongeräts' }
-            $message += " $($what -join ' und '). Die Verbindung prüfen und die Einrichtung neu starten."
+            if (-not $displayDriverPresent) { $what += 'den Anzeigetreiber' }
+            $message += " $(($what -join ', ') -replace ', ([^,]+)$', ' und $1'). Die Verbindung prüfen und die Einrichtung neu starten."
             if ($missing.Count -gt 0) { $message += " Toffee lässt sich auch von Hand laden ($releaseUrl) und mit -ToffeePath angeben." }
             throw $message
         }
@@ -195,15 +210,6 @@
             -ProfileName @($profiles | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { $_.Name }) `
             -AudioDevice (Get-GamepadAudioDevice -LichiiConfig (& $readText $LichiiConfigPath))
 
-        # The game display, by the name the watcher gives toffee-cli.
-        $displayName = $script:ToffeeGameDisplay
-        try { $displayName = Get-GameDisplayName -WatcherConfigPath $WatcherConfigPath }
-        catch { Write-Verbose "Reading the watcher's settings failed, taking the default game display: $_" }
-        $displayActive = $false
-        if ($displayName) {
-            try { $displayActive = @(Find-GameDisplay -Display @(Get-DisplayLayout) -Name $displayName).Count -gt 0 }
-            catch { Write-Verbose "Reading the displays failed: $_" }
-        }
     }
     catch {
         throw "$($_.Exception.Message) Die Einrichtung hat nichts geändert."
@@ -230,6 +236,9 @@
                 GameProfilePath      = $GameProfilePath
                 GameDisplayName      = $displayName
                 GameDisplayActive    = $displayActive
+                DisplayDriverPresent = $displayDriverPresent
+                DisplayDriverName    = $displayDriver.Name
+                DisplayDriverTag     = $displayDriver.Tag
                 WatcherCurrent       = $watcherState.Current -and (-not $GameProfile -or $GameProfile -ceq $watcherState.GameProfile)
                 WatcherGameProfile   = $watcherState.GameProfile
                 WatcherTaskName      = $script:WatcherTaskName
@@ -254,35 +263,26 @@
             & $say "Toffee $version ist geladen und geprüft: $bridgeFolder"
         }
 
-        # --- Step 3: flash the board, install the display driver --------------------------------------------------
+        # --- Step 3: flash the board -----------------------------------------------------------------------------
         $current = $step.Flash
         & $header $current
         if ($current.Status -eq 'Done') { & $say "Erledigt: $($current.Note)" }
         else {
-            # Flashing and pairing need the port of the board, which a running watcher holds.
+            # Flashing and pairing need the port of the board, which a running watcher or the Toffee app holds.
             if ($watcherRunning -and -not $stoppedWatcher) {
                 Stop-LichiiGamepadWatcher -Confirm:$false
                 $stoppedWatcher = $true
             }
-            & $say ("Jetzt in der Toffee-App, Schritt für Schritt:`n" +
-                "  1. Das Board am nativen USB-Port einstecken, mit einem Datenkabel. Windows zeigt es als `"Serielles USB-Gerät (COMx)`".`n" +
-                "  2. `"Flash ESP`" öffnen, den Port prüfen, `"Flash firmware`" drücken und bestätigen. Warten, bis `"Flash complete`" dasteht.`n" +
-                "     Klappt die Verbindung nicht: BOOT am Board halten, RESET tippen, BOOT loslassen, noch einmal.`n" +
-                "  3. `"Settings`" > `"GamePad as a monitor`" > `"Install the driver`". Windows fragt einmal nach. `"Extra monitor`" bleibt aus.`n" +
-                "  4. Die Toffee-App schließen. Sie hält den Port des Boards. Die Einrichtung macht weiter, sobald die App beendet ist.")
-            if (@(Get-ToffeeAppProcess).Count -eq 0) { Start-ToffeeApp -Path $app -Confirm:$false }
-            else { & $say 'Die Toffee-App läuft schon. Die Schritte dort ausführen.' }
-            Wait-ToffeeAppExit
-            $flashed = $null
-            while ($null -eq $flashed) {
-                $flashed = ConvertFrom-YesNoAnswer -Answer (Read-SetupAnswer -Prompt 'Hat die App "Flash complete" gezeigt? [J/n]')
+            if (@(Get-ToffeeAppProcess).Count -gt 0) {
+                & $say 'Die Toffee-App läuft und hält den Port des Boards. Bitte schließen, die Einrichtung wartet.'
+                Wait-ToffeeAppExit
             }
-            if (-not $flashed) {
-                throw ('Das Board ist nicht geflasht. Ein anderes USB-Kabel oder einen anderen Port probieren, beim Flashen BOOT halten und RESET tippen. ' +
-                    'Bleibt es dabei, hilft die Prüfliste: bridge/board-checklist.md, Schritt 1.')
-            }
+            $port = Wait-BridgePort
+            & $say "Flashe die Firmware von Toffee $version auf das Board an $port. Das dauert etwa eine halbe Minute."
+            Write-BridgeFirmware -ZipPath $firmware -Port $port -Confirm:$false
             $note.FlashedVersion = $version
             Save-SetupNote -Path $notePath -Note $note
+            & $say 'Das Board ist geflasht.'
         }
 
         # --- Step 4: pair the GamePad ---------------------------------------------------------------------------
@@ -300,7 +300,7 @@
             }
             & $say ("Das Board steckt am PC, am nativen USB-Port. Das GamePad einschalten. Gleich erscheinen hier vier Symbole. Dann SYNC hinten am GamePad drücken " +
                 "und die Symbole am GamePad eingeben. Zeitlimit: $PairTimeoutSeconds s.`n" +
-                'Abbrechen mit Strg+C. Die Brücke vergisst ihr bisheriges GamePad schon beim Start, ein neuer Lauf von Install-LichiiGamepad koppelt dann erneut.')
+                'Die Brücke vergisst ihr bisheriges GamePad schon beim Start. Bricht das Koppeln ab, koppelt ein neuer Lauf der Einrichtung erneut.')
             # The bridge forgets its GamePad right at the start of pair; until "paired" it is not paired.
             $note.Paired = $false
             Save-SetupNote -Path $notePath -Note $note
@@ -316,7 +316,7 @@
         # Its own messages name the commands of the next steps by hand; the setup runs them itself.
         $device = Install-LichiiGamepadAudioDevice -StatePath $AudioDeviceStatePath -Confirm:$false 6>$null
         if (-not $device.EndpointName) {
-            throw 'Windows meldet zum Tongerät noch kein Wiedergabegerät. Windows neu starten, dann Install-LichiiGamepad erneut ausführen.'
+            throw 'Windows meldet zum Tongerät noch kein Wiedergabegerät. Windows neu starten, dann die Einrichtung erneut starten.'
         }
         $lead = if ($current.Status -eq 'Done') { "Erledigt: $($current.Note)" } else { 'Das Tongerät ist eingerichtet.' }
         & $say "$lead In Windows heißt es `"$($device.EndpointName)`"."
@@ -340,7 +340,7 @@
         $names = @(@(& $readProfiles) | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { $_.Name })
         if ($names.Count -eq 0) {
             throw ('In den Spieleordnern aus Lichii ist kein Spiel, das die Einrichtung erkennt: .xci, .xcz, .nsp oder .nsz eines Basisspiels, ' +
-                'oder ein entpacktes Spiel. Spiele dort ablegen, dann Install-LichiiGamepad erneut ausführen.')
+                'oder ein entpacktes Spiel. Spiele dort ablegen, dann die Einrichtung erneut starten.')
         }
         if ($added.Count -gt 0) {
             & $say ("Neue Spielprofile:`n" + (@($added | ForEach-Object { '  ' + $_.Name }) -join "`n"))
@@ -352,15 +352,34 @@
         & $header $current
         if ($current.Status -eq 'Done') { & $say "Erledigt: $($current.Note)" }
         else {
+            if (-not (Test-DisplayDriverDevice -HardwareId $displayDriver.HardwareId) -and -not (@(Find-GameDisplay -Display @(Get-DisplayLayout) -Name $displayName).Count -gt 0)) {
+                $folder = Save-DisplayDriverPackage -DisplayDriver $displayDriver -Path (Join-Path $DataPath "display-driver\$($displayDriver.Tag)") -Confirm:$false
+                & $say "Installiere den $($displayDriver.Name) $($displayDriver.Tag) mit Toffee. Windows fragt dafür einmal nach (UAC)."
+                Install-DisplayDriver -AppPath $app -Folder $folder -Confirm:$false
+                & $say 'Der Anzeigetreiber ist installiert.'
+            }
             $active = { @(Find-GameDisplay -Display @(Get-DisplayLayout) -Name $displayName).Count -gt 0 }
             if (-not (& $active)) {
+                # Windows may show the display of a new driver only after a moment.
+                $code = $null
+                for ($try = 0; $try -lt 15; $try++) {
+                    $code = Enable-GameDisplay -Confirm:$false
+                    # -101: Windows shows no adapter of the driver yet.
+                    if ($code -ne -101) { break }
+                    Start-Sleep -Seconds 1
+                }
+                for ($try = 0; $code -eq 0 -and $try -lt 10 -and -not (& $active); $try++) { Start-Sleep -Seconds 1 }
+                if (& $active) { & $say "Die Spielanzeige `"$displayName`" ist eingeschaltet." }
+                else { Write-Verbose "Turning the game display on gave code $code." }
+            }
+            if (-not (& $active)) {
                 Open-DisplaySetting
-                & $say ("Die Windows-Anzeigeeinstellungen sind offen. Dort die Spielanzeige `"$displayName`" erweitern:`n" +
-                    "  Unter `"Mehrere Bildschirme`" die Anzeige wählen, die nicht der Bildschirm des PCs ist, und `"Diese Anzeigen erweitern`".`n" +
-                    "  Hauptanzeige bleibt der Bildschirm des PCs.`n" +
-                    "  Fehlt die Anzeige, fehlt der Treiber: in der Toffee-App `"Settings`" > `"GamePad as a monitor`" > `"Install the driver`".")
+                & $say ("Die Spielanzeige `"$displayName`" ließ sich nicht von selbst einschalten. Bitte von Hand erweitern:`n" +
+                    "  Win+P drücken und `"Erweitern`" wählen. Oder in den offenen Anzeigeeinstellungen unter `"Mehrere Bildschirme`" `"Diese Anzeigen erweitern`" wählen`n" +
+                    "  und in der Abfrage danach `"Änderungen beibehalten`" klicken, sonst stellt Windows nach 15 Sekunden zurück.`n" +
+                    '  Hauptanzeige bleibt der Bildschirm des PCs.')
                 for ($try = 1; ; $try++) {
-                    $null = Read-SetupAnswer -Prompt 'Enter drücken, sobald die Spielanzeige erweitert ist'
+                    $null = Read-SetupAnswer -Prompt 'Enter drücken, sobald die Spielanzeige erweitert ist' -Kind Continue
                     if (& $active) { break }
                     $displays = @(Get-DisplayLayout | ForEach-Object { "$($_.Name) ($($_.GdiName))" }) -join ', '
                     if ($try -ge 3) { throw "Die Spielanzeige `"$displayName`" ist nicht aktiv. Aktive Anzeigen: $displays." }
@@ -408,7 +427,7 @@
             else {
                 & $say ("Welches Spiel startet der Wächter, wenn das GamePad angeht?`n" + (Format-GameProfileMenu -Name $names))
                 while (-not $choice) {
-                    $choice = Resolve-GameProfileChoice -Name $names -Answer (Read-SetupAnswer -Prompt "Nummer (1 bis $($names.Count))")
+                    $choice = Resolve-GameProfileChoice -Name $names -Answer (Read-SetupAnswer -Prompt "Nummer (1 bis $($names.Count))" -Kind GameProfile -Choice $names)
                 }
             }
 
@@ -431,7 +450,7 @@
         $finished = $true
     }
     catch {
-        throw "Schritt $($current.Number) ($($current.Title)) ist nicht fertig: $($_.Exception.Message)`nEin neuer Lauf von Install-LichiiGamepad macht hier weiter."
+        throw "Schritt $($current.Number) ($($current.Title)) ist nicht fertig: $($_.Exception.Message)`nEin neuer Lauf der Einrichtung macht hier weiter."
     }
     finally {
         # A watcher stopped for flashing or pairing runs again, also after a failure.
@@ -449,7 +468,7 @@
             -QtConfigPath $QtConfigPath -WatcherConfigPath $WatcherConfigPath -AudioDeviceStatePath $AudioDeviceStatePath -Detailed)
     $failed = @($checks | Where-Object { $_.Status -eq 'Fail' }).Count
     if ($failed -gt 0) {
-        Write-Warning "Die Diagnose meldet $failed Fehler. Die Spalte Fix nennt je Befund, was zu tun ist. Danach Install-LichiiGamepad erneut ausführen."
+        Write-Warning "Die Diagnose meldet $failed Fehler. Fix nennt je Befund, was zu tun ist. Danach die Einrichtung erneut starten."
     }
     else {
         & $say 'Die Einrichtung ist fertig. Das GamePad einschalten: Nach einigen Sekunden startet das Spiel und erscheint am GamePad.'

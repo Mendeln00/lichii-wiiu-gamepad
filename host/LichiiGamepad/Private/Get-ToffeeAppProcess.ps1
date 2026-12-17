@@ -13,21 +13,6 @@
     Get-Process -Name 'toffee*' -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -notlike 'toffee-cli*' }
 }
 
-function Start-ToffeeApp {
-    <#
-    .SYNOPSIS
-        Starts the Toffee app. Thin wrapper around Start-Process.
-    .PARAMETER Path
-        Path to the app.
-    #>
-    [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Low')]
-    param([Parameter(Mandatory)][string]$Path)
-
-    if ($PSCmdlet.ShouldProcess($Path, 'Toffee-App starten')) {
-        Start-Process -FilePath $Path -WorkingDirectory (Split-Path -Parent $Path)
-    }
-}
-
 function Wait-ToffeeAppExit {
     <#
     .SYNOPSIS

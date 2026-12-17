@@ -72,7 +72,7 @@ function Get-PairingResult {
         return [pscustomobject][ordered]@{ Status = 'Paired'; Message = '' }
     }
 
-    $again = 'Neu koppeln: Install-LichiiGamepad erneut ausführen, es macht beim Koppeln weiter.'
+    $again = 'Neu koppeln: die Einrichtung erneut starten, sie macht beim Koppeln weiter.'
     $forgotten = ''
     if ($EventName -contains 'pair') {
         $forgotten = ' Die Brücke hat ihr bisheriges GamePad schon vergessen.'

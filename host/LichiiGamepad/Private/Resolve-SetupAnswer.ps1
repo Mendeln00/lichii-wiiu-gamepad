@@ -1,4 +1,7 @@
-﻿function Format-GameProfileMenu {
+﻿# Set by the window of the setup (Show-LichiiGamepadSetup) in its runspace; without it the setup asks in the console.
+$script:SetupPromptHandler = $null
+
+function Format-GameProfileMenu {
     <#
     .SYNOPSIS
         Lists game profiles (Spielprofile) with a number each, for the choice of the game the watcher starts.
@@ -40,32 +43,6 @@ function Resolve-GameProfileChoice {
     $Name[$number - 1]
 }
 
-function ConvertFrom-YesNoAnswer {
-    <#
-    .SYNOPSIS
-        Reads a yes or no: $true, $false, or $null when the answer is neither.
-    .DESCRIPTION
-        Pure function. Takes j, ja, y and yes, n, nein and no, in any case. An empty answer is the default.
-    .PARAMETER Answer
-        What was typed.
-    .PARAMETER Default
-        What an empty answer means.
-    #>
-    [CmdletBinding()]
-    [OutputType([bool])]
-    param(
-        [AllowEmptyString()][string]$Answer = '',
-        [bool]$Default = $true
-    )
-
-    switch -Regex ($Answer.Trim()) {
-        '^$' { return $Default }
-        '^(j|ja|y|yes)$' { return $true }
-        '^(n|nein|no)$' { return $false }
-    }
-    $null
-}
-
 function Resolve-LichiiPathAnswer {
     <#
     .SYNOPSIS
@@ -90,13 +67,25 @@ function Resolve-LichiiPathAnswer {
 function Read-SetupAnswer {
     <#
     .SYNOPSIS
-        Asks a question in the console and returns the answer. Thin wrapper around Read-Host.
+        Asks a question of the setup and returns the answer. Thin wrapper around Read-Host.
+    .DESCRIPTION
+        In the console it asks with Read-Host. The window of the setup (Show-LichiiGamepadSetup) sets
+        $script:SetupPromptHandler; then the handler asks, with a control for the kind of question.
     .PARAMETER Prompt
-        The question.
+        The question, for the console.
+    .PARAMETER Kind
+        LichiiPath: the path to lichii.exe. GameProfile: a number of the list in Choice. Continue: only goes on.
+    .PARAMETER Choice
+        The names to choose from, for GameProfile.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([Parameter(Mandatory)][string]$Prompt)
+    param(
+        [Parameter(Mandatory)][string]$Prompt,
+        [Parameter(Mandatory)][ValidateSet('LichiiPath', 'GameProfile', 'Continue')][string]$Kind,
+        [string[]]$Choice = @()
+    )
 
+    if ($script:SetupPromptHandler) { return [string](& $script:SetupPromptHandler $Kind $Prompt $Choice) }
     [string](Read-Host -Prompt $Prompt)
 }

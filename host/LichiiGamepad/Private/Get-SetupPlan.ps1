@@ -16,6 +16,7 @@
         FlashedVersion, Paired, Redo, WatcherRunning, AudioAction (Install or Reuse), AudioName, AudioVersion,
         AudioHardwareId, LichiiConfigPath, LichiiConfigExists, InputProfilePath, GameFolder (Path, DeepScan),
         GameProfilePath, GameDisplayName ($null when the watcher streams a window), GameDisplayActive,
+        DisplayDriverPresent, DisplayDriverName, DisplayDriverTag,
         WatcherCurrent, WatcherGameProfile, WatcherTaskName and WatcherConfigPath.
     #>
     [CmdletBinding()]
@@ -49,15 +50,15 @@
     $stopWatcher = 'Vorher den Wächter anhalten, denn er hält den Port des Boards. Schritt 9 startet ihn wieder.'
 
     if ($flashPending) {
-        $change = @('Die Toffee-App starten: Board flashen und den Treiber der virtuellen Anzeige installieren, von Hand nach Anleitung. Beim Treiber fragt Windows einmal nach.')
+        $change = @("Die Firmware von Toffee $version auf das Board flashen, mit dem esptool aus Toffees Firmware-Paket. Das Board steckt dafür am nativen USB-Port.")
         if ($State.FlashedVersion -and $State.FlashedVersion -ne $version) {
             $change[0] += " Auf dem Board ist bisher die Firmware von Toffee $($State.FlashedVersion)."
         }
         if ($State.WatcherRunning) { $change = @($stopWatcher) + $change }
-        $flash = & $step 3 'Flash' 'Board flashen, Anzeigetreiber' 'Pending' -Change $change
+        $flash = & $step 3 'Flash' 'Board flashen' 'Pending' -Change $change
     }
     else {
-        $flash = & $step 3 'Flash' 'Board flashen, Anzeigetreiber' 'Done' -Note "Das Board hat die Firmware von Toffee $version (laut Notiz der Einrichtung). Neu flashen mit -Redo Flash."
+        $flash = & $step 3 'Flash' 'Board flashen' 'Done' -Note "Das Board hat die Firmware von Toffee $version (laut Notiz der Einrichtung). Neu flashen mit -Redo Flash."
     }
 
     if ($pairPending) {
@@ -105,10 +106,12 @@
         )
     }
     else {
-        $display = & $step 8 'GameDisplay' 'Spielanzeige' 'Pending' -Change @(
-            ("Die Windows-Anzeigeeinstellungen öffnen: Die Spielanzeige `"$($State.GameDisplayName)`" erweitern, von Hand nach Anleitung. " +
-            'Dann legt die Einrichtung sie an eine Ecke der Hauptanzeige.')
-        )
+        $change = @("Die Spielanzeige `"$($State.GameDisplayName)`" einschalten, wie die Toffee-App es tut, und an eine Ecke der Hauptanzeige legen.")
+        if (-not $State.DisplayDriverPresent) {
+            $change = @("Den $($State.DisplayDriverName) $($State.DisplayDriverTag) aus seinem Release auf GitHub laden, gegen die Prüfsumme der Stückliste prüfen " +
+                'und mit Toffee installieren (eine UAC-Abfrage).') + $change
+        }
+        $display = & $step 8 'GameDisplay' 'Spielanzeige' 'Pending' -Change $change
     }
 
     # 9: the watcher

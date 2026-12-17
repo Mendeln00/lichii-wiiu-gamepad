@@ -43,6 +43,7 @@
             GameFolder = @([pscustomobject]@{ Path = 'D:\Spiele'; DeepScan = $false }, [pscustomobject]@{ Path = 'E:\Switch'; DeepScan = $true })
             GameProfilePath = 'C:\Daten\game-profiles.json'
             GameDisplayName = 'VDD by MTT'; GameDisplayActive = $false
+            DisplayDriverPresent = $false; DisplayDriverName = 'Virtual Display Driver'; DisplayDriverTag = '25.7.23'
             WatcherCurrent = $false; WatcherGameProfile = $null; WatcherTaskName = 'LichiiGamepadWatcher-S-1-5-21'; WatcherConfigPath = 'C:\Daten\watcher.json'
         }
         foreach ($key in $Override.Keys) { $state[$key] = $Override[$key] }
@@ -246,7 +247,7 @@ Describe 'Get-PairingResult' {
     It 'says after the time limit that the old pairing is gone and how to pair anew' {
         $result = Invoke-InModule { Get-PairingResult -EventName @('connecting', 'pair', 'pairing') -ExitCode $null -TimedOut -TimeoutSeconds 300 }
         $result.Status | Should -Be 'Timeout'
-        $result.Message | Should -BeLike '*300 s*schon vergessen*Install-LichiiGamepad erneut*'
+        $result.Message | Should -BeLike '*300 s*schon vergessen*Einrichtung erneut*'
     }
 
     It 'says the board is missing when toffee-cli ends with 3' {
@@ -358,18 +359,6 @@ Describe 'Answers to the questions of the setup' {
             Should -Be $Expected
     }
 
-    It 'reads yes and no: <Answer>' -ForEach @(
-        @{ Answer = ''; Expected = $true }
-        @{ Answer = 'j'; Expected = $true }
-        @{ Answer = 'Ja'; Expected = $true }
-        @{ Answer = 'y'; Expected = $true }
-        @{ Answer = 'n'; Expected = $false }
-        @{ Answer = 'NEIN'; Expected = $false }
-        @{ Answer = 'vielleicht'; Expected = $null }
-    ) {
-        Invoke-InModule { param($Answer) ConvertFrom-YesNoAnswer -Answer $Answer } @{ Answer = $Answer } | Should -Be $Expected
-    }
-
     It 'turns the answer for lichii.exe into a path: <Answer>' -ForEach @(
         @{ Answer = 'C:\Lichii\lichii.exe'; Expected = 'C:\Lichii\lichii.exe' }
         @{ Answer = '"C:\Program Files\Lichii\lichii.exe"'; Expected = 'C:\Program Files\Lichii\lichii.exe' }
@@ -391,7 +380,9 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         (Get-PlanStep $plan 'Pair').Change | Should -BeLike '*vergisst*Wii U*'
         (Get-PlanStep $plan 'AudioDevice').Change | Should -BeLike '*FxSound 14.1.0.0*UAC*'
         (Get-PlanStep $plan 'GameProfiles').Change | Should -BeLike '*D:\Spiele; E:\Switch (mit Unterordnern)*'
-        (Get-PlanStep $plan 'GameDisplay').Change | Should -BeLike '*Anzeigeeinstellungen*VDD by MTT*erweitern*'
+        (Get-PlanStep $plan 'Flash').Change | Should -BeLike '*Toffee 0.2.0*esptool*nativen USB-Port*'
+        (Get-PlanStep $plan 'GameDisplay').Change[0] | Should -BeLike '*Virtual Display Driver 25.7.23*Prüfsumme*Toffee*UAC*'
+        (Get-PlanStep $plan 'GameDisplay').Change[1] | Should -BeLike '*VDD by MTT*einschalten*Ecke*'
         (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*LichiiGamepadWatcher-S-1-5-21*fragt die Einrichtung*'
     }
 
@@ -432,6 +423,12 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*starten*Spiel A*'
     }
 
+    It 'only turns the game display on when the driver is there' {
+        $plan = Get-Plan (New-SetupState -Override @{ DisplayDriverPresent = $true })
+        @((Get-PlanStep $plan 'GameDisplay').Change) | Should -HaveCount 1
+        (Get-PlanStep $plan 'GameDisplay').Change[0] | Should -BeLike '*VDD by MTT*einschalten*'
+    }
+
     It 'leaves the game display when the watcher streams a window' {
         $plan = Get-Plan (New-SetupState -Override @{ GameDisplayName = $null })
         (Get-PlanStep $plan 'GameDisplay').Status | Should -Be 'Done'
@@ -441,8 +438,8 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         $plan = Get-Plan (New-SetupState -Override @{ BridgeMissing = @(); AudioAction = 'Reuse' })
         $text = Invoke-InModule { param($Step) Format-SetupPlan -Step $Step } @{ Step = $plan }
         $text | Should -BeLike 'Diese Änderungen nimmt die Einrichtung an diesem PC vor:*'
-        $text | Should -Match '(?m)^   3  Board flashen, Anzeigetreiber$'
-        $text | Should -Match '(?m)^      - Die Toffee-App starten'
+        $text | Should -Match '(?m)^   3  Board flashen$'
+        $text | Should -Match '(?m)^      - Die Firmware von Toffee 0.2.0 auf das Board flashen'
         $text | Should -Match '(?ms)Schon erledigt, das überspringt sie:.*^   2  Brücke laden: Toffee 0.2.0 liegt geprüft'
         $text | Should -Match '(?m)^   5  Tongerät: Das Tongerät ist da'
         $text | Should -Not -BeLike '*PC prüfen*'
@@ -547,6 +544,7 @@ Describe 'Install-LichiiGamepad' {
         $script:TaskRegistered = $false
         $script:TaskArgument = New-TaskArgument -Module $script:ModulePath
         $script:DisplayActive = $true
+        $script:DriverPresent = $true
         $script:Pairing = [pscustomobject]@{ Status = 'Paired'; Message = '' }
 
         Mock Test-Windows64Bit -ModuleName LichiiGamepad { $true }
@@ -571,8 +569,14 @@ Describe 'Install-LichiiGamepad' {
         }
         Mock Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad { $script:WatcherRunning = $false }
         Mock Get-ToffeeAppProcess -ModuleName LichiiGamepad { }
-        Mock Start-ToffeeApp -ModuleName LichiiGamepad { }
         Mock Wait-ToffeeAppExit -ModuleName LichiiGamepad { }
+        Mock Wait-BridgePort -ModuleName LichiiGamepad { 'COM7' }
+        Mock Write-BridgeFirmware -ModuleName LichiiGamepad { }
+        Mock Test-DisplayDriverDevice -ModuleName LichiiGamepad { $script:DriverPresent }
+        Mock Save-DisplayDriverPackage -ModuleName LichiiGamepad { Join-Path $Path 'VirtualDisplayDriver' }
+        Mock Install-DisplayDriver -ModuleName LichiiGamepad { $script:DriverPresent = $true }
+        Mock Enable-GameDisplay -ModuleName LichiiGamepad { if ($script:DriverPresent) { $script:DisplayActive = $true; 0 } else { -101 } }
+        Mock Start-Sleep -ModuleName LichiiGamepad { }
         Mock Invoke-ToffeePairing -ModuleName LichiiGamepad { $script:Pairing }
         Mock Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad {
             [pscustomobject]@{ Action = 'Install'; InstanceId = 'ROOT\MEDIA\0001'; EndpointName = 'Lautsprecher (FxSound Audio Enhancer)'; RebootRequired = $false }
@@ -642,21 +646,32 @@ Describe 'Install-LichiiGamepad' {
         $null = Install-LichiiGamepad -LichiiPath $Lichii -QtConfigPath $QtConfig -LichiiConfigPath $GamepadConfig -GameProfilePath $GameProfiles `
             -WatcherConfigPath $WatcherConfig -DataPath $Data -WhatIf -InformationVariable info 6>$null
         ($info -join "`n") | Should -BeLike '*Diese Änderungen nimmt die Einrichtung an diesem PC vor:*Brücke laden*Wächter*'
-        foreach ($command in 'Save-BridgeRelease', 'Start-ToffeeApp', 'Invoke-ToffeePairing', 'Install-LichiiGamepadAudioDevice', 'Set-LichiiGamepadLichiiConfig',
-            'New-LichiiGamepadGameProfile', 'Set-LichiiGamepadGameDisplay', 'Register-LichiiGamepadWatcher', 'Stop-LichiiGamepadWatcher') {
+        foreach ($command in 'Save-BridgeRelease', 'Write-BridgeFirmware', 'Invoke-ToffeePairing', 'Install-LichiiGamepadAudioDevice', 'Set-LichiiGamepadLichiiConfig',
+            'New-LichiiGamepadGameProfile', 'Install-DisplayDriver', 'Enable-GameDisplay', 'Set-LichiiGamepadGameDisplay', 'Register-LichiiGamepadWatcher',
+            'Stop-LichiiGamepadWatcher') {
             Should -Invoke $command -ModuleName LichiiGamepad -Times 0 -Exactly
         }
         Test-Path -LiteralPath (Join-Path $Data 'setup.json') | Should -BeFalse
     }
 
     It 'runs through every step on a fresh PC and carries the names from one to the next' {
-        $Answers.Enqueue('j')   # flash complete
+        $script:DisplayActive = $false
+        $script:DriverPresent = $false
         $Answers.Enqueue('2')   # the second game profile
         $checks = @(Invoke-Setup 6>$null)
 
         Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly
-        Should -Invoke Start-ToffeeApp -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Path -eq $script:App }
-        Should -Invoke Wait-ToffeeAppExit -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $Port -eq 'COM7' -and $ZipPath -eq (Join-Path $script:Data 'Toffee\0.2.0\toffee-v0.2.0-firmware.zip')
+        }
+        Should -Invoke Wait-ToffeeAppExit -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Save-DisplayDriverPackage -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $DisplayDriver.Tag -eq '25.7.23' -and $Path -eq (Join-Path $script:Data 'display-driver\25.7.23')
+        }
+        Should -Invoke Install-DisplayDriver -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $AppPath -eq $script:App -and $Folder -eq (Join-Path $script:Data 'display-driver\25.7.23\VirtualDisplayDriver')
+        }
+        Should -Invoke Enable-GameDisplay -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $FilePath -eq $script:Cli -and $TimeoutSeconds -eq 300 }
         Should -Invoke Set-LichiiGamepadLichiiConfig -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $AudioDevice -eq 'Lautsprecher (FxSound Audio Enhancer)' }
         Should -Invoke Set-LichiiGamepadInputProfile -ModuleName LichiiGamepad -Times 1 -Exactly
@@ -677,7 +692,8 @@ Describe 'Install-LichiiGamepad' {
     It 'skips on a second run what is done, says so and creates nothing twice' {
         Set-DoneState
         $output = Invoke-Setup 6>&1
-        foreach ($command in 'Save-BridgeRelease', 'Start-ToffeeApp', 'Invoke-ToffeePairing', 'Register-LichiiGamepadWatcher', 'Stop-LichiiGamepadWatcher', 'Start-WatcherTask', 'Read-SetupAnswer') {
+        foreach ($command in 'Save-BridgeRelease', 'Write-BridgeFirmware', 'Invoke-ToffeePairing', 'Install-DisplayDriver', 'Enable-GameDisplay', 'Register-LichiiGamepadWatcher',
+            'Stop-LichiiGamepadWatcher', 'Start-WatcherTask', 'Read-SetupAnswer') {
             Should -Invoke $command -ModuleName LichiiGamepad -Times 0 -Exactly
         }
         $text = Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord])
@@ -689,7 +705,6 @@ Describe 'Install-LichiiGamepad' {
 
     It 'asks for lichii.exe when neither the parameter nor a game profile names it' {
         $Answers.Enqueue('"' + $LichiiDir + '"')
-        $Answers.Enqueue('j')
         $Answers.Enqueue('1')
         $null = Invoke-Setup -Extra @{ LichiiPath = '' } 6>$null
         Should -Invoke Test-LichiiGamepadHost -ModuleName LichiiGamepad -ParameterFilter { $LichiiPath -eq $script:Lichii }
@@ -702,6 +717,7 @@ Describe 'Install-LichiiGamepad' {
         @{ Case = 'qt-config.ini is missing'; Expected = '*qt-config.ini*Lichii einmal starten*' }
         @{ Case = 'eden-cli.exe is missing'; Expected = '*eden-cli.exe fehlt*' }
         @{ Case = 'GitHub cannot be reached'; Expected = '*GitHub ist nicht erreichbar*-ToffeePath*' }
+        @{ Case = 'GitHub cannot be reached for the display driver'; Expected = '*GitHub ist nicht erreichbar*Anzeigetreiber. Die Verbindung*' }
         @{ Case = 'the app of FxSound is installed'; Expected = '*App von FxSound*' }
     ) {
         switch ($Case) {
@@ -711,6 +727,12 @@ Describe 'Install-LichiiGamepad' {
             'qt-config.ini is missing' { Remove-Item -LiteralPath $QtConfig }
             'eden-cli.exe is missing' { Remove-Item -LiteralPath (Join-Path $LichiiDir 'eden-cli.exe') }
             'GitHub cannot be reached' { Mock Test-InternetAccess -ModuleName LichiiGamepad { $false } }
+            'GitHub cannot be reached for the display driver' {
+                Set-DoneState
+                $script:DisplayActive = $false
+                $script:DriverPresent = $false
+                Mock Test-InternetAccess -ModuleName LichiiGamepad { $false }
+            }
             'the app of FxSound is installed' { Mock Get-InstalledProgram -ModuleName LichiiGamepad { [pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' } } }
         }
         { Invoke-Setup 3>$null 6>$null } | Should -Throw "$Expected"
@@ -722,7 +744,6 @@ Describe 'Install-LichiiGamepad' {
     It 'checks the checksums of a folder given with -ToffeePath, loads nothing, and takes toffee-cli.exe from it' {
         $script:Bridge = 'Valid'
         $folder = Join-Path $Root 'Downloads\Toffee'
-        $Answers.Enqueue('j')
         $Answers.Enqueue('1')
         $null = Invoke-Setup -Extra @{ ToffeePath = $folder } 6>$null
         Should -Invoke Get-BridgeFolderState -ModuleName LichiiGamepad -ParameterFilter { $ShortName -and $Path -eq $folder }
@@ -737,7 +758,7 @@ Describe 'Install-LichiiGamepad' {
 
     It 'ends after the time limit of pairing with the way to pair anew, and starts the stopped watcher again' {
         Set-DoneState
-        $script:Pairing = [pscustomobject]@{ Status = 'Timeout'; Message = 'Das GamePad hat sich in 300 s nicht gekoppelt. Neu koppeln: Install-LichiiGamepad erneut ausführen.' }
+        $script:Pairing = [pscustomobject]@{ Status = 'Timeout'; Message = 'Das GamePad hat sich in 300 s nicht gekoppelt. Neu koppeln: die Einrichtung erneut starten.' }
         { Invoke-Setup -Extra @{ Redo = 'Pair' } 6>$null } | Should -Throw '*Schritt 4 (GamePad koppeln)*Neu koppeln*neuer Lauf*'
         Should -Invoke Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Start-WatcherTask -ModuleName LichiiGamepad -Times 1 -Exactly
@@ -745,47 +766,79 @@ Describe 'Install-LichiiGamepad' {
         Should -Invoke Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 0 -Exactly
     }
 
-    It 'stops at flashing when the app did not show "Flash complete", and notes nothing' {
-        $Answers.Enqueue('vielleicht')
-        $Answers.Enqueue('n')
-        { Invoke-Setup 6>$null } | Should -Throw '*Schritt 3*nicht geflasht*'
-        Test-Path -LiteralPath (Join-Path $Data 'setup.json') | Should -BeFalse
+    It 'stops at flashing when esptool fails, notes nothing and starts the stopped watcher again' {
+        Set-DoneState
+        Mock Write-BridgeFirmware -ModuleName LichiiGamepad { throw 'Das Flashen an COM7 ist fehlgeschlagen (esptool, Code 2).' }
+        { Invoke-Setup -Extra @{ Redo = 'Flash' } 6>$null } | Should -Throw '*Schritt 3 (Board flashen)*esptool, Code 2*neuer Lauf*'
+        Should -Invoke Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Start-WatcherTask -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 0 -Exactly
     }
 
-    It 'waits for the Toffee app to close before pairing' {
-        $script:Bridge = 'Valid'
-        [System.IO.File]::WriteAllText((Join-Path $Data 'setup.json'), '{"flashedVersion":"0.2.0","paired":false}')
+    It 'waits for the Toffee app to close before flashing and pairing' {
         Mock Get-ToffeeAppProcess -ModuleName LichiiGamepad { [pscustomobject]@{ ProcessName = 'toffee-v0.2.0-windows-x64' } }
         $Answers.Enqueue('1')
         $null = Invoke-Setup 6>$null
-        Should -Invoke Wait-ToffeeAppExit -ModuleName LichiiGamepad -Times 1 -Exactly
-        Should -Invoke Start-ToffeeApp -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Wait-ToffeeAppExit -ModuleName LichiiGamepad -Times 2 -Exactly
+    }
+
+    It 'installs no display driver when Windows has one, and only turns the game display on' {
+        $script:DisplayActive = $false
+        $Answers.Enqueue('1')
+        $output = Invoke-Setup 6>&1
+        Should -Invoke Save-DisplayDriverPackage -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Install-DisplayDriver -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Enable-GameDisplay -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Open-DisplaySetting -ModuleName LichiiGamepad -Times 0 -Exactly
+        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*Spielanzeige "VDD by MTT" ist eingeschaltet*'
+    }
+
+    It 'waits for the adapter of a new driver before it turns the game display on' {
+        $script:DisplayActive = $false
+        $script:Tries = 0
+        Mock Enable-GameDisplay -ModuleName LichiiGamepad {
+            $script:Tries++
+            if ($script:Tries -lt 3) { return -101 }
+            $script:DisplayActive = $true
+            0
+        }
+        $Answers.Enqueue('1')
+        $null = Invoke-Setup 6>$null
+        Should -Invoke Enable-GameDisplay -ModuleName LichiiGamepad -Times 3 -Exactly
+        Should -Invoke Open-DisplaySetting -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'stops at the display driver when UAC is declined, and turns nothing on' {
+        $script:DisplayActive = $false
+        $script:DriverPresent = $false
+        Mock Install-DisplayDriver -ModuleName LichiiGamepad { throw 'Die UAC-Abfrage für den Anzeigetreiber wurde abgelehnt.' }
+        { Invoke-Setup 6>$null } | Should -Throw '*Schritt 8 (Spielanzeige)*UAC*abgelehnt*neuer Lauf*'
+        Should -Invoke Enable-GameDisplay -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 0 -Exactly
     }
 
     It 'asks for a restart when Windows lists no playback device of the audio device yet' {
         Mock Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad { [pscustomobject]@{ Action = 'Install'; InstanceId = 'ROOT\MEDIA\0001'; EndpointName = $null; RebootRequired = $true } }
-        $Answers.Enqueue('j')
         { Invoke-Setup 6>$null } | Should -Throw '*Schritt 5 (Tongerät)*neu starten*erneut*'
         Should -Invoke Set-LichiiGamepadLichiiConfig -ModuleName LichiiGamepad -Times 0 -Exactly
     }
 
-    It 'leads through extending the game display when it is not active, and asks again' {
+    It 'leads through extending the game display by hand when it does not turn on, and asks again' {
         $script:DisplayActive = $false
+        Mock Enable-GameDisplay -ModuleName LichiiGamepad { -2 }
         $script:Calls = 0
         Mock Read-SetupAnswer -ModuleName LichiiGamepad {
             $script:Calls++
-            if ($Prompt -like 'Enter*' -and $script:Calls -ge 3) { $script:DisplayActive = $true }
+            if ($Prompt -like 'Enter*' -and $script:Calls -ge 2) { $script:DisplayActive = $true }
             $script:Answers.Dequeue()
         }
-        $Answers.Enqueue('j')
         $Answers.Enqueue('')
         $Answers.Enqueue('')
         $Answers.Enqueue('1')
         $output = Invoke-Setup 6>&1
         Should -Invoke Open-DisplaySetting -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Set-LichiiGamepadGameDisplay -ModuleName LichiiGamepad -Times 1 -Exactly
-        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*noch nicht aktiv*Dell U2415*'
+        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*Win+P*Änderungen beibehalten*noch nicht aktiv*Dell U2415*'
     }
 
     It 'registers the watcher anew for the loaded toffee-cli and keeps its game, arguments and times' {
@@ -813,10 +866,8 @@ Describe 'Install-LichiiGamepad' {
     }
 
     It 'takes the game of -GameProfile and refuses one that is not in the list' {
-        $Answers.Enqueue('j')
         $null = Invoke-Setup -Extra @{ GameProfile = 'Spiel A' } 6>$null
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $GameProfile -eq 'Spiel A' }
-        $Answers.Enqueue('j')
         { Invoke-Setup -Extra @{ GameProfile = 'Gibt es nicht' } 6>$null } | Should -Throw "*Schritt 9*Gibt es nicht*Spiel A*Lisa's Garten*"
     }
 

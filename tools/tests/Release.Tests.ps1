@@ -81,6 +81,7 @@ Describe 'Get-ReleaseVersion' {
         $release.Version | Should -BeExactly '0.1.0'
         $release.Tag | Should -BeExactly 'v0.1.0'
         $release.Package | Should -BeExactly 'lichii-wiiu-gamepad-0.1.0.zip'
+        $release.SetupProgram | Should -BeExactly 'LichiiGamepad-Einrichtung-0.1.0.exe'
     }
 
     It 'marks <Version> as pre-release: <Prerelease>' -ForEach @(
@@ -174,12 +175,13 @@ Describe 'Format-ReleaseBillOfMaterials' {
         $lines = @($table -split "`n")
         $lines[0] | Should -BeExactly '| Teil | Version | Woher |'
         $lines[1] | Should -BeExactly '| --- | --- | --- |'
-        $lines.Count | Should -Be 6
+        $lines.Count | Should -Be 7
         $table | Should -Match ([regex]::Escape("Build $($script:Bom.Lichii.TestedBuild), mindestens $($script:Bom.Lichii.MinBuild)"))
         $table | Should -Match ([regex]::Escape("https://github.com/$($script:Bom.Bridge.Repository)/releases/tag/v$($script:Bom.Bridge.TestedVersion)"))
         $table | Should -Match ([regex]::Escape("https://github.com/$($script:Bom.Audio.Package.Repository)/tree/$($script:Bom.Audio.Package.Commit)/$($script:Bom.Audio.Package.Path)"))
         $table | Should -Match ([regex]::Escape("https://github.com/$($script:Bom.Audio.Source.Repository)/tree/$($script:Bom.Audio.Source.Tag)"))
         $table | Should -Match ([regex]::Escape($script:Bom.Audio.Version))
+        $table | Should -Match ([regex]::Escape("https://github.com/$($script:Bom.DisplayDriver.Repository)/releases/tag/$($script:Bom.DisplayDriver.Tag)"))
         foreach ($board in $script:Bom.Boards) { $table | Should -Match ([regex]::Escape($board)) }
     }
 
@@ -219,9 +221,9 @@ Describe 'New-ReleasePackage.ps1' {
         $script:Notes = [System.IO.File]::ReadAllText((Join-Path $script:Dist 'release-notes.md'), [System.Text.Encoding]::UTF8)
     }
 
-    It 'writes the ZIP, the bill of materials, SHA256SUMS.txt and the text of the release' {
+    It 'writes the ZIP, the program of the setup, the bill of materials, SHA256SUMS.txt and the text of the release' {
         @(Get-ChildItem -LiteralPath $script:Dist -File | ForEach-Object Name | Sort-Object) |
-            Should -Be @('bill-of-materials.json', $script:Release.Package, 'release-notes.md', 'SHA256SUMS.txt' | Sort-Object)
+            Should -Be @('bill-of-materials.json', $script:Release.Package, $script:Release.SetupProgram, 'release-notes.md', 'SHA256SUMS.txt' | Sort-Object)
         $script:Result.Version | Should -BeExactly $script:Release.Version
     }
 
@@ -240,6 +242,22 @@ Describe 'New-ReleasePackage.ps1' {
         }
     }
 
+    It 'packs the ZIP and the version into the program of the setup' {
+        # Read only the resources of the program: loading its bytes runs none of its code.
+        $program = [System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes((Join-Path $script:Dist $script:Release.SetupProgram)))
+        @($program.GetManifestResourceNames() | Sort-Object) | Should -Be @('LichiiGamepad.version', 'LichiiGamepad.zip')
+        $read = {
+            param($Name)
+            $stream = $program.GetManifestResourceStream($Name)
+            $copy = New-Object System.IO.MemoryStream
+            try { $stream.CopyTo($copy); , $copy.ToArray() } finally { $stream.Dispose(); $copy.Dispose() }
+        }
+        $zip = & $read 'LichiiGamepad.zip'
+        [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($zip)).Replace('-', '') |
+            Should -BeExactly (Get-FileHash -LiteralPath $script:Zip -Algorithm SHA256).Hash
+        [System.Text.Encoding]::UTF8.GetString((& $read 'LichiiGamepad.version')) | Should -BeExactly $script:Release.Version
+    }
+
     It 'ships the bill of materials of the module unchanged' {
         (Get-FileHash -LiteralPath (Join-Path $script:Dist 'bill-of-materials.json') -Algorithm SHA256).Hash |
             Should -BeExactly (Get-FileHash -LiteralPath (Join-Path $script:Root 'host\LichiiGamepad\bill-of-materials.json') -Algorithm SHA256).Hash
@@ -247,8 +265,8 @@ Describe 'New-ReleasePackage.ps1' {
 
     It 'lists every file of the release in SHA256SUMS.txt with its checksum' {
         $lines = @(([System.IO.File]::ReadAllText((Join-Path $script:Dist 'SHA256SUMS.txt'))).TrimEnd("`n") -split "`n")
-        $lines | Should -HaveCount 2
-        foreach ($name in 'bill-of-materials.json', $script:Release.Package) {
+        $lines | Should -HaveCount 3
+        foreach ($name in 'bill-of-materials.json', $script:Release.Package, $script:Release.SetupProgram) {
             $hash = (Get-FileHash -LiteralPath (Join-Path $script:Dist $name) -Algorithm SHA256).Hash.ToLowerInvariant()
             $lines | Should -Contain "$hash  $name"
         }
@@ -263,7 +281,7 @@ Describe 'New-ReleasePackage.ps1' {
     It 'fills every placeholder of the templates' {
         $script:Readme | Should -Not -Match '\{\{'
         $script:Notes | Should -Not -Match '\{\{'
-        $script:Notes | Should -Match ([regex]::Escape("gh attestation verify $($script:Release.Package) --repo owner/project"))
+        $script:Notes | Should -Match ([regex]::Escape("gh attestation verify $($script:Release.SetupProgram) --repo owner/project"))
     }
 
     It 'writes README.txt with CRLF for Notepad' {
@@ -275,6 +293,7 @@ Describe 'New-ReleasePackage.ps1' {
         $lines = @(Get-Content -LiteralPath $script:OutputFile)
         $lines | Should -Contain "version=$($script:Release.Version)"
         $lines | Should -Contain "package=$($script:Release.Package)"
+        $lines | Should -Contain "setup-program=$($script:Release.SetupProgram)"
         $lines | Should -Contain "prerelease=$("$($script:Release.Prerelease)".ToLowerInvariant())"
     }
 
