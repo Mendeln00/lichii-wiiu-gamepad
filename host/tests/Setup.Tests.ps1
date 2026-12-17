@@ -6,6 +6,15 @@
         InModuleScope LichiiGamepad -Parameters $Parameters -ScriptBlock $ScriptBlock
     }
 
+    # The manifest of the module under test, and the arguments Register-LichiiGamepadWatcher gives its task.
+    $script:ModulePath = Invoke-InModule { Get-WatcherModulePath }
+    function New-TaskArgument {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([string]$Module)
+        $command = "Import-Module '{0}' -ErrorAction Stop; Start-LichiiGamepadWatcher -ConfigPath 'C:\Daten\watcher.json'" -f ($Module -replace "'", "''")
+        Invoke-InModule { param($Command) Join-CommandLineArgument -Argument @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', $Command) } @{ Command = $command }
+    }
+
     # The [UI] part of a qt-config.ini as Lichii build-650 writes it, with the folders Lichii adds itself.
     function New-QtConfigText {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
@@ -443,10 +452,15 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
 Describe 'Get-WatcherSetupState and Merge-ToffeeAudioArgument' {
     BeforeAll {
         function Get-State {
-            param($Setting, [bool]$Task = $true, [string]$Cli = 'C:\Daten\Toffee\0.2.0\toffee-cli-v0.2.0-windows-x64.exe', [string[]]$Names = @('Spiel A', 'Spiel B'), [string]$Audio = 'Lautsprecher (FxSound Audio Enhancer)')
-            Invoke-InModule { param($Setting, $Task, $Cli, $Names, $Audio) Get-WatcherSetupState -Setting $Setting -TaskRegistered $Task -ToffeeCliPath $Cli -ProfileName $Names -AudioDevice $Audio } @{
-                Setting = $Setting; Task = $Task; Cli = $Cli; Names = $Names; Audio = $Audio
-            }
+            param(
+                $Setting, [bool]$Task = $true, [string]$Module = $script:ModulePath, [string]$Cli = 'C:\Daten\Toffee\0.2.0\toffee-cli-v0.2.0-windows-x64.exe',
+                [string[]]$Names = @('Spiel A', 'Spiel B'), [string]$Audio = 'Lautsprecher (FxSound Audio Enhancer)'
+            )
+            $argument = if ($Task) { New-TaskArgument -Module $Module } else { $null }
+            Invoke-InModule {
+                param($Setting, $Argument, $ModulePath, $Cli, $Names, $Audio)
+                Get-WatcherSetupState -Setting $Setting -TaskArgument $Argument -ModulePath $ModulePath -ToffeeCliPath $Cli -ProfileName $Names -AudioDevice $Audio
+            } @{ Setting = $Setting; Argument = $argument; ModulePath = $script:ModulePath; Cli = $Cli; Names = $Names; Audio = $Audio }
         }
         $script:Setting = [ordered]@{
             GameProfile     = 'Spiel B'
@@ -459,14 +473,20 @@ Describe 'Get-WatcherSetupState and Merge-ToffeeAudioArgument' {
         $state = Get-State $Setting
         $state.Current | Should -BeTrue
         $state.GameProfile | Should -Be 'Spiel B'
+        (Get-State $Setting -Module $ModulePath.ToUpperInvariant()).Current | Should -BeTrue
     }
 
     It 'is not current, but keeps the game, when <Case>' -ForEach @(
-        @{ Case = 'the task is missing'; Task = $false; Cli = 'C:\Daten\Toffee\0.2.0\toffee-cli-v0.2.0-windows-x64.exe'; Audio = 'Lautsprecher (FxSound Audio Enhancer)' }
-        @{ Case = 'it starts another toffee-cli'; Task = $true; Cli = 'D:\Toffee\toffee-cli.exe'; Audio = 'Lautsprecher (FxSound Audio Enhancer)' }
-        @{ Case = 'the audio device changed'; Task = $true; Cli = 'C:\Daten\Toffee\0.2.0\toffee-cli-v0.2.0-windows-x64.exe'; Audio = 'Lautsprecher 2 (FxSound Audio Enhancer)' }
+        @{ Case = 'the task is missing'; Task = $false; Module = $null; Cli = $null; Audio = $null }
+        @{ Case = 'its task imports the module from another folder'; Task = $true; Module = "D:\Lisa's Alt\LichiiGamepad\LichiiGamepad.psd1"; Cli = $null; Audio = $null }
+        @{ Case = 'it starts another toffee-cli'; Task = $true; Module = $null; Cli = 'D:\Toffee\toffee-cli.exe'; Audio = $null }
+        @{ Case = 'the audio device changed'; Task = $true; Module = $null; Cli = $null; Audio = 'Lautsprecher 2 (FxSound Audio Enhancer)' }
     ) {
-        $state = Get-State $Setting -Task $Task -Cli $Cli -Audio $Audio
+        $arguments = @{ Task = $Task }
+        if ($Module) { $arguments.Module = $Module }
+        if ($Cli) { $arguments.Cli = $Cli }
+        if ($Audio) { $arguments.Audio = $Audio }
+        $state = Get-State $Setting @arguments
         $state.Current | Should -BeFalse
         $state.GameProfile | Should -Be 'Spiel B'
     }
@@ -476,6 +496,19 @@ Describe 'Get-WatcherSetupState and Merge-ToffeeAudioArgument' {
         $none = Get-State $null
         $none.Current | Should -BeFalse
         $none.GameProfile | Should -BeNullOrEmpty
+    }
+
+    It 'reads the module manifest from the arguments of the task, with an apostrophe in the path' {
+        $argument = New-TaskArgument -Module "D:\Lisa's Repo\host\LichiiGamepad\LichiiGamepad.psd1"
+        Invoke-InModule { param($Argument) Get-WatcherTaskModule -Argument $Argument } @{ Argument = $argument } |
+            Should -BeExactly "D:\Lisa's Repo\host\LichiiGamepad\LichiiGamepad.psd1"
+        Invoke-InModule { Get-WatcherTaskModule -Argument '-NoProfile -Command "Start-Something"' } | Should -BeNullOrEmpty
+        Invoke-InModule { Get-WatcherTaskModule -Argument '' } | Should -BeNullOrEmpty
+    }
+
+    It 'is the manifest next to the folders of the module, as Register-LichiiGamepadWatcher gives it to the task' {
+        $ModulePath | Should -BeExactly (Join-Path (Split-Path -Parent (Get-Module LichiiGamepad).Path) 'LichiiGamepad.psd1')
+        Test-Path -LiteralPath $ModulePath | Should -BeTrue
     }
 
     It 'sets the audio device in arguments given by hand and keeps the rest' {
@@ -512,6 +545,7 @@ Describe 'Install-LichiiGamepad' {
         $script:AudioDevices = @()
         $script:WatcherRunning = $false
         $script:TaskRegistered = $false
+        $script:TaskArgument = New-TaskArgument -Module $script:ModulePath
         $script:DisplayActive = $true
         $script:Pairing = [pscustomobject]@{ Status = 'Paired'; Message = '' }
 
@@ -530,7 +564,7 @@ Describe 'Install-LichiiGamepad' {
         Mock Test-AudioDriverPackage -ModuleName LichiiGamepad { $false }
         Mock Test-InternetAccess -ModuleName LichiiGamepad { $true }
         Mock Test-WatcherRunning -ModuleName LichiiGamepad { $script:WatcherRunning }
-        Mock Test-WatcherTask -ModuleName LichiiGamepad { $script:TaskRegistered }
+        Mock Get-WatcherTaskArgument -ModuleName LichiiGamepad { if ($script:TaskRegistered) { $script:TaskArgument } }
         Mock Get-DisplayLayout -ModuleName LichiiGamepad {
             [pscustomobject]@{ GdiName = '\\.\DISPLAY1'; Name = 'Dell U2415'; Primary = $true }
             if ($script:DisplayActive) { [pscustomobject]@{ GdiName = '\\.\DISPLAY2'; Name = 'VDD by MTT'; Primary = $false } }
@@ -767,6 +801,15 @@ Describe 'Install-LichiiGamepad' {
             $GameProfile -eq 'Spiel A' -and $ToffeeCliPath -eq $script:Cli -and $GraceSeconds -eq 120 -and -not $PSBoundParameters.ContainsKey('KillSeconds') -and
             ($ToffeeArgument -join '|') -eq '--dsu-port|26761|--display|VDD by MTT|--audio-device|Lautsprecher (FxSound Audio Enhancer)'
         }
+    }
+
+    It 'registers the watcher anew when its task imports the module from another folder, and keeps its game' {
+        Set-DoneState
+        $script:TaskArgument = New-TaskArgument -Module 'D:\Alt\lichii-wiiu-gamepad\LichiiGamepad\LichiiGamepad.psd1'
+        $output = Invoke-Setup 6>&1
+        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*Diese Änderungen*Wächter anmelden*Er startet weiter "Spiel A"*'
+        Should -Invoke Read-SetupAnswer -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $GameProfile -eq 'Spiel A' -and $Start }
     }
 
     It 'takes the game of -GameProfile and refuses one that is not in the list' {

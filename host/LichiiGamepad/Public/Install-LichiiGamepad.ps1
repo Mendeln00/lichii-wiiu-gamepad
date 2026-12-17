@@ -23,7 +23,8 @@
         10. Diagnose: Test-LichiiGamepadHost -Detailed, whose checks it returns.
         Before step 2 it shows the list of changes to the PC and asks. -WhatIf shows the list only.
         A second run skips what is done and says so: bridge loaded and checked, audio device there, watcher
-        registered. Lichii's settings, game profiles and game display are compared, and only what differs changes.
+        registered for this module and this toffee-cli. Lichii's settings, game profiles and game display are compared,
+        and only what differs changes. A watcher whose task imports the module from another folder is registered anew.
         Flashing and pairing leave nothing on the PC to check, so the setup notes them in setup.json; -Redo repeats
         them. When a step fails, the setup stops, says what is missing, and a new run goes on from there.
         Needs no admin rights; only the audio device asks through UAC. Lichii and Toffee are only called and
@@ -190,7 +191,7 @@
             try { $watcherSetting = Get-WatcherSetting -Path $WatcherConfigPath }
             catch { Write-Verbose "Reading the watcher's settings failed, it is registered anew: $_" }
         }
-        $watcherState = Get-WatcherSetupState -Setting $watcherSetting -TaskRegistered (Test-WatcherTask) -ToffeeCliPath $cli `
+        $watcherState = Get-WatcherSetupState -Setting $watcherSetting -TaskArgument (Get-WatcherTaskArgument) -ModulePath (Get-WatcherModulePath) -ToffeeCliPath $cli `
             -ProfileName @($profiles | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { $_.Name }) `
             -AudioDevice (Get-GamepadAudioDevice -LichiiConfig (& $readText $LichiiConfigPath))
 
@@ -379,7 +380,8 @@
             try { $watcherSetting = Get-WatcherSetting -Path $WatcherConfigPath }
             catch { Write-Verbose "Reading the watcher's settings failed, it is registered anew: $_" }
         }
-        $watcherState = Get-WatcherSetupState -Setting $watcherSetting -TaskRegistered (Test-WatcherTask) -ToffeeCliPath $cli -ProfileName $names -AudioDevice $audioDevice
+        $watcherState = Get-WatcherSetupState -Setting $watcherSetting -TaskArgument (Get-WatcherTaskArgument) -ModulePath (Get-WatcherModulePath) -ToffeeCliPath $cli `
+            -ProfileName $names -AudioDevice $audioDevice
         if ($watcherState.Current -and (-not $GameProfile -or $GameProfile -ceq $watcherState.GameProfile)) {
             & $say "Erledigt: Der Wächter ist angemeldet und startet `"$($watcherState.GameProfile)`"."
             if (-not (Test-WatcherRunning)) {
