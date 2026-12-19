@@ -18,6 +18,7 @@ Describe 'ConvertFrom-SetupMessage' {
         }
         $message = Invoke-InModule { ConvertFrom-SetupMessage -Text "`n== Schritt 8 von 10: Spielanzeige ==" }
         $message.Number | Should -Be 8
+        $message.Total | Should -Be 10
         $message.Title | Should -Be 'Spielanzeige'
         $message.Text | Should -Be '== Schritt 8 von 10: Spielanzeige =='
     }
@@ -44,9 +45,9 @@ Describe 'Get-SetupStepTitle, Format-SetupStepItem and Format-SetupCheckFailure'
         $state = [pscustomobject]@{
             BridgeVersion = '0.2.0'; BridgeFolder = 'C:\Daten\Toffee\0.2.0'; BridgeFromToffeePath = $false; BridgeMissing = @('a')
             FlashedVersion = $null; Paired = $false; Redo = @(); WatcherRunning = $false
-            AudioAction = 'Install'; AudioName = 'FxSound Audio Enhancer'; AudioVersion = '14.1.0.0'; AudioHardwareId = 'Root\FXVAD'
+            AudioAction = 'Install'; AudioCreated = $false; AudioName = 'FxSound Audio Enhancer'; AudioVersion = '14.1.0.0'; AudioHardwareId = 'Root\FXVAD'
             LichiiConfigPath = 'C:\x.ini'; LichiiConfigExists = $false; InputProfilePath = 'C:\y.ini'
-            GameFolder = @([pscustomobject]@{ Path = 'D:\Spiele'; DeepScan = $false }); GameProfilePath = 'C:\z.json'
+            GameFolder = @('D:\Spiele'); GameProfilePath = 'C:\z.json'
             GameDisplayName = 'VDD by MTT'; GameDisplayActive = $false
             DisplayDriverPresent = $false; DisplayDriverName = 'Virtual Display Driver'; DisplayDriverTag = '25.7.23'
             WatcherCurrent = $false; WatcherGameProfile = $null; WatcherTaskName = 'T'; WatcherConfigPath = 'C:\w.json'
@@ -171,21 +172,123 @@ Describe 'The window of the setup' {
     }
 }
 
+Describe 'Repairing and removing from the window' {
+    BeforeEach {
+        $script:Window = Invoke-InModule { New-SetupWindow }
+        # Visible reads false for every control of a window that is not shown, so the tests ask for the flag itself.
+        $script:GetState = [System.Windows.Forms.Control].GetMethod('GetState', [System.Reflection.BindingFlags]'NonPublic, Instance')
+        function Test-Offered {
+            param($Control)
+            $type = $script:GetState.GetParameters()[0].ParameterType
+            $flag = if ($type.IsEnum) { [Enum]::ToObject($type, 2) } else { 2 }
+            [bool]$script:GetState.Invoke($Control, @($flag))
+        }
+    }
+    AfterEach {
+        $Window.Form.Dispose()
+    }
+
+    It 'offers both only once a setup left something on the PC: <Mode>, present <Present>' -ForEach @(
+        @{ Mode = 'Ready'; Present = $false; Offered = $false }
+        @{ Mode = 'Ready'; Present = $true; Offered = $true }
+        @{ Mode = 'Failed'; Present = $true; Offered = $true }
+        @{ Mode = 'Done'; Present = $true; Offered = $true }
+        @{ Mode = 'Running'; Present = $true; Offered = $false }
+        @{ Mode = 'Removed'; Present = $true; Offered = $false }
+    ) {
+        $Window.Present = $Present
+        Invoke-InModule { param($Window, $Mode) Set-SetupWindowMode -Window $Window -Mode $Mode } @{ Window = $Window; Mode = $Mode }
+        Test-Offered $Window.Repair | Should -Be $Offered
+        Test-Offered $Window.Remove | Should -Be $Offered
+        # After a removal the module is gone, so there is nothing left to start.
+        if ($Mode -eq 'Removed') { Test-Offered $Window.Primary | Should -BeFalse }
+    }
+
+    It 'shows the options of <Action> unticked, with the way back' -ForEach @(
+        @{ Action = 'Repair'; Primary = 'Reparatur starten'; Count = 7 }
+        @{ Action = 'Remove'; Primary = 'Jetzt deinstallieren'; Count = 1 }
+    ) {
+        Invoke-InModule {
+            param($Window, $Action)
+            Set-SetupWindowOption -Window $Window -Option @(Get-SetupOption -Action $Action)
+            Set-SetupWindowMode -Window $Window -Mode $Action
+        } @{ Window = $Window; Action = $Action }
+        Test-Offered $Window.Option | Should -BeTrue
+        $Window.Option.Items.Count | Should -Be $Count
+        $Window.Option.CheckedIndices.Count | Should -Be 0
+        $Window.Primary.Text | Should -Be $Primary
+        $Window.Secondary.Text | Should -Be 'Zurück'
+    }
+
+    It 'lists the steps of the removal and counts them in the headline' {
+        Invoke-InModule {
+            param($Window)
+            Set-SetupWindowStepList -Window $Window -Title (Get-SetupStepTitle -Removal)
+            Add-SetupWindowMessage -Window $Window -Text "`n== Schritt 3 von 5: Treiber =="
+        } @{ Window = $Window }
+        $Window.Steps.Items.Count | Should -Be 5
+        $Window.Steps.Items[2] | Should -BeLike "$([char]0x25B6)*3  Treiber"
+        $Window.Headline.Text | Should -Be 'Schritt 3 von 5: Treiber'
+    }
+
+    It 'names in each option a value that Install-LichiiGamepad -Redo takes, with the step that does it' {
+        $options = @(Invoke-InModule { Get-SetupOption -Action Repair })
+        $values = (Get-Command Install-LichiiGamepad).Parameters['Redo'].Attributes | Where-Object { $_ -is [ValidateSet] } | ForEach-Object { $_.ValidValues }
+        @($options.Id | Sort-Object) | Should -Be @($values | Sort-Object)
+        $titles = @(Invoke-InModule { Get-SetupStepTitle })
+        $titles[($options | Where-Object { $_.Id -eq 'Pair' }).Step - 1] | Should -Be 'GamePad koppeln'
+        $titles[($options | Where-Object { $_.Id -eq 'DisplayDriver' }).Step - 1] | Should -Be 'Spielanzeige'
+        (Get-Command Uninstall-LichiiGamepad).Parameters.Keys | Should -Contain (Invoke-InModule { Get-SetupOption -Action Remove }).Id
+    }
+
+    It 'repeats after a stop only what is not done, so it does not pair a second time' {
+        $left = Invoke-InModule { Select-SetupRedo -Redo 'Pair', 'DisplayDriver', 'Watcher' -StepStatus @{ 4 = 'Done'; 8 = 'Failed' } }
+        $left | Should -Be @('DisplayDriver', 'Watcher')
+        @(Invoke-InModule { Select-SetupRedo -Redo @() -StepStatus @{} }) | Should -HaveCount 0
+    }
+}
+
 Describe 'Get-SetupRunParameter' {
     It 'confirms with the click of the window, or only shows with WhatIf' {
         $run = Invoke-InModule { Get-SetupRunParameter }
-        $run.Keys | Should -Be @('Confirm')
-        $run.Confirm | Should -BeFalse
+        $run.Command | Should -Be 'Install-LichiiGamepad'
+        $run.Parameter.Keys | Should -Be @('Confirm')
+        $run.Parameter.Confirm | Should -BeFalse
         $show = Invoke-InModule { Get-SetupRunParameter -ShowOnly }
-        $show.Keys | Should -Be @('WhatIf')
-        $show.WhatIf | Should -BeTrue
+        $show.Parameter.Keys | Should -Be @('WhatIf')
+        $show.Parameter.WhatIf | Should -BeTrue
     }
 
     It 'hands the lichii.exe of an earlier run to the next one' {
         $run = Invoke-InModule { Get-SetupRunParameter -LichiiPath 'C:\Lichii\lichii.exe' }
-        $run.LichiiPath | Should -Be 'C:\Lichii\lichii.exe'
-        $run.Confirm | Should -BeFalse
-        (Invoke-InModule { Get-SetupRunParameter -LichiiPath '' }).ContainsKey('LichiiPath') | Should -BeFalse
+        $run.Parameter.LichiiPath | Should -Be 'C:\Lichii\lichii.exe'
+        $run.Parameter.Confirm | Should -BeFalse
+        (Invoke-InModule { Get-SetupRunParameter -LichiiPath '' }).Parameter.ContainsKey('LichiiPath') | Should -BeFalse
+    }
+
+    It 'repairs with -Redo what is ticked, and runs as the setup without a tick' {
+        (Invoke-InModule { Get-SetupRunParameter -Action Repair -Option 'Pair', 'Watcher' }).Parameter.Redo | Should -Be @('Pair', 'Watcher')
+        $plain = Invoke-InModule { Get-SetupRunParameter -Action Repair }
+        $plain.Command | Should -Be 'Install-LichiiGamepad'
+        $plain.Parameter.ContainsKey('Redo') | Should -BeFalse
+    }
+
+    It 'removes the setup, and keeps the settings when that is ticked' {
+        $run = Invoke-InModule { Get-SetupRunParameter -Action Remove -LichiiPath 'C:\Lichii\lichii.exe' }
+        $run.Command | Should -Be 'Uninstall-LichiiGamepad'
+        $run.Parameter.Keys | Should -Be @('Confirm')
+        (Invoke-InModule { Get-SetupRunParameter -Action Remove -Option 'KeepSettings' }).Parameter.KeepSettings | Should -BeTrue
+    }
+}
+
+Describe 'Test-SetupPresent' {
+    It 'is true once the setup wrote something, not for the unpacked module alone' {
+        $path = Join-Path $TestDrive 'Daten'
+        Invoke-InModule { param($Path) Test-SetupPresent -Path $Path } @{ Path = $path } | Should -BeFalse
+        $null = New-Item -ItemType Directory -Path (Join-Path $path 'Modul') -Force
+        Invoke-InModule { param($Path) Test-SetupPresent -Path $Path } @{ Path = $path } | Should -BeFalse
+        $null = New-Item -ItemType Directory -Path (Join-Path $path 'Toffee') -Force
+        Invoke-InModule { param($Path) Test-SetupPresent -Path $Path } @{ Path = $path } | Should -BeTrue
     }
 }
 
@@ -196,5 +299,44 @@ Describe 'Save-SetupLog' {
         $bytes = [System.IO.File]::ReadAllBytes($path)
         $bytes[0..2] | Should -Be @(0xEF, 0xBB, 0xBF)
         [System.IO.File]::ReadAllText($path) | Should -Be "Schritt 1: PC prüfen`r`n"
+    }
+
+    It 'keeps the four logs before it with Rotate, and overwrites its own log without' {
+        $path = Join-Path $TestDrive 'alt\setup.log'
+        foreach ($text in 'A', 'B', 'C', 'D', 'E', 'F') {
+            Invoke-InModule { param($Path, $Text) Save-SetupLog -Path $Path -Text $Text -Rotate -Confirm:$false } @{ Path = $path; Text = $text }
+        }
+        Invoke-InModule { param($Path) Save-SetupLog -Path $Path -Text 'F, zweiter Lauf' -Confirm:$false } @{ Path = $path }
+        $folder = Split-Path -Parent $path
+        @(Get-ChildItem -LiteralPath $folder).Count | Should -Be 5
+        [System.IO.File]::ReadAllText($path) | Should -Be 'F, zweiter Lauf'
+        [System.IO.File]::ReadAllText((Join-Path $folder 'setup.1.log')) | Should -Be 'E'
+        [System.IO.File]::ReadAllText((Join-Path $folder 'setup.4.log')) | Should -Be 'B'
+    }
+}
+
+Describe 'Skip-InformationRecord' {
+    It 'hides messages in a runspace as the window uses one, where 6>$null does not' {
+        $powershell = [System.Management.Automation.PowerShell]::Create()
+        try {
+            $null = $powershell.AddScript({
+                    param($ModulePath)
+                    & (Import-Module -Name $ModulePath -Force -PassThru) {
+                        function Write-TestHint { Write-Information -MessageData 'Hinweis' -InformationAction Continue; 'Ergebnis' }
+                        Write-TestHint 6>&1 | Skip-InformationRecord
+                    }
+                }.ToString()).AddArgument((Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1'))
+            $output = @($powershell.Invoke())
+            $powershell.Streams.Error.Count | Should -Be 0
+            $output | Should -Be @('Ergebnis')
+            $powershell.Streams.Information.Count | Should -Be 0
+        }
+        finally { $powershell.Dispose() }
+    }
+
+    It 'is what the setup uses, since 6>$null shows the messages in the window' {
+        foreach ($name in 'Install-LichiiGamepad.ps1', 'Uninstall-LichiiGamepad.ps1') {
+            [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot "..\LichiiGamepad\Public\$name")) | Should -Not -Match '6>\$null'
+        }
     }
 }

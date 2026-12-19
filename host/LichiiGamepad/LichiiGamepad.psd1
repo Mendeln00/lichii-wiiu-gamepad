@@ -25,6 +25,7 @@
         'Start-LichiiGamepadWatcher'
         'Stop-LichiiGamepadWatcher'
         'Test-LichiiGamepadHost'
+        'Uninstall-LichiiGamepad'
         'Uninstall-LichiiGamepadAudioDevice'
         'Unregister-LichiiGamepadWatcher'
         'Update-LichiiGamepadConfig'

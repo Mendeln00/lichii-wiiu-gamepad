@@ -38,9 +38,9 @@
             BridgeVersion = '0.2.0'; BridgeFolder = 'C:\Daten\Toffee\0.2.0'; BridgeFromToffeePath = $false
             BridgeMissing = @('toffee-v0.2.0-windows-x64.exe', 'toffee-cli-v0.2.0-windows-x64.exe', 'toffee-v0.2.0-firmware.zip')
             FlashedVersion = $null; Paired = $false; Redo = @(); WatcherRunning = $false
-            AudioAction = 'Install'; AudioName = 'FxSound Audio Enhancer'; AudioVersion = '14.1.0.0'; AudioHardwareId = 'Root\FXVAD'
+            AudioAction = 'Install'; AudioCreated = $false; AudioName = 'FxSound Audio Enhancer'; AudioVersion = '14.1.0.0'; AudioHardwareId = 'Root\FXVAD'
             LichiiConfigPath = 'C:\Daten\lichii-gamepad.ini'; LichiiConfigExists = $false; InputProfilePath = 'C:\Lichii\config\input\WiiU GamePad.ini'
-            GameFolder = @([pscustomobject]@{ Path = 'D:\Spiele'; DeepScan = $false }, [pscustomobject]@{ Path = 'E:\Switch'; DeepScan = $true })
+            GameFolder = @('D:\Spiele', 'E:\Switch')
             GameProfilePath = 'C:\Daten\game-profiles.json'
             GameDisplayName = 'VDD by MTT'; GameDisplayActive = $false
             DisplayDriverPresent = $false; DisplayDriverName = 'Virtual Display Driver'; DisplayDriverTag = '25.7.23'
@@ -89,19 +89,7 @@ Describe 'Get-LichiiGameFolder' {
             'Paths\gamedirs\4\path=D:/Spiele', 'Paths\gamedirs\4\deep_scan\default=true', 'Paths\gamedirs\4\deep_scan=false'
         )
         $folders = @(Invoke-InModule { param($Text) Get-LichiiGameFolder -QtConfig $Text } @{ Text = $text })
-        $folders | Should -HaveCount 1
-        $folders[0].Path | Should -Be 'D:\Spiele'
-        $folders[0].DeepScan | Should -BeFalse
-    }
-
-    It 'reads deep_scan as Lichii does: only while deep_scan\default is not true' {
-        $text = New-QtConfigText -Entry @(
-            'Paths\gamedirs\1\path=D:/Tief', 'Paths\gamedirs\1\deep_scan\default=false', 'Paths\gamedirs\1\deep_scan=true'
-            'Paths\gamedirs\2\path=D:/Standard', 'Paths\gamedirs\2\deep_scan\default=true', 'Paths\gamedirs\2\deep_scan=true'
-            'Paths\gamedirs\3\path=D:/OhneMarke', 'Paths\gamedirs\3\deep_scan=true'
-        )
-        $folders = @(Invoke-InModule { param($Text) Get-LichiiGameFolder -QtConfig $Text } @{ Text = $text })
-        $folders.DeepScan | Should -Be @($true, $false, $true)
+        $folders | Should -Be @('D:\Spiele')
     }
 
     It 'drops the quotes Lichii puts around a path with special characters, and keeps a UNC path' {
@@ -110,7 +98,7 @@ Describe 'Get-LichiiGameFolder' {
             'Paths\gamedirs\2\path=//nas/spiele'
         )
         $folders = @(Invoke-InModule { param($Text) Get-LichiiGameFolder -QtConfig $Text } @{ Text = $text })
-        $folders.Path | Should -Be @('D:\Spiele, neu\Switch.Sammlung', '\\nas\spiele')
+        $folders | Should -Be @('D:\Spiele, neu\Switch.Sammlung', '\\nas\spiele')
     }
 
     It 'reads only as many entries as size says, and each folder once' {
@@ -119,7 +107,7 @@ Describe 'Get-LichiiGameFolder' {
         )
         $text = $text.Replace('size=2', 'size=2') + "Paths\gamedirs\3\path=E:/Alt`r`n"
         $folders = @(Invoke-InModule { param($Text) Get-LichiiGameFolder -QtConfig $Text } @{ Text = $text })
-        $folders.Path | Should -Be @('D:\Spiele')
+        $folders | Should -Be @('D:\Spiele')
     }
 
     It 'returns nothing without [UI] or without games folders' {
@@ -379,9 +367,9 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         (Get-PlanStep $plan 'Bridge').Change | Should -BeLike '*Toffee 0.2.0*toffee-cli-v0.2.0-windows-x64.exe*C:\Daten\Toffee\0.2.0*'
         (Get-PlanStep $plan 'Pair').Change | Should -BeLike '*vergisst*Wii U*'
         (Get-PlanStep $plan 'AudioDevice').Change | Should -BeLike '*FxSound 14.1.0.0*UAC*'
-        (Get-PlanStep $plan 'GameProfiles').Change | Should -BeLike '*D:\Spiele; E:\Switch (mit Unterordnern)*'
+        (Get-PlanStep $plan 'GameProfiles').Change | Should -BeLike '*mit Unterordnern: D:\Spiele; E:\Switch'
         (Get-PlanStep $plan 'Flash').Change | Should -BeLike '*Toffee 0.2.0*esptool*nativen USB-Port*'
-        (Get-PlanStep $plan 'GameDisplay').Change[0] | Should -BeLike '*Virtual Display Driver 25.7.23*Prüfsumme*Toffee*UAC*'
+        (Get-PlanStep $plan 'GameDisplay').Change[0] | Should -BeLike '*Virtual Display Driver 25.7.23*Prüfsumme*Toffee*UAC*SignPath Foundation*'
         (Get-PlanStep $plan 'GameDisplay').Change[1] | Should -BeLike '*VDD by MTT*einschalten*Ecke*'
         (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*LichiiGamepadWatcher-S-1-5-21*fragt die Einrichtung*'
     }
@@ -432,6 +420,28 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
     It 'leaves the game display when the watcher streams a window' {
         $plan = Get-Plan (New-SetupState -Override @{ GameDisplayName = $null })
         (Get-PlanStep $plan 'GameDisplay').Status | Should -Be 'Done'
+    }
+
+    It 'plans a repair with Redo: each ticked part anew, and the running watcher stopped once, before the first of them' {
+        $plan = Get-Plan (New-SetupState -Override @{
+                BridgeMissing = @(); FlashedVersion = '0.2.0'; Paired = $true; WatcherRunning = $true; AudioAction = 'Reuse'; AudioCreated = $true
+                LichiiConfigExists = $true; DisplayDriverPresent = $true; GameDisplayActive = $true; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A'
+                Redo = @('AudioDevice', 'LichiiConfig', 'GameProfiles', 'DisplayDriver', 'Watcher')
+            })
+        @($plan | Where-Object { $_.Status -eq 'Done' }).Id | Should -Be @('Bridge', 'Flash', 'Pair')
+        (Get-PlanStep $plan 'AudioDevice').Change[0] | Should -BeLike '*Wächter anhalten*'
+        (Get-PlanStep $plan 'AudioDevice').Change[1] | Should -BeLike '*entfernen*neu einrichten*zwei UAC*'
+        (Get-PlanStep $plan 'LichiiConfig').Change[0] | Should -BeLike '*neu anlegen*Backup*'
+        (Get-PlanStep $plan 'GameProfiles').Change | Should -BeLike '*neu anlegen*Backup*'
+        (Get-PlanStep $plan 'GameDisplay').Change[0] | Should -BeLike '*Virtual Display Driver*installieren*'
+        (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*fragt die Einrichtung*'
+        @($plan | ForEach-Object { $_.Change } | Where-Object { $_ -like '*Wächter anhalten*' }) | Should -HaveCount 1
+    }
+
+    It 'leaves an audio device of another program alone, also with Redo' {
+        $plan = Get-Plan (New-SetupState -Override @{ AudioAction = 'Reuse'; AudioCreated = $false; Redo = @('AudioDevice') })
+        (Get-PlanStep $plan 'AudioDevice').Status | Should -Be 'Done'
+        (Get-PlanStep $plan 'AudioDevice').Note | Should -BeLike '*anderes Programm*'
     }
 
     It 'writes the changes first, each on its own line, then what is done' {
@@ -548,6 +558,8 @@ Describe 'Install-LichiiGamepad' {
         $script:Pairing = [pscustomobject]@{ Status = 'Paired'; Message = '' }
 
         Mock Test-Windows64Bit -ModuleName LichiiGamepad { $true }
+        Mock Assert-LichiiNotRunning -ModuleName LichiiGamepad { }
+        Mock Uninstall-LichiiGamepadAudioDevice -ModuleName LichiiGamepad { }
         Mock Read-SetupAnswer -ModuleName LichiiGamepad { $script:Answers.Dequeue() }
         Mock Get-BridgeFolderState -ModuleName LichiiGamepad {
             foreach ($item in $File) {
@@ -596,8 +608,8 @@ Describe 'Install-LichiiGamepad' {
         }
         Mock New-LichiiGamepadGameProfile -ModuleName LichiiGamepad {
             Write-TestProfileList
-            if ($Recurse) { [pscustomobject]@{ Name = "Lisa's Garten"; Path = 'D:\Switch\Lisa.nsp' } }
-            else { [pscustomobject]@{ Name = 'Spiel A'; Path = 'D:\Spiele\Spiel A.xci' } }
+            [pscustomobject]@{ Name = 'Spiel A'; Path = 'D:\Spiele\Spiel A.xci' }
+            [pscustomobject]@{ Name = "Lisa's Garten"; Path = 'D:\Switch\Lisa.nsp' }
         }
         Mock Open-DisplaySetting -ModuleName LichiiGamepad { }
         Mock Set-LichiiGamepadGameDisplay -ModuleName LichiiGamepad { }
@@ -675,8 +687,10 @@ Describe 'Install-LichiiGamepad' {
         Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $FilePath -eq $script:Cli -and $TimeoutSeconds -eq 300 }
         Should -Invoke Set-LichiiGamepadLichiiConfig -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $AudioDevice -eq 'Lautsprecher (FxSound Audio Enhancer)' }
         Should -Invoke Set-LichiiGamepadInputProfile -ModuleName LichiiGamepad -Times 1 -Exactly
-        Should -Invoke New-LichiiGamepadGameProfile -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { -not $Recurse -and "$GamePath" -eq $script:Games -and $LichiiPath -eq $script:Lichii }
-        Should -Invoke New-LichiiGamepadGameProfile -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Recurse -and "$GamePath" -eq $script:DeepGames }
+        # Every games folder with its subfolders, whether Lichii searches them (the second one) or not.
+        Should -Invoke New-LichiiGamepadGameProfile -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $Recurse -and ($GamePath -join '|') -eq "$($script:Games)|$($script:DeepGames)" -and $LichiiPath -eq $script:Lichii
+        }
         Should -Invoke Set-LichiiGamepadGameDisplay -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Open-DisplaySetting -ModuleName LichiiGamepad -Times 0 -Exactly
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
@@ -869,6 +883,62 @@ Describe 'Install-LichiiGamepad' {
         $null = Invoke-Setup -Extra @{ GameProfile = 'Spiel A' } 6>$null
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $GameProfile -eq 'Spiel A' }
         { Invoke-Setup -Extra @{ GameProfile = 'Gibt es nicht' } 6>$null } | Should -Throw "*Schritt 9*Gibt es nicht*Spiel A*Lisa's Garten*"
+    }
+
+    It 'stops before any change while a game runs, since a repair would take away its sound' {
+        Mock Assert-LichiiNotRunning -ModuleName LichiiGamepad { throw 'eden-cli läuft gerade.' }
+        { Invoke-Setup 6>$null } | Should -Throw '*eden-cli läuft*nichts geändert.'
+    }
+
+    It 'sets the audio device up anew with -Redo AudioDevice, with the watcher stopped meanwhile' {
+        Set-DoneState
+        Mock Read-AudioDeviceState -ModuleName LichiiGamepad { [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; CreatedDevice = $true } }
+        $null = Invoke-Setup -Extra @{ Redo = 'AudioDevice' } 6>$null
+        Should -Invoke Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Uninstall-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Start-WatcherTask -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'removes no audio device of another program with -Redo AudioDevice' {
+        Set-DoneState
+        Mock Read-AudioDeviceState -ModuleName LichiiGamepad { [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; CreatedDevice = $false } }
+        $null = Invoke-Setup -Extra @{ Redo = 'AudioDevice' } 6>$null
+        Should -Invoke Uninstall-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'makes GamePad config and game profiles anew, the old ones stay as backups, also a broken list' {
+        Set-DoneState
+        [System.IO.File]::WriteAllText($GameProfiles, '{ "profiles": [')
+        { Invoke-Setup 6>$null } | Should -Throw '*Reparieren*-Redo GameProfiles*nichts geändert.'
+        $Answers.Enqueue('1')
+        $null = Invoke-Setup -Extra @{ Redo = 'LichiiConfig', 'GameProfiles' } 6>$null
+        foreach ($path in $GamepadConfig, $GameProfiles) {
+            @(Get-ChildItem -Path "$path.*.bak") | Should -HaveCount 1
+            Test-Path -LiteralPath $path | Should -BeTrue
+        }
+        Should -Invoke Set-LichiiGamepadInputProfile -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Force }
+    }
+
+    It 'installs the display driver again with -Redo DisplayDriver, also while the game display is on' {
+        Set-DoneState
+        $output = Invoke-Setup -Extra @{ Redo = 'DisplayDriver' } 6>&1
+        Should -Invoke Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Install-DisplayDriver -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Start-WatcherTask -ModuleName LichiiGamepad -Times 1 -Exactly
+        # Windows asks for the publisher after UAC; the hardware test of #18 met it unannounced.
+        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*(UAC): Ja.*Windows-Sicherheit*SignPath Foundation*'
+        Mock Test-InternetAccess -ModuleName LichiiGamepad { $false }
+        { Invoke-Setup -Extra @{ Redo = 'DisplayDriver' } 6>$null } | Should -Throw '*GitHub ist nicht erreichbar*Anzeigetreiber*'
+    }
+
+    It 'registers the watcher anew with -Redo Watcher and asks for the game again' {
+        Set-DoneState
+        $Answers.Enqueue('2')
+        $null = Invoke-Setup -Extra @{ Redo = 'Watcher' } 6>$null
+        Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $GameProfile -eq "Lisa's Garten" -and $Start }
     }
 
     It 'warns when the diagnosis reports a failure' {

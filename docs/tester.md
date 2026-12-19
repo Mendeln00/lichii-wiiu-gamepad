@@ -14,7 +14,7 @@ Diese Anleitung führt dich vom Download der Tester‑Vorschau bis zum Spiel am 
 
 **Am PC:**
 
-- Windows 10 oder 11, 64 Bit, mit einem freien USB‑Port und Internet. Die Einrichtung lädt Toffee und die Treiber für Tongerät und Spielanzeige. Dein Windows‑Konto braucht Adminrechte, oder du kennst das Kennwort eines Admins: Windows fragt zweimal über UAC nach.
+- Windows 10 oder 11, 64 Bit, mit einem freien USB‑Port und Internet. Die Einrichtung lädt Toffee und die Treiber für Tongerät und Spielanzeige. Dein Windows‑Konto braucht Adminrechte, oder du kennst das Kennwort eines Admins: Windows fragt zweimal über UAC nach und einmal nach dem Herausgeber des Anzeigetreibers.
 - [Lichii](https://github.com/zortos293/Lichii) in dem Build, den die Stückliste nennt, eingerichtet und einmal gestartet. Lichii installierst du selbst, aus seiner offiziellen Quelle.
 - [Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) in der Version aus der Stückliste: App, `toffee-cli` und Firmware aus demselben Release. Die Einrichtung lädt und prüft sie selbst.
 
@@ -66,15 +66,22 @@ Links siehst du die zehn Schritte, rechts, was gerade passiert ([Einrichtung in 
 - Sie flasht das Board. Das dauert etwa eine halbe Minute.
 - Zum Koppeln zeigt sie vier Symbole in großer Schrift. GamePad einschalten, SYNC hinten am GamePad drücken und die Symbole am GamePad eingeben.
 - Für das Tongerät fragt Windows über UAC nach. Mit „Ja“ bestätigen.
-- Fehlt der Anzeigetreiber, fragt Windows ein zweites Mal. Danach schaltet sie die Spielanzeige ein, ohne Windows‑Einstellungen.
+- Fehlt der Anzeigetreiber, fragt Windows ein zweites Mal über UAC. Direkt danach fragt die „Windows‑Sicherheit“, ob du die Gerätesoftware von „SignPath Foundation“ installieren möchtest. Das ist der Herausgeber des Anzeigetreibers: „Installieren“ wählen. Das Häkchen „immer vertrauen“ brauchst du nicht.
+- Dann schaltet sie die Spielanzeige ein, ohne Windows‑Einstellungen.
+- Spiele findet sie in den Spieleordnern aus Lichii, auch in deren Unterordnern.
 - Gibt es mehrere Spielprofile, wählst du das Spiel, das der Wächter startet.
 - Zum Schluss prüft sie den PC und meldet „Fertig“.
 
-Bricht sie ab, steht der Grund im Fenster. „Erneut versuchen“ macht dort weiter und überspringt, was schon erledigt ist. Das Protokoll des letzten Laufs liegt in `%LOCALAPPDATA%\LichiiGamepad\setup.log`, häng es an eine [Rückmeldung](#rückmeldung) an. Für ein anderes Spiel später: `Install-LichiiGamepad -GameProfile '<Spielprofil>'` in PowerShell ([unten](#befehle-in-powershell)). Nach `-GameProfile` und einem Leerzeichen setzt die Tab‑Taste den Namen eines Spielprofils ein.
+Bricht sie ab, steht der Grund im Fenster. „Erneut versuchen“ macht dort weiter und überspringt, was schon erledigt ist. Das Protokoll liegt in `%LOCALAPPDATA%\LichiiGamepad\setup.log`, häng es an eine [Rückmeldung](#rückmeldung) an.
+
+Heb das Programm auf. Ein neuer Doppelklick bietet dann auch:
+
+- **Reparieren:** macht einzelne Teile neu, wenn etwas nicht geht, zum Beispiel das GamePad neu koppeln. Hier wählst du auch ein anderes Spiel, mit „Wächter neu anmelden“. Was zu welchem Problem passt, steht im Fenster und in der [Einrichtung am PC](setup.md#reparieren).
+- **Deinstallieren:** entfernt alles wieder ([unten](#entfernen)).
 
 ## Befehle in PowerShell
 
-Für ein anderes Spiel, zum [Entfernen](#entfernen) oder ohne das Programm brauchst du das Modul in PowerShell, als normaler Benutzer, nicht als Administrator. Windows führt ab Werk keine Skripte aus (`Restricted`). Die erste Zeile erlaubt sie nur in diesem Fenster ([research/distribution.md](../research/distribution.md#setup-für-windows)). Deine Einstellung für Windows bleibt, wie sie ist.
+Für einzelne Befehle oder ohne das Programm brauchst du das Modul in PowerShell, als normaler Benutzer, nicht als Administrator. Windows führt ab Werk keine Skripte aus (`Restricted`). Die erste Zeile erlaubt sie nur in diesem Fenster ([research/distribution.md](../research/distribution.md#setup-für-windows)). Deine Einstellung für Windows bleibt, wie sie ist.
 
 Hat das Programm die Einrichtung schon gemacht, lädst du das Modul, das es entpackt hat, den neuesten Ordner unter `%LOCALAPPDATA%\LichiiGamepad\Modul`:
 
@@ -187,28 +194,22 @@ Logs helfen bei Fehlern am meisten. Häng sie an, aber erst nachdem du Benutzern
 | Toffees Sitzungslogs, eins pro Verbindung | `%LOCALAPPDATA%\Toffee\Toffee\logs` |
 | `eden_log.txt` von Lichii | `%APPDATA%\lichii\log`, bei einem portablen Lichii `user\log` in seinem Ordner. Jeder Start schiebt das vorige Log nach `eden_log.txt.old.txt`, also gleich nach dem Fehler sichern. |
 | `watcher.log` vom Wächter | `%LOCALAPPDATA%\LichiiGamepad` |
+| `setup.log` von der Einrichtung, die vorigen als `setup.1.log` bis `setup.4.log` | `%LOCALAPPDATA%\LichiiGamepad` |
 
 Den Ordner öffnet etwa `explorer "$env:LOCALAPPDATA\Toffee\Toffee\logs"`. Keine Schlüssel, keine Spiele und keine Dumps anhängen. Ein Befehl, der die Logs gesammelt und bereinigt einpackt, kommt erst mit 1.0.
 
 ## Entfernen
 
-Erst den Wächter abmelden, dann das Tongerät entfernen. In einem PowerShell‑Fenster mit geladenem Modul ([oben](#befehle-in-powershell)):
+Das Programm der Einrichtung starten, „Deinstallieren“ und dann „Jetzt deinstallieren“ klicken. Windows fragt einmal über UAC nach, der Bildschirm kann kurz flackern. Ohne das Programm geht es in PowerShell mit geladenem Modul ([oben](#befehle-in-powershell)):
 
 ```powershell
-Unregister-LichiiGamepadWatcher
-Uninstall-LichiiGamepadAudioDevice
+Uninstall-LichiiGamepad
 ```
 
-`Uninstall-LichiiGamepadAudioDevice` fragt einmal über UAC nach. Es entfernt nur, was die Einrichtung selbst angelegt hat: Gerät, Treiber und die Ausnahme in powercfg ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47), [Einzelheiten](setup.md#spielton-auf-ein-eigenes-gerät-legen)).
+Das entfernt Wächter, Tongerät, Anzeigetreiber mit der Spielanzeige, das Eingabeprofil in Lichii und den Ordner `%LOCALAPPDATA%\LichiiGamepad`, mit Toffee, Spielprofilen und Einstellungen. Treiber, die du selbst oder die Toffee‑App installiert hat, bleiben. Willst du später weitermachen, setzt du im Fenster das Häkchen zum Behalten oder nimmst `-KeepSettings`. [Einzelheiten](setup.md#deinstallieren)
 
-Dann das Fenster schließen und in einem neuen die Ordner des Projekts und das Eingabeprofil in Lichii löschen:
+Lichii mit seinen eigenen Einstellungen, Toffees Einstellungen und deine Spiele bleiben. Hast du das ZIP von Hand entpackt, löschst du diesen Ordner selbst, nachdem du PowerShell geschlossen hast:
 
 ```powershell
-Remove-Item "$env:LOCALAPPDATA\LichiiGamepad" -Recurse
 Remove-Item "$env:USERPROFILE\lichii-wiiu-gamepad" -Recurse
-Remove-Item "$env:APPDATA\lichii\config\input\WiiU GamePad.ini"
 ```
-
-Der erste Ordner enthält Spielprofile, GamePad‑Konfiguration, Treiberpakete und die Dateien des Wächters, dazu das Toffee, das die Einrichtung geladen hat, ihre Notiz `setup.json` und das Modul, das das Programm entpackt hat. Den zweiten gibt es nur, wenn du das ZIP entpackt hast. Lichii mit seinen eigenen Einstellungen, Toffees Einstellungen und deine Spiele bleiben. Sie gehören nicht zum Projekt.
-
-Den Anzeigetreiber hat die Einrichtung mit Toffees Installer eingerichtet, die Toffee‑App nutzt denselben. Brauchst du ihn nicht mehr: im Geräte‑Manager unter „Grafikkarten“ den „Virtual Display Driver“ deinstallieren und dabei den Treiber entfernen, dann den Ordner `C:\VirtualDisplayDriver` löschen.

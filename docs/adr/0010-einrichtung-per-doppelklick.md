@@ -23,7 +23,8 @@ Gerade das Erweitern scheiterte. Windows stellt nach 15 Sekunden zurück, wenn d
 - **Flashen mit Toffees esptool.** Schritt 3 flasht selbst, mit `esptool.exe` und `manifest.json` aus Toffees Firmware‑Paket. Die Argumente sind dieselben wie in der Toffee‑App (`FirmwareFlasher::flash`), und den Port wählt die Einrichtung wie Toffee, nach dem USB‑Hersteller Espressif (`303A`). Die Toffee‑App startet die Einrichtung nicht mehr.
 - **Anzeigetreiber aus seinem Release.** Fehlt er, lädt Schritt 8 den Virtual Display Driver aus dessen GitHub‑Release. Er nimmt die Version, die Toffee 0.2.0 einbaut (25.7.23), prüft die SHA‑256 aus der Stückliste und installiert ihn mit Toffees eigenem Installer, `toffee --install-display-driver <Ordner>`.
 - **Spielanzeige ohne Windows‑Einstellungen.** Die Einrichtung schaltet sie ein wie die Toffee‑App (`ChangeDisplaySettingsEx`, rechts neben den anderen Anzeigen, 1280×720). Windows fragt dabei nicht zurück. Nur wenn das scheitert, leitet sie zum Erweitern von Hand an.
-- **Zwei UAC‑Abfragen:** Tongerät und Anzeigetreiber. Alles andere läuft als normaler Benutzer.
+- **Drei Abfragen von Windows:** UAC für das Tongerät, UAC für den Anzeigetreiber und danach die „Windows‑Sicherheit“, ob der Gerätesoftware von „SignPath Foundation“ zu trauen ist. Die dritte zeigte erst der Hardwaretest. Das Fenster kündigt alle drei an. Alles andere läuft als normaler Benutzer.
+- **Reparieren und Deinstallieren im selben Programm** (Nachtrag 2026‑12‑19). Reparieren ist die Einrichtung mit `-Redo`: Sie macht die angekreuzten Teile neu und prüft den Rest wie sonst. Deinstallieren ist `Uninstall-LichiiGamepad`. Es entfernt nur, was die Einrichtung selbst angelegt hat, beide Treiber hinter einer UAC‑Abfrage. Den Anzeigetreiber erkennt es daran, dass seine INF in Windows byte‑gleich mit der des geladenen Pakets ist, denn die Toffee‑App installiert denselben Treiber. Im Ordner der Einrichtung löscht es nur Namen, die das Modul selbst vergibt.
 
 ## Verworfene Wege
 
@@ -32,6 +33,8 @@ Gerade das Erweitern scheiterte. Windows stellt nach 15 Sekunden zurück, wenn d
 - **esptool selbst laden** (Python oder eine eigene Build‑Datei): Das wäre ein weiterer fremder Teil. Toffees Paket bringt das passende esptool 4.12.0 schon mit.
 - **Den Anzeigetreiber aus der Toffee‑App lösen:** Die App trägt ihn als Ressource in sich. Ihn herauszuholen hieße, Toffees Programm zu zerlegen. Ihr Installer nimmt aber einen Ordner an.
 - **Den Treiber selbst installieren** (pnputil oder SetupAPI): Das ginge. Toffees Installer legt das Gerät aber genau so an, wie die App es erwartet: ein Gerät `Root\MttVDD`, Einstellungen in `C:\VirtualDisplayDriver`.
+- **SignPath als vertrauenswürdigen Herausgeber eintragen,** damit die dritte Abfrage entfällt: Das gälte danach für jeden Treiber mit diesem Zertifikat, und SignPath signiert für viele Projekte.
+- **Eintrag unter „Installierte Apps“:** gehört zum Setup mit Startmenü (unten). Ohne ihn braucht die Deinstallation das Programm oder den Befehl.
 - **Fragen in der Konsole:** Das war die Ausgangslage. Vor dem ersten Befehl stehen zu viele Handgriffe.
 - **Installer mit Startmenü** (MSI, Inno Setup): Der kommt mit der Signatur und der Deinstallation, die [ADR 0008](0008-verbreitung-ueber-github-releases.md) für das Setup verlangt. Das Programm hier legt nichts im Startmenü an.
 - **PS2EXE:** Es macht aus einem Skript eine `.exe`, und Virenscanner melden solche Programme oft. Der Wächter bräuchte das Modul trotzdem als Dateien.
@@ -40,9 +43,9 @@ Gerade das Erweitern scheiterte. Windows stellt nach 15 Sekunden zurück, wenn d
 ## Folgen
 
 - **Unsigniert:** SmartScreen warnt beim ersten Start („Weitere Informationen“, dann „Trotzdem ausführen“). Smart App Control blockiert das Programm ganz ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)).
-- **Ein Ordner je Version:** Jede neue Version entpackt in einen eigenen Ordner, und ihr Lauf meldet den Wächter dort neu an. Alte Ordner bleiben liegen, bis es einen Befehl zum Aufräumen gibt.
+- **Ein Ordner je Version:** Jede neue Version entpackt in einen eigenen Ordner, und ihr Lauf meldet den Wächter dort neu an. Alte Ordner bleiben liegen, bis die Deinstallation sie entfernt.
 - **Stückliste und Release‑Text** nennen den Anzeigetreiber (`displayDriver`).
 - **Nicht byte‑gleich:** Der alte C#‑Compiler kennt `/deterministic` nicht. Das ZIP im Programm ist byte‑gleich, und ein Test prüft seine Prüfsumme.
 - **Der Weg in PowerShell bleibt:** `Install-LichiiGamepad` in der Konsole, `Show-LichiiGamepadSetup` für das Fenster.
-- **Konten ohne Adminrechte** brauchen für die zwei UAC‑Abfragen das Kennwort eines Admins.
-- **Protokoll:** Das Fenster schreibt den letzten Lauf nach `%LOCALAPPDATA%\LichiiGamepad\setup.log`.
+- **Konten ohne Adminrechte** brauchen für die UAC‑Abfragen das Kennwort eines Admins.
+- **Protokoll:** Das Fenster schreibt seine Läufe nach `%LOCALAPPDATA%\LichiiGamepad\setup.log` und hebt die vier Protokolle davor auf. Nach der Deinstallation schreibt es keins.

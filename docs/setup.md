@@ -29,14 +29,15 @@ Test-LichiiGamepadHost -Detailed
 
 Die Einrichtung führt in einem Lauf durch alles, vom Laden der Brücke bis zum Spiel am GamePad ([#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18)). Sie ruft die Befehle der folgenden Abschnitte auf und reicht die Namen von einem zum nächsten weiter, etwa den Namen des Tongeräts. Die Abschnitte danach beschreiben dieselben Schritte als Weg von Hand, mit allen Optionen.
 
-Vorher Lichii selbst installieren, einmal starten und dort mindestens einen Spieleordner eintragen. Das Board mit einem USB‑Datenkabel am nativen USB‑Port einstecken und das GamePad bereitlegen. Windows fragt zweimal über UAC nach: für das Tongerät und für den Anzeigetreiber. Sonst braucht die Einrichtung keine Adminrechte.
+Vorher Lichii selbst installieren, einmal starten und dort mindestens einen Spieleordner eintragen. Das Board mit einem USB‑Datenkabel am nativen USB‑Port einstecken und das GamePad bereitlegen. Windows fragt dreimal nach: zweimal über UAC, für das Tongerät und für den Anzeigetreiber, und direkt danach in der „Windows‑Sicherheit“, ob du die Gerätesoftware von „SignPath Foundation“ installieren möchtest. Das ist der Herausgeber des Anzeigetreibers: „Installieren“ wählen. Sonst braucht die Einrichtung keine Adminrechte.
 
 **Per Doppelklick:** `LichiiGamepad-Einrichtung-<Version>.exe` aus dem Release starten, das [Programm der Einrichtung](adr/0010-einrichtung-per-doppelklick.md). Es entpackt das Modul nach `%LOCALAPPDATA%\LichiiGamepad\Modul\<Version>-<Prüfsumme>` und öffnet ein Fenster:
 
 - Links stehen die zehn Schritte, rechts, was gerade passiert, darunter das Protokoll.
 - Fragen stellt das Fenster selbst: `lichii.exe` im Dateidialog, das Spiel des Wächters in einer Liste, die Symbole zum Koppeln in großer Schrift.
 - „Abbrechen“ hält die Einrichtung an. „Erneut versuchen“ startet einen neuen Lauf, der dort weitermacht.
-- Das Protokoll des letzten Laufs liegt in `%LOCALAPPDATA%\LichiiGamepad\setup.log`.
+- Das Protokoll liegt in `%LOCALAPPDATA%\LichiiGamepad\setup.log`. Ein neues Fenster hebt die vier vorigen als `setup.1.log` bis `setup.4.log` auf.
+- War die Einrichtung schon da, bietet das Fenster auch „Reparieren“ und „Deinstallieren“ an ([unten](#reparieren)).
 
 Das Programm ist noch unsigniert. SmartScreen warnt deshalb beim ersten Start („Weitere Informationen“, dann „Trotzdem ausführen“), und Smart App Control blockiert es ganz ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)).
 
@@ -55,14 +56,14 @@ Install-LichiiGamepad     # in der Konsole
 | 4. GamePad koppeln | Die vier Symbole erscheinen im Fenster, etwa `♠ ♥ ♦ ♣  (Pik, Herz, Karo, Kreuz)`. Zeitlimit 300 s, `-PairTimeoutSeconds` ändert es. | `toffee-cli pair --json` |
 | 5. Tongerät | Richtet das stille Gerät für den Spielton ein und übernimmt seinen Namen. | `Install-LichiiGamepadAudioDevice` |
 | 6. Lichii einstellen | DSU, Spielton auf das Gerät aus Schritt 5, Spieler 1 aufs GamePad | `Set-LichiiGamepadLichiiConfig -AudioDevice`, `Set-LichiiGamepadInputProfile` |
-| 7. Spielprofile | Für jeden Spieleordner, der in Lichii eingetragen ist | `New-LichiiGamepadGameProfile` |
-| 8. Spielanzeige | Fehlt der Anzeigetreiber, lädt sie den Virtual Display Driver aus seinem Release, prüft ihn gegen die Stückliste und installiert ihn mit Toffees Installer (UAC). Dann schaltet sie die Spielanzeige ein wie die Toffee‑App und legt sie an eine Ecke. Nur wenn das Einschalten scheitert, leitet sie an: Win+P, „Erweitern“. | `toffee --install-display-driver`, `Set-LichiiGamepadGameDisplay` |
+| 7. Spielprofile | Für jeden Spieleordner, der in Lichii eingetragen ist, mit Unterordnern | `New-LichiiGamepadGameProfile -Recurse` |
+| 8. Spielanzeige | Fehlt der Anzeigetreiber, lädt sie den Virtual Display Driver aus seinem Release, prüft ihn gegen die Stückliste und installiert ihn mit Toffees Installer (UAC, dann die „Windows‑Sicherheit“). Dann schaltet sie die Spielanzeige ein wie die Toffee‑App und legt sie an eine Ecke. Nur wenn das Einschalten scheitert, leitet sie an: Win+P, „Erweitern“. | `toffee --install-display-driver`, `Set-LichiiGamepadGameDisplay` |
 | 9. Wächter | Nummerierte Liste der Spielprofile, fragt nach einem | `Register-LichiiGamepadWatcher -ToffeeCliPath … -Start` |
 | 10. Diagnose | Befunde mit Reparatur, die Einrichtung gibt sie zurück | `Test-LichiiGamepadHost -Detailed` |
 
 Nach Schritt 1 zeigt die Einrichtung die Liste der Änderungen an diesem PC. In der Konsole fragt sie dann nach, im Fenster gilt der Klick auf „Einrichtung starten“. `-WhatIf` zeigt nur die Liste und ändert nichts, auch beim Fenster.
 
-**Ein zweiter Lauf** überspringt, was erledigt ist, und nennt es: Brücke geladen und geprüft, Board geflasht, GamePad gekoppelt, Tongerät da, Wächter angemeldet. Lichiis Einstellungen, Spielprofile und Spielanzeige vergleicht er und ändert nur, was abweicht. Neue Spiele in den Spieleordnern bekommen dabei ein Profil. Flashen und Koppeln hinterlassen am PC nichts, was sich prüfen ließe. Deshalb vermerkt die Einrichtung sie in `%LOCALAPPDATA%\LichiiGamepad\setup.json`. `-Redo Flash`, `-Redo Pair` oder `-Redo Flash, Pair` wiederholt sie, etwa für ein anderes GamePad. Läuft der Wächter, hält die Einrichtung ihn dafür an und startet ihn danach wieder.
+**Ein zweiter Lauf** überspringt, was erledigt ist, und nennt es: Brücke geladen und geprüft, Board geflasht, GamePad gekoppelt, Tongerät da, Wächter angemeldet. Lichiis Einstellungen, Spielprofile und Spielanzeige vergleicht er und ändert nur, was abweicht. Neue Spiele in den Spieleordnern bekommen dabei ein Profil. Flashen und Koppeln hinterlassen am PC nichts, was sich prüfen ließe. Deshalb vermerkt die Einrichtung sie in `%LOCALAPPDATA%\LichiiGamepad\setup.json`. Was als erledigt gilt, macht [Reparieren](#reparieren) auf Wunsch neu.
 
 **Bricht ein Schritt ab**, nennt die Einrichtung den Grund. Ein neuer Lauf macht an dieser Stelle weiter. Schritt 1 ändert nie etwas. Beim Koppeln vergisst die Brücke ihr bisheriges GamePad schon zu Beginn. Nach dem Zeitlimit ist das GamePad also nicht gekoppelt, und ein neuer Lauf koppelt es erneut.
 
@@ -76,11 +77,48 @@ Install-LichiiGamepad -ToffeePath '<Ordner mit den drei Dateien>'
 
 Eine geladene Datei, deren Prüfsumme nicht stimmt, löscht die Einrichtung. In einem Ordner aus `-ToffeePath` löscht sie nichts, sie bricht in Schritt 1 ab und nennt die Datei.
 
-**Die Spieleordner** liest die Einrichtung aus Lichiis `qt-config.ini`, Abschnitt `[UI]`. Lichiis eigene Ordner `SDMC`, `UserNAND` und `SysNAND` überspringt sie. Einen Ordner, den es nicht gibt, überspringt sie mit einer Warnung. Gibt es keinen, bricht sie ab. Durchsucht Lichii bei einem Ordner auch die Unterordner („Scan Subfolders“ im Kontextmenü, `deep_scan` in `qt-config.ini`), gibt sie ihn mit `-Recurse` an `New-LichiiGamepadGameProfile` ([unten](#spielprofile-anlegen)).
+**Die Spieleordner** liest die Einrichtung aus Lichiis `qt-config.ini`, Abschnitt `[UI]`. Lichiis eigene Ordner `SDMC`, `UserNAND` und `SysNAND` überspringt sie. Einen Ordner, den es nicht gibt, überspringt sie mit einer Warnung. Gibt es keinen, bricht sie ab. Unterordner durchsucht sie immer, auch wenn Lichii sie auslässt („Scan Subfolders“ im Kontextmenü des Spieleordners).
 
-**Den Wächter** meldet ein neuer Lauf nur neu an, wenn sich etwas geändert hat: der Ordner von `toffee-cli`, das Tongerät oder der Ordner, aus dem du das Modul lädst. Die Aufgabe des Wächters lädt das Modul nämlich aus dem Ordner, aus dem du es beim Anmelden geladen hast. Eine neue Version des Programms der Einrichtung entpackt in einen neuen Ordner und meldet den Wächter deshalb dort neu an. Dabei behält er das Spiel, eigene Argumente für `toffee-cli` und eigene Zeiten. Nur das Tongerät nimmt er aus der GamePad‑Konfiguration. Gibt es nur ein Spielprofil, fragt er nicht. Ein anderes Spiel wählt `-GameProfile '<Spielprofil>'`, auch mit der Tab‑Taste.
+**Den Wächter** meldet ein neuer Lauf nur neu an, wenn sich etwas geändert hat: der Ordner von `toffee-cli`, das Tongerät oder der Ordner, aus dem du das Modul lädst. Die Aufgabe des Wächters lädt das Modul nämlich aus dem Ordner, aus dem du es beim Anmelden geladen hast. Eine neue Version des Programms der Einrichtung entpackt in einen neuen Ordner und meldet den Wächter deshalb dort neu an. Dabei behält er das Spiel, eigene Argumente für `toffee-cli` und eigene Zeiten. Nur das Tongerät nimmt er aus der GamePad‑Konfiguration. Gibt es nur ein Spielprofil, fragt er nicht. Ein anderes Spiel wählt `-GameProfile '<Spielprofil>'`, auch mit der Tab‑Taste, oder [Reparieren](#reparieren).
 
-Weitere Optionen: `-LichiiPath` statt der Frage nach `lichii.exe`, `-QtConfigPath` für ein portables Lichii, dazu `-LichiiConfigPath`, `-GameProfilePath` und `-WatcherConfigPath` wie bei den einzelnen Befehlen. `Get-Help Install-LichiiGamepad -Full` nennt alle. Lichii und Toffee ruft die Einrichtung nur auf und stellt sie ein, sie ändert keins von beiden ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). Entfernen geht noch Befehl für Befehl ([Anleitung für Tester](tester.md#entfernen)).
+Weitere Optionen: `-LichiiPath` statt der Frage nach `lichii.exe`, `-QtConfigPath` für ein portables Lichii, dazu `-LichiiConfigPath`, `-GameProfilePath` und `-WatcherConfigPath` wie bei den einzelnen Befehlen. `Get-Help Install-LichiiGamepad -Full` nennt alle. Lichii und Toffee ruft die Einrichtung nur auf und stellt sie ein, sie ändert keins von beiden ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)).
+
+### Reparieren
+
+Geht etwas nicht mehr, macht „Reparieren“ im Fenster der Einrichtung einzelne Teile neu. In PowerShell geht dasselbe mit `-Redo`, auch mehrere auf einmal, etwa `Install-LichiiGamepad -Redo AudioDevice, Watcher`:
+
+| Wenn | Im Fenster | `-Redo` | Was passiert |
+| --- | --- | --- | --- |
+| Das GamePad verbindet sich nicht, etwa nach der Wii U | GamePad neu koppeln | `Pair` | Koppelt neu. |
+| Das Board reagiert nicht | Board neu flashen | `Flash` | Flasht die Firmware neu. |
+| Am GamePad kommt kein Ton an | Tongerät neu einrichten | `AudioDevice` | Entfernt Gerät und Treiber und richtet beide neu ein, mit zwei UAC‑Abfragen. Ein Tongerät, das ein anderes Programm angelegt hat, bleibt. |
+| Das GamePad zeigt kein Bild | Anzeigetreiber neu installieren | `DisplayDriver` | Lädt den Treiber neu und installiert ihn über den vorhandenen. Windows fragt wie bei der Einrichtung nach. |
+| Spiele fehlen oder liegen woanders | Spielprofile neu anlegen | `GameProfiles` | Legt die Liste neu an. Die alte bleibt als Backup daneben, mit allem, was du darin von Hand geändert hast. |
+| Grafik oder Steuerung sind verstellt | Lichii am GamePad zurücksetzen | `LichiiConfig` | Legt die GamePad‑Konfiguration aus Lichiis Einstellungen neu an und das Eingabeprofil dazu. Die alten Dateien bleiben als Backup. |
+| Das Spiel startet nicht, oder es soll ein anderes sein | Wächter neu anmelden | `Watcher` | Meldet den Wächter neu an und fragt nach dem Spiel. |
+
+Alle anderen Schritte prüft der Lauf wie sonst und ergänzt, was fehlt. Ein Spiel am GamePad vorher beenden. Den Wächter hält die Einrichtung selbst an, wenn ein Teil das braucht, und startet ihn danach wieder. Bricht die Reparatur ab, wiederholt „Erneut versuchen“ nur, was noch fehlt.
+
+### Deinstallieren
+
+„Deinstallieren“ im Fenster entfernt, was die Einrichtung auf diesem PC angelegt hat. In PowerShell:
+
+```powershell
+Uninstall-LichiiGamepad            # -WhatIf zeigt nur die Liste
+```
+
+Windows fragt einmal über UAC nach. Das Entfernen der Treiber kann eine Minute dauern.
+
+| Schritt | Was verschwindet |
+| --- | --- |
+| 2. Wächter | Aufgabe und Starter, ein laufender Wächter endet |
+| 3. Treiber | Tongerät und Anzeigetreiber mit der Spielanzeige und `C:\VirtualDisplayDriver`, aber nur, was die Einrichtung selbst installiert hat. Beim Anzeigetreiber vergleicht sie dafür den Treiber in Windows mit dem Paket, das sie geladen hat. |
+| 4. Eingabeprofil | `WiiU GamePad` in Lichii, mit seinen Backups |
+| 5. Dateien | In `%LOCALAPPDATA%\LichiiGamepad` alles, was das Host‑Modul dort ablegt: Toffee, Treiberpakete, Spielprofile, GamePad‑Konfiguration, Einstellungen, Protokolle und das entpackte Modul. Fremde Dateien darin bleiben, sie nennt ihre Namen. |
+
+`-KeepSettings`, im Fenster ein Häkchen, behält Spielprofile, GamePad‑Konfiguration, Eingabeprofil und die Notiz über Flashen und Koppeln für eine spätere Einrichtung.
+
+Es bleiben: Lichii mit seinen eigenen Einstellungen, deine Spiele, Toffees eigene Daten in `%LOCALAPPDATA%\Toffee`, die Firmware auf dem Board, ein von Hand entpacktes ZIP und das Programm der Einrichtung. Unter „Installierte Apps“ in Windows steht die Einrichtung nicht. Heb das Programm deshalb auf oder lade es für die Deinstallation neu.
 
 ## Spielprofile anlegen
 

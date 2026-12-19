@@ -1,18 +1,22 @@
 ﻿function Show-LichiiGamepadSetup {
     <#
     .SYNOPSIS
-        Opens the window of the setup: runs Install-LichiiGamepad and shows its steps, questions and messages.
+        Opens the window of the setup: sets up this PC, repairs the setup or removes it.
     .DESCRIPTION
         LichiiGamepad-Einrichtung.exe starts it after a double-click. The window lists the ten steps of
         Install-LichiiGamepad and asks with its own controls: lichii.exe in a file dialog, the game of the watcher
         in a list, "Weiter" when the game display has to be extended by hand. The pairing symbols appear in large
         type. The setup runs in a runspace of its own, so the window stays responsive. "Abbrechen" stops it as
         Ctrl+C does; after a stop or a failure, "Erneut versuchen" starts a new run, which goes on where the last
-        one stopped. Windows asks twice through UAC, for the audio device and for the display driver.
-        The log of the last run goes to %LOCALAPPDATA%\LichiiGamepad\setup.log.
+        one stopped. Windows asks three times: through UAC for the audio device and for the display driver, and then
+        whether to install the device software of the display driver's publisher, SignPath Foundation.
+        Once a setup ran, the window also offers "Reparieren", which does the ticked parts of the setup anew
+        (Install-LichiiGamepad -Redo), and "Deinstallieren" (Uninstall-LichiiGamepad).
+        The log goes to %LOCALAPPDATA%\LichiiGamepad\setup.log. The four logs before it stay as setup.1.log to
+        setup.4.log.
         Needs a thread in STA, as powershell.exe and pwsh run by default.
     .PARAMETER WhatIf
-        Runs Install-LichiiGamepad -WhatIf: the window shows the list of changes and changes nothing.
+        Every run only shows its list of changes and changes nothing.
     .EXAMPLE
         Show-LichiiGamepadSetup
     .EXAMPLE
@@ -31,36 +35,82 @@
     [System.Windows.Forms.Application]::EnableVisualStyles()
 
     $window = New-SetupWindow
-    $window.Headline.Text = if ($whatIf) { 'Nur ansehen: Die Einrichtung zeigt ihre Änderungen und ändert nichts.' } else { 'Bereit' }
-    $window.Detail.Text = (
-        "Die Einrichtung richtet diesen PC in einem Lauf ein: Sie lädt Toffee, flasht das Board, koppelt das GamePad, " +
-        "richtet Tongerät, Lichii, Spielprofile und Spielanzeige ein und meldet den Wächter an.`n`n" +
-        "Vor dem Start:`n" +
-        "$([char]0x2022)  Lichii ist installiert, war einmal offen und kennt einen Spieleordner mit Spielen.`n" +
-        "$([char]0x2022)  Das Board der Brücke steckt mit einem Datenkabel am nativen USB-Port des PCs.`n" +
-        "$([char]0x2022)  Das GamePad ist geladen und liegt bereit.`n`n" +
-        "Windows fragt zweimal nach (UAC), für das Tongerät und für den Anzeigetreiber. Beide Male mit Ja bestätigen.")
-    Set-SetupWindowMode -Window $window -Mode Ready
-
-    # Mutable state of the run; the handlers below read and change it.
-    $run = @{ PowerShell = $null; Handle = $null; Sync = $null; Information = 0; Warning = 0; Closing = $false; LichiiPath = $null }
+    $dataPath = Join-Path $env:LOCALAPPDATA 'LichiiGamepad'
+    $logPath = Join-Path $dataPath 'setup.log'
     $modulePath = Get-WatcherModulePath
-    $logPath = Join-Path $env:LOCALAPPDATA 'LichiiGamepad\setup.log'
+    $bullet = "$([char]0x2022)  "
+
+    # Mutable state of the window; the handlers below read and change it.
+    $run = @{
+        PowerShell = $null; Handle = $null; Sync = $null; Information = 0; Warning = 0; Closing = $false; LichiiPath = $null
+        Action = 'Install'; Option = @(); LogSaved = $false
+    }
     $timer = New-Object System.Windows.Forms.Timer
     $timer.Interval = 150
 
+    $showStart = {
+        $window.Present = Test-SetupPresent -Path $dataPath
+        $run.Action = 'Install'
+        $run.Option = @()
+        Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
+        $window.Symbols.Visible = $false
+        $window.Headline.Text = if ($whatIf) { 'Nur ansehen: Die Einrichtung zeigt ihre Änderungen und ändert nichts.' }
+        elseif ($window.Present) { 'Auf diesem PC lief die Einrichtung schon' }
+        else { 'Bereit' }
+        $window.Detail.Text = if ($window.Present) {
+            "$($bullet)Einrichtung starten: prüft alle Schritte und ergänzt, was fehlt. Auch für eine neue Version.`n" +
+            "$($bullet)Reparieren: macht einzelne Teile neu, wenn etwas nicht geht, oder wählt ein anderes Spiel.`n" +
+            "$($bullet)Deinstallieren: entfernt, was die Einrichtung angelegt hat."
+        }
+        else {
+            "Die Einrichtung richtet diesen PC in einem Lauf ein: Sie lädt Toffee, flasht das Board, koppelt das GamePad, " +
+            "richtet Tongerät, Lichii, Spielprofile und Spielanzeige ein und meldet den Wächter an.`n`n" +
+            "Vor dem Start:`n" +
+            "$($bullet)Lichii ist installiert, war einmal offen und kennt einen Spieleordner mit Spielen.`n" +
+            "$($bullet)Das Board der Brücke steckt mit einem Datenkabel am nativen USB-Port des PCs.`n" +
+            "$($bullet)Das GamePad ist geladen und liegt bereit.`n`n" +
+            "Windows fragt unterwegs dreimal nach:`n" +
+            "$($bullet)zweimal über UAC, für das Tongerät und für den Anzeigetreiber: Ja`n" +
+            "$($bullet)danach, ob du die Gerätesoftware von `"SignPath Foundation`" installieren möchtest: Installieren. Das ist der Anzeigetreiber."
+        }
+        Set-SetupWindowMode -Window $window -Mode Ready
+    }
+
+    $showRepair = {
+        Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
+        $window.Symbols.Visible = $false
+        $window.Headline.Text = 'Reparieren'
+        $window.Detail.Text = 'Die Einrichtung prüft alle Schritte und ergänzt, was fehlt. Hier ankreuzen, was sie zusätzlich neu machen soll. Für Tongerät und Anzeigetreiber fragt Windows wieder nach. Ein Spiel am GamePad vorher beenden.'
+        Set-SetupWindowOption -Window $window -Option @(Get-SetupOption -Action Repair)
+        Set-SetupWindowMode -Window $window -Mode Repair
+    }
+
+    $showRemove = {
+        Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle -Removal)
+        $window.Symbols.Visible = $false
+        $window.Headline.Text = 'Deinstallieren'
+        $window.Detail.Text = (
+            "Das entfernt, was die Einrichtung auf diesem PC angelegt hat: Wächter, Tongerät, Anzeigetreiber mit der Spielanzeige, das Eingabeprofil in Lichii, " +
+            "das geladene Toffee, Spielprofile und Einstellungen. Lichii und deine Spiele bleiben.`n`n" +
+            'Windows fragt einmal nach (UAC). Ein Spiel am GamePad vorher beenden.')
+        Set-SetupWindowOption -Window $window -Option @(Get-SetupOption -Action Remove)
+        Set-SetupWindowMode -Window $window -Mode Remove
+    }
+
     $startRun = {
-        foreach ($number in 1..10) { Set-SetupWindowStep -Window $window -Number $number -Status Pending }
-        if ($window.Log.TextLength -gt 0) { $window.Log.AppendText("`r`n--- Neuer Lauf ---`r`n") }
-        $window.Headline.Text = 'Die Einrichtung läuft'
+        Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle -Removal:($run.Action -eq 'Remove'))
+        if ($window.Log.TextLength -gt 0) { $window.Log.AppendText("`r`n") }
+        $name = @{ Install = 'Einrichtung'; Repair = 'Reparatur'; Remove = 'Deinstallation' }[$run.Action]
+        $window.Log.AppendText("--- $name vom $(Get-Date -Format 'dd.MM.yyyy HH:mm:ss') ---`r`n")
+        $window.Headline.Text = "Die $name läuft"
         $window.Detail.Text = ''
         $window.Symbols.Visible = $false
         $run.Sync = [hashtable]::Synchronized(@{ Request = $null; Answer = $null })
-        $parameters = Get-SetupRunParameter -ShowOnly:$whatIf -LichiiPath $run.LichiiPath
+        $call = Get-SetupRunParameter -Action $run.Action -Option $run.Option -ShowOnly:$whatIf -LichiiPath $run.LichiiPath
         $powershell = [System.Management.Automation.PowerShell]::Create()
         $powershell.Runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
         $powershell.Runspace.Open()
-        [void]$powershell.AddScript($script:SetupEngineScript).AddArgument($modulePath).AddArgument($run.Sync).AddArgument($parameters)
+        [void]$powershell.AddScript($script:SetupEngineScript).AddArgument($modulePath).AddArgument($run.Sync).AddArgument($call.Command).AddArgument($call.Parameter)
         $run.PowerShell = $powershell
         $run.Information = 0
         $run.Warning = 0
@@ -72,7 +122,7 @@
     $stopRun = {
         if (-not $run.PowerShell) { return }
         Set-SetupWindowMode -Window $window -Mode Stopping
-        $window.Headline.Text = 'Die Einrichtung bricht ab ...'
+        $window.Headline.Text = 'Wird abgebrochen ...'
         [void]$run.PowerShell.BeginStop($null, $null)
     }
 
@@ -91,6 +141,7 @@
         $powershell.Dispose()
         $run.PowerShell = $null
         $current = @($window.StepStatus.Keys | Where-Object { $window.StepStatus[$_] -eq 'Running' })
+        $window.Present = Test-SetupPresent -Path $dataPath
         $endStep = { param($Status) foreach ($number in $current) { Set-SetupWindowStep -Window $window -Number $number -Status $Status } }
 
         if ($stopped) {
@@ -102,7 +153,7 @@
         }
         elseif ($failure) {
             & $endStep 'Failed'
-            $window.Headline.Text = 'Die Einrichtung ist nicht fertig'
+            $window.Headline.Text = @{ Install = 'Die Einrichtung ist nicht fertig'; Repair = 'Die Reparatur ist nicht fertig'; Remove = 'Die Deinstallation ist nicht fertig' }[$run.Action]
             $window.Detail.Text = $failure
             $window.Log.AppendText("Fehler: $($failure -replace '\r?\n', "`r`n")`r`n")
             Set-SetupWindowMode -Window $window -Mode Failed
@@ -112,6 +163,12 @@
             $window.Headline.Text = 'Nur angesehen'
             $window.Detail.Text = 'Die Liste der Änderungen steht unten. Geändert hat die Einrichtung nichts.'
             Set-SetupWindowMode -Window $window -Mode Done
+        }
+        elseif ($run.Action -eq 'Remove') {
+            # The last message of Uninstall-LichiiGamepad, with what stays, still stands under the headline.
+            & $endStep 'Done'
+            $window.Headline.Text = 'Deinstalliert'
+            Set-SetupWindowMode -Window $window -Mode Removed
         }
         else {
             & $endStep 'Done'
@@ -130,7 +187,13 @@
                 Set-SetupWindowMode -Window $window -Mode Done
             }
         }
-        if (-not $whatIf) { Save-SetupLog -Path $logPath -Text $window.Log.Text -Confirm:$false }
+        # A repair that stopped goes on with what is left, so it does not flash or pair a second time.
+        if ($run.Action -eq 'Repair') { $run.Option = @(Select-SetupRedo -Redo $run.Option -StepStatus $window.StepStatus) }
+        # After a removal the log would bring the folder back.
+        if (-not $whatIf -and $window.Mode -ne 'Removed') {
+            Save-SetupLog -Path $logPath -Text $window.Log.Text -Rotate:(-not $run.LogSaved) -Confirm:$false
+            $run.LogSaved = $true
+        }
         if ($run.Closing) { $window.Form.Close() }
     }
 
@@ -175,7 +238,7 @@
                         foreach ($name in @($request.Choice)) { [void]$window.Choice.Items.Add($name) }
                         if ($window.Choice.Items.Count -gt 0) { $window.Choice.SelectedIndex = 0 }
                         $window.Headline.Text = 'Welches Spiel startet der Wächter?'
-                        $window.Detail.Text = 'Der Wächter startet dieses Spiel, sobald das GamePad angeht.'
+                        $window.Detail.Text = 'Der Wächter startet dieses Spiel, sobald das GamePad angeht. Ein anderes wählst du später unter Reparieren.'
                         Set-SetupWindowMode -Window $window -Mode GameProfile
                         [void]$window.Choice.Focus()
                     }
@@ -202,20 +265,29 @@
                         $run.Sync.Answer = $answer
                     }
                 }
+                { $_ -in 'Repair', 'Remove' } {
+                    $options = @(Get-SetupOption -Action $window.Mode)
+                    $run.Action = $window.Mode
+                    $run.Option = @($window.Option.CheckedIndices | ForEach-Object { $options[$_].Id })
+                    & $startRun
+                }
                 default { & $startRun }
             }
         })
+    $window.Repair.Add_Click({ & $showRepair })
+    $window.Remove.Add_Click({ & $showRemove })
     $window.Choice.Add_DoubleClick({ $window.Primary.PerformClick() })
 
     $confirmStop = {
-        $answer = [System.Windows.Forms.MessageBox]::Show($window.Form, 'Die Einrichtung läuft noch. Abbrechen? Ein neuer Lauf macht später dort weiter.',
-            'Einrichtung abbrechen', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+        $answer = [System.Windows.Forms.MessageBox]::Show($window.Form, 'Der Lauf ist noch nicht fertig. Abbrechen? Ein neuer Lauf macht später dort weiter.',
+            'Abbrechen', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
         $answer -eq [System.Windows.Forms.DialogResult]::Yes
     }
     $window.Secondary.Add_Click({
             if ($run.PowerShell) {
                 if (& $confirmStop) { & $stopRun }
             }
+            elseif ($window.Mode -in 'Repair', 'Remove') { & $showStart }
             else { $window.Form.Close() }
         })
     $window.Form.Add_FormClosing({
@@ -230,6 +302,7 @@
             }
         })
 
+    & $showStart
     try { [void]$window.Form.ShowDialog() }
     finally {
         $timer.Dispose()

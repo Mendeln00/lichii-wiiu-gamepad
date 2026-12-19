@@ -379,12 +379,12 @@ Describe 'Invoke-AudioDeviceRemoveStep' {
     }
 }
 
-Describe 'Invoke-AudioDeviceAdminStep' {
+Describe 'Invoke-DriverAdminStep' {
     It 'runs the step in this session when it has admin rights' {
         Mock Test-Administrator -ModuleName LichiiGamepad { $true }
         Mock Invoke-AudioDeviceRemoveStep -ModuleName LichiiGamepad { [pscustomobject]@{ RemovedDevice = $true; Id = $InstanceId } }
         Mock Start-Process -ModuleName LichiiGamepad { }
-        $result = Invoke-InModule { Invoke-AudioDeviceAdminStep -Step Remove -Parameter @{ InstanceId = 'ROOT\MEDIA\0001' } }
+        $result = Invoke-InModule { Invoke-DriverAdminStep -Step AudioDeviceRemove -Parameter @{ InstanceId = 'ROOT\MEDIA\0001' } }
         $result.Id | Should -Be 'ROOT\MEDIA\0001'
         Should -Invoke Start-Process -ModuleName LichiiGamepad -Times 0 -Exactly
     }
@@ -406,25 +406,25 @@ Describe 'Invoke-AudioDeviceAdminStep' {
 
         It 'starts PowerShell elevated, once, and returns what the step returned there' {
             Mock Start-Process -ModuleName LichiiGamepad { Write-TestElevatedResult -ArgumentList $ArgumentList -Json '{ "Result": { "RemovedDevice": true } }'; [pscustomobject]@{ ExitCode = 0 } }
-            $result = Invoke-InModule { Invoke-AudioDeviceAdminStep -Step Remove -Parameter @{ InstanceId = 'ROOT\MEDIA\0001' } }
+            $result = Invoke-InModule { Invoke-DriverAdminStep -Step AudioDeviceRemove -Parameter @{ InstanceId = 'ROOT\MEDIA\0001' } }
             $result.RemovedDevice | Should -BeTrue
             Should -Invoke Start-Process -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Verb -eq 'RunAs' -and $Wait -and (Split-Path $FilePath -Parent) -eq $PSHOME }
         }
 
         It 'passes on the error of the elevated step' {
             Mock Start-Process -ModuleName LichiiGamepad { Write-TestElevatedResult -ArgumentList $ArgumentList -Json '{ "Error": "Zugriff verweigert" }'; [pscustomobject]@{ ExitCode = 1 } }
-            { Invoke-InModule { Invoke-AudioDeviceAdminStep -Step Remove -Parameter @{} } } | Should -Throw '*Zugriff verweigert*'
+            { Invoke-InModule { Invoke-DriverAdminStep -Step AudioDeviceRemove -Parameter @{} } } | Should -Throw '*Zugriff verweigert*'
         }
 
         It 'says that nothing changed when the UAC prompt is declined' {
             Mock Start-Process -ModuleName LichiiGamepad { throw [System.InvalidOperationException]::new('Der Vorgang wurde vom Benutzer abgebrochen.') }
-            { Invoke-InModule { Invoke-AudioDeviceAdminStep -Step Remove -Parameter @{} } } | Should -Throw '*UAC*nichts geändert*'
+            { Invoke-InModule { Invoke-DriverAdminStep -Step AudioDeviceRemove -Parameter @{} } } | Should -Throw '*UAC*nichts geändert*'
         }
     }
 
     It 'builds a command that runs the step in a new PowerShell and writes its result' {
         $resultPath = Join-Path $TestDrive 'result.json'
-        $command = Invoke-InModule { param($ResultPath) Get-AudioDeviceAdminCommand -Step Remove -Parameter @{ InstanceId = $null } -ResultPath $ResultPath } @{ ResultPath = $resultPath }
+        $command = Invoke-InModule { param($ResultPath) Get-DriverAdminCommand -Step AudioDeviceRemove -Parameter @{ InstanceId = $null } -ResultPath $ResultPath } @{ ResultPath = $resultPath }
         $shell = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' }
         $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
         & (Join-Path $PSHOME $shell) -NoProfile -NonInteractive -EncodedCommand $encoded | Out-Null
@@ -441,7 +441,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
         Mock Get-InstalledProgram -ModuleName LichiiGamepad { [pscustomobject]@{ DisplayName = 'VB-Audio Virtual Cable'; Publisher = 'VB-Audio Software' } }
         Mock Get-AudioDriverDevice -ModuleName LichiiGamepad { }
         Mock Save-LichiiGamepadAudioDriver -ModuleName LichiiGamepad { [pscustomobject]@{ Path = 'C:\Paket'; Version = '14.1.0.0'; InfPath = 'C:\Paket\fxvad.inf' } }
-        Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad {
+        Mock Invoke-DriverAdminStep -ModuleName LichiiGamepad {
             # Windows makes the new device the default in all three roles (research/audio-isolation.md, section 4 e).
             foreach ($role in @($script:Current.Keys)) { $script:Current[$role] = $FxSound }
             [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; InfName = 'oem42.inf'; InfSha256 = $script:InfHash; RebootRequired = $false; PowerOverride = $true; PowerOverrideError = $null }
@@ -456,7 +456,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
     It 'changes nothing while the app of FxSound is installed' {
         Mock Get-InstalledProgram -ModuleName LichiiGamepad { [pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' } }
         { Install-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false } | Should -Throw '*App von FxSound*'
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
         Test-Path -LiteralPath $StatePath | Should -BeFalse
     }
 
@@ -465,8 +465,8 @@ Describe 'Install-LichiiGamepadAudioDevice' {
         $result.Action | Should -Be 'Install'
         $result.InstanceId | Should -Be 'ROOT\MEDIA\0001'
         Should -Invoke Save-LichiiGamepadAudioDriver -ModuleName LichiiGamepad -Times 1 -Exactly
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
-            $Step -eq 'Install' -and $Parameter.PackagePath -eq 'C:\Paket' -and $Parameter.HardwareId -eq 'Root\FXVAD' -and $Parameter.Name -eq 'FxSound Audio Enhancer'
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $Step -eq 'AudioDeviceInstall' -and $Parameter.PackagePath -eq 'C:\Paket' -and $Parameter.HardwareId -eq 'Root\FXVAD' -and $Parameter.Name -eq 'FxSound Audio Enhancer'
         }
         $state = Invoke-InModule { param($Path) Read-AudioDeviceState -Path $Path } @{ Path = $StatePath }
         $state.InstanceId | Should -Be 'ROOT\MEDIA\0001'
@@ -514,7 +514,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
     }
 
     It 'says when Windows needs a restart' {
-        Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; InfName = 'oem42.inf'; InfSha256 = $script:InfHash; RebootRequired = $true; PowerOverride = $true; PowerOverrideError = $null } }
+        Mock Invoke-DriverAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; InfName = 'oem42.inf'; InfSha256 = $script:InfHash; RebootRequired = $true; PowerOverride = $true; PowerOverrideError = $null } }
         $null = Install-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -WarningVariable warnings -WarningAction SilentlyContinue
         ($warnings -join "`n") | Should -BeLike '*neu starten*'
     }
@@ -531,7 +531,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
         $result.InstanceId | Should -Be 'ROOT\MEDIA\0003'
         $result.EndpointName | Should -Be 'Lautsprecher (FxSound Audio Enhancer)'
         Should -Invoke Get-AudioDeviceEndpoint -ModuleName LichiiGamepad -ParameterFilter { $InstanceId -eq 'ROOT\MEDIA\0003' }
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
         Should -Invoke Save-LichiiGamepadAudioDriver -ModuleName LichiiGamepad -Times 0 -Exactly
         $state = Invoke-InModule { param($Path) Read-AudioDeviceState -Path $Path } @{ Path = $StatePath }
         $state.InstanceId | Should -Be 'ROOT\MEDIA\0003'
@@ -551,7 +551,7 @@ Describe 'Install-LichiiGamepadAudioDevice' {
     It 'changes nothing with -WhatIf' {
         Install-LichiiGamepadAudioDevice -StatePath $StatePath -WhatIf
         Should -Invoke Save-LichiiGamepadAudioDriver -ModuleName LichiiGamepad -Times 0 -Exactly
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
         Test-Path -LiteralPath $StatePath | Should -BeFalse
     }
 }
@@ -563,13 +563,13 @@ Describe 'Uninstall-LichiiGamepadAudioDevice' {
         Mock Get-InstalledProgram -ModuleName LichiiGamepad { }
         Mock Get-AudioDriverDevice -ModuleName LichiiGamepad { New-TestDevice }
         Mock Get-InstalledInfHash -ModuleName LichiiGamepad { $script:InfHash }
-        Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ RemovedDevice = $true; DeletedDriver = $true; RemovedPowerOverride = $true; RebootRequired = $false } }
+        Mock Invoke-DriverAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ RemovedDevice = $true; DeletedDriver = $true; RemovedPowerOverride = $true; RebootRequired = $false } }
     }
 
     It 'removes the device, the driver and the power override the setup created, then forgets them' {
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
-            $Step -eq 'Remove' -and $Parameter.InstanceId -eq 'ROOT\MEDIA\0001' -and $Parameter.InfName -eq 'oem42.inf' -and
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+            $Step -eq 'AudioDeviceRemove' -and $Parameter.InstanceId -eq 'ROOT\MEDIA\0001' -and $Parameter.InfName -eq 'oem42.inf' -and
             $Parameter.InfSha256 -eq $script:InfHash -and $Parameter.Name -eq 'FxSound Audio Enhancer'
         }
         Should -Invoke Get-InstalledInfHash -ModuleName LichiiGamepad -ParameterFilter { $InfName -eq 'oem42.inf' }
@@ -579,14 +579,14 @@ Describe 'Uninstall-LichiiGamepadAudioDevice' {
     It 'leaves a driver alone whose published name now holds another package' {
         Mock Get-InstalledInfHash -ModuleName LichiiGamepad { $script:OtherInfHash }
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
             $Parameter.InstanceId -eq 'ROOT\MEDIA\0001' -and -not $Parameter.InfName -and $Parameter.Name -eq 'FxSound Audio Enhancer'
         }
         ($info -join "`n") | Should -BeLike '*oem42.inf*nicht mehr der Treiber*'
     }
 
     It 'reports only what the elevated step removed' {
-        Mock Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ RemovedDevice = $true; DeletedDriver = $false; RemovedPowerOverride = $true; RebootRequired = $false } }
+        Mock Invoke-DriverAdminStep -ModuleName LichiiGamepad { [pscustomobject]@{ RemovedDevice = $true; DeletedDriver = $false; RemovedPowerOverride = $true; RebootRequired = $false } }
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info -WarningVariable warnings -WarningAction SilentlyContinue
         ($info -join "`n") | Should -Not -BeLike '*Entfernt:*Treiber*'
         ($warnings -join "`n") | Should -BeLike '*oem42.inf*bleibt stehen*'
@@ -595,20 +595,20 @@ Describe 'Uninstall-LichiiGamepadAudioDevice' {
     It 'does nothing when the setup noted no device' {
         Remove-Item -LiteralPath $StatePath
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
     }
 
     It 'removes nothing while the app of FxSound is installed, and keeps the note' {
         Mock Get-InstalledProgram -ModuleName LichiiGamepad { [pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' } }
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -WarningAction SilentlyContinue
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
         Test-Path -LiteralPath $StatePath | Should -BeTrue
     }
 
     It 'keeps the driver when another Root\FXVAD device uses it' {
         Mock Get-AudioDriverDevice -ModuleName LichiiGamepad { New-TestDevice; New-TestDevice -InstanceId 'ROOT\MEDIA\0002' }
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
             $Parameter.InstanceId -eq 'ROOT\MEDIA\0001' -and -not $Parameter.InfName -and -not $Parameter.Name
         }
     }
@@ -616,7 +616,7 @@ Describe 'Uninstall-LichiiGamepadAudioDevice' {
     It 'says so and forgets the note when nothing of the setup is left' {
         Mock Get-AudioDriverDevice -ModuleName LichiiGamepad { New-TestDevice -InstanceId 'ROOT\MEDIA\0002' }
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false -InformationVariable info
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
         ($info -join "`n") | Should -BeLike '*ROOT\MEDIA\0001 ist schon entfernt*nichts mehr zu entfernen*'
         Test-Path -LiteralPath $StatePath | Should -BeFalse
     }
@@ -624,13 +624,13 @@ Describe 'Uninstall-LichiiGamepadAudioDevice' {
     It 'only forgets a device it did not create' {
         Invoke-InModule { param($Path, $State) Save-AudioDeviceState -Path $Path -State $State } @{ Path = $StatePath; State = (New-TestState @{ CreatedDevice = $false; InfName = $null; PowerOverride = $false }) }
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -Confirm:$false
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
         Test-Path -LiteralPath $StatePath | Should -BeFalse
     }
 
     It 'changes nothing with -WhatIf' {
         Uninstall-LichiiGamepadAudioDevice -StatePath $StatePath -WhatIf
-        Should -Invoke Invoke-AudioDeviceAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Invoke-DriverAdminStep -ModuleName LichiiGamepad -Times 0 -Exactly
         Test-Path -LiteralPath $StatePath | Should -BeTrue
     }
 }
