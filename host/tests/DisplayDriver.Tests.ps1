@@ -50,6 +50,24 @@ Describe 'Test-DisplayDriverDevice' {
     }
 }
 
+Describe 'Test-DisplayDriverCurrent' {
+    It 'is <Expected> when Windows has <Case>' -ForEach @(
+        @{ Case = 'the same driver'; InfName = 'oem43.inf'; Content = 'new'; Expected = $true }
+        @{ Case = 'another version'; InfName = 'oem43.inf'; Content = 'old'; Expected = $false }
+        @{ Case = 'no device of it'; InfName = $null; Content = 'new'; Expected = $false }
+    ) {
+        $folder = (New-Item -ItemType Directory -Path (Join-Path $TestDrive ([guid]::NewGuid()))).FullName
+        [System.IO.File]::WriteAllText((Join-Path $folder 'MttVDD.inf'), 'new')
+        $installed = Join-Path $folder 'installed.inf'
+        [System.IO.File]::WriteAllText($installed, $Content)
+        $script:InstalledHash = (Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash.ToLowerInvariant()
+        $script:Device = if ($InfName) { [pscustomobject]@{ InstanceId = 'ROOT\DISPLAY\0001'; InfName = $InfName } } else { $null }
+        Mock Get-AudioDriverDevice -ModuleName LichiiGamepad { $script:Device }
+        Mock Get-InstalledInfHash -ModuleName LichiiGamepad { $script:InstalledHash }
+        Invoke-InModule { param($Folder) Test-DisplayDriverCurrent -HardwareId 'Root\MttVDD' -Folder $Folder } @{ Folder = $folder } | Should -Be $Expected
+    }
+}
+
 Describe 'Save-DisplayDriverPackage' {
     BeforeEach {
         $script:Source = Join-Path $TestDrive "driver-$([guid]::NewGuid()).zip"

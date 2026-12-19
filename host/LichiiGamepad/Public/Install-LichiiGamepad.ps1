@@ -17,7 +17,7 @@
         7. Spielprofile: New-LichiiGamepadGameProfile for every games folder entered in Lichii (qt-config.ini, [UI]),
            with its subfolders, also when Lichii itself does not search them ("Scan Subfolders").
         8. Spielanzeige: loads the Virtual Display Driver from its release when Windows has none, checks it and
-           installs it with Toffee (one UAC prompt, then Windows asks whether to trust its publisher). Turns the
+           installs it with Toffee (one UAC prompt; for a driver new to Windows it then asks for its publisher). Turns the
            game display on as the Toffee app does, and only when that fails leads through extending it by hand. Then Set-LichiiGamepadGameDisplay.
         9. Wächter: lists the game profiles with numbers, asks for one and runs Register-LichiiGamepadWatcher with the
            loaded toffee-cli and -Start.
@@ -347,9 +347,10 @@
         # The messages of both commands name the next steps by hand; the setup runs them itself.
         if ($audioAgain) {
             . $stopWatcher
-            & $say 'Entferne das Tongerät und richte es neu ein. Windows fragt dafür zweimal nach (UAC).'
+            & $say 'Entferne das Tongerät und richte es neu ein. Windows fragt dafür zweimal nach (UAC, Programm: PowerShell): beide Male Ja.'
             Uninstall-LichiiGamepadAudioDevice -StatePath $AudioDeviceStatePath -Confirm:$false 6>&1 | Skip-InformationRecord
         }
+        elseif ($audioPlan.Action -eq 'Install') { & $say 'Richte das Tongerät ein. Windows fragt dafür nach (UAC, Programm: PowerShell): Ja.' }
         $device = Install-LichiiGamepadAudioDevice -StatePath $AudioDeviceStatePath -Confirm:$false 6>&1 | Skip-InformationRecord
         if (-not $device.EndpointName) {
             throw 'Windows meldet zum Tongerät noch kein Wiedergabegerät. Windows neu starten, dann die Einrichtung erneut starten.'
@@ -390,8 +391,11 @@
             if ($driverAgain) { . $stopWatcher }
             if ($driverAgain -or (-not (Test-DisplayDriverDevice -HardwareId $displayDriver.HardwareId) -and -not (@(Find-GameDisplay -Display @(Get-DisplayLayout) -Name $displayName).Count -gt 0))) {
                 $folder = Save-DisplayDriverPackage -DisplayDriver $displayDriver -Path (Join-Path $DataPath "display-driver\$($displayDriver.Tag)") -Confirm:$false
-                & $say ("Installiere den $($displayDriver.Name) $($displayDriver.Tag) mit Toffee. Windows fragt dafür nach (UAC): Ja.`n" +
-                    "Danach kann die Windows-Sicherheit fragen, ob du diese Gerätesoftware installieren möchtest (Herausgeber: SignPath Foundation): Installieren.")
+                $prompt = "Installiere den $($displayDriver.Name) $($displayDriver.Tag) mit Toffee. Windows fragt dafür nach (UAC, Programm: Toffee, Herausgeber unbekannt): Ja."
+                if (-not (Test-DisplayDriverCurrent -HardwareId $displayDriver.HardwareId -Folder $folder)) {
+                    $prompt += "`nDanach kann die Windows-Sicherheit fragen, ob du diese Gerätesoftware installieren möchtest (Herausgeber: SignPath Foundation): Installieren."
+                }
+                & $say $prompt
                 Install-DisplayDriver -AppPath $app -Folder $folder -Confirm:$false
                 & $say 'Der Anzeigetreiber ist installiert.'
             }

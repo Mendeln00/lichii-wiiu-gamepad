@@ -166,6 +166,33 @@ Describe 'The window of the setup' {
         $Window.Secondary.Enabled | Should -BeTrue
     }
 
+    It 'keeps the end of the log in view when <Case>' -ForEach @(
+        @{ Case = 'a message also appears under the headline' }
+        @{ Case = 'the list of games opens' }
+        @{ Case = 'the window gets lower' }
+    ) {
+        # Shown, but off the screen: only then the layout runs and the text box scrolls.
+        $Window.Form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
+        $Window.Form.Location = New-Object System.Drawing.Point(-8000, 0)
+        $Window.Form.ShowInTaskbar = $false
+        $Window.Form.Show()
+        Invoke-InModule {
+            param($Window, $Case)
+            Set-SetupWindowMode -Window $Window -Mode Running
+            Add-SetupWindowMessage -Window $Window -Text (@(1..80 | ForEach-Object { "Zeile $_" }) -join "`n")
+            switch ($Case) {
+                'a message also appears under the headline' { Add-SetupWindowMessage -Window $Window -Text "Eins`nZwei`nDrei`nVier`nFünf`nSechs" }
+                'the list of games opens' { Set-SetupWindowMode -Window $Window -Mode GameProfile }
+                'the window gets lower' { $Window.Form.Height -= 80 }
+            }
+        } @{ Window = $Window; Case = $Case }
+        [System.Windows.Forms.Application]::DoEvents()
+        $log = $Window.Log
+        $end = $log.GetPositionFromCharIndex($log.Text.TrimEnd().Length - 1).Y + $log.Font.Height
+        $end | Should -BeGreaterThan 0
+        $end | Should -BeLessOrEqual $log.ClientSize.Height
+    }
+
     It 'locks the button while the setup stops' {
         Invoke-InModule { param($Window) Set-SetupWindowMode -Window $Window -Mode Stopping } @{ Window = $Window }
         $Window.Secondary.Enabled | Should -BeFalse

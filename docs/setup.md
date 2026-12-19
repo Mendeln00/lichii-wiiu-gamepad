@@ -29,7 +29,13 @@ Test-LichiiGamepadHost -Detailed
 
 Die Einrichtung führt in einem Lauf durch alles, vom Laden der Brücke bis zum Spiel am GamePad ([#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18)). Sie ruft die Befehle der folgenden Abschnitte auf und reicht die Namen von einem zum nächsten weiter, etwa den Namen des Tongeräts. Die Abschnitte danach beschreiben dieselben Schritte als Weg von Hand, mit allen Optionen.
 
-Vorher Lichii selbst installieren, einmal starten und dort mindestens einen Spieleordner eintragen. Das Board mit einem USB‑Datenkabel am nativen USB‑Port einstecken und das GamePad bereitlegen. Windows fragt dreimal nach: zweimal über UAC, für das Tongerät und für den Anzeigetreiber, und direkt danach in der „Windows‑Sicherheit“, ob du die Gerätesoftware von „SignPath Foundation“ installieren möchtest. Das ist der Herausgeber des Anzeigetreibers: „Installieren“ wählen. Sonst braucht die Einrichtung keine Adminrechte.
+Vorher Lichii selbst installieren, einmal starten und dort mindestens einen Spieleordner eintragen. Das Board mit einem USB‑Datenkabel am nativen USB‑Port einstecken und das GamePad bereitlegen. Windows fragt dreimal nach:
+
+1. **UAC für das Tongerät:** Das Programm heißt dort PowerShell. „Ja“ wählen.
+2. **UAC für den Anzeigetreiber:** Das Programm heißt dort Toffee, denn Toffee installiert den Treiber. Der Herausgeber ist unbekannt, weil Toffee nicht signiert ist. „Ja“ wählen.
+3. **„Windows‑Sicherheit“, direkt danach:** Sie fragt, ob du die Gerätesoftware von „SignPath Foundation“ installieren möchtest. Das ist der Herausgeber des Anzeigetreibers: „Installieren“ wählen. Hat Windows den Treiber schon, etwa beim Reparieren, fällt diese Frage weg.
+
+Sonst braucht die Einrichtung keine Adminrechte.
 
 **Per Doppelklick:** `LichiiGamepad-Einrichtung-<Version>.exe` aus dem Release starten, das [Programm der Einrichtung](adr/0010-einrichtung-per-doppelklick.md). Es entpackt das Modul nach `%LOCALAPPDATA%\LichiiGamepad\Modul\<Version>-<Prüfsumme>` und öffnet ein Fenster:
 
@@ -57,7 +63,7 @@ Install-LichiiGamepad     # in der Konsole
 | 5. Tongerät | Richtet das stille Gerät für den Spielton ein und übernimmt seinen Namen. | `Install-LichiiGamepadAudioDevice` |
 | 6. Lichii einstellen | DSU, Spielton auf das Gerät aus Schritt 5, Spieler 1 aufs GamePad | `Set-LichiiGamepadLichiiConfig -AudioDevice`, `Set-LichiiGamepadInputProfile` |
 | 7. Spielprofile | Für jeden Spieleordner, der in Lichii eingetragen ist, mit Unterordnern | `New-LichiiGamepadGameProfile -Recurse` |
-| 8. Spielanzeige | Fehlt der Anzeigetreiber, lädt sie den Virtual Display Driver aus seinem Release, prüft ihn gegen die Stückliste und installiert ihn mit Toffees Installer (UAC, dann die „Windows‑Sicherheit“). Dann schaltet sie die Spielanzeige ein wie die Toffee‑App und legt sie an eine Ecke. Nur wenn das Einschalten scheitert, leitet sie an: Win+P, „Erweitern“. | `toffee --install-display-driver`, `Set-LichiiGamepadGameDisplay` |
+| 8. Spielanzeige | Fehlt der Anzeigetreiber, lädt sie den Virtual Display Driver aus seinem Release, prüft ihn gegen die Stückliste und installiert ihn mit Toffees Installer (UAC für Toffee, dann die „Windows‑Sicherheit“). Dann schaltet sie die Spielanzeige ein wie die Toffee‑App und legt sie an eine Ecke. Nur wenn das Einschalten scheitert, leitet sie an: Win+P, „Erweitern“. | `toffee --install-display-driver`, `Set-LichiiGamepadGameDisplay` |
 | 9. Wächter | Nummerierte Liste der Spielprofile, fragt nach einem | `Register-LichiiGamepadWatcher -ToffeeCliPath … -Start` |
 | 10. Diagnose | Befunde mit Reparatur, die Einrichtung gibt sie zurück | `Test-LichiiGamepadHost -Detailed` |
 
@@ -92,7 +98,7 @@ Geht etwas nicht mehr, macht „Reparieren“ im Fenster der Einrichtung einzeln
 | Das GamePad verbindet sich nicht, etwa nach der Wii U | GamePad neu koppeln | `Pair` | Koppelt neu. |
 | Das Board reagiert nicht | Board neu flashen | `Flash` | Flasht die Firmware neu. |
 | Am GamePad kommt kein Ton an | Tongerät neu einrichten | `AudioDevice` | Entfernt Gerät und Treiber und richtet beide neu ein, mit zwei UAC‑Abfragen. Ein Tongerät, das ein anderes Programm angelegt hat, bleibt. |
-| Das GamePad zeigt kein Bild | Anzeigetreiber neu installieren | `DisplayDriver` | Lädt den Treiber neu und installiert ihn über den vorhandenen. Windows fragt wie bei der Einrichtung nach. |
+| Das GamePad zeigt kein Bild | Anzeigetreiber neu installieren | `DisplayDriver` | Lädt den Treiber neu und installiert ihn über den vorhandenen, mit einer UAC‑Abfrage für Toffee. |
 | Spiele fehlen oder liegen woanders | Spielprofile neu anlegen | `GameProfiles` | Legt die Liste neu an. Die alte bleibt als Backup daneben, mit allem, was du darin von Hand geändert hast. |
 | Grafik oder Steuerung sind verstellt | Lichii am GamePad zurücksetzen | `LichiiConfig` | Legt die GamePad‑Konfiguration aus Lichiis Einstellungen neu an und das Eingabeprofil dazu. Die [Stick‑Kalibrierung](#sticks-kalibrieren) bleibt, die alten Dateien auch, als Backup. |
 | Das Spiel startet nicht, oder es soll ein anderes sein | Wächter neu anmelden | `Watcher` | Meldet den Wächter neu an und fragt nach dem Spiel. |

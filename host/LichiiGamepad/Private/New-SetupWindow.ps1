@@ -173,6 +173,15 @@ function New-SetupWindow {
     $log.Font = & $font 9 'Consolas'
     $log.BackColor = [System.Drawing.Color]::FromArgb(249, 249, 249)
     $log.Margin = & $padding 0 0 0 0
+    # The text under the headline, the symbols and the list of games take their height from the log. It then keeps its
+    # first line, so without this its last lines would lie below the edge. Posted, not called: within the event the
+    # text box still scrolls by its old height.
+    $scrollToEnd = [Action]{
+        if ($log.IsDisposed) { return }
+        $log.SelectionStart = $log.TextLength
+        $log.ScrollToCaret()
+    }.GetNewClosure()
+    $log.Add_SizeChanged({ if ($log.IsHandleCreated) { [void]$log.BeginInvoke($scrollToEnd) } }.GetNewClosure())
     $panel.Controls.Add($log, 0, 5)
 
     $buttons = New-Object System.Windows.Forms.FlowLayoutPanel

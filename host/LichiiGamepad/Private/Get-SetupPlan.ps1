@@ -117,8 +117,10 @@
     else {
         $change = @("Die Spielanzeige `"$($State.GameDisplayName)`" einschalten, wie die Toffee-App es tut, und an eine Ecke der Hauptanzeige legen.")
         if ($driverAgain -or -not $State.DisplayDriverPresent) {
+            # Windows asks for the publisher only when it does not have the driver yet.
+            $prompt = if ($State.DisplayDriverPresent) { 'eine UAC-Abfrage' } else { 'eine UAC-Abfrage, danach fragt die Windows-Sicherheit nach dem Herausgeber SignPath Foundation' }
             $change = @("Den $($State.DisplayDriverName) $($State.DisplayDriverTag) aus seinem Release auf GitHub laden, gegen die Prüfsumme der Stückliste prüfen " +
-                'und mit Toffee installieren (eine UAC-Abfrage, danach fragt die Windows-Sicherheit nach dem Herausgeber SignPath Foundation).') + $change
+                "und mit Toffee installieren ($prompt).") + $change
         }
         $display = & $step 8 'GameDisplay' 'Spielanzeige' 'Pending' -Change $change
     }

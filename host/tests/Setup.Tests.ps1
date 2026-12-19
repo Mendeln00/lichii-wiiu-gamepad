@@ -433,7 +433,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         (Get-PlanStep $plan 'AudioDevice').Change[1] | Should -BeLike '*entfernen*neu einrichten*zwei UAC*'
         (Get-PlanStep $plan 'LichiiConfig').Change[0] | Should -BeLike '*neu anlegen*Backup*'
         (Get-PlanStep $plan 'GameProfiles').Change | Should -BeLike '*neu anlegen*Backup*'
-        (Get-PlanStep $plan 'GameDisplay').Change[0] | Should -BeLike '*Virtual Display Driver*installieren*'
+        (Get-PlanStep $plan 'GameDisplay').Change[0] | Should -BeLike '*Virtual Display Driver*installieren (eine UAC-Abfrage).'
         (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*fragt die Einrichtung*'
         @($plan | ForEach-Object { $_.Change } | Where-Object { $_ -like '*Wächter anhalten*' }) | Should -HaveCount 1
     }
@@ -555,6 +555,7 @@ Describe 'Install-LichiiGamepad' {
         $script:TaskArgument = New-TaskArgument -Module $script:ModulePath
         $script:DisplayActive = $true
         $script:DriverPresent = $true
+        $script:DriverCurrent = $false
         $script:Pairing = [pscustomobject]@{ Status = 'Paired'; Message = '' }
 
         Mock Test-Windows64Bit -ModuleName LichiiGamepad { $true }
@@ -585,6 +586,7 @@ Describe 'Install-LichiiGamepad' {
         Mock Wait-BridgePort -ModuleName LichiiGamepad { 'COM7' }
         Mock Write-BridgeFirmware -ModuleName LichiiGamepad { }
         Mock Test-DisplayDriverDevice -ModuleName LichiiGamepad { $script:DriverPresent }
+        Mock Test-DisplayDriverCurrent -ModuleName LichiiGamepad { $script:DriverCurrent }
         Mock Save-DisplayDriverPackage -ModuleName LichiiGamepad { Join-Path $Path 'VirtualDisplayDriver' }
         Mock Install-DisplayDriver -ModuleName LichiiGamepad { $script:DriverPresent = $true }
         Mock Enable-GameDisplay -ModuleName LichiiGamepad { if ($script:DriverPresent) { $script:DisplayActive = $true; 0 } else { -101 } }
@@ -928,8 +930,13 @@ Describe 'Install-LichiiGamepad' {
         Should -Invoke Stop-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Install-DisplayDriver -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Start-WatcherTask -ModuleName LichiiGamepad -Times 1 -Exactly
-        # Windows asks for the publisher after UAC; the hardware test of #18 met it unannounced.
-        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*(UAC): Ja.*Windows-Sicherheit*SignPath Foundation*'
+        # A driver new to Windows: it asks for the publisher after UAC; the hardware test of #18 met it unannounced.
+        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*UAC, Programm: Toffee*Ja.*Windows-Sicherheit*SignPath Foundation*'
+        # Windows has this very driver: only UAC asks.
+        $script:DriverCurrent = $true
+        $text = Get-RecordText -Output (Invoke-Setup -Extra @{ Redo = 'DisplayDriver' } 6>&1) -Type ([System.Management.Automation.InformationRecord])
+        $text | Should -BeLike '*UAC, Programm: Toffee*Ja.*'
+        $text | Should -Not -BeLike '*SignPath*'
         Mock Test-InternetAccess -ModuleName LichiiGamepad { $false }
         { Invoke-Setup -Extra @{ Redo = 'DisplayDriver' } 6>$null } | Should -Throw '*GitHub ist nicht erreichbar*Anzeigetreiber*'
     }

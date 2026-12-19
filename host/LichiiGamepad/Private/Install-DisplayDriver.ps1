@@ -83,6 +83,31 @@ function Test-DisplayDriverDevice {
     $devices.Count -gt 0
 }
 
+function Test-DisplayDriverCurrent {
+    <#
+    .SYNOPSIS
+        Tells whether the driver of the device in Windows is the one in this folder. Thin wrapper, read-only.
+    .DESCRIPTION
+        Compares the INF of both. Windows asks whether to trust the publisher of a driver only when it takes in a
+        package it does not have yet, so not for one that is current.
+    .PARAMETER HardwareId
+        The hardware ID, such as Root\MttVDD.
+    .PARAMETER Folder
+        The folder with MttVDD.inf (Save-DisplayDriverPackage).
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$HardwareId,
+        [Parameter(Mandatory)][string]$Folder
+    )
+
+    $device = @(Get-AudioDriverDevice -HardwareId $HardwareId | Where-Object { $null -ne $_ -and $_.InfName })
+    if ($device.Count -eq 0) { return $false }
+    $installed = Get-InstalledInfHash -InfName $device[0].InfName
+    [bool]$installed -and $installed -eq (Get-FileHash -LiteralPath (Join-Path $Folder 'MttVDD.inf') -Algorithm SHA256).Hash
+}
+
 function Save-DisplayDriverPackage {
     <#
     .SYNOPSIS

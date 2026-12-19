@@ -8,8 +8,8 @@
         in a list, "Weiter" when the game display has to be extended by hand. The pairing symbols appear in large
         type. The setup runs in a runspace of its own, so the window stays responsive. "Abbrechen" stops it as
         Ctrl+C does; after a stop or a failure, "Erneut versuchen" starts a new run, which goes on where the last
-        one stopped. Windows asks three times: through UAC for the audio device and for the display driver, and then
-        whether to install the device software of the display driver's publisher, SignPath Foundation.
+        one stopped. Windows asks three times on a fresh PC: through UAC for the audio device and for the display driver,
+        and then whether to install the device software of the display driver's publisher, SignPath Foundation.
         Once a setup ran, the window also offers "Reparieren", which does the ticked parts of the setup anew
         (Install-LichiiGamepad -Redo), and "Deinstallieren" (Uninstall-LichiiGamepad).
         The log goes to %LOCALAPPDATA%\LichiiGamepad\setup.log. The four logs before it stay as setup.1.log to
@@ -70,8 +70,9 @@
             "$($bullet)Das Board der Brücke steckt mit einem Datenkabel am nativen USB-Port des PCs.`n" +
             "$($bullet)Das GamePad ist geladen und liegt bereit.`n`n" +
             "Windows fragt unterwegs dreimal nach:`n" +
-            "$($bullet)zweimal über UAC, für das Tongerät und für den Anzeigetreiber: Ja`n" +
-            "$($bullet)danach, ob du die Gerätesoftware von `"SignPath Foundation`" installieren möchtest: Installieren. Das ist der Anzeigetreiber."
+            "$($bullet)UAC für das Tongerät (Programm: PowerShell): Ja`n" +
+            "$($bullet)UAC für den Anzeigetreiber (Programm: Toffee, Herausgeber unbekannt): Ja`n" +
+            "$($bullet)direkt danach nach `"SignPath Foundation`", dem Herausgeber des Anzeigetreibers: Installieren"
         }
         Set-SetupWindowMode -Window $window -Mode Ready
     }
@@ -80,7 +81,7 @@
         Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
         $window.Symbols.Visible = $false
         $window.Headline.Text = 'Reparieren'
-        $window.Detail.Text = 'Die Einrichtung prüft alle Schritte und ergänzt, was fehlt. Hier ankreuzen, was sie zusätzlich neu machen soll. Für Tongerät und Anzeigetreiber fragt Windows wieder nach. Ein Spiel am GamePad vorher beenden.'
+        $window.Detail.Text = 'Die Einrichtung prüft alle Schritte und ergänzt, was fehlt. Hier ankreuzen, was sie zusätzlich neu machen soll. Windows fragt über UAC nach, für das Tongerät zweimal, für den Anzeigetreiber einmal. Ein Spiel am GamePad vorher beenden.'
         Set-SetupWindowOption -Window $window -Option @(Get-SetupOption -Action Repair)
         Set-SetupWindowMode -Window $window -Mode Repair
     }

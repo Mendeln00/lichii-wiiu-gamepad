@@ -65,8 +65,8 @@ Links siehst du die zehn Schritte, rechts, was gerade passiert ([Einrichtung in 
 - Sie prüft den PC, lädt Toffee und prüft die Dateien.
 - Sie flasht das Board. Das dauert etwa eine halbe Minute.
 - Zum Koppeln zeigt sie vier Symbole in großer Schrift. GamePad einschalten, SYNC hinten am GamePad drücken und die Symbole am GamePad eingeben.
-- Für das Tongerät fragt Windows über UAC nach. Mit „Ja“ bestätigen.
-- Fehlt der Anzeigetreiber, fragt Windows ein zweites Mal über UAC. Direkt danach fragt die „Windows‑Sicherheit“, ob du die Gerätesoftware von „SignPath Foundation“ installieren möchtest. Das ist der Herausgeber des Anzeigetreibers: „Installieren“ wählen. Das Häkchen „immer vertrauen“ brauchst du nicht.
+- Für das Tongerät fragt Windows über UAC nach, das Programm heißt dort PowerShell. Mit „Ja“ bestätigen.
+- Fehlt der Anzeigetreiber, fragt Windows ein zweites Mal über UAC, diesmal für Toffee mit unbekanntem Herausgeber. Auch hier „Ja“. Direkt danach fragt die „Windows‑Sicherheit“, ob du die Gerätesoftware von „SignPath Foundation“ installieren möchtest. Das ist der Herausgeber des Anzeigetreibers: „Installieren“ wählen. Das Häkchen „immer vertrauen“ brauchst du nicht.
 - Dann schaltet sie die Spielanzeige ein, ohne Windows‑Einstellungen.
 - Spiele findet sie in den Spieleordnern aus Lichii, auch in deren Unterordnern.
 - Gibt es mehrere Spielprofile, wählst du das Spiel, das der Wächter startet.
