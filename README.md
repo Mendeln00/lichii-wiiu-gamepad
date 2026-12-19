@@ -19,7 +19,7 @@ Das GamePad liegt nur herum? Hier soll es Bild und Ton vom Switch‑Emulator [Li
 [Stand](#stand) · [Schnellstart](#schnellstart) · [Mitmachen](#mitmachen) · [Doku](#doku)
 
 > [!NOTE]
-> **Im Test läuft Lichii schon auf dem GamePad, ohne Wii U.** Zum Ausprobieren gibt es die [Tester‑Vorschau v0.1.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.1.0), ein Pre‑Release mit bekannten Haken. Die [Anleitung für Tester](docs/tester.md) führt vom ZIP bis zum Spiel am GamePad.
+> **Im Test läuft Lichii schon auf dem GamePad, ohne Wii U.** Zum Ausprobieren gibt es die [Tester‑Vorschau v0.2.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.2.0), ein Pre‑Release mit bekannten Haken. Ein Programm richtet den PC per Doppelklick ein, die [Anleitung für Tester](docs/tester.md) führt vom Download bis zum Spiel am GamePad.
 
 <!-- -->
 
@@ -62,7 +62,8 @@ Die Brücke ist ein ESP32‑C5‑Board am USB‑Port mit [Toffee](https://github
 | ✅ | Spiel gleich auf der Spielanzeige starten | am GamePad geprüft mit Lichii Build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Die Anzeige wählt der Wächter, ein Spiel auf einer anderen beendet er ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
 | ✅ | Einrichtung ohne Apollo | Spielprofile, Spielanzeige und `Test-LichiiGamepadHost` kommen ohne Apollo aus ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120), [#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
 | ✅ | Stilles Tongerät ohne VB‑CABLE | am GamePad geprüft: Die Einrichtung lädt den Treiber von FxSound und richtet ihn ein, Hostprüfung und Wächter prüfen ihn ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)) |
-| ✅ | Tester‑Vorschau | Pre‑Release [v0.1.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.1.0) erschienen am 2026‑12‑15, gespiegelt auf [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases/v0.1.0) ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150), [Roadmap](docs/roadmap.md)) |
+| ✅ | Einrichtung per Doppelklick, mit Reparieren und Deinstallieren | am GamePad geprüft ([#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18)) |
+| ✅ | Tester‑Vorschau | Pre‑Release [v0.2.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.2.0) erschienen am 2026‑12‑19, gespiegelt auf [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases/v0.2.0). Die erste war v0.1.0 am 2026‑12‑15 ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150), [Roadmap](docs/roadmap.md)) |
 
 Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die Sticks mit [eigener Deadzone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), bis v0.1.1 [vertauschen sie zudem acht Tasten](docs/input-mapping.md#fehler-in-toffee-bis-011). Tagesaktuell: [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) und [Roadmap](docs/roadmap.md).
 
@@ -137,7 +138,7 @@ Got a GamePad gathering dust? The goal: it shows video and audio from the Switch
 [Status](#status) · [Quick start](#quick-start) · [Tester preview](#tester-preview) · [Contribute](#contribute) · [Docs](#docs)
 
 > [!NOTE]
-> **In testing, Lichii already runs on the GamePad, without a Wii U.** To try it, get the [tester preview v0.1.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.1.0), a pre-release with known issues. The [tester preview](#tester-preview) section below shows the way from the ZIP to a game on the GamePad.
+> **In testing, Lichii already runs on the GamePad, without a Wii U.** To try it, get the [tester preview v0.2.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.2.0), a pre-release with known issues. One program sets up the PC after a double-click. The [tester preview](#tester-preview) section below shows the way from the download to a game on the GamePad.
 
 <!-- -->
 
@@ -180,7 +181,8 @@ The bridge is an ESP32-C5 board on a USB port running [Toffee](https://github.co
 | ✅ | Start the game right on the game display | tested on the GamePad with Lichii build 596 ([#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). The watcher picks the display and ends a game that opens on another one ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)) |
 | ✅ | Setup without Apollo | game profiles, game display and `Test-LichiiGamepadHost` work without Apollo ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122), [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120), [#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)) |
 | ✅ | Silent audio device without VB-CABLE | tested on the GamePad: the setup downloads FxSound's driver and installs it, the host check and the watcher check it ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)) |
-| ✅ | Tester preview | pre-release [v0.1.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.1.0) out since 2026-12-15, mirrored on [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases/v0.1.0) ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150), [roadmap](docs/roadmap.md)) |
+| ✅ | Setup by double-click, with repair and removal | tested on the GamePad ([#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18)) |
+| ✅ | Tester preview | pre-release [v0.2.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.2.0) out since 2026-12-19, mirrored on [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases/v0.2.0). The first was v0.1.0 on 2026-12-15 ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150), [roadmap](docs/roadmap.md)) |
 
 Known snags: Toffee needs v0.2.0 or later. Older versions send the sticks with [their own dead zone](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), and up to v0.1.1 they also [swap eight buttons](docs/input-mapping.md#fehler-in-toffee-bis-011). Live status: [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones) and [roadmap](docs/roadmap.md).
 
@@ -188,7 +190,7 @@ Known snags: Toffee needs v0.2.0 or later. Older versions send the sticks with [
 
 ### Quick start
 
-Today this sets up the PC side. You need Windows 10/11 and Lichii build 596 or later, launched at least once. You don't need Apollo, streaming goes through Toffee. Set up the bridge with the [checklist](bridge/board-checklist.md) (German). Open PowerShell. You need administrator rights only once, for the driver of the audio device:
+The easiest way is the setup program from the [tester preview](#tester-preview). From the repo, these commands set up the PC side step by step; `Install-LichiiGamepad` runs all of it in one go, as the program does. You need Windows 10/11 and Lichii build 596 or later, launched at least once. You don't need Apollo, streaming goes through Toffee. Set up the bridge with the [checklist](bridge/board-checklist.md) (German). Open PowerShell. You need administrator rights only once, for the driver of the audio device:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
@@ -219,13 +221,13 @@ Commands that change something support `-WhatIf` and back up existing files. The
 
 ### Tester preview
 
-The tester preview is a pre-release on the [releases page](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150)): an unsigned ZIP of the PowerShell module, with the bill of materials and known issues. The [tester guide](docs/tester.md) (German) leads from the ZIP to a game on the GamePad. In short:
+The tester preview is a pre-release on the [releases page](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150)): an unsigned setup program, with the bill of materials and known issues. The [tester guide](docs/tester.md) (German) leads from the download to a game on the GamePad. In short:
 
-1. **What you need:** a Waveshare ESP32-C5-Zero board, a USB data cable, the GamePad, Windows 10/11, and Lichii and Toffee in the versions of the bill of materials. Install Lichii yourself from its official source. This project never ships Lichii, keys, firmware or games.
-2. **Download and check** `lichii-wiiu-gamepad-<version>.zip`, `bill-of-materials.json` and `SHA256SUMS.txt`. Compare the checksums with `Get-FileHash`. Optionally verify the provenance with `gh attestation verify <file> --repo Mendeln00/lichii-wiiu-gamepad --signer-workflow Mendeln00/lichii-wiiu-gamepad/.github/workflows/release.yml`.
-3. **Unpack and load:** run `Unblock-File` on the ZIP, since the preview is unsigned, and extract it to a folder that stays. In PowerShell as a normal user, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force` (this window only), then `Import-Module .\LichiiGamepad` in that folder.
-4. **Set up** the bridge, the audio device, the GamePad settings, game profiles, game display and watcher, step by step with links into the setup guide. Finish with `Test-LichiiGamepadHost -Detailed`.
-5. **Known issues:** the audio crackles ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), block artifacts in the picture ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)), gyro up and down swapped ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)), no on-screen keyboard in `eden-cli` ([#155](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/155)).
+1. **What you need:** a Waveshare ESP32-C5-Zero board, a USB data cable, the GamePad, Windows 10/11, and Lichii in the version of the bill of materials. Install Lichii yourself from its official source, launch it once and add a games folder. The setup loads Toffee and the drivers itself. This project never ships Lichii, keys, firmware or games.
+2. **Download and check** `LichiiGamepad-Einrichtung-<version>.exe` and `SHA256SUMS.txt`. Compare the checksums with `Get-FileHash`. Optionally verify the provenance with `gh attestation verify <file> --repo Mendeln00/lichii-wiiu-gamepad --signer-workflow Mendeln00/lichii-wiiu-gamepad/.github/workflows/release.yml`.
+3. **Set up:** plug in the board, double-click the program and choose "Einrichtung starten". SmartScreen warns, since the preview is unsigned: "More info", then "Run anyway". The window is in German. It flashes the board, pairs the GamePad and sets up audio device, game profiles, game display and watcher. Windows asks three times: UAC for PowerShell, UAC for Toffee, and whether to install the display driver from "SignPath Foundation".
+4. **Keep the program:** it also repairs single parts ("Reparieren") and picks another game. Without it, the ZIP holds the same PowerShell module.
+5. **Known issues:** the audio crackles ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), block artifacts in the picture ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)), gyro up and down swapped ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)), no on-screen keyboard in `eden-cli` ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)).
 6. **Feedback:** use the templates for [bugs](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml) and [hardware reports](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml). Attach Toffee's logs and `eden_log.txt`, after removing user names, paths and game names. English is welcome.
 7. **Remove:** "Deinstallieren" in the window of the setup, or `Uninstall-LichiiGamepad`. It removes the watcher, both drivers, the input profile in Lichii and `%LOCALAPPDATA%\LichiiGamepad`. Then delete the module folder, if you unpacked the ZIP by hand.
 
