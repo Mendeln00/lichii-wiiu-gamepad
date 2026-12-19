@@ -459,7 +459,7 @@
             }
             elseif ($watcherState.GameProfile -and $Redo -notcontains 'Watcher') {
                 $choice = $watcherState.GameProfile
-                & $say "Der Wächter startet weiter `"$choice`". Ein anderes Spiel: Install-LichiiGamepad -GameProfile '<Name>'."
+                & $say "Der Wächter startet weiter `"$choice`". Ein anderes Spiel wählst du über `"Reparieren`" (-Redo Watcher)."
             }
             elseif ($names.Count -eq 1) {
                 $choice = $names[0]
