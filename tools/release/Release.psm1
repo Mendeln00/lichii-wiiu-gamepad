@@ -65,7 +65,8 @@ function Get-ReleaseVersion {
     .DESCRIPTION
         The version of a release is ModuleVersion of LichiiGamepad.psd1 (research/distribution.md, section 3), as
         major.minor.patch (SemVer). Returns Version, Tag ("v" and the version), Prerelease (true until 1.0, for 0.x,
-        research/distribution.md, section 7) and Package, the file name of the ZIP.
+        research/distribution.md, section 7), Package, the file name of the ZIP, and SetupProgram, the file name of
+        the program of the setup (LichiiGamepad-Einrichtung, ADR 0010).
         Throws when ModuleVersion is no major.minor.patch, or when a tag is given that is not "v" and ModuleVersion.
     .PARAMETER ModuleVersion
         ModuleVersion of LichiiGamepad.psd1.
@@ -92,10 +93,11 @@ function Get-ReleaseVersion {
     }
 
     [pscustomobject][ordered]@{
-        Version    = $ModuleVersion
-        Tag        = $expected
-        Prerelease = $major -eq 0
-        Package    = "lichii-wiiu-gamepad-$ModuleVersion.zip"
+        Version      = $ModuleVersion
+        Tag          = $expected
+        Prerelease   = $major -eq 0
+        Package      = "lichii-wiiu-gamepad-$ModuleVersion.zip"
+        SetupProgram = "LichiiGamepad-Einrichtung-$ModuleVersion.exe"
     }
 }
 
@@ -174,7 +176,7 @@ function Format-ReleaseBillOfMaterials {
     .SYNOPSIS
         The bill of materials (Stückliste) as a Markdown table for the text of the release.
     .DESCRIPTION
-        One row each for Lichii, the bridge, the audio device and the boards: the tested version, the minimum where
+        One row each for Lichii, the bridge, the audio device, the display driver and the boards: the tested version, the minimum where
         there is one, and where the part comes from. Lichii gets no link: the project links no source of it
         (ADR 0008). Lines end with LF.
     .PARAMETER BillOfMaterials
@@ -198,6 +200,8 @@ function Format-ReleaseBillOfMaterials {
     $packageUrl = "https://github.com/$($package.Repository)/tree/$($package.Commit)/$($package.Path)"
     $sourceUrl = "https://github.com/$($source.Repository)/tree/$($source.Tag)"
     $bridgeUrl = "https://github.com/$($bridge.Repository)/releases/tag/v$($bridge.TestedVersion)"
+    $display = $BillOfMaterials.DisplayDriver
+    $displayUrl = "https://github.com/$($display.Repository)/releases/tag/$($display.Tag)"
 
     @(
         '| Teil | Version | Woher |'
@@ -205,6 +209,7 @@ function Format-ReleaseBillOfMaterials {
         "| Lichii | Build $($lichii.TestedBuild), mindestens $($lichii.MinBuild) | installierst du selbst |"
         "| Brücke: $(& $cell $bridge.Name) (App, ``toffee-cli``, Firmware) | v$($bridge.TestedVersion), mindestens v$($bridge.MinVersion) | [Release v$($bridge.TestedVersion)]($bridgeUrl) |"
         "| Tongerät: $(& $cell $audio.Name) | $($audio.Version) | Treiberpaket aus [$($package.Repository)@$($package.Commit.Substring(0, 7))]($packageUrl), Quellcode [$($source.Repository) $($source.Tag)]($sourceUrl) |"
+        "| Anzeigetreiber: $(& $cell $display.Name) | $($display.Tag) | [Release $($display.Tag)]($displayUrl) |"
         "| Board | $(& $cell ($BillOfMaterials.Boards -join ', ')) | Einkaufsliste |"
     ) -join "`n"
 }

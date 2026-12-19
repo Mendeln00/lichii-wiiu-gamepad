@@ -38,6 +38,15 @@
       }
     }
   },
+  "displayDriver": {
+    "name": "Virtual Display Driver",
+    "repository": "VirtualDrivers/Virtual-Display-Driver",
+    "tag": "25.7.23",
+    "hardwareId": "Root\\MttVDD",
+    "sha256": {
+      "VirtualDisplayDriver-x86.Driver.Only.zip": "e24210692b442b39af763536330ce78b423f19342b7a7792c26de3944e418b3a"
+    }
+  },
   "boards": [
     "Waveshare ESP32-C5-Zero"
   ]

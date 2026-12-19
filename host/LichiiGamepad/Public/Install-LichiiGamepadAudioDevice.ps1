@@ -93,7 +93,7 @@ function Install-LichiiGamepadAudioDevice {
     $package = Save-LichiiGamepadAudioDriver @saveArgs
 
     $before = Get-DefaultAudioEndpoint
-    $result = Invoke-AudioDeviceAdminStep -Step Install -Parameter @{ PackagePath = $package.Path; HardwareId = $audio.HardwareId; Name = $audio.Name }
+    $result = Invoke-DriverAdminStep -Step AudioDeviceInstall -Parameter @{ PackagePath = $package.Path; HardwareId = $audio.HardwareId; Name = $audio.Name }
     Save-AudioDeviceState -Path $StatePath -State ([pscustomobject]@{
             InstanceId = $result.InstanceId; HardwareId = $audio.HardwareId; Name = $audio.Name; Version = $audio.Version
             CreatedDevice = $true; InfName = $result.InfName; InfSha256 = $result.InfSha256; PowerOverride = [bool]$result.PowerOverride

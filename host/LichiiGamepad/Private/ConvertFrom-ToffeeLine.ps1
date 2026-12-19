@@ -5,7 +5,9 @@
     .DESCRIPTION
         Pure function. toffee-cli writes one compact JSON object per line with "event" and "message"
         (main.cpp L76-L87 at Toffee 26c483c). A "status" line comes every second and carries "ready"
-        (L358-L373). Returns Event, Message and Ready; Ready is $null unless the line has it as a boolean.
+        (L358-L373). "pairing" carries the four symbols as "code" (L93-L104).
+        Returns Event, Message, Ready and Code; Ready is $null unless the line has it as a boolean, Code is $null
+        unless the line has it as text.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -23,9 +25,12 @@
     if ($names -contains 'message' -and $null -ne $object.message) { $message = [string]$object.message }
     $ready = $null
     if ($names -contains 'ready' -and $object.ready -is [bool]) { $ready = $object.ready }
+    $code = $null
+    if ($names -contains 'code' -and $object.code -is [string]) { $code = $object.code }
     [pscustomobject]@{
         Event   = [string]$object.event
         Message = $message
         Ready   = $ready
+        Code    = $code
     }
 }

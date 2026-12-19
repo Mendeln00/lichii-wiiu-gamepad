@@ -1,25 +1,29 @@
 ﻿function Invoke-ToffeeCli {
     <#
     .SYNOPSIS
-        Starts "toffee-cli stream --json" without a window and returns the process with its error output.
+        Starts "toffee-cli stream --json" (or another command of it) without a window and returns the process
+        with its error output.
     .DESCRIPTION
         Thin wrapper. stdout is read line by line by the caller. stderr is read to the end in the background
         (ErrorTask), so neither pipe can fill up and block toffee-cli (ProcessStartInfo.RedirectStandardOutput).
     .PARAMETER FilePath
         Path to toffee-cli.exe.
     .PARAMETER Argument
-        Arguments after "stream --json", such as --dsu.
+        Arguments after "<command> --json", such as --dsu.
+    .PARAMETER Command
+        The command of toffee-cli: stream for the watcher, pair for the setup.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$FilePath,
-        [AllowEmptyCollection()][string[]]$Argument = @()
+        [AllowEmptyCollection()][string[]]$Argument = @(),
+        [ValidateSet('stream', 'pair')][string]$Command = 'stream'
     )
 
     $info = [System.Diagnostics.ProcessStartInfo]::new()
     $info.FileName = $FilePath
-    $info.Arguments = Join-CommandLineArgument -Argument (@('stream', '--json') + $Argument)
+    $info.Arguments = Join-CommandLineArgument -Argument (@($Command, '--json') + $Argument)
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
     $info.RedirectStandardOutput = $true

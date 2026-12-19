@@ -123,7 +123,7 @@ function Register-LichiiGamepadWatcher {
         Invoke-CSharpCompiler -SourcePath $source -OutputPath $starter -Target winexe
     }
 
-    $module = Join-Path (Split-Path -Parent $PSScriptRoot) 'LichiiGamepad.psd1'
+    $module = Get-WatcherModulePath
     $command = "Import-Module '{0}' -ErrorAction Stop; Start-LichiiGamepadWatcher -ConfigPath '{1}'" -f
     ($module -replace "'", "''"), ($ConfigPath -replace "'", "''")
     $arguments = Join-CommandLineArgument -Argument @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', $command)

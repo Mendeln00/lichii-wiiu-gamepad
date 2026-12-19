@@ -55,6 +55,10 @@ Bild und Ton vom Host zum GamePad, im Direktmodus über die Brücke, im Relay ü
 Die virtuelle Anzeige auf dem Host, auf der nur Lichii läuft und die gestreamt wird.
 _Avoid_: Zweiter Monitor
 
+**Anzeigetreiber**:
+Der Treiber, der die Spielanzeige stellt: der Virtual Display Driver (Gerät `Root\MttVDD`), in der Version, die Toffee einbaut. Die Einrichtung lädt ihn aus seinem Release und installiert ihn mit Toffee.
+_Avoid_: VDD, Grafiktreiber
+
 **Spielton**:
 Nur Lichiis Ton, getrennt vom übrigen Ton des Hosts.
 
@@ -101,3 +105,19 @@ _Avoid_: Drift (das ist die Folge im Spiel)
 **Stückliste**:
 Die Versionen von Lichii, Brücke, Tongerät und Board, die für ein Release gemeinsam auf echter Hardware geprüft sind.
 _Avoid_: Kompatibilitätsliste, Manifest, Einkaufsliste (die nennt nur, was man kaufen muss)
+
+**Einrichtung**:
+Der Lauf von `Install-LichiiGamepad`, der den Host in zehn Schritten fürs GamePad vorbereitet, vom Laden der Brücke bis zum Wächter. Ein neuer Lauf überspringt, was erledigt ist, und macht dort weiter, wo der vorige abgebrochen hat.
+_Avoid_: Installer, Setup (das kommt erst mit Einträgen im Startmenü), Ein‑Klick‑Einrichtung
+
+**Reparatur**:
+Ein Lauf der Einrichtung, der gewählte Teile neu macht, obwohl sie als erledigt gelten (`Install-LichiiGamepad -Redo`, im Fenster „Reparieren“).
+_Avoid_: Reset, Neuinstallation
+
+**Deinstallation**:
+Der Lauf von `Uninstall-LichiiGamepad`, der vom Host entfernt, was die Einrichtung angelegt hat. Lichii, Spiele und fremde Treiber bleiben.
+_Avoid_: Uninstaller, Rückbau
+
+**Programm der Einrichtung**:
+`LichiiGamepad-Einrichtung-<Version>.exe` aus dem Release. Ein Doppelklick entpackt das Host‑Modul und öffnet das Fenster für Einrichtung, Reparatur und Deinstallation (`Show-LichiiGamepadSetup`).
+_Avoid_: Installer, Setup, Launcher

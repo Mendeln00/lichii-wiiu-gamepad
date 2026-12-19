@@ -31,7 +31,7 @@ Das GamePad liegt nur herum? Hier soll es Bild und Ton vom Switch‑Emulator [Li
 - 🎮 **Ohne Wii U.** Die Brücke koppelt und bedient das GamePad allein.
 - 🖥️ **Dein PC bleibt frei.** Lichii läuft isoliert, mit eigener Anzeige, eigenem Ton und eigener Eingabe.
 - 🕹️ **Alles dran.** Tasten, Sticks, Gyro und Touch steuern Lichii, und nur Lichii.
-- 🧰 **Einrichten per Befehl.** PC prüfen, Lichii fürs GamePad einstellen, Spielprofile anlegen, Wächter einrichten.
+- 🧰 **Einrichten mit einem Befehl.** Brücke laden, GamePad koppeln, Lichii fürs GamePad einstellen, Spielprofile und Wächter einrichten.
 
 ### So funktioniert's
 
@@ -70,13 +70,20 @@ Bekannte Haken: Toffee braucht mindestens v0.2.0. Ältere Versionen senden die S
 
 ### Schnellstart
 
-Heute richtest du damit die PC‑Seite ein. Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief. Apollo brauchst du nicht, gestreamt wird über Toffee. Die Brücke richtest du nach der [Prüfliste](bridge/board-checklist.md) ein. PowerShell öffnen. Administratorrechte braucht es nur einmal, für den Treiber des Tongeräts:
+Du brauchst Windows 10/11 und Lichii ab Build 596, das schon einmal lief und einen Spieleordner kennt, dazu Board, USB‑Datenkabel und GamePad. Apollo brauchst du nicht, gestreamt wird über Toffee. Am einfachsten lädst du `LichiiGamepad-Einrichtung-<Version>.exe` aus den [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) und startest es per Doppelklick. Ein Fenster führt durch alles, vom Laden der Brücke bis zum Spiel am GamePad. Windows fragt dabei dreimal nach, zweimal über UAC und einmal nach dem Herausgeber des Anzeigetreibers ([Einrichtung in einem Lauf](docs/setup.md#einrichtung-in-einem-lauf)). Dasselbe Programm [repariert](docs/setup.md#reparieren) die Einrichtung und [deinstalliert](docs/setup.md#deinstallieren) sie wieder.
+
+Aus dem Repo geht dasselbe in PowerShell, als normaler Benutzer:
 
 ```powershell
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
 cd lichii-wiiu-gamepad
 Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
+Install-LichiiGamepad
+```
 
+Von Hand geht es auch, Befehl für Befehl. Die Brücke richtest du dann nach der [Prüfliste](bridge/board-checklist.md) ein:
+
+```powershell
 # Ist der PC bereit?
 Test-LichiiGamepadHost -Detailed
 
@@ -220,7 +227,7 @@ The tester preview is a pre-release on the [releases page](https://github.com/Me
 4. **Set up** the bridge, the audio device, the GamePad settings, game profiles, game display and watcher, step by step with links into the setup guide. Finish with `Test-LichiiGamepadHost -Detailed`.
 5. **Known issues:** the audio crackles ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)), block artifacts in the picture ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)), gyro up and down swapped ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)), no on-screen keyboard in `eden-cli` ([#155](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/155)).
 6. **Feedback:** use the templates for [bugs](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml) and [hardware reports](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml). Attach Toffee's logs and `eden_log.txt`, after removing user names, paths and game names. English is welcome.
-7. **Remove:** `Unregister-LichiiGamepadWatcher`, `Uninstall-LichiiGamepadAudioDevice`, then delete the module folder, `%LOCALAPPDATA%\LichiiGamepad` and the input profile `WiiU GamePad.ini` in Lichii. Nothing of this project stays on the PC.
+7. **Remove:** "Deinstallieren" in the window of the setup, or `Uninstall-LichiiGamepad`. It removes the watcher, both drivers, the input profile in Lichii and `%LOCALAPPDATA%\LichiiGamepad`. Then delete the module folder, if you unpacked the ZIP by hand.
 
 ### Contribute
 
