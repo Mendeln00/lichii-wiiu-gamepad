@@ -28,7 +28,7 @@ Das Projekt liefert nur eigenen Code ([ADR 0008](adr/0008-verbreitung-ueber-gith
 
 Unter [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) diese Dateien der Vorschau in einen leeren Ordner laden. Dieselben Dateien liegen im Spiegel auf [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases), falls GitHub einmal nicht erreichbar ist:
 
-- `LichiiGamepad-Einrichtung-<version>.exe`, das Programm der Einrichtung, etwa `LichiiGamepad-Einrichtung-0.1.0.exe`
+- `LichiiGamepad-Einrichtung-<version>.exe`, das Programm der Einrichtung, etwa `LichiiGamepad-Einrichtung-0.2.0.exe`
 - `SHA256SUMS.txt` zum Prüfen
 
 Das ZIP `lichii-wiiu-gamepad-<version>.zip` brauchst du nur für den [Weg in PowerShell](#befehle-in-powershell). Es steckt auch im Programm.
@@ -78,6 +78,8 @@ Heb das Programm auf. Ein neuer Doppelklick bietet dann auch:
 
 - **Reparieren:** macht einzelne Teile neu, wenn etwas nicht geht, zum Beispiel das GamePad neu koppeln. Hier wählst du auch ein anderes Spiel, mit „Wächter neu anmelden“. Was zu welchem Problem passt, steht im Fenster und in der [Einrichtung am PC](setup.md#reparieren).
 - **Deinstallieren:** entfernt alles wieder ([unten](#entfernen)).
+
+**Von einer älteren Vorschau umsteigen:** Das neue Programm starten und „Einrichtung starten“ klicken. Tongerät, Spielprofile, Einstellungen und Spielanzeige bleiben, der Wächter lädt danach das neue Modul. Hast du v0.1.0 von Hand eingerichtet, flasht das Programm das Board einmal neu, und du koppelst das GamePad neu. Läuft das Spiel wieder am GamePad, kannst du den Ordner mit dem alten ZIP löschen.
 
 ## Befehle in PowerShell
 

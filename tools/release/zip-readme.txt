@@ -17,9 +17,9 @@ LICENSE                                GPL-3.0-or-later
 NOTICE                                 Hinweise zu fremder Software, die die
                                        Einrichtung lädt
 
-Nicht enthalten sind Lichii, Toffee und der Treiber von FxSound. Sie kommen aus
-ihrer offiziellen Quelle, in der Version aus der Stückliste. Schlüssel, Firmware
-und Spiele liefert das Projekt nie mit.
+Nicht enthalten sind Lichii, Toffee und die Treiber für Tongerät und Spielanzeige.
+Sie kommen aus ihrer offiziellen Quelle, in der Version aus der Stückliste.
+Schlüssel, Firmware und Spiele liefert das Projekt nie mit.
 
 Projekt: https://github.com/{{repository}}
 
@@ -31,7 +31,7 @@ This ZIP holds the PowerShell module LichiiGamepad for the Windows PC, to play
 Lichii on the Wii U GamePad without a Wii U. Tester guide (in German):
 {{tester-guide}}
 
-It does not include Lichii, Toffee or FxSound's driver. They come from their
-official sources, in the versions of the bill of materials
+It does not include Lichii, Toffee or the drivers for audio and display. They
+come from their official sources, in the versions of the bill of materials
 (LichiiGamepad\bill-of-materials.json). Keys, firmware and games are never
 included.
