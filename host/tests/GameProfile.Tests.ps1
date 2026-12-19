@@ -170,6 +170,46 @@ Describe 'New-LichiiGamepadGameProfile' {
         "$messages" | Should -BeLike '*kein Spiel gefunden*'
     }
 
+    Context 'several games folders and -Recurse, as the setup passes the folders of Lichii (#18)' {
+        BeforeEach {
+            $script:Switch = Join-Path $Root 'Switch'
+            New-File (Join-Path $Switch 'Spiel Z.xci')
+            New-File (Join-Path $Games 'Sammlung\Reihe\Spiel Y.xci')
+            New-File (Join-Path $Games 'Spiel C.DUMP\Bonus.xci')
+            New-File (Join-Path $Root 'Anderswo\Spiel J.xci')
+            New-Item -ItemType Junction -Path (Join-Path $Games 'Verknüpft') -Target (Join-Path $Root 'Anderswo') | Out-Null
+        }
+
+        It 'creates profiles for the games of every folder given' {
+            $null = New-LichiiGamepadGameProfile -GamePath $Games, $Switch -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false 6>$null
+            Get-GameProfile 'Spiel A' | Should -Not -BeNullOrEmpty
+            (Get-GameProfile 'Spiel Z').game | Should -BeExactly (Join-Path $Switch 'Spiel Z.xci')
+        }
+
+        It 'looks at the top level only without -Recurse' {
+            Invoke-Profile | Out-Null
+            Get-GameProfile 'Spiel Y' | Should -BeNullOrEmpty
+        }
+
+        It 'finds games in subfolders with -Recurse, as Lichii does with deep_scan' {
+            Invoke-Profile -Extra @{ LichiiPath = $Lichii; Recurse = $true } | Out-Null
+            (Get-GameProfile 'Spiel Y').game | Should -BeExactly (Join-Path $Games 'Sammlung\Reihe\Spiel Y.xci')
+            Get-GameProfile 'Spiel C.DUMP' | Should -Not -BeNullOrEmpty
+        }
+
+        It 'searches no further inside an extracted game and follows no junction' {
+            Invoke-Profile -Extra @{ LichiiPath = $Lichii; Recurse = $true } | Out-Null
+            Get-GameProfile 'Bonus' | Should -BeNullOrEmpty
+            Get-GameProfile 'Spiel J' | Should -BeNullOrEmpty
+        }
+
+        It 'names all folders when none holds a game' {
+            Get-ChildItem -LiteralPath $Games, $Switch | Remove-Item -Recurse -Force
+            $messages = New-LichiiGamepadGameProfile -GamePath $Games, $Switch -LichiiPath $Lichii -GameProfilePath $ProfileFile -LichiiConfigPath $GamepadConfig -Confirm:$false 6>&1
+            "$messages" | Should -BeLike "*In den Ordnern wurde kein Spiel gefunden: $Games; $Switch*"
+        }
+    }
+
     It 'has no -KeysPath any more, because it reads no key file' {
         (Get-Command New-LichiiGamepadGameProfile).Parameters.Keys | Should -Not -Contain 'KeysPath'
     }

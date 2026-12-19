@@ -13,6 +13,8 @@
           (Repository, Tag, Sha256). Package names the signed driver package at a fixed commit, Source the
           source code at its tag, with the license texts (#47). For an INF the checksum is the one of its CRLF
           version, the one the catalog signs.
+        - DisplayDriver: Name, Repository, Tag, HardwareId, Asset and Sha256 of the Virtual Display Driver. Asset is
+          the one file of its GitHub release that holds the driver; Toffee installs it as the game display.
         - Boards: the names of the tested boards.
         Each Sha256 maps a file name to its checksum in lower case, in the order of the file.
         Throws and names the field when one is missing or malformed.
@@ -128,6 +130,20 @@
         }
     }
 
+    # --- Display driver: one file of a GitHub release ---------------------
+    $displayFiles = & $readFiles 'displayDriver.sha256'
+    if ($displayFiles.Count -ne 1 -or @($displayFiles.Keys)[0] -notlike '*.zip') {
+        throw 'displayDriver.sha256 in der Stückliste muss genau eine ZIP-Datei nennen.'
+    }
+    $displayDriver = [pscustomobject][ordered]@{
+        Name       = [string](& $read 'displayDriver.name')
+        Repository = & $read 'displayDriver.repository' $repository
+        Tag        = & $read 'displayDriver.tag' $safeName
+        HardwareId = [string](& $read 'displayDriver.hardwareId')
+        Asset      = [string]@($displayFiles.Keys)[0]
+        Sha256     = $displayFiles
+    }
+
     # --- Boards ---------------------------------------------------------------
     # Read directly: a script block would unroll a list of one board into a single name.
     $boards = $null
@@ -138,15 +154,16 @@
     }
 
     [pscustomobject][ordered]@{
-        Lichii = [pscustomobject][ordered]@{ MinBuild = $minBuild; TestedBuild = $testedBuild }
-        Bridge = [pscustomobject][ordered]@{
+        Lichii        = [pscustomobject][ordered]@{ MinBuild = $minBuild; TestedBuild = $testedBuild }
+        Bridge        = [pscustomobject][ordered]@{
             Name          = [string](& $read 'bridge.name')
             Repository    = & $read 'bridge.repository' $repository
             MinVersion    = $minVersion
             TestedVersion = $testedVersion
             Sha256        = $bridgeFiles
         }
-        Audio  = $audio
-        Boards = [string[]]@($boards)
+        Audio         = $audio
+        DisplayDriver = $displayDriver
+        Boards        = [string[]]@($boards)
     }
 }

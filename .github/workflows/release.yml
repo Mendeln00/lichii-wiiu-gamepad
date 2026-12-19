@@ -23,6 +23,7 @@ jobs:
       version: ${{ steps.build.outputs.version }}
       prerelease: ${{ steps.build.outputs.prerelease }}
       package: ${{ steps.build.outputs.package }}
+      setup-program: ${{ steps.build.outputs.setup-program }}
     defaults:
       run:
         shell: pwsh
@@ -44,6 +45,7 @@ jobs:
         with:
           subject-path: |
             dist/${{ steps.build.outputs.package }}
+            dist/${{ steps.build.outputs.setup-program }}
             dist/bill-of-materials.json
             dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v7
@@ -72,8 +74,9 @@ jobs:
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.build.outputs.prerelease }}
           PACKAGE: ${{ needs.build.outputs.package }}
+          SETUP_PROGRAM: ${{ needs.build.outputs.setup-program }}
         run: |
           $options = @('--draft', '--verify-tag', '--title', $env:TAG, '--notes-file', 'dist/release-notes.md')
           if ($env:PRERELEASE -eq 'true') { $options += '--prerelease' }
-          gh release create $env:TAG @options "dist/$env:PACKAGE" dist/bill-of-materials.json dist/SHA256SUMS.txt
+          gh release create $env:TAG @options "dist/$env:PACKAGE" "dist/$env:SETUP_PROGRAM" dist/bill-of-materials.json dist/SHA256SUMS.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

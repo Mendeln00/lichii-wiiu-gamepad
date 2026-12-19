@@ -13,13 +13,16 @@
         winexe: a Windows program without console. exe: a console program.
     .PARAMETER Reference
         Assemblies the source needs, such as System.Windows.Forms.dll.
+    .PARAMETER Resource
+        Files to embed, each as "<path>,<name>"; the program reads them by name (GetManifestResourceStream).
     #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$SourcePath,
         [Parameter(Mandatory)][string]$OutputPath,
         [ValidateSet('winexe', 'exe')][string]$Target = 'winexe',
-        [string[]]$Reference = @()
+        [string[]]$Reference = @(),
+        [string[]]$Resource = @()
     )
 
     $compiler = @('Framework64', 'Framework') |
@@ -31,6 +34,7 @@
     }
     $arguments = @('/nologo', '/optimize+', "/target:$Target", "/out:$OutputPath")
     $arguments += @($Reference | ForEach-Object { "/reference:$_" })
+    $arguments += @($Resource | ForEach-Object { "/resource:$_" })
     $arguments += $SourcePath
     $output = & $compiler @arguments 2>&1
     if ($LASTEXITCODE -ne 0) {

@@ -1,15 +1,15 @@
 ﻿# The elevated PowerShell loads the module from here.
 $script:ModuleManifestPath = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\LichiiGamepad.psd1'))
 
-function Get-AudioDeviceAdminCommand {
+function Get-DriverAdminCommand {
     <#
     .SYNOPSIS
-        Returns the script an elevated PowerShell runs for one step of the audio device.
+        Returns the script an elevated PowerShell runs for one step with the drivers of the setup.
     .DESCRIPTION
-        Pure function. The script loads the module, runs Invoke-AudioDevice<Step>Step with the parameters
+        Pure function. The script loads the module, runs Invoke-<Step>Step with the parameters
         and writes {"Result": ...} or {"Error": "..."} as JSON to ResultPath.
     .PARAMETER Step
-        Install or Remove.
+        AudioDeviceInstall, AudioDeviceRemove or DriverRemove.
     .PARAMETER Parameter
         Parameters of the step.
     .PARAMETER ResultPath
@@ -18,20 +18,20 @@ function Get-AudioDeviceAdminCommand {
     [CmdletBinding()]
     [OutputType([string])]
     param(
-        [Parameter(Mandatory)][ValidateSet('Install', 'Remove')][string]$Step,
+        [Parameter(Mandatory)][ValidateSet('AudioDeviceInstall', 'AudioDeviceRemove', 'DriverRemove')][string]$Step,
         [Parameter(Mandatory)][hashtable]$Parameter,
         [Parameter(Mandatory)][string]$ResultPath
     )
 
     $quote = { "'" + ([string]$args[0]).Replace("'", "''") + "'" }
-    $json = ConvertTo-Json -InputObject $Parameter -Compress
+    $json = ConvertTo-Json -InputObject $Parameter -Depth 5 -Compress
     @"
 `$ErrorActionPreference = 'Stop'
 try {
     Import-Module $(& $quote $script:ModuleManifestPath) -Force
     `$parameter = @{}
     foreach (`$property in (ConvertFrom-Json -InputObject $(& $quote $json)).PSObject.Properties) { `$parameter[`$property.Name] = `$property.Value }
-    `$result = & (Get-Module LichiiGamepad) { param(`$Step, `$Parameter) & "Invoke-AudioDevice`${Step}Step" @Parameter } $(& $quote $Step) `$parameter
+    `$result = & (Get-Module LichiiGamepad) { param(`$Step, `$Parameter) & "Invoke-`${Step}Step" @Parameter } $(& $quote $Step) `$parameter
     `$output = @{ Result = `$result }
 }
 catch {
@@ -42,30 +42,31 @@ if (`$output.ContainsKey('Error')) { exit 1 }
 "@
 }
 
-function Invoke-AudioDeviceAdminStep {
+function Invoke-DriverAdminStep {
     <#
     .SYNOPSIS
-        Runs one step of the audio device with admin rights, behind a single UAC prompt.
+        Runs one step with the drivers of the setup with admin rights, behind a single UAC prompt.
     .DESCRIPTION
         With admin rights the step runs in this session. Otherwise this starts the same PowerShell elevated
         (Start-Process -Verb RunAs), which shows the UAC prompt, waits for it and returns what the step returned
         there. Everything else of the setup, such as the default device and the note, stays with the user.
     .PARAMETER Step
-        Install (Invoke-AudioDeviceInstallStep) or Remove (Invoke-AudioDeviceRemoveStep).
+        AudioDeviceInstall (Invoke-AudioDeviceInstallStep), AudioDeviceRemove (Invoke-AudioDeviceRemoveStep) or
+        DriverRemove (Invoke-DriverRemoveStep).
     .PARAMETER Parameter
         Parameters of the step.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [Parameter(Mandatory)][ValidateSet('Install', 'Remove')][string]$Step,
+        [Parameter(Mandatory)][ValidateSet('AudioDeviceInstall', 'AudioDeviceRemove', 'DriverRemove')][string]$Step,
         [hashtable]$Parameter = @{}
     )
 
-    if (Test-Administrator) { return & "Invoke-AudioDevice${Step}Step" @Parameter }
+    if (Test-Administrator) { return & "Invoke-${Step}Step" @Parameter }
 
     $resultPath = Join-Path ([System.IO.Path]::GetTempPath()) "LichiiGamepad-$([guid]::NewGuid().ToString('N')).json"
-    $command = Get-AudioDeviceAdminCommand -Step $Step -Parameter $Parameter -ResultPath $resultPath
+    $command = Get-DriverAdminCommand -Step $Step -Parameter $Parameter -ResultPath $resultPath
     $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($command))
     $shell = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' }
     $arguments = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-EncodedCommand', $encoded)

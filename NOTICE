@@ -31,3 +31,18 @@ FxSound Audio Enhancer driver (fxvad), version 14.1.0.0
 - Permission: FxSound allowed this project to redistribute the driver on
   2026-12-08, under the terms of fxsound2/fxsound-app#668:
   https://github.com/fxsound2/fxsound-app/issues/701#issuecomment-7509679080
+
+Virtual Display Driver (MttVDD), release 25.7.23
+------------------------------------------------
+
+- What: the original, unmodified driver package of the release file
+  VirtualDisplayDriver-x86.Driver.Only.zip (MttVDD.inf, MttVDD.dll,
+  mttvdd.cat), the release the Toffee app builds in. Next to it the setup
+  writes its own vdd_settings.xml: one monitor in the sizes of the GamePad.
+- From where: the setup (Save-DisplayDriverPackage) downloads it from
+  https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/25.7.23
+  and checks its SHA-256 against host/LichiiGamepad/bill-of-materials.json.
+  Toffee's own installer (toffee --install-display-driver) installs it. This
+  repository contains no file of the driver.
+- Source code and license (MIT):
+  https://github.com/VirtualDrivers/Virtual-Display-Driver

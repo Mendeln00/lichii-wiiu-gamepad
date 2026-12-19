@@ -6,11 +6,14 @@ So entsteht ein Release. Entschieden in [ADR 0008](adr/0008-verbreitung-ueber-gi
 
 | Datei | Inhalt |
 | --- | --- |
+| `LichiiGamepad-Einrichtung-<version>.exe` | das [Programm der Einrichtung](adr/0010-einrichtung-per-doppelklick.md): ein Starter aus [`tools/release/SetupLauncher.cs`](../tools/release/SetupLauncher.cs) mit dem ZIP darin. Ein Doppelklick entpackt das Modul und öffnet das Fenster der Einrichtung. |
 | `lichii-wiiu-gamepad-<version>.zip` | das Host‑Modul `LichiiGamepad` mit der Stückliste, dazu `LICENSE`, `NOTICE` und `README.txt` mit dem Link zur Anleitung für Tester |
 | `bill-of-materials.json` | die Stückliste, dieselbe Datei wie im Modul |
-| `SHA256SUMS.txt` | die SHA‑256 der beiden Dateien darüber, im Format von `sha256sum` |
+| `SHA256SUMS.txt` | die SHA‑256 der drei Dateien darüber, im Format von `sha256sum` |
 
-Für alle drei Dateien legt der Workflow einen Herkunftsnachweis an, mit GitHubs Artifact Attestations. Der Text des Releases kommt aus der Vorlage [`tools/release/release-notes.md`](../tools/release/release-notes.md): was drin ist, die Stückliste als Tabelle, der Link zur [Anleitung für Tester](tester.md) und die bekannten Haken. Die Liesmich im ZIP kommt aus [`tools/release/zip-readme.txt`](../tools/release/zip-readme.txt). Beide Links zur Anleitung zeigen auf den Tag des Releases, beim Probelauf auf den Commit.
+`New-ReleasePackage.ps1` baut das Programm mit dem C#‑Compiler von .NET Framework 4, also nur unter Windows. Es ist nicht byte‑gleich reproduzierbar, das ZIP darin schon. Ein Test prüft, dass es genau das ZIP des Release trägt.
+
+Für alle vier Dateien legt der Workflow einen Herkunftsnachweis an, mit GitHubs Artifact Attestations. Der Text des Releases kommt aus der Vorlage [`tools/release/release-notes.md`](../tools/release/release-notes.md): was drin ist, die Stückliste als Tabelle, der Link zur [Anleitung für Tester](tester.md) und die bekannten Haken. Die Liesmich im ZIP kommt aus [`tools/release/zip-readme.txt`](../tools/release/zip-readme.txt). Beide Links zur Anleitung zeigen auf den Tag des Releases, beim Probelauf auf den Commit.
 
 ## Was ins ZIP darf
 
@@ -54,7 +57,7 @@ Get-FileHash .\lichii-wiiu-gamepad-0.1.0.zip -Algorithm SHA256
 gh attestation verify lichii-wiiu-gamepad-0.1.0.zip --repo Mendeln00/lichii-wiiu-gamepad --signer-workflow Mendeln00/lichii-wiiu-gamepad/.github/workflows/release.yml
 ```
 
-Unter Linux prüft `sha256sum -c SHA256SUMS.txt` beide Dateien auf einmal. `--signer-workflow` stellt sicher, dass der Nachweis aus diesem Workflow stammt und nicht nur aus dem Repo.
+Unter Linux prüft `sha256sum -c SHA256SUMS.txt` alle drei Dateien auf einmal. `--signer-workflow` stellt sicher, dass der Nachweis aus diesem Workflow stammt und nicht nur aus dem Repo.
 
 ## Spiegel auf GitLab.com
 
