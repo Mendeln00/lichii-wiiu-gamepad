@@ -94,7 +94,7 @@ Geht etwas nicht mehr, macht „Reparieren“ im Fenster der Einrichtung einzeln
 | Am GamePad kommt kein Ton an | Tongerät neu einrichten | `AudioDevice` | Entfernt Gerät und Treiber und richtet beide neu ein, mit zwei UAC‑Abfragen. Ein Tongerät, das ein anderes Programm angelegt hat, bleibt. |
 | Das GamePad zeigt kein Bild | Anzeigetreiber neu installieren | `DisplayDriver` | Lädt den Treiber neu und installiert ihn über den vorhandenen. Windows fragt wie bei der Einrichtung nach. |
 | Spiele fehlen oder liegen woanders | Spielprofile neu anlegen | `GameProfiles` | Legt die Liste neu an. Die alte bleibt als Backup daneben, mit allem, was du darin von Hand geändert hast. |
-| Grafik oder Steuerung sind verstellt | Lichii am GamePad zurücksetzen | `LichiiConfig` | Legt die GamePad‑Konfiguration aus Lichiis Einstellungen neu an und das Eingabeprofil dazu. Die alten Dateien bleiben als Backup. |
+| Grafik oder Steuerung sind verstellt | Lichii am GamePad zurücksetzen | `LichiiConfig` | Legt die GamePad‑Konfiguration aus Lichiis Einstellungen neu an und das Eingabeprofil dazu. Die [Stick‑Kalibrierung](#sticks-kalibrieren) bleibt, die alten Dateien auch, als Backup. |
 | Das Spiel startet nicht, oder es soll ein anderes sein | Wächter neu anmelden | `Watcher` | Meldet den Wächter neu an und fragt nach dem Spiel. |
 
 Alle anderen Schritte prüft der Lauf wie sonst und ergänzt, was fehlt. Ein Spiel am GamePad vorher beenden. Den Wächter hält die Einrichtung selbst an, wenn ein Teil das braucht, und startet ihn danach wieder. Bricht die Reparatur ab, wiederholt „Erneut versuchen“ nur, was noch fehlt.
