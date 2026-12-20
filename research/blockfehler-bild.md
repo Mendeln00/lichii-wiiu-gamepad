@@ -8,7 +8,7 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(beobach
 
 Stände: Toffee `master` bei [`3b79d7f`][tf-commit] (enthält v0.2.0), Encoder‑Fork [drc‑x264 `7f1eb42`][x264-commit], ESP‑IDF v5.5.5. Zum Vergleich [libdrc `fe2eb2a`][libdrc-commit] samt seiner Protokoll‑Doku und [drc‑sim‑c `3aade2f`][drcsim-commit]. Alle Zeilenangaben zeigen auf diese Stände.
 
-Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Der Code wurde nur gelesen, nicht gebaut.
+Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Der Code wurde nur gelesen, nicht gebaut.
 
 ## Ergebnis
 
@@ -97,10 +97,12 @@ Wie ein Nachbau reagiert, zeigt drc‑sim‑c: Bei einer Sequenzlücke setzt es 
 - Scheitert das Senden in der Brücke selbst, meldet sie sofort ein `PC_IDR_REQUEST` und sperrt weitere P‑Bilder, bis ein IDR kam ([video_stream.cpp L361-L404][tf-checked]). (belegt)
 - Die Zahl im HOST‑Log („N recovery requests“) zählt die beim PC angekommenen `BRIDGE_IDR_REQUEST` ([stream_controller.cpp L147-L162][tf-metricsline], [protocol.h L35-L39][tf-request]). (belegt)
 
-**Im ausgewerteten Lauf klaffen beide Zähler auseinander:** die Brücke meldet am Ende `resync=4`, der Host 2 Recovery Requests. (beobachtet) Zwei Anfragen des GamePads erreichten den PC also nicht. Dazu passen zwei Lücken im Code (Schluss, nicht geprüft):
+**Im ausgewerteten Lauf klaffen beide Zähler auseinander:** die Brücke meldet am Ende `resync=4`, der Host 2 Recovery Requests, und gesendet wurde darauf **ein** IDR (`PC_IDR_SENT:24`). (beobachtet) Zwei Anfragen des GamePads erreichten den PC also nicht. Am Code nachgeprüft sind das zwei verschiedene Dinge:
 
-1. Das 250‑ms‑Fenster unterdrückt eine Wiederholung, solange schon eine Anfrage offen ist ([video_policy.h L83-L88][tf-notify]).
-2. Trifft eine Anfrage ein, während ein IDR unterwegs ist, setzt sie `idr = true`; `chooseIdr` lehnt wegen `pendingIdr >= 0` ab, und das anschließende `submitted()` setzt `idr` wieder auf `false` — die Anfrage ist verloren ([protocol.h L40-L58][tf-chooseidr]).
+1. **Die Brücke bündelt, und das ist so gewollt.** Eine Anfrage wird dem PC nur gemeldet, wenn vorher keine offen war oder seit der letzten Meldung 250 ms vergangen sind ([video_policy.h L81-L88][tf-notify]). Solange `need_idr` noch gesetzt ist, kommt also ohnehin ein IDR, und eine zweite Meldung wäre ohne Wirkung. Der Kommentar im Code sagt genau das. In beiden ausgewerteten Läufen stand `notices_repeated=0` in jeder Statistikzeile ([video_stream.cpp L685-L692][tf-notices]), der Wiederhol‑Pfad lief also nie an. (belegt, beobachtet) Die Zählerlücke ist damit erklärt und **kein Fehler**.
+2. **Verlieren kann die Anfrage dagegen der Host.** `RecoveryPolicy` merkt sich den Wunsch nach einem Keyframe nur in dem einen `bool idr` ([protocol.h L26-L67][tf-recovery]). `chooseIdr()` setzt es auf `false` und merkt sich die Sequenz in `pendingIdr`; trifft danach eine Anfrage ein, setzt `request()` es wieder auf `true`, `chooseIdr()` lehnt wegen `pendingIdr >= 0` ab, und `submitted()` auf `BRIDGE_IDR_SENT` setzt es bedingungslos auf `false` zurück. Die Anfrage erhöht dann nur noch `requests`, den Zähler der Metrikzeile. (belegt) Die Brücke kann diesen Fall nicht auffangen: Sie löscht `need_idr` schon zu Beginn des IDR‑Bildes ([video_stream.cpp L231-L255][tf-beginidr], [video_policy.h L62-L63][tf-begineffect]), also **vor** dem Funksenden, und meldet eine Anfrage aus diesem Fenster deshalb sofort weiter, statt sie nach 250 ms zu wiederholen. Der Rückfall `completedThrough()`, der `idr` wieder setzt, greift ebenfalls nicht, weil `BRIDGE_FRAME_DONE` erst nach `BRIDGE_IDR_SENT` hinausgeht ([video_stream.cpp L744-L745][tf-idrsent], [usb_stream.cpp L296-L297][tf-usb-done]). (belegt)
+
+**Was die Logs dazu nicht zeigen:** dass eine verworfene Anfrage je eine Reparatur gekostet hat. In beiden ausgewerteten Läufen lagen die gebündelten Anfragen zeitlich vor dem folgenden IDR, das sie damit beantwortet. (beobachtet) Die Lücke in Punkt 2 ist am Code belegt, ihre Wirkung im Betrieb ist **offen**.
 
 ## 3. Keyframes und Reparatur des Bildes
 
@@ -309,7 +311,7 @@ Sie sollte enthalten (Vorlage: [1_bug_report.yml][tf-bugtemplate]):
 - **Der Befund zum Funk:** mit externer Antenne, 9 dB besser, unverändert.
 - **Die Frage**, ohne Lösungsvorschlag: Ist es vorgesehen, dass ein Strom über eine Minute ohne IDR läuft, und wie soll ein Bildfehler sonst heilen? Mögliche Wege (unbewertet): periodisches IDR, Intra‑Refresh, ein kleineres `FrameBytes`, eine Option für QP und Budget in `toffee-cli`/`config.ini`.
 
-Ein eigenes, kleines Ticket wäre außerdem die **verschluckte Resync‑Anfrage** aus Abschnitt 2 (`resync=4` gegen 2 beim Host) — belegbar aus zwei Zählern desselben Logs, unabhängig von den Blockfehlern.
+Ein eigenes, kleines Ticket wäre außerdem die **verworfene Anfrage im Host** aus Abschnitt 2 — `submitted()` löscht einen Wunsch nach einem Keyframe, der zwischen `chooseIdr()` und `BRIDGE_IDR_SENT` eintrifft. Am Code belegt, in den Logs ohne gezeigte Wirkung, und unabhängig von den Blockfehlern. Die Zählerlücke `resync=4` gegen 2 beim Host gehört **nicht** dazu, die ist gewollte Bündelung in der Brücke.
 
 ---
 
@@ -357,6 +359,7 @@ Ein eigenes, kleines Ticket wäre außerdem die **verschluckte Resync‑Anfrage*
 [tf-reset]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/src/stream/protocol.h#L30-L34
 [tf-request]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/src/stream/protocol.h#L35-L39
 [tf-chooseidr]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/src/stream/protocol.h#L40-L58
+[tf-recovery]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/src/stream/protocol.h#L26-L67
 [tf-cansend]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/src/stream/protocol.h#L94-L97
 [tf-apply-req]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/src/stream/protocol.cpp#L89-L91
 [tf-apply-state]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/src/stream/protocol.cpp#L73-L78
@@ -379,7 +382,8 @@ Ein eigenes, kleines Ticket wäre außerdem die **verschluckte Resync‑Anfrage*
 [tf-vdd-comment]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/src/display/vdd_settings.xml#L2-L3
 
 [tf-policy-slot]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_policy.h#L11-L20
-[tf-notify]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_policy.h#L83-L88
+[tf-notify]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_policy.h#L81-L88
+[tf-begineffect]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_policy.h#L62-L63
 [tf-format]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_packets.h#L27-L40
 [tf-vstrm]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_packets.h#L42-L83
 [tf-vstrm-ext]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_packets.h#L57-L67
@@ -394,6 +398,9 @@ Ein eigenes, kleines Ticket wäre außerdem die **verschluckte Resync‑Anfrage*
 [tf-checked]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_stream.cpp#L361-L404
 [tf-hold]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_stream.cpp#L466-L491
 [tf-reqidr]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_stream.cpp#L580-L601
+[tf-beginidr]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_stream.cpp#L231-L255
+[tf-idrsent]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_stream.cpp#L744-L745
+[tf-notices]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_stream.cpp#L685-L692
 [tf-stats-reset]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_stream.cpp#L628
 [tf-seqcheck]: https://github.com/Gavwalsh15/toffee_wiiu/blob/3b79d7f2eca0432951800778a0734fd596e826f0/firmware/src/video/video_stream.cpp#L709-L716
 
