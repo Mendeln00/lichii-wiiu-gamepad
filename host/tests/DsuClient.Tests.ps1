@@ -79,8 +79,12 @@ Describe 'DSU client' {
     }
 
     It 'receives the stick values of a DSU server' {
+        # Longer than a second, so that the repeated request carries the test over a hiccup of the
+        # machine: Read-DsuPadSample asks once and then only every second, so a window below that
+        # leaves nothing at all when the first request or its answer comes too late. At 100 Hz, half
+        # a second of the window is plenty for the 20 samples below.
         $client = & $OpenClient -DsuServer "127.0.0.1:$($Server.Port)"
-        try { $samples = @(& $ReadSample -Client $client -Milliseconds 500) }
+        try { $samples = @(& $ReadSample -Client $client -Milliseconds 1500) }
         finally { & $CloseClient -Client $client }
         $samples.Count | Should -BeGreaterThan 20
         foreach ($sample in $samples) {
@@ -93,7 +97,9 @@ Describe 'DSU client' {
     It 'keeps the stream going by asking again every second' {
         $client = & $OpenClient -DsuServer "127.0.0.1:$($Server.Port)"
         $Server.ClientTimeoutMs = 1500
-        try { $samples = @(& $ReadSample -Client $client -Milliseconds 3000) }
+        # Also longer than needed: the samples below prove that the request after the server's timeout
+        # started the stream again, and the extra second keeps a hiccup from emptying that window.
+        try { $samples = @(& $ReadSample -Client $client -Milliseconds 4000) }
         finally {
             & $CloseClient -Client $client
             $Server.ClientTimeoutMs = 5000
