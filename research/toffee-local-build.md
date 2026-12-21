@@ -123,7 +123,7 @@ Für [#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190): Versch
 
 „D“ stand nicht im Ticket, sie kam bei der Prüfung am PC dazu.
 
-### Bauen
+### Varianten bauen
 
 Wie [oben](#bauen), alle Stufen nacheinander im selben Ordner `build\pc-r1`. Danach `toffee-cli.exe` und `encoder.exe` nach `local\toffee-190\<Stufe>` kopieren, sonst überschreibt sie die nächste.
 
