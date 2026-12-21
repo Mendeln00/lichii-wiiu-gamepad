@@ -20,7 +20,7 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 | Eingabe | per DSU: alle Tasten mit dem richtigen Bit, linker Stick, Touch bis in die Ecken. Die Beschleunigungsachsen passen nicht zu Lichii ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)). |
 | Isolation | Abnahme bestanden ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16), [ADR 0004](0004-isolation-durch-eigene-kanaele.md)) |
 | Wächter | startet das Spiel beim Einschalten, beendet es nach dem Nachlauf und fängt Ab‑ und Anstecken des Boards ab ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)) |
-| Bildfehler | Über die Spielanzeige sammeln sich Blockfehler an, die Ursache ist offen ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)). |
+| Bildfehler | Über die Spielanzeige sammeln sich Blockfehler an ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)). Ursache sind zwei Einstellungen in Toffees Encoder, die Korrektur liegt als [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) bei Toffee. |
 
 ## Entscheidung
 

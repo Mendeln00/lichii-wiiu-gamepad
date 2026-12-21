@@ -109,6 +109,114 @@ Move-Item local\toffee\build\firmware-app local\toffee-firmware-ext-antenna
 
 Die App mit diesem Bündel nach `build\pc-ext`, wie beim Mini, mit `-DTOFFEE_FIRMWARE_BUNDLE_DIR=W:/toffee-firmware-ext-antenna`. Die ganze `firmware.bin` steckt danach byte‑gleich in `build\pc-ext\toffee.exe`. `build\pc-ext\toffee.exe` flasht nur die Firmware für die externe Antenne. Zurück geht es mit „Flash firmware“ in `toffee-v0.2.0-windows-x64.exe` aus dem Release.
 
+## Varianten für #190
+
+Für [#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190): Verschwinden die Blockfehler aus [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110) mit einem Eingriff in Toffee? Am 2026‑12‑21 gebaut, auf Toffee `master` [`3b79d7f`](https://github.com/Gavwalsh15/toffee_wiiu/commit/3b79d7f2eca0432951800778a0734fd596e826f0), das ist v0.2.0 plus die Option für die externe Antenne. (belegt) Was die Varianten am PC bringen, steht in [blockfehler-bild.md, Abschnitt 8](blockfehler-bild.md#8-am-pc-geprüft-drift-und-varianten-190). Die Builds dienen nur der Messung, nichts davon wird ausgeliefert.
+
+| Stufe | Branch im Fork | baut auf | Änderung | Firmware |
+|---|---|---|---|---|
+| 1 | `refresh-1-metrics` | `3b79d7f` | Metrikzeile zählt beantwortete und verworfene Anfragen, Bild wie heute | Release |
+| D | `deblocking-in-drh-mode` | 1 | x264 schaltet das Deblocking im DRH‑Modus nicht mehr ab | Release |
+| 3b | `refresh-3b-periodic-keyframe` | 1 | IDR spätestens alle 300 Bilder (5 s) | Release |
+| 3a | `refresh-3a-intra-refresh` | D | Intra‑Refresh mit einem Zyklus von 300 Bildern | Release |
+| 2 | `refresh-2-keep-request` | 1 | Host und Brücke verlieren keine Anfrage mehr | **eigene** |
+| **F** | `chroma-qp-in-drh-mode` | D | x264 senkt den Farb‑QP im DRH‑Modus nicht mehr ab | Release |
+| X | `diagnose-encoder-phases` | D | wechselt alle 2400 Bilder (40 s) eine Einstellung des Encoders und zeigt sie an | Release |
+| W | `diagnose-replay` | D | nimmt 34 s auf und sendet danach immer wieder dieselben Bits | Release |
+
+„D“, „F“, „X“ und „W“ standen nicht im Ticket. D kam bei der Prüfung am PC dazu, X und W nach den Messungen, F ist das Ergebnis daraus.
+
+### Varianten bauen
+
+Wie [oben](#bauen), alle Stufen nacheinander im selben Ordner `build\pc-r1`. Danach `toffee-cli.exe` und `encoder.exe` nach `local\toffee-190\<Stufe>` kopieren, sonst überschreibt sie die nächste.
+
+- **Ändert sich `patches/drc-x264-gamepad.patch` zwischen zwei Branches** (bei D, F und 3a), vorher das Submodul zurücksetzen. Sonst findet CMake einen halb passenden Patch vor. Danach CMake neu konfigurieren, es wendet den Patch wieder an:
+
+  ```powershell
+  git -C local\toffee\third_party\drc-x264 checkout -- .
+  ```
+
+- **Prüfen, welcher Encoder drin ist.** `toffee-cli.exe` trägt `encoder.exe` in sich. Die danebenliegende `encoder.exe` muss byte‑gleich darin stecken, sonst passen die beiden nicht zusammen.
+- **Für Stufe 2 die Firmware** wie beim [C5‑Zero mit externer Antenne](#firmware-für-die-externe-antenne-des-c5-zero) bauen, hier ohne die Option. Das Bündel liegt in `local\toffee-firmware-190-2`, `firmware.bin` steckt byte‑gleich in `local\toffee-190\2-keep-request\toffee.exe`. Die `toffee.exe` der anderen Stufen hat nur Platzhalter und liegt deshalb nicht in `local\toffee-190`: Nie damit flashen.
+
+### Am PC prüfen, ohne Board
+
+```powershell
+python research\tools\toffee_refresh_probe.py local\toffee-190\D-deblocking\encoder.exe --image <Bild.png> --scene motion --lose 60
+```
+
+`<Bild.png>` ist ein Screenshot aus einem Spiel, er kommt nicht ins Repo. Mit `--exact` vergleicht das Werkzeug zusätzlich Bild für Bild mit dem, was x264 selbst rekonstruiert. Dafür braucht es ein `encoder.exe`, in dem `psz_dump_yuv` gesetzt ist, die Hilfe nennt die Zeile.
+
+### Am GamePad messen
+
+Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board, gleiche Stelle, gleiches Spiel, Keramikantenne. Reihenfolge: 1, D, F, dann bei Bedarf 3b, 3a und 2. Das Board behält bis Stufe 2 die Firmware des Release.
+
+1. Den Wächter auf die Stufe umstellen. Er startet dabei neu, die Installation bleibt unberührt:
+
+   ```powershell
+   .\research\tools\Use-ToffeeBuild.ps1 -ToffeeCliPath local\toffee-190\1-metrics\toffee-cli.exe
+   ```
+
+2. GamePad einschalten und spielen, mit ruhigen Bildern dazwischen, etwa einem offenen Menü. **Mit Uhrzeit notieren, wann ein Blockfehler erscheint und wann er weg ist.** Das ist das Hauptmaß. GamePad aus, für den nächsten Lauf wieder an.
+3. Nach jedem Lauf die Nebenmaße aus dem neuesten Log mit einem Stream holen:
+
+   ```powershell
+   .\research\tools\Measure-ToffeeSession.ps1 | Format-List
+   ```
+
+   `QpLow` zeigt, wie viel der Zeit das Deblocking aus war. `IdrGapMax` liegt bei 3b und vollen 60 Bildern je Sekunde bei höchstens gut 5 s, sonst läuft die falsche Stufe. `Answered` ist bei allen Stufen gefüllt, beim Release leer.
+4. Mit der nächsten Stufe weiter bei 1. `D-deblocking`, `F-farbe`, `3b-periodic-keyframe`, `3a-intra-refresh`.
+5. **Stufe 2** braucht vorher die eigene Firmware: Wächter anhalten (`Stop-LichiiGamepadWatcher`), `local\toffee-190\2-keep-request\toffee.exe` starten, „Flash ESP“ → Port prüfen → „Flash firmware“, App schließen. Dann wie bei 1 mit `2-keep-request`.
+6. **Zurück zum Release**, zuerst das Board: Wächter anhalten, mit `toffee-v0.2.0-windows-x64.exe` „Flash firmware“, App schließen. Nur nötig, wenn Stufe 2 geflasht wurde. Dann der Wächter:
+
+   ```powershell
+   .\research\tools\Use-ToffeeBuild.ps1 -Restore
+   ```
+
+**Der Diagnose‑Build X** (`X-diagnose`) braucht nur einen Lauf von mindestens 4,5 Minuten, das sind zwei Durchgänge. Oben links zeigt er ein bis drei weiße Quadrate. An jedem Wechsel ist das Bild kurz frisch. Notieren, bei wie vielen Quadraten sich Fehler ansammeln und bei wie vielen nicht, am besten dieselbe ruhige Stelle im Spiel stehen lassen oder das GamePad filmen. Was die Phasen bedeuten: [blockfehler-bild.md](blockfehler-bild.md#diagnosebuild-x-intra-4--4-und-wechselnder-qp-sind-es-nicht).
+
+**Der Wiederhol‑Build W** (`W-wiederholung`) braucht einen Lauf von gut 4 Minuten und ein Handyvideo. Der Balken oben zeigt, wo er steht:
+
+1. **Erste Minute, kurzer weißer Balken:** normal spielen, an eine Stelle gehen, an der Fehler auftreten. Vorher im Spiel speichern.
+2. **Der Balken wächst, 30 s:** Das wird aufgenommen. Menüs öffnen, laufen, wieder ein Menü. Ab hier filmen: Handy quer und fest angelehnt, nur das GamePad im Bild.
+3. **Balken voll, 4 s Standbild. Danach wiederholt sich die Aufnahme.** Nichts mehr drücken, das Spiel läuft unsichtbar weiter. Mindestens vier Durchgänge filmen, gut 2 Minuten.
+
+Was das Ergebnis bedeutet: [blockfehler-bild.md](blockfehler-bild.md#wiederholbuild-w-das-gamepad-dekodiert-wie-ffmpeg). Die Aufnahme `replay-*.drc` enthält Bilder aus dem Spiel und bleibt am PC.
+
+So liest sich das Ergebnis:
+
+| Beobachtung | Bedeutung |
+|---|---|
+| Fehler mit 1 und D, keine mit F | Deblocking und Farb‑QP sind die Ursachen, F behebt beide |
+| Fehler auch mit F, mit 3a oder 3b nach etwa 5 s weg | Es gibt eine weitere Ursache, etwa verlorene Pakete, aber ein Keyframe heilt sie |
+| Fehler mit allen Stufen, gleich lang | Weder Drift noch IDR‑Weg. #189 geht dann als reine Code‑Beobachtung an Toffee |
+
+Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts. Stand 2026‑12‑21: 1, D, F, X und W sind gemessen. Mit D sind es weniger Fehler, **mit F keine mehr**. 3b, 3a und 2 sind damit für #110 nicht mehr nötig.
+
+Bei Toffee liegt die Lösung als [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15). Der Branch dafür heißt `gamepad-fixed-headers`: die beiden Commits aus D und F auf `master` [`c40fd91`](https://github.com/Gavwalsh15/toffee_wiiu/commit/c40fd91) (v0.2.2), ohne die Zähler aus Stufe 1. Der Encoder daraus ist bis auf die Zeitstempel im Kopf der Datei gleich dem getesteten aus F. (beobachtet)
+
+### Latenz der Stufen vergleichen
+
+Ein Handyvideo reicht. [`tools/Show-LatencyFlash.ps1`](tools/Show-LatencyFlash.ps1) lässt auf dem Monitor und auf der Spielanzeige, über dem laufenden Spiel, zur selben Zeit ein Feld schwarz und weiß werden. [`tools/toffee_latency_video.py`](tools/toffee_latency_video.py) findet beide Felder im Video und misst, wie viel später das GamePad umschaltet. Den Blockfehler dabei nicht mitmessen, das Feld verdeckt die Bildmitte.
+
+1. Stufe einstellen wie oben, GamePad einschalten, im Spiel immer dieselbe Stelle nehmen.
+2. Felder zeigen. Das Fenster auf dem Monitor nennt die Stufe, das Schließen beendet beide:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File research\tools\Show-LatencyFlash.ps1
+   ```
+
+3. Das GamePad neben das Feld auf dem Monitor halten oder stellen, **auf gleicher Höhe**, und 30 s filmen: Handy quer, fest angelehnt, 60 Bilder je Sekunde. Zeitlupe geht auch, ist aber nicht nötig. Zwei Videos je Stufe.
+4. Auswerten, das erste Video ist der Vergleich für die anderen:
+
+   ```powershell
+   python research\tools\toffee_latency_video.py stufe1.mp4 stufeD.mp4
+   ```
+
+- Die Zahl ist GamePad minus Monitor. Die eigene Verzögerung des Monitors fehlt darin, beim Vergleich zweier Stufen hebt sie sich auf.
+- Der Wächter legt das Spiel mehrmals je Sekunde wieder über alle Fenster (`Test-WindowPinned`). Das Werkzeug legt sein Feld deshalb vor jedem Bild wieder nach oben. Gegen ein Testfenster, das sich wie das Spiel anheftet, blieb es in 380 von 385 Bildern sichtbar (beobachtet), mit dem echten Spiel ist das noch nicht geprüft. In den ersten beiden Videos vom 2026‑12‑21 war das Feld noch meist verdeckt. Dort sind die Uhren von Hand abgelesen.
+- Am 2026‑12‑21 am PC geprüft (beobachtet): Beide Felder schalten in einer Aufnahme des Desktops im selben Bild um. Künstliche Videos mit bekannter Verzögerung, mit 30, 60 und 240 Bildern je Sekunde, traf die Auswertung auf 5 ms genau. Kleinere Unterschiede zwischen zwei Stufen sagen also nichts.
+
 ## Prüfen ohne Board
 
 `toffee-cli dsu --simulate` sendet per DSU einen Controller, dessen linker Stick kreist, mit etwa 87 % Ausschlag. `tools/Measure-DsuSticks.ps1` liest acht Sekunden mit und zeigt je Achse, welche Werte nahe der Mitte (116 bis 140) ankommen:
