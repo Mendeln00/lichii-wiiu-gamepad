@@ -109,6 +109,77 @@ Move-Item local\toffee\build\firmware-app local\toffee-firmware-ext-antenna
 
 Die App mit diesem Bündel nach `build\pc-ext`, wie beim Mini, mit `-DTOFFEE_FIRMWARE_BUNDLE_DIR=W:/toffee-firmware-ext-antenna`. Die ganze `firmware.bin` steckt danach byte‑gleich in `build\pc-ext\toffee.exe`. `build\pc-ext\toffee.exe` flasht nur die Firmware für die externe Antenne. Zurück geht es mit „Flash firmware“ in `toffee-v0.2.0-windows-x64.exe` aus dem Release.
 
+## Varianten für #190
+
+Für [#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190): Verschwinden die Blockfehler aus [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110) mit einem Eingriff in Toffee? Am 2026‑12‑21 gebaut, auf Toffee `master` [`3b79d7f`](https://github.com/Gavwalsh15/toffee_wiiu/commit/3b79d7f2eca0432951800778a0734fd596e826f0), das ist v0.2.0 plus die Option für die externe Antenne. (belegt) Was die Varianten am PC bringen, steht in [blockfehler-bild.md, Abschnitt 8](blockfehler-bild.md#8-am-pc-geprüft-drift-und-varianten-190). Die Builds dienen nur der Messung, nichts davon wird ausgeliefert.
+
+| Stufe | Branch im Fork | baut auf | Änderung | Firmware |
+|---|---|---|---|---|
+| 1 | `refresh-1-metrics` | `3b79d7f` | Metrikzeile zählt beantwortete und verworfene Anfragen, Bild wie heute | Release |
+| D | `deblocking-in-drh-mode` | 1 | x264 schaltet das Deblocking im DRH‑Modus nicht mehr ab | Release |
+| 3b | `refresh-3b-periodic-keyframe` | 1 | IDR spätestens alle 300 Bilder (5 s) | Release |
+| 3a | `refresh-3a-intra-refresh` | D | Intra‑Refresh mit einem Zyklus von 300 Bildern | Release |
+| 2 | `refresh-2-keep-request` | 1 | Host und Brücke verlieren keine Anfrage mehr | **eigene** |
+
+„D“ stand nicht im Ticket, sie kam bei der Prüfung am PC dazu.
+
+### Bauen
+
+Wie [oben](#bauen), alle Stufen nacheinander im selben Ordner `build\pc-r1`. Danach `toffee-cli.exe` und `encoder.exe` nach `local\toffee-190\<Stufe>` kopieren, sonst überschreibt sie die nächste.
+
+- **Ändert sich `patches/drc-x264-gamepad.patch` zwischen zwei Branches** (bei D und 3a), vorher das Submodul zurücksetzen. Sonst findet CMake einen halb passenden Patch vor. Danach CMake neu konfigurieren, es wendet den Patch wieder an:
+
+  ```powershell
+  git -C local\toffee\third_party\drc-x264 checkout -- .
+  ```
+
+- **Prüfen, welcher Encoder drin ist.** `toffee-cli.exe` trägt `encoder.exe` in sich. Die danebenliegende `encoder.exe` muss byte‑gleich darin stecken, sonst passen die beiden nicht zusammen.
+- **Für Stufe 2 die Firmware** wie beim [C5‑Zero mit externer Antenne](#firmware-für-die-externe-antenne-des-c5-zero) bauen, hier ohne die Option. Das Bündel liegt in `local\toffee-firmware-190-2`, `firmware.bin` steckt byte‑gleich in `local\toffee-190\2-keep-request\toffee.exe`. Die `toffee.exe` der anderen Stufen hat nur Platzhalter und liegt deshalb nicht in `local\toffee-190`: Nie damit flashen.
+
+### Am PC prüfen, ohne Board
+
+```powershell
+python research\tools\toffee_refresh_probe.py local\toffee-190\D-deblocking\encoder.exe --image <Bild.png> --scene motion --lose 60
+```
+
+`<Bild.png>` ist ein Screenshot aus einem Spiel, er kommt nicht ins Repo. Mit `--exact` vergleicht das Werkzeug zusätzlich Bild für Bild mit dem, was x264 selbst rekonstruiert. Dafür braucht es ein `encoder.exe`, in dem `psz_dump_yuv` gesetzt ist, die Hilfe nennt die Zeile.
+
+### Am GamePad messen
+
+Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board, gleiche Stelle, gleiches Spiel, Keramikantenne. Reihenfolge: 1, D, dann 3b, 3a und 2. Das Board behält bis Stufe 2 die Firmware des Release.
+
+1. Den Wächter auf die Stufe umstellen. Er startet dabei neu, die Installation bleibt unberührt:
+
+   ```powershell
+   .\research\tools\Use-ToffeeBuild.ps1 -ToffeeCliPath local\toffee-190\1-metrics\toffee-cli.exe
+   ```
+
+2. GamePad einschalten und spielen, mit ruhigen Bildern dazwischen, etwa einem offenen Menü. **Mit Uhrzeit notieren, wann ein Blockfehler erscheint und wann er weg ist.** Das ist das Hauptmaß. GamePad aus, für den nächsten Lauf wieder an.
+3. Nach jedem Lauf die Nebenmaße aus dem neuesten Log holen:
+
+   ```powershell
+   .\research\tools\Measure-ToffeeSession.ps1 | Format-List
+   ```
+
+   `QpLow` zeigt, wie viel der Zeit das Deblocking aus war. `IdrGapMax` liegt bei 3b und vollen 60 Bildern je Sekunde bei höchstens gut 5 s, sonst läuft die falsche Stufe. `Answered` ist bei allen Stufen gefüllt, beim Release leer.
+4. Mit der nächsten Stufe weiter bei 1. `D-deblocking`, `3b-periodic-keyframe`, `3a-intra-refresh`.
+5. **Stufe 2** braucht vorher die eigene Firmware: Wächter anhalten (`Stop-LichiiGamepadWatcher`), `local\toffee-190\2-keep-request\toffee.exe` starten, „Flash ESP“ → Port prüfen → „Flash firmware“, App schließen. Dann wie bei 1 mit `2-keep-request`.
+6. **Zurück zum Release**, zuerst das Board: Wächter anhalten, mit `toffee-v0.2.0-windows-x64.exe` „Flash firmware“, App schließen. Nur nötig, wenn Stufe 2 geflasht wurde. Dann der Wächter:
+
+   ```powershell
+   .\research\tools\Use-ToffeeBuild.ps1 -Restore
+   ```
+
+So liest sich das Ergebnis:
+
+| Beobachtung | Bedeutung |
+|---|---|
+| Fehler mit 1, keine mit D | Die Drift ist die Ursache, D behebt sie |
+| Fehler mit 1 und D, mit 3a oder 3b nach etwa 5 s weg | Die Ursache ist eine andere, etwa verlorene Pakete, aber ein Keyframe heilt sie |
+| Fehler mit allen Stufen, gleich lang | Weder Drift noch IDR‑Weg. #189 geht dann als reine Code‑Beobachtung an Toffee |
+
+Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts.
+
 ## Prüfen ohne Board
 
 `toffee-cli dsu --simulate` sendet per DSU einen Controller, dessen linker Stick kreist, mit etwa 87 % Ausschlag. `tools/Measure-DsuSticks.ps1` liest acht Sekunden mit und zeigt je Achse, welche Werte nahe der Mitte (116 bis 140) ankommen:

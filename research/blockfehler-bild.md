@@ -1,6 +1,6 @@
 # Blockfehler im Bild über die Spielanzeige
 
-Stand 2026‑12‑20. Frage: Woher kommen die grünlich verschmierten Blockfehler, die beim Spielen über die Spielanzeige auf dem GamePad stehen bleiben und nach etwa zwei Minuten verschwinden? Was begrenzt die Bitrate, was heilt ein beschädigtes Bild, und welche Stellschrauben gibt es?
+Stand 2026‑12‑21. Frage: Woher kommen die grünlich verschmierten Blockfehler, die beim Spielen über die Spielanzeige auf dem GamePad stehen bleiben und nach etwa zwei Minuten verschwinden? Was begrenzt die Bitrate, was heilt ein beschädigtes Bild, und welche Stellschrauben gibt es?
 
 Bezug: [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110) (Blockfehler im Bild), [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31) (Spielanzeige), [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30) (Kopplung, Funk), [funkregion-und-kanal.md](funkregion-und-kanal.md), [toffee-ton.md](toffee-ton.md) (Tonweg und USB‑Datenrate), [toffee-local-build.md](toffee-local-build.md) (eigener Build).
 
@@ -8,12 +8,13 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(beobach
 
 Stände: Toffee `master` bei [`3b79d7f`][tf-commit] (enthält v0.2.0), Encoder‑Fork [drc‑x264 `7f1eb42`][x264-commit], ESP‑IDF v5.5.5. Zum Vergleich [libdrc `fe2eb2a`][libdrc-commit] samt seiner Protokoll‑Doku und [drc‑sim‑c `3aade2f`][drcsim-commit]. Alle Zeilenangaben zeigen auf diese Stände.
 
-Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Der Code wurde nur gelesen, nicht gebaut.
+Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Abschnitte 1 bis 7 sind am Code gelesen, Abschnitt 8 ist gebaut und am PC geprüft ([#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190)). Am GamePad ist davon noch nichts gemessen.
 
 ## Ergebnis
 
 | Frage | Urteil |
 | --- | --- |
+| Rechnen Encoder und Decoder dasselbe? | **Nein, bei QP ≤ 15 laufen sie auseinander, ganz ohne Paketverlust** (Abschnitt 8). x264 schaltet dort das Deblocking ab, und das GamePad erfährt es nicht. Eine Zeile im Encoder behebt es am PC bitgenau. Ob es die Blockfehler am GamePad sind, ist noch **offen**. |
 | Was heilt ein beschädigtes Bild? | **Nur ein IDR.** Es gibt keinen periodischen Keyframe, kein Intra‑Refresh, nur ein Referenzbild. Im ausgewerteten Lauf kamen 5 IDRs in 2,5 min, davon 3 beim Start; danach lagen **83 s ohne jedes IDR**. Das passt zu „bleibt stehen, nach ~2 min weg“. |
 | Wird ein unvollständiges Bild verworfen? | **Über USB ja, über Funk nein.** USB hat CRC‑32 je Bild; über Funk gibt es weder Prüfsumme noch FEC noch Wiederholung. Jedes Paket trägt die Option „Force Decoding“, das GamePad soll also auch bei zu kleinem Puffer dekodieren. |
 | Wie schlimm ist ein verlorenes Paket? | **Der Rest des Bildes.** Die fünf Chunks eines Bildes sind **ein einziger CABAC‑Strom**, nur in fünf Byte‑Bereiche zerschnitten. Ab der Lücke ist der Rest des Bildes unbrauchbar, und es gibt keinen zweiten Slice zum Aufsetzen. |
@@ -63,6 +64,7 @@ Alles in [drh_encoder.h L46-L81][tf-params]: (belegt)
 - **Der Slice‑Kopf wird nicht geschrieben**, und der Slice‑QP wird fest auf 32 gesetzt ([encoder.c L2581-L2585][x264-sliceqp]). (belegt) Alle QP‑Abweichungen stecken damit in den `mb_qp_delta` der Makroblöcke. (Schluss)
 - **Die Chunk‑Grenzen** entstehen alle sechs Makroblockzeilen mitten im laufenden CABAC‑Strom: `nal->i_payload` ist die Differenz der CABAC‑Bytezähler, `p_payload` zeigt hinter den vorigen Chunk ([encoder.c L2855-L2885][x264-chunks]). (belegt) Es gibt nur **einen** `x264_nal_start`, also einen Slice je Bild. (Schluss)
 - **Planare Intra‑Prädiktion ist gesperrt**, in Analyse und RD‑Verfeinerung, für Luma 16 × 16 und Chroma. Der Patch von Toffee begründet das mit „GamePad planar prediction is unsupported“ ([drc-x264-gamepad.patch][tf-x264-patch]). (belegt)
+- **Das Deblocking schaltet x264 bei kleinem QP trotzdem ab**, und das steht sonst im Slice‑Kopf, der hier fehlt ([encoder.c L190-L196][x264-deblock]). (belegt) Die Folge steht in Abschnitt 8.
 
 Dass der Strom ohne SPS, PPS und Slice‑Kopf auskommt, bestätigt die Gegenseite: drc‑sim‑c baut beides selbst, einen festen SPS/PPS nur vor einem IDR und einen festen Slice‑Kopf je Bild ([VideoHandlerWiiU.cpp L84-L107][drcsim-nal]). (belegt)
 
@@ -215,7 +217,9 @@ Ein zweiter, kleinerer Unterschied: Bei der Spielanzeige liefert Desktop Duplica
 
 Zu erklären sind fünf Dinge zugleich: grünlich verschmierte Blöcke, die sich **ansammeln**; vor allem im **ruhigen** Bild sichtbar; **Heilung nach ~2 min**; `rejected` bei 0 oder 1; mit **9 dB besserem Funk unverändert**.
 
-### H1 — Drift: Encoder und Decoder rekonstruieren nicht dasselbe (am plausibelsten)
+### H1 — Drift: Encoder und Decoder rekonstruieren nicht dasselbe (am PC bestätigt)
+
+**Nachtrag 2026‑12‑21:** Am PC bestätigt, die Ursache ist das Deblocking bei QP ≤ 15, nicht Intra 4 × 4 (Abschnitt 8). Der Text darunter ist der Stand davor.
 
 Die Brücke sendet alles, der Funk ist gut, trotzdem stimmt das Bild nicht: Dann muss der Decoder des GamePads aus einem vollständig empfangenen Strom etwas anderes bauen als x264. Jede solche Abweichung landet im Referenzbild und wird von jedem folgenden P‑Bild weitergetragen — das ist genau „sie sammeln sich an“ — und verschwindet erst mit einem IDR, also nach 60 bis 80 s (Abschnitt 3).
 
@@ -244,7 +248,7 @@ Ein **entscheidender** Test braucht einen eigenen Build: Intra in P‑Bildern ga
 
 Gemessen schwankt der QP im Lauf zwischen 8 und 27, mit dem Mittel 15 (beobachtet, aus der HOST‑Zeile). Das Budget von 11 KiB wird also oft gerissen, der QP springt in Stufen von bis zu 6 nach oben und sinkt mit 15 Stufen je Sekunde zurück. Das ist sichtbar, aber es erzeugt **gleichmäßige** Blockigkeit über das ganze Bild, die mit dem QP wieder weggeht — es bleibt nicht stehen und sammelt sich nicht an. **Erklärt das Symptom nicht**, gehört aber zur Bildqualität und ist die Stellschraube, nach der das Ticket fragt.
 
-**Test:** Der QP steht schon in jeder HOST‑Zeile (`· QP N`). [`tools/Measure-ToffeeSession.ps1`](tools/Measure-ToffeeSession.ps1) greift ihn noch nicht ab — eine Zeile im vorhandenen Regex genügt, siehe unten.
+**Test:** Der QP steht schon in jeder HOST‑Zeile (`· QP N`). [`tools/Measure-ToffeeSession.ps1`](tools/Measure-ToffeeSession.ps1) zeigt ihn seit #190 als `QpMean` und `QpLow`.
 
 ### H4 — Halte‑Bilder und später Bildnachschub
 
@@ -258,7 +262,7 @@ Gemessen schwankt der QP im Lauf zwischen 8 und 27, mit dem Mittel 15 (beobachte
 
 ### Was noch aus den Logs zu holen wäre
 
-`Measure-ToffeeSession.ps1` liest heute Dauer, Mbit/s, ACK‑Maximum, Bilder, Recovery Requests, `rejected`, `retries`, `retry_exhausted`, RSSI, SNR, Antenne und Firmware ([Measure-ToffeeSession.ps1 L76-L104](tools/Measure-ToffeeSession.ps1)). In denselben Logs stehen ungenutzt:
+`Measure-ToffeeSession.ps1` liest Dauer, Mbit/s, ACK‑Maximum, Bilder, Recovery Requests, `rejected`, `retries`, `retry_exhausted`, RSSI, SNR, Antenne und Firmware, seit #190 auch QP, IDRs mit dem größten Abstand und `hold_frames` ([Measure-ToffeeSession.ps1 L76-L104](tools/Measure-ToffeeSession.ps1)). In denselben Logs stehen außerdem:
 
 | Feld | Quelle im Log | Wofür |
 | --- | --- | --- |
@@ -290,7 +294,8 @@ Neutral, ohne Empfehlung; die Wahl liegt beim Nutzer beziehungsweise bei den Mai
 
 | Änderung | Datei | Wirkung |
 | --- | --- | --- |
-| Periodisches IDR, z. B. alle 2 s | `src/stream/protocol.h` (`chooseIdr`) oder `src/stream/stream_delivery.cpp` | Ein Fehler steht höchstens 2 s statt 80 s |
+| Deblocking im DRH‑Modus nie abschalten | `patches/drc-x264-gamepad.patch` | Behebt die Drift aus Abschnitt 8, eine Zeile in x264 |
+| Periodisches IDR, z. B. alle 2 s | `src/stream/protocol.h` (`chooseIdr`) oder `src/stream/stream_delivery.cpp`, **nicht** `i_keyint_max` (Abschnitt 8) | Ein Fehler steht höchstens 2 s statt 80 s |
 | `IdleRefreshUs` kleiner | `src/stream/stream_delivery.cpp` L10 | Mehr IDRs bei Stockungen |
 | `FrameBytes` kleiner | `src/stream/stream_state.h` L118 | Niedrigere Datenrate, gröberes Bild |
 | `VideoQp` höher | `src/stream/stream_state.h` L13 | Gröberes, kleineres Bild |
@@ -312,6 +317,58 @@ Sie sollte enthalten (Vorlage: [1_bug_report.yml][tf-bugtemplate]):
 - **Die Frage**, ohne Lösungsvorschlag: Ist es vorgesehen, dass ein Strom über eine Minute ohne IDR läuft, und wie soll ein Bildfehler sonst heilen? Mögliche Wege (unbewertet): periodisches IDR, Intra‑Refresh, ein kleineres `FrameBytes`, eine Option für QP und Budget in `toffee-cli`/`config.ini`.
 
 Ein eigenes, kleines Ticket wäre außerdem die **verworfene Anfrage im Host** aus Abschnitt 2 — `submitted()` löscht einen Wunsch nach einem Keyframe, der zwischen `chooseIdr()` und `BRIDGE_IDR_SENT` eintrifft. Am Code belegt, in den Logs ohne gezeigte Wirkung, und unabhängig von den Blockfehlern. Die Zählerlücke `resync=4` gegen 2 beim Host gehört **nicht** dazu, die ist gewollte Bündelung in der Brücke.
+
+## 8. Am PC geprüft: Drift und Varianten (#190)
+
+Gemessen am 2026‑12‑21 mit [`tools/toffee_refresh_probe.py`](tools/toffee_refresh_probe.py). Es füttert Toffees `encoder.exe` wie `toffee-cli` (QP 8, Preset `fast`, dieselbe Größenregelung), setzt die festen Köpfe davor, die das GamePad statt SPS, PPS und Slice‑Kopf benutzt ([VideoHandlerWiiU.cpp L84-L107][drcsim-nal]), und dekodiert mit ffmpeg. Bild: das Menü aus Let's Go mit den Zahnrädern, einmal still mit blinkendem Cursor („Menü“), einmal langsam gedreht („Bewegung“, 5 Mbit/s).
+
+### Der Fund: Encoder und Decoder laufen ohne Paketverlust auseinander
+
+Verglichen wird das Bild, aus dem x264 das nächste vorhersagt (`psz_dump_yuv`), mit dem dekodierten, Pixel für Pixel. Beide müssen gleich sein.
+
+| Encoder | Menü, 300 Bilder | Bewegung, 300 Bilder |
+| --- | --- | --- |
+| Toffee heute | 248 weichen ab | 274 weichen ab, am Ende bis 50 Helligkeitsstufen |
+| mit der Deblocking‑Zeile | **0** | **0** |
+
+(beobachtet) Die erste Abweichung tritt in beiden Szenen genau beim ersten Bild mit **QP 15** auf, an den Blockkanten oben links. Von da an trägt jedes P‑Bild sie weiter. Nach 2400 Bildern (40 s) Bewegung ist das linke Drittel des Bildes grob verschmiert, mit der Zeile ist es sauber. (beobachtet)
+
+So kommt es dazu:
+
+1. Bei einem Bild‑QP bis 15 hätte der Deblocking‑Filter keine Wirkung. x264 schaltet ihn dann ab und schreibt das in den Slice‑Kopf ([encoder.c L190-L196][x264-deblock]). (belegt)
+2. Im DRH‑Modus gibt es keinen Slice‑Kopf, und der Slice‑QP ist fest 32 ([encoder.c L2581-L2585][x264-sliceqp]). (belegt)
+3. Blöcke ohne Restdaten übernehmen den QP des vorigen Blocks, am Bildanfang also die 32 ([encoder.c L2599][x264-lastqp], [macroblock.c L1756-L1757][x264-inherit]). (belegt) Bei QP 32 wirkt der Filter.
+4. Der feste Kopf aus drc‑sim‑c lässt den Filter an, mit Versatz 0. (belegt) Der Decoder filtert diese Blöcke, x264 nicht.
+
+Dass das echte GamePad den Filter ebenso anlässt, ist ein **Schluss**: Es bekommt keinen Kopf und kann das Abschalten nicht erfahren, und drc‑sim‑c dekodiert mit diesem Kopf den Strom der echten Konsole.
+
+**Passt das zu #110?** Alle fünf Beobachtungen aus Abschnitt 6 (Schluss): Die Fehler sammeln sich an, weil jedes P‑Bild auf dem vorigen aufbaut. Sie treten im ruhigen Bild auf, weil dort der QP klein ist. Sie heilen mit dem nächsten IDR. Funk und `rejected` haben damit nichts zu tun, also ändert auch die externe Antenne nichts. In den Läufen vom 2026‑12‑16 mit sichtbaren Fehlern lagen 59 bis 68 % der Sekunden bei QP ≤ 15, in vielen anderen Sitzungen über 90 % (`QpLow` in [`tools/Measure-ToffeeSession.ps1`](tools/Measure-ToffeeSession.ps1)). (beobachtet)
+
+### Die Varianten im Vergleich
+
+Je 700 Bilder, im Bild 60 fehlt **ein einziges** Funkpaket. „PSNR am Ende“ ist der ganze Strom ohne Verlust gegen das Original, „heilt“ die Zeit, bis kein Makroblock mehr abweicht.
+
+| Variante | PSNR am Ende, Bewegung | Verlust heilt | Mbit/s Menü | Mbit/s Bewegung | größtes Bild |
+| --- | --- | --- | --- | --- | --- |
+| 1, heute mit Zählern | 40,1 dB, fällt weiter | nie | 0,11 | 5,0 | 17 KB |
+| D, Deblocking | 53,1 dB | nie | 0,11 | 5,0 | 17 KB |
+| 3b, IDR alle 300 Bilder | 53,3 dB | nach 4,0 s | 0,32 | 4,7 | **53 KB** |
+| 3a, Intra‑Refresh, auf D | 52,8 dB | nach 4,9 s | 0,28 | 5,0 | 17 KB |
+
+(beobachtet) Dazu:
+
+- **Ein verlorenes Paket** beschädigt sofort 377 bis 1395 der 1620 Makroblöcke und heilt heute nie. D ändert daran nichts, 3a und 3b schon. D und 3 beheben also zwei verschiedene Dinge.
+- **3a braucht D.** Ohne D wichen am Ende von 700 Bildern Bewegung 1266 der 1620 Blöcke ab, mit D keiner.
+- **3b hat Spitzen von 53 KB**, denn das erste P‑Bild nach dem groben IDR (QP 36) holt alle Details nach. Der Record fasst 64 KiB, USB ist ohnehin der engste Weg (Abschnitt 5).
+
+### Zwei Korrekturen am Plan aus #190
+
+- **Das SEI bei Intra‑Refresh ist kein Problem.** `collect()` verwirft jedes SEI‑NAL in der ersten Zeile ([drh_encoder.h L24-L39][tf-collect]). (belegt) Die Records bleiben gültig, 400 Bilder je Szene stimmen bitgenau. (beobachtet)
+- **3b geht nicht über `i_keyint_max`.** x264 macht aus dem erzwungenen P dann selbst ein IDR ([slicetype.c L1770-L1782][x264-gop]), und Toffees Encoder bricht ab, weil er ein P erwartet ([drh_encoder.h L85-L146][tf-encode]). (belegt) Der periodische Keyframe steht deshalb in `RecoveryPolicy::chooseIdr()`.
+
+### Die Messung am GamePad
+
+Offen. Aufbau, Builds und Befehle in [toffee-local-build.md](toffee-local-build.md#varianten-für-190). Reihenfolge: erst 1 als Vergleich, dann D. Bleiben die Blockfehler mit D aus, ist die Ursache gefunden, und 3a, 3b und 2 zeigen nur noch, ob ein Paketverlust zusätzlich sichtbar ist. Bleiben sie, ist die Drift nicht die (einzige) Ursache, und 3a und 3b messen, ob ein Keyframe hilft.
 
 ---
 
@@ -419,6 +476,10 @@ Ein eigenes, kleines Ticket wäre außerdem die **verworfene Anfrage im Host** a
 [x264-ir-ref]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/encoder/encoder.c#L939-L942
 [x264-forceqp]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/encoder/ratecontrol.c#L1482-L1485
 [x264-nalu]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/x264.h#L513-L519
+[x264-deblock]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/encoder/encoder.c#L190-L196
+[x264-lastqp]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/encoder/encoder.c#L2599
+[x264-inherit]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/common/macroblock.c#L1756-L1757
+[x264-gop]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/encoder/slicetype.c#L1770-L1782
 [x264-ir]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/x264.h#L316
 [x264-tune]: https://github.com/opencma/drc-x264/blob/7f1eb42e818519efe339aac77260d0b0e884e6dd/common/common.c#L376-L384
 
