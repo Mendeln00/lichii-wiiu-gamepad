@@ -8,13 +8,13 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(beobach
 
 Stände: Toffee `master` bei [`3b79d7f`][tf-commit] (enthält v0.2.0), Encoder‑Fork [drc‑x264 `7f1eb42`][x264-commit], ESP‑IDF v5.5.5. Zum Vergleich [libdrc `fe2eb2a`][libdrc-commit] samt seiner Protokoll‑Doku und [drc‑sim‑c `3aade2f`][drcsim-commit]. Alle Zeilenangaben zeigen auf diese Stände.
 
-Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Abschnitte 1 bis 7 sind am Code gelesen, Abschnitt 8 ist gebaut und am PC geprüft ([#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190)). Am GamePad sind davon der Stand von heute (Stufe 1), das Deblocking (Stufe D) und zwei Diagnose‑Builds (X, W) gemessen.
+Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Abschnitte 1 bis 7 sind am Code gelesen, Abschnitt 8 ist gebaut und am PC geprüft ([#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190)). Am GamePad sind davon der Stand von heute (Stufe 1), das Deblocking (Stufe D), beide Korrekturen zusammen (Stufe F) und zwei Diagnose‑Builds (X, W) gemessen. **Mit F sind die Fehler weg.** Die Lösung liegt als [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) bei Toffee.
 
 ## Ergebnis
 
 | Frage | Urteil |
 | --- | --- |
-| Rechnen Encoder und Decoder dasselbe? | **Nein, und das sind die Blockfehler** (Abschnitt 8). Zwei Einstellungen ändert x264 von sich aus und schreibt sie nur in Köpfe, die das GamePad nie bekommt: Bei QP ≤ 15 schaltet es das **Deblocking** ab, und beim Preset `fast` senkt es den **Farb‑QP** um 2. Beide Bilder laufen auseinander, ganz ohne Paketverlust. Ein normaler Decoder am PC zeigt mit denselben Daten dieselben Fehler an denselben Stellen wie das GamePad. Drei geänderte Bedingungen im Encoder beheben beides am PC bitgenau, die Probe am GamePad steht aus. |
+| Rechnen Encoder und Decoder dasselbe? | **Nein, und das sind die Blockfehler** (Abschnitt 8). Zwei Einstellungen ändert x264 von sich aus und schreibt sie nur in Köpfe, die das GamePad nie bekommt: Bei QP ≤ 15 schaltet es das **Deblocking** ab, und beim Preset `fast` senkt es den **Farb‑QP** um 2. Beide Bilder laufen auseinander, ganz ohne Paketverlust. Ein normaler Decoder am PC zeigt mit denselben Daten dieselben Fehler an denselben Stellen wie das GamePad. Drei geänderte Bedingungen im Encoder beheben beides, am PC bitgenau, und am GamePad waren in 6 Minuten keine Fehler mehr zu sehen. |
 | Was heilt ein beschädigtes Bild? | **Nur ein IDR.** Es gibt keinen periodischen Keyframe, kein Intra‑Refresh, nur ein Referenzbild. Im ausgewerteten Lauf kamen 5 IDRs in 2,5 min, davon 3 beim Start; danach lagen **83 s ohne jedes IDR**. Das passt zu „bleibt stehen, nach ~2 min weg“. |
 | Wird ein unvollständiges Bild verworfen? | **Über USB ja, über Funk nein.** USB hat CRC‑32 je Bild; über Funk gibt es weder Prüfsumme noch FEC noch Wiederholung. Jedes Paket trägt die Option „Force Decoding“, das GamePad soll also auch bei zu kleinem Puffer dekodieren. |
 | Wie schlimm ist ein verlorenes Paket? | **Der Rest des Bildes.** Die fünf Chunks eines Bildes sind **ein einziger CABAC‑Strom**, nur in fünf Byte‑Bereiche zerschnitten. Ab der Lücke ist der Rest des Bildes unbrauchbar, und es gibt keinen zweiten Slice zum Aufsetzen. |
@@ -309,6 +309,10 @@ Ein eigener Build ist bei uns bereits erprobt (die externe Antenne kam so zustan
 
 ### C — Meldung an Toffee
 
+**Erledigt am 2026‑12‑21:** Beide Korrekturen liegen als [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) bei Toffee, auf dem Stand von v0.2.2, mit einem Commit je Ursache. v0.2.2 selbst hat den Fehler noch, am Encoder ist dort nichts geändert. (belegt) Die **verworfene Anfrage im Host** steht nicht im PR, sie bleibt bei [#189](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/189).
+
+Der Rest dieses Abschnitts ist der Stand vor dem Fund.
+
 In Toffees Issues und PRs gibt es bisher **nichts** zu Blockfehlern, Bitrate, Keyframes oder Paketverlust; die 12 Tickets und der eine PR drehen sich um Ton, DSU, Helligkeit, Linux und Fensteraufnahme (`gh issue list --repo Gavwalsh15/toffee_wiiu --state all`, `gh pr list` am 2026‑12‑20). (beobachtet) Die Roadmap nennt Videoqualität nicht ([roadmap.md][tf-roadmap]). (belegt) Eine Meldung wäre also neu.
 
 Sie sollte enthalten (Vorlage: [1_bug_report.yml][tf-bugtemplate]):
@@ -387,7 +391,7 @@ Je 700 Bilder, im Bild 60 fehlt **ein einziges** Funkpaket. „Am Ende“ ist de
 
 ### Die Messung am GamePad
 
-Stufe 1, das Bild von heute, ist am 2026‑12‑21 gemessen (Toffee‑Firmware v0.2.0, Keramikantenne, Spielanzeige 1280 × 720, von Toffee auf 852 × 480 verkleinert). (beobachtet) Am selben Tag folgte D unter denselben Bedingungen. F, 3b, 3a und 2 sind offen.
+Stufe 1, das Bild von heute, ist am 2026‑12‑21 gemessen (Toffee‑Firmware v0.2.0, Keramikantenne, Spielanzeige 1280 × 720, von Toffee auf 852 × 480 verkleinert). (beobachtet) Am selben Tag folgten D und F unter denselben Bedingungen. 3b, 3a und 2 sind nicht gemessen, F macht sie für die Blockfehler überflüssig.
 
 | Stufe | Lauf (UTC) | Dauer | Anfragen, beantwortet, verworfen | IDRs | längste Zeit ohne IDR | Sekunden mit QP ≤ 15 | RSSI | Bild |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -397,8 +401,11 @@ Stufe 1, das Bild von heute, ist am 2026‑12‑21 gemessen (Toffee‑Firmware v
 | D | 07:09 | 148 s | 11, 7, 3 | 11 | 84 s | 73 % | −64 dBm | weniger Fehler |
 | D | 07:13 | 134 s | 6, 4, 1 | 6 | 77 s | 72 % | −71 dBm | weniger Fehler |
 | D | 07:17 | 82 s | 2, 1, 1 | 5 | 44 s | 71 % | −61 dBm | weniger Fehler |
+| **F** | 17:25 | 361 s | 19, 12, 7 | 34 | 68 s | 79 % | −66 dBm | **keine Fehler** |
 
-**Ergebnis: D hilft, reicht aber nicht.** Mit D sind es weniger Fehler, sie sind aber von Anfang an da und werden mit der Zeit stärker. (beobachtet, mit bloßem Auge) Die Drift aus dem Deblocking ist also höchstens ein Teil der Ursache.
+**Ergebnis: Mit F sind die Fehler weg.** (beobachtet, mit bloßem Auge, ein Lauf von 6 Minuten mit 21 539 Bildern) Der Lauf hatte bis zu 68 s ohne IDR und 79 % der Sekunden bei QP ≤ 15. Unter diesen Bedingungen zeigte Stufe 1 in jedem Lauf Fehler. H1 ist damit auch am GamePad bestätigt.
+
+**D allein hilft, reicht aber nicht.** Mit D sind es weniger Fehler, sie sind aber von Anfang an da und werden mit der Zeit stärker. (beobachtet, mit bloßem Auge) Die Drift aus dem Deblocking ist also höchstens ein Teil der Ursache.
 
 Den Rest erklärt der Farb‑QP, gefunden mit den beiden Diagnose‑Builds unten.
 

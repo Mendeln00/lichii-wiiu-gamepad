@@ -191,7 +191,9 @@ So liest sich das Ergebnis:
 | Fehler auch mit F, mit 3a oder 3b nach etwa 5 s weg | Es gibt eine weitere Ursache, etwa verlorene Pakete, aber ein Keyframe heilt sie |
 | Fehler mit allen Stufen, gleich lang | Weder Drift noch IDR‑Weg. #189 geht dann als reine Code‑Beobachtung an Toffee |
 
-Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts. Stand 2026‑12‑21: 1, D, X und W sind gemessen, mit D sind es weniger Fehler, aber nicht keine. F steht aus.
+Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts. Stand 2026‑12‑21: 1, D, F, X und W sind gemessen. Mit D sind es weniger Fehler, **mit F keine mehr**. 3b, 3a und 2 sind damit für #110 nicht mehr nötig.
+
+Bei Toffee liegt die Lösung als [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15). Der Branch dafür heißt `gamepad-fixed-headers`: die beiden Commits aus D und F auf `master` [`c40fd91`](https://github.com/Gavwalsh15/toffee_wiiu/commit/c40fd91) (v0.2.2), ohne die Zähler aus Stufe 1. Der Encoder daraus ist bis auf die Zeitstempel im Kopf der Datei gleich dem getesteten aus F. (beobachtet)
 
 ### Latenz der Stufen vergleichen
 
