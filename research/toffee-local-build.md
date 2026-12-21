@@ -120,16 +120,17 @@ Für [#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190): Versch
 | 3b | `refresh-3b-periodic-keyframe` | 1 | IDR spätestens alle 300 Bilder (5 s) | Release |
 | 3a | `refresh-3a-intra-refresh` | D | Intra‑Refresh mit einem Zyklus von 300 Bildern | Release |
 | 2 | `refresh-2-keep-request` | 1 | Host und Brücke verlieren keine Anfrage mehr | **eigene** |
+| **F** | `chroma-qp-in-drh-mode` | D | x264 senkt den Farb‑QP im DRH‑Modus nicht mehr ab | Release |
 | X | `diagnose-encoder-phases` | D | wechselt alle 2400 Bilder (40 s) eine Einstellung des Encoders und zeigt sie an | Release |
 | W | `diagnose-replay` | D | nimmt 34 s auf und sendet danach immer wieder dieselben Bits | Release |
 
-„D“, „X“ und „W“ standen nicht im Ticket. D kam bei der Prüfung am PC dazu, X und W nach den Messungen.
+„D“, „F“, „X“ und „W“ standen nicht im Ticket. D kam bei der Prüfung am PC dazu, X und W nach den Messungen, F ist das Ergebnis daraus.
 
 ### Varianten bauen
 
 Wie [oben](#bauen), alle Stufen nacheinander im selben Ordner `build\pc-r1`. Danach `toffee-cli.exe` und `encoder.exe` nach `local\toffee-190\<Stufe>` kopieren, sonst überschreibt sie die nächste.
 
-- **Ändert sich `patches/drc-x264-gamepad.patch` zwischen zwei Branches** (bei D und 3a), vorher das Submodul zurücksetzen. Sonst findet CMake einen halb passenden Patch vor. Danach CMake neu konfigurieren, es wendet den Patch wieder an:
+- **Ändert sich `patches/drc-x264-gamepad.patch` zwischen zwei Branches** (bei D, F und 3a), vorher das Submodul zurücksetzen. Sonst findet CMake einen halb passenden Patch vor. Danach CMake neu konfigurieren, es wendet den Patch wieder an:
 
   ```powershell
   git -C local\toffee\third_party\drc-x264 checkout -- .
@@ -148,7 +149,7 @@ python research\tools\toffee_refresh_probe.py local\toffee-190\D-deblocking\enco
 
 ### Am GamePad messen
 
-Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board, gleiche Stelle, gleiches Spiel, Keramikantenne. Reihenfolge: 1, D, dann 3b, 3a und 2. Das Board behält bis Stufe 2 die Firmware des Release.
+Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board, gleiche Stelle, gleiches Spiel, Keramikantenne. Reihenfolge: 1, D, F, dann bei Bedarf 3b, 3a und 2. Das Board behält bis Stufe 2 die Firmware des Release.
 
 1. Den Wächter auf die Stufe umstellen. Er startet dabei neu, die Installation bleibt unberührt:
 
@@ -164,7 +165,7 @@ Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board,
    ```
 
    `QpLow` zeigt, wie viel der Zeit das Deblocking aus war. `IdrGapMax` liegt bei 3b und vollen 60 Bildern je Sekunde bei höchstens gut 5 s, sonst läuft die falsche Stufe. `Answered` ist bei allen Stufen gefüllt, beim Release leer.
-4. Mit der nächsten Stufe weiter bei 1. `D-deblocking`, `3b-periodic-keyframe`, `3a-intra-refresh`.
+4. Mit der nächsten Stufe weiter bei 1. `D-deblocking`, `F-farbe`, `3b-periodic-keyframe`, `3a-intra-refresh`.
 5. **Stufe 2** braucht vorher die eigene Firmware: Wächter anhalten (`Stop-LichiiGamepadWatcher`), `local\toffee-190\2-keep-request\toffee.exe` starten, „Flash ESP“ → Port prüfen → „Flash firmware“, App schließen. Dann wie bei 1 mit `2-keep-request`.
 6. **Zurück zum Release**, zuerst das Board: Wächter anhalten, mit `toffee-v0.2.0-windows-x64.exe` „Flash firmware“, App schließen. Nur nötig, wenn Stufe 2 geflasht wurde. Dann der Wächter:
 
@@ -180,17 +181,17 @@ Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board,
 2. **Der Balken wächst, 30 s:** Das wird aufgenommen. Menüs öffnen, laufen, wieder ein Menü. Ab hier filmen: Handy quer und fest angelehnt, nur das GamePad im Bild.
 3. **Balken voll, 4 s Standbild. Danach wiederholt sich die Aufnahme.** Nichts mehr drücken, das Spiel läuft unsichtbar weiter. Mindestens vier Durchgänge filmen, gut 2 Minuten.
 
-Was das Ergebnis bedeutet: [blockfehler-bild.md](blockfehler-bild.md#nächster-test-dieselben-bits-immer-wieder). Die Aufnahme `replay-*.drc` enthält Bilder aus dem Spiel und bleibt am PC.
+Was das Ergebnis bedeutet: [blockfehler-bild.md](blockfehler-bild.md#wiederholbuild-w-das-gamepad-dekodiert-wie-ffmpeg). Die Aufnahme `replay-*.drc` enthält Bilder aus dem Spiel und bleibt am PC.
 
 So liest sich das Ergebnis:
 
 | Beobachtung | Bedeutung |
 |---|---|
-| Fehler mit 1, keine mit D | Die Drift ist die Ursache, D behebt sie |
-| Fehler mit 1 und D, mit 3a oder 3b nach etwa 5 s weg | Es gibt eine weitere Ursache, etwa verlorene Pakete, aber ein Keyframe heilt sie |
+| Fehler mit 1 und D, keine mit F | Deblocking und Farb‑QP sind die Ursachen, F behebt beide |
+| Fehler auch mit F, mit 3a oder 3b nach etwa 5 s weg | Es gibt eine weitere Ursache, etwa verlorene Pakete, aber ein Keyframe heilt sie |
 | Fehler mit allen Stufen, gleich lang | Weder Drift noch IDR‑Weg. #189 geht dann als reine Code‑Beobachtung an Toffee |
 
-Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts. Stand 2026‑12‑21: 1 und D sind gemessen, mit D sind es weniger Fehler, aber nicht keine.
+Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts. Stand 2026‑12‑21: 1, D, X und W sind gemessen, mit D sind es weniger Fehler, aber nicht keine. F steht aus.
 
 ### Latenz der Stufen vergleichen
 

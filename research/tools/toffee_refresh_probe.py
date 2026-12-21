@@ -8,15 +8,16 @@ PictureSizeControl, QP 8, preset fast) and adds the headers the GamePad knows by
 ffmpeg can decode the stream. Then it decodes the stream twice: once whole, once with a single
 Wi-Fi packet missing from picture --lose. Printed per run:
 
-  psnr       luma PSNR of the whole stream against the source: lowest, mean, and mean of the last
-             60 pictures. If the decoder reads the stream differently from the encoder, the
-             pictures drift apart and the last number falls.
+  psnr       brightness of the whole stream against the source: lowest, mean, and mean of the last
+             60 pictures, the last one for the colours too. If the decoder reads the stream
+             differently from the encoder, the pictures drift apart and the last number falls.
   bytes      mean, 95th percentile and maximum per picture, and the mean rate at 59.94 Hz.
   qp         mean and highest QP the size control asked for.
   damage     macroblocks that differ from the whole stream right after the loss.
   healed     pictures and seconds until no macroblock differs any more, or "never".
 
---exact compares every decoded picture with the encoder's own reconstruction instead, bit by bit.
+--exact compares every decoded picture with the encoder's own reconstruction instead, bit by bit,
+brightness and colours apart.
 It needs an encoder.exe that writes it: in drh_encoder.h, before x264_param_apply_profile, add
 p.psz_dump_yuv = std::getenv("TOFFEE_DUMP_YUV"); and build it for this purpose only.
 
@@ -24,9 +25,8 @@ p.psz_dump_yuv = std::getenv("TOFFEE_DUMP_YUV"); and build it for this purpose o
 still except for a small blinking cursor, motion swings it slowly, so that every block moves by
 fractions of a pixel.
 
-ffmpeg stands in for the GamePad here. It conceals errors in its own way, and it does not share
-whatever quirks the GamePad's decoder has: this shows what the stream allows, not what the GamePad
-shows. Needs numpy and ffmpeg (from PATH).
+ffmpeg stands in for the GamePad here. With a whole stream both showed the same damage. With a lost
+packet ffmpeg conceals the gap, while the GamePad holds its picture and asks for an IDR. Needs numpy and ffmpeg (from PATH).
 """
 
 import argparse
@@ -163,7 +163,7 @@ def annex_b(pictures, lose=None):
 
 
 class Decoder:
-    """Yields one luma plane per picture."""
+    """Yields every picture as flat I420: brightness, then the two colour planes."""
 
     def __init__(self, stream, folder, name):
         path = Path(folder) / f"{name}.h264"
@@ -175,13 +175,21 @@ class Decoder:
 
     def __iter__(self):
         while len(raw := self.process.stdout.read(I420)) == I420:
-            yield np.frombuffer(raw, np.uint8, LUMA).reshape(HEIGHT, WIDTH)
+            yield np.frombuffer(raw, np.uint8)
         self.process.wait()
 
 
 def damaged_blocks(a, b):
-    difference = np.abs(a.astype(np.int16) - b) > 0
-    return int(difference.reshape(MB_ROWS, 16, MB_COLS, 16).any(axis=(1, 3)).sum())
+    """Macroblocks that differ, as (in brightness, in colour). The two drift for different reasons."""
+    difference = a != b
+    luma = difference[:LUMA].reshape(MB_ROWS, 16, MB_COLS, 16).any(axis=(1, 3))
+    chroma = difference[LUMA:].reshape(2, MB_ROWS, 8, MB_COLS, 8).any(axis=(0, 2, 4))
+    return int(luma.sum()), int(chroma.sum())
+
+
+def psnr(decoded, picture, part):
+    error = np.mean((decoded[part].astype(np.int16) - picture[part]) ** 2.0)
+    return 10 * math.log10(255 ** 2 / max(error, 1e-3))
 
 
 def compare_exactly(args):
@@ -192,23 +200,25 @@ def compare_exactly(args):
         pictures = encode(args.encoder, args.image, args.scene, args.frames, args.keyframe)
         if not dump.exists():
             raise RuntimeError("this encoder.exe writes no reconstruction, see --help")
-        wrong, first, blocks, repeated = 0, None, 0, 0
+        wrong, first, blocks, repeated = [0, 0], [None, None], (0, 0), 0
         with dump.open("rb") as reconstructed:
             for number, decoded in enumerate(Decoder(annex_b(pictures), folder, "whole")):
                 repeated += pictures[number][4]  # encoded twice, so dumped twice
                 reconstructed.seek((number + repeated) * I420)
-                own = np.frombuffer(reconstructed.read(LUMA), np.uint8).reshape(HEIGHT, WIDTH)
+                own = np.frombuffer(reconstructed.read(I420), np.uint8)
                 blocks = damaged_blocks(decoded, own)
-                if blocks:
-                    wrong += 1
-                    first = first or {"picture": number, "qp": pictures[number][3], "blocks": blocks}
-    return {"scene": args.scene, "pictures": args.frames, "differing_pictures": wrong,
-            "first": first, "blocks_at_the_end": blocks}
+                for part, count in enumerate(blocks):
+                    if count:
+                        wrong[part] += 1
+                        first[part] = first[part] or {"picture": number, "qp": pictures[number][3], "blocks": count}
+    return {"scene": args.scene, "pictures": args.frames,
+            "luma_differing_pictures": wrong[0], "luma_first": first[0], "luma_blocks_at_the_end": blocks[0],
+            "chroma_differing_pictures": wrong[1], "chroma_first": first[1], "chroma_blocks_at_the_end": blocks[1]}
 
 
 def measure(args):
     pictures = encode(args.encoder, args.image, args.scene, args.frames, args.keyframe)
-    psnr, damage, missing = [], [], []
+    brightness, colour, damage, missing = [], [], [], []
     with tempfile.TemporaryDirectory() as folder:
         whole = Decoder(annex_b(pictures), folder, "whole")
         lossy = Decoder(annex_b(pictures, args.lose), folder, "lossy")
@@ -217,10 +227,10 @@ def measure(args):
             if good is None or bad is None or picture is None:
                 missing.append(number)
                 continue
-            luma = np.frombuffer(picture, np.uint8, LUMA)
-            error = np.mean((good.reshape(-1).astype(np.int16) - luma) ** 2.0)
-            psnr.append(10 * math.log10(255 ** 2 / max(error, 1e-3)))
-            damage.append(damaged_blocks(good, bad))
+            original_picture = np.frombuffer(picture, np.uint8)
+            brightness.append(psnr(good, original_picture, slice(0, LUMA)))
+            colour.append(psnr(good, original_picture, slice(LUMA, I420)))
+            damage.append(max(damaged_blocks(good, bad)))
     if missing or len(damage) != args.frames:
         raise RuntimeError(f"{len(damage)} of {args.frames} pictures decoded in both streams")
     after = damage[args.lose:]
@@ -230,8 +240,9 @@ def measure(args):
     steady = sizes[30:]
     return {
         "scene": args.scene, "keyframe": args.keyframe, "idrs": sum(p[0] for p in pictures),
-        "psnr_min": round(min(psnr), 1), "psnr_mean": round(float(np.mean(psnr)), 1),
-        "psnr_end": round(float(np.mean(psnr[-60:])), 1),
+        "psnr_min": round(min(brightness), 1), "psnr_mean": round(float(np.mean(brightness)), 1),
+        "psnr_end": round(float(np.mean(brightness[-60:])), 1),
+        "psnr_colour_end": round(float(np.mean(colour[-60:])), 1),
         "bytes_mean": int(steady.mean()), "bytes_p95": int(np.percentile(steady, 95)),
         "bytes_max": int(steady.max()), "mbit": round(steady.mean() * 8 * FPS / 1e6, 2),
         "qp_mean": round(float(np.mean([p[3] for p in pictures])), 1),
