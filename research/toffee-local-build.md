@@ -121,8 +121,9 @@ Für [#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190): Versch
 | 3a | `refresh-3a-intra-refresh` | D | Intra‑Refresh mit einem Zyklus von 300 Bildern | Release |
 | 2 | `refresh-2-keep-request` | 1 | Host und Brücke verlieren keine Anfrage mehr | **eigene** |
 | X | `diagnose-encoder-phases` | D | wechselt alle 2400 Bilder (40 s) eine Einstellung des Encoders und zeigt sie an | Release |
+| W | `diagnose-replay` | D | nimmt 34 s auf und sendet danach immer wieder dieselben Bits | Release |
 
-„D“ und „X“ standen nicht im Ticket. D kam bei der Prüfung am PC dazu, X nach der Messung von D.
+„D“, „X“ und „W“ standen nicht im Ticket. D kam bei der Prüfung am PC dazu, X und W nach den Messungen.
 
 ### Varianten bauen
 
@@ -171,7 +172,15 @@ Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board,
    .\research\tools\Use-ToffeeBuild.ps1 -Restore
    ```
 
-**Der Diagnose‑Build X** (`X-diagnose`) braucht nur einen Lauf von mindestens 4,5 Minuten, das sind zwei Durchgänge. Oben links zeigt er ein bis drei weiße Quadrate. An jedem Wechsel ist das Bild kurz frisch. Notieren, bei wie vielen Quadraten sich Fehler ansammeln und bei wie vielen nicht, am besten dieselbe ruhige Stelle im Spiel stehen lassen oder das GamePad filmen. Was die Phasen bedeuten: [blockfehler-bild.md](blockfehler-bild.md#nächster-test-ein-build-der-die-einstellung-selbst-wechselt).
+**Der Diagnose‑Build X** (`X-diagnose`) braucht nur einen Lauf von mindestens 4,5 Minuten, das sind zwei Durchgänge. Oben links zeigt er ein bis drei weiße Quadrate. An jedem Wechsel ist das Bild kurz frisch. Notieren, bei wie vielen Quadraten sich Fehler ansammeln und bei wie vielen nicht, am besten dieselbe ruhige Stelle im Spiel stehen lassen oder das GamePad filmen. Was die Phasen bedeuten: [blockfehler-bild.md](blockfehler-bild.md#diagnosebuild-x-intra-4--4-und-wechselnder-qp-sind-es-nicht).
+
+**Der Wiederhol‑Build W** (`W-wiederholung`) braucht einen Lauf von gut 4 Minuten und ein Handyvideo. Der Balken oben zeigt, wo er steht:
+
+1. **Erste Minute, kurzer weißer Balken:** normal spielen, an eine Stelle gehen, an der Fehler auftreten. Vorher im Spiel speichern.
+2. **Der Balken wächst, 30 s:** Das wird aufgenommen. Menüs öffnen, laufen, wieder ein Menü. Ab hier filmen: Handy quer und fest angelehnt, nur das GamePad im Bild.
+3. **Balken voll, 4 s Standbild. Danach wiederholt sich die Aufnahme.** Nichts mehr drücken, das Spiel läuft unsichtbar weiter. Mindestens vier Durchgänge filmen, gut 2 Minuten.
+
+Was das Ergebnis bedeutet: [blockfehler-bild.md](blockfehler-bild.md#nächster-test-dieselben-bits-immer-wieder). Die Aufnahme `replay-*.drc` enthält Bilder aus dem Spiel und bleibt am PC.
 
 So liest sich das Ergebnis:
 

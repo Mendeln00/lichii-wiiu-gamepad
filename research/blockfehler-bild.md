@@ -219,7 +219,7 @@ Zu erklären sind fünf Dinge zugleich: grünlich verschmierte Blöcke, die sich
 
 ### H1 — Drift: Encoder und Decoder rekonstruieren nicht dasselbe (am PC bestätigt)
 
-**Nachtrag 2026‑12‑21:** Am PC gefunden: Das Deblocking bei QP ≤ 15 lässt beide auseinanderlaufen. Am GamePad bringt die Korrektur weniger Fehler, aber nicht keine (Abschnitt 8). Ob das GamePad zusätzlich Intra 4 × 4 anders dekodiert, ist wieder **offen**, der Diagnose‑Build prüft es. Der Text darunter ist der Stand davor.
+**Nachtrag 2026‑12‑21:** Am PC gefunden: Das Deblocking bei QP ≤ 15 lässt beide auseinanderlaufen. Am GamePad bringt die Korrektur weniger Fehler, aber nicht keine. Ohne Intra 4 × 4 bleiben sie ebenfalls (Abschnitt 8). Der Text darunter ist der Stand davor.
 
 Die Brücke sendet alles, der Funk ist gut, trotzdem stimmt das Bild nicht: Dann muss der Decoder des GamePads aus einem vollständig empfangenen Strom etwas anderes bauen als x264. Jede solche Abweichung landet im Referenzbild und wird von jedem folgenden P‑Bild weitergetragen — das ist genau „sie sammeln sich an“ — und verschwindet erst mit einem IDR, also nach 60 bis 80 s (Abschnitt 3).
 
@@ -388,9 +388,9 @@ Stufe 1, das Bild von heute, ist am 2026‑12‑21 gemessen (Toffee‑Firmware v
 
 Ausgeschlossen sind am PC die Halte‑Bilder der Brücke (H4): 15 davon in 300 Bildern änderten in beiden Szenen, mit Stufe 1 und D, kein einziges Pixel, weder sofort noch später. (beobachtet)
 
-### Nächster Test: ein Build, der die Einstellung selbst wechselt
+### Diagnose‑Build X: Intra 4 × 4 und wechselnder QP sind es nicht
 
-Der Build `X-diagnose` (Branch `diagnose-encoder-phases`, auf D) trennt die beiden Erklärungen in einem Lauf. Alle 2400 Bilder, bei vollen 60 Bildern je Sekunde also alle 40 s, beginnt er mit einem IDR eine neue Phase und zeigt sie mit weißen Quadraten oben links an:
+Der Build `X-diagnose` (Branch `diagnose-encoder-phases`, auf D) prüft zwei Verdächtige in einem Lauf. Alle 2400 Bilder, bei vollen 60 Bildern je Sekunde also alle 40 s, beginnt er mit einem IDR eine neue Phase und zeigt sie mit weißen Quadraten oben links an:
 
 | Quadrate | Encoder | Wird das Bild nur hier sauber, dann … |
 | --- | --- | --- |
@@ -398,9 +398,33 @@ Der Build `X-diagnose` (Branch `diagnose-encoder-phases`, auf D) trennt die beid
 | 2 | keine Blöcke mit Intra 4×4, auch nicht im IDR | … liegt es an Intra 4×4 |
 | 3 | jedes Bild mit QP 32 wie libdrc, auch das IDR | … liegt es am wechselnden QP. Das Bild ist hier gröber |
 
-Sammeln sich die Fehler in allen drei Phasen gleich an, spricht das für verlorene Pakete, und 3a oder 3b begrenzt sie auf etwa 5 s. Phase 3 braucht auch weniger Daten: Wird nur sie sauber, kann das zusätzlich an weniger Funkpaketen liegen.
-
 Am PC geprüft (beobachtet): Der Encoder wechselt an den IDRs, in Phase 2 enthält der Strom keinen Block mit Intra 4×4 mehr, in Phase 3 steht jeder Block auf QP 32.
+
+**Ergebnis am 2026‑12‑21, 12:49 UTC (126 s, RSSI −73 dBm): Fehler in allen drei Phasen, ohne sichtbaren Unterschied.** (beobachtet, mit bloßem Auge)
+
+| Phase | Zeit im Stream | Mbit/s | Anfragen des GamePads |
+| --- | --- | --- | --- |
+| 1 | 0–41 s | 2,7 | 2, beide beim Start |
+| 2 | 41–83 s | 3,5 | keine |
+| 3 | 83–123 s | **0,15** | 6, in den ersten 14 s |
+| 1 | ab 123 s | 3,5 | keine |
+
+- Intra 4 × 4 und der wechselnde QP sind damit als alleinige Ursache ausgeschlossen. (Schluss)
+- In Phase 3 floss nur ein Zwanzigstel der Daten, die Fehler blieben. Das spricht gegen eine Überlast auf dem Weg, schließt einzelne verlorene Pakete aber nicht aus. (Schluss)
+
+Drei Erklärungen bleiben: verlorene Pakete, eine andere Abweichung des Decoders, etwa bei der Bewegungskompensation, oder ein Fehler, der schon am PC im Bild steckt. Das Letzte wurde bisher nie geprüft.
+
+### Nächster Test: dieselben Bits immer wieder
+
+Der Build `W-wiederholung` (Branch `diagnose-replay`, auf D) trennt diese drei. Nach 60 s nimmt er 30 s Spiel auf, dazu 4 s Standbild, und sendet danach genau diese Daten immer wieder. Jede Wiederholung beginnt mit einem IDR. Anfragen des GamePads bleiben ab der Aufnahme unbeantwortet, damit nichts den Ablauf stört. Die Aufnahme liegt am PC als `replay-*.drc` neben Toffees Logs, das letzte Bild als `replay-*.yuv`. Verglichen werden die Standbilder aus einem Handyvideo:
+
+| Standbilder am Ende jeder Wiederholung | Bedeutung |
+| --- | --- |
+| jedes Mal dieselben Fehler | Das GamePad dekodiert etwas anders |
+| jedes Mal andere Fehler | Auf dem Weg zum GamePad geht etwas verloren |
+| dieselben Fehler auch in der mit ffmpeg dekodierten Aufnahme | Sie entstehen schon am PC |
+
+Am PC geprüft (beobachtet): Die Wiederholung ist Bit für Bit gleich, die Aufnahme enthält nur das eine IDR am Anfang, und ffmpeg dekodiert nach 34 s ein sauberes Bild (54 dB gegen die Quelle).
 
 ### Latenz: Stufe 1 gegen D
 
@@ -413,7 +437,7 @@ Je ein Handyvideo in Zeitlupe (240 Bilder je Sekunde), beide Uhren im selben Bil
 
 6 ms Unterschied bei je einem Video sind kein belegter Unterschied. D kostet jedenfalls nicht spürbar Zeit.
 
-Aufbau, Builds und Befehle in [toffee-local-build.md](toffee-local-build.md#varianten-für-190). Reihenfolge: erst 1 als Vergleich, dann D. Die Blockfehler blieben mit D, die Drift ist also nicht die einzige Ursache. Als Nächstes kommt der Diagnose‑Build, danach messen 3a und 3b, ob ein Keyframe hilft.
+Aufbau, Builds und Befehle in [toffee-local-build.md](toffee-local-build.md#varianten-für-190). Reihenfolge: erst 1 als Vergleich, dann D. Die Blockfehler blieben mit D, die Drift ist also nicht die einzige Ursache. Als Nächstes kommt der Wiederhol‑Build, danach messen 3a und 3b, ob ein Keyframe hilft.
 
 ---
 
