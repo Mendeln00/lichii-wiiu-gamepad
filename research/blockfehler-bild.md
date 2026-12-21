@@ -8,7 +8,7 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(beobach
 
 Stände: Toffee `master` bei [`3b79d7f`][tf-commit] (enthält v0.2.0), Encoder‑Fork [drc‑x264 `7f1eb42`][x264-commit], ESP‑IDF v5.5.5. Zum Vergleich [libdrc `fe2eb2a`][libdrc-commit] samt seiner Protokoll‑Doku und [drc‑sim‑c `3aade2f`][drcsim-commit]. Alle Zeilenangaben zeigen auf diese Stände.
 
-Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Abschnitte 1 bis 7 sind am Code gelesen, Abschnitt 8 ist gebaut und am PC geprüft ([#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190)). Am GamePad ist davon noch nichts gemessen.
+Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Abschnitte 1 bis 7 sind am Code gelesen, Abschnitt 8 ist gebaut und am PC geprüft ([#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190)). Am GamePad ist davon bisher nur der Stand von heute gemessen (Stufe 1).
 
 ## Ergebnis
 
@@ -368,7 +368,17 @@ Je 700 Bilder, im Bild 60 fehlt **ein einziges** Funkpaket. „PSNR am Ende“ i
 
 ### Die Messung am GamePad
 
-Offen. Aufbau, Builds und Befehle in [toffee-local-build.md](toffee-local-build.md#varianten-für-190). Reihenfolge: erst 1 als Vergleich, dann D. Bleiben die Blockfehler mit D aus, ist die Ursache gefunden, und 3a, 3b und 2 zeigen nur noch, ob ein Paketverlust zusätzlich sichtbar ist. Bleiben sie, ist die Drift nicht die (einzige) Ursache, und 3a und 3b messen, ob ein Keyframe hilft.
+Stufe 1, das Bild von heute, ist am 2026‑12‑21 gemessen (Toffee‑Firmware v0.2.0, Keramikantenne, Spielanzeige 1280 × 720, von Toffee auf 852 × 480 verkleinert). (beobachtet) Die anderen Stufen sind offen.
+
+| Lauf (UTC) | Dauer | Anfragen, beantwortet, verworfen | IDRs | längste Zeit ohne IDR | Sekunden mit QP ≤ 15 | RSSI | Bild |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 06:42 | 125 s | 9, 5, 4 | 10 | 49 s | 74 % | −62 dBm | – |
+| 06:45 | 153 s | 15, 10, 5 | 18 | 62 s | 71 % | −77 dBm | – |
+| 06:50 | 172 s | 9, 5, 4 | 10 | **104 s** | 74 % | −75 dBm | besonders viele Fehler |
+
+Die meisten Fehler zeigte der Lauf mit der längsten Zeit ohne IDR. Das passt zu Fehlern, die sich bis zum nächsten IDR ansammeln, beweist aber die Drift noch nicht.
+
+Aufbau, Builds und Befehle in [toffee-local-build.md](toffee-local-build.md#varianten-für-190). Reihenfolge: erst 1 als Vergleich, dann D. Bleiben die Blockfehler mit D aus, ist die Ursache gefunden, und 3a, 3b und 2 zeigen nur noch, ob ein Paketverlust zusätzlich sichtbar ist. Bleiben sie, ist die Drift nicht die (einzige) Ursache, und 3a und 3b messen, ob ein Keyframe hilft.
 
 ---
 

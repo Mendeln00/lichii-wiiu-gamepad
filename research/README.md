@@ -32,5 +32,7 @@ Notizen und Spikes, die (noch) nicht in Code münden. Jede Datei nennt ihre Quel
   - `toffee_audio_analysis.py`: erzeugt die Testsignale und wertet die Läufe aus: Stufen am PC, Aufnahme am GamePad per Kabel oder Mikrofon, Wege offline (Issue #129)
   - `Measure-ToffeeSession.ps1`: fasst je Stream das Sitzungslog von Toffee zusammen: Datenrate, Anfragen und IDRs mit dem größten Abstand, QP, Halte-Bilder, abgelehnte Sendungen und Funk (Issues #110, #190)
   - `Use-ToffeeBuild.ps1`: stellt den installierten Wächter für eine Messung auf ein anderes `toffee-cli` um und wieder zurück (Issue #190)
+  - `Show-LatencyFlash.ps1`: lässt auf Monitor und Spielanzeige gleichzeitig ein Feld umschalten, um die Latenz des GamePads zu filmen (Issue #190)
+  - `toffee_latency_video.py`: misst aus so einem Handyvideo, wie viel später das GamePad umschaltet, und vergleicht mehrere Videos (Issue #190)
   - `toffee_refresh_probe.py`: füttert Toffees `encoder.exe` am PC wie `toffee-cli`, lässt auf Wunsch ein Funkpaket weg und dekodiert wie das GamePad. Zeigt, ob das Bild heilt, was es an Daten kostet und ob Encoder und Decoder dasselbe rechnen (Issue #190)
   - `udp_release_repro.cpp`: Catch2-Test für Lichiis Testsuite. Prüft, ob Lichii die Eingaben eines DSU-Servers loslässt, der schweigt oder beim Neuladen entfällt (Issue #68)

@@ -180,6 +180,27 @@ So liest sich das Ergebnis:
 
 Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts.
 
+### Latenz der Stufen vergleichen
+
+Ein Handyvideo reicht. [`tools/Show-LatencyFlash.ps1`](tools/Show-LatencyFlash.ps1) lässt auf dem Monitor und auf der Spielanzeige, über dem laufenden Spiel, zur selben Zeit ein Feld schwarz und weiß werden. [`tools/toffee_latency_video.py`](tools/toffee_latency_video.py) findet beide Felder im Video und misst, wie viel später das GamePad umschaltet. Den Blockfehler dabei nicht mitmessen, das Feld verdeckt die Bildmitte.
+
+1. Stufe einstellen wie oben, GamePad einschalten, im Spiel immer dieselbe Stelle nehmen.
+2. Felder zeigen. Das Fenster auf dem Monitor nennt die Stufe, das Schließen beendet beide:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File research\tools\Show-LatencyFlash.ps1
+   ```
+
+3. Das GamePad neben das Feld auf dem Monitor halten oder stellen, **auf gleicher Höhe**, und 30 s filmen: Handy quer, fest angelehnt, 60 Bilder je Sekunde. Zeitlupe geht auch, ist aber nicht nötig. Zwei Videos je Stufe.
+4. Auswerten, das erste Video ist der Vergleich für die anderen:
+
+   ```powershell
+   python research\tools\toffee_latency_video.py stufe1.mp4 stufeD.mp4
+   ```
+
+- Die Zahl ist GamePad minus Monitor. Die eigene Verzögerung des Monitors fehlt darin, beim Vergleich zweier Stufen hebt sie sich auf.
+- Am 2026‑12‑21 am PC geprüft (beobachtet): Beide Felder schalten in einer Aufnahme des Desktops im selben Bild um. Künstliche Videos mit bekannter Verzögerung, mit 30, 60 und 240 Bildern je Sekunde, traf die Auswertung auf 5 ms genau. Kleinere Unterschiede zwischen zwei Stufen sagen also nichts.
+
 ## Prüfen ohne Board
 
 `toffee-cli dsu --simulate` sendet per DSU einen Controller, dessen linker Stick kreist, mit etwa 87 % Ausschlag. `tools/Measure-DsuSticks.ps1` liest acht Sekunden mit und zeigt je Achse, welche Werte nahe der Mitte (116 bis 140) ankommen:
