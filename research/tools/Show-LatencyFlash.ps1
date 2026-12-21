@@ -5,7 +5,8 @@
     Opens one window on the main display and one on the game display, above the game. Both turn black and
     white at the same moments, on a fixed schedule with intervals of 450 to 1050 ms, and show the same
     clock. Film the monitor and the GamePad side by side; toffee_latency_video.py reads the delay from the
-    video. The game keeps running below, so the stream carries its normal load.
+    video. The game keeps running below, so the stream carries its normal load. The watcher keeps putting the
+    game back on top; the field answers before its next picture, so a few pictures may show the game.
 
     The window on the main display names the toffee-cli the watcher uses, so a video says what it shows.
     Close that window to end. Changes no settings and does not take the focus from the game.
@@ -128,7 +129,7 @@ public class FlashField : Form
                 pc.Show();
                 pad.Show();
                 Stopwatch watch = Stopwatch.StartNew();
-                long lastClock = -1, lastRaise = -1000;
+                long lastClock = -1;
                 while (pc.Visible && watch.ElapsedMilliseconds < seconds * 1000L)
                 {
                     Application.DoEvents();
@@ -146,12 +147,9 @@ public class FlashField : Form
                         pc.Update();
                         pad.Update();
                     }
-                    if (now - lastRaise > 500)
-                    {
-                        // The watcher keeps the game above all windows. Back on top, without focus.
-                        lastRaise = now;
-                        SetWindowPos(pad.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
-                    }
+                    // The watcher puts the game back above all windows several times a second. Go on top
+                    // again before the next picture, without focus.
+                    SetWindowPos(pad.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x13);
                     DwmFlush();
                 }
             }

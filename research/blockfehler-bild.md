@@ -8,13 +8,13 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(beobach
 
 Stände: Toffee `master` bei [`3b79d7f`][tf-commit] (enthält v0.2.0), Encoder‑Fork [drc‑x264 `7f1eb42`][x264-commit], ESP‑IDF v5.5.5. Zum Vergleich [libdrc `fe2eb2a`][libdrc-commit] samt seiner Protokoll‑Doku und [drc‑sim‑c `3aade2f`][drcsim-commit]. Alle Zeilenangaben zeigen auf diese Stände.
 
-Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Abschnitte 1 bis 7 sind am Code gelesen, Abschnitt 8 ist gebaut und am PC geprüft ([#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190)). Am GamePad ist davon bisher nur der Stand von heute gemessen (Stufe 1).
+Gemessene Zahlen stammen aus Toffees Sitzungslogs (`%LOCALAPPDATA%\Toffee\Toffee\logs`). Ausgewertet wurde vor allem der Lauf **17:58** aus der Tabelle im Ticket (`session-20261216-165625-145.log`) (Keramikantenne, 2,5 min, 2,99 Mbit/s, RSSI −62 dBm, 2 Recovery Requests, `rejected` 1) — also ein Lauf **mit sichtbaren Blockfehlern**. Abschnitte 1 bis 7 sind am Code gelesen, Abschnitt 8 ist gebaut und am PC geprüft ([#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190)). Am GamePad sind davon der Stand von heute (Stufe 1) und das Deblocking (Stufe D) gemessen.
 
 ## Ergebnis
 
 | Frage | Urteil |
 | --- | --- |
-| Rechnen Encoder und Decoder dasselbe? | **Nein, bei QP ≤ 15 laufen sie auseinander, ganz ohne Paketverlust** (Abschnitt 8). x264 schaltet dort das Deblocking ab, und das GamePad erfährt es nicht. Eine Zeile im Encoder behebt es am PC bitgenau. Ob es die Blockfehler am GamePad sind, ist noch **offen**. |
+| Rechnen Encoder und Decoder dasselbe? | **Nein, bei QP ≤ 15 laufen sie auseinander, ganz ohne Paketverlust** (Abschnitt 8). x264 schaltet dort das Deblocking ab, und das GamePad erfährt es nicht. Eine Zeile im Encoder behebt es am PC bitgenau. Am GamePad gibt es damit **weniger Blockfehler, aber sie bleiben** und wachsen weiter an. Es gibt also mindestens eine zweite Ursache, sie ist **offen**. |
 | Was heilt ein beschädigtes Bild? | **Nur ein IDR.** Es gibt keinen periodischen Keyframe, kein Intra‑Refresh, nur ein Referenzbild. Im ausgewerteten Lauf kamen 5 IDRs in 2,5 min, davon 3 beim Start; danach lagen **83 s ohne jedes IDR**. Das passt zu „bleibt stehen, nach ~2 min weg“. |
 | Wird ein unvollständiges Bild verworfen? | **Über USB ja, über Funk nein.** USB hat CRC‑32 je Bild; über Funk gibt es weder Prüfsumme noch FEC noch Wiederholung. Jedes Paket trägt die Option „Force Decoding“, das GamePad soll also auch bei zu kleinem Puffer dekodieren. |
 | Wie schlimm ist ein verlorenes Paket? | **Der Rest des Bildes.** Die fünf Chunks eines Bildes sind **ein einziger CABAC‑Strom**, nur in fünf Byte‑Bereiche zerschnitten. Ab der Lücke ist der Rest des Bildes unbrauchbar, und es gibt keinen zweiten Slice zum Aufsetzen. |
@@ -219,7 +219,7 @@ Zu erklären sind fünf Dinge zugleich: grünlich verschmierte Blöcke, die sich
 
 ### H1 — Drift: Encoder und Decoder rekonstruieren nicht dasselbe (am PC bestätigt)
 
-**Nachtrag 2026‑12‑21:** Am PC bestätigt, die Ursache ist das Deblocking bei QP ≤ 15, nicht Intra 4 × 4 (Abschnitt 8). Der Text darunter ist der Stand davor.
+**Nachtrag 2026‑12‑21:** Am PC gefunden: Das Deblocking bei QP ≤ 15 lässt beide auseinanderlaufen. Am GamePad bringt die Korrektur weniger Fehler, aber nicht keine (Abschnitt 8). Ob das GamePad zusätzlich Intra 4 × 4 anders dekodiert, ist wieder **offen**, der Diagnose‑Build prüft es. Der Text darunter ist der Stand davor.
 
 Die Brücke sendet alles, der Funk ist gut, trotzdem stimmt das Bild nicht: Dann muss der Decoder des GamePads aus einem vollständig empfangenen Strom etwas anderes bauen als x264. Jede solche Abweichung landet im Referenzbild und wird von jedem folgenden P‑Bild weitergetragen — das ist genau „sie sammeln sich an“ — und verschwindet erst mit einem IDR, also nach 60 bis 80 s (Abschnitt 3).
 
@@ -368,17 +368,52 @@ Je 700 Bilder, im Bild 60 fehlt **ein einziges** Funkpaket. „PSNR am Ende“ i
 
 ### Die Messung am GamePad
 
-Stufe 1, das Bild von heute, ist am 2026‑12‑21 gemessen (Toffee‑Firmware v0.2.0, Keramikantenne, Spielanzeige 1280 × 720, von Toffee auf 852 × 480 verkleinert). (beobachtet) Die anderen Stufen sind offen.
+Stufe 1, das Bild von heute, ist am 2026‑12‑21 gemessen (Toffee‑Firmware v0.2.0, Keramikantenne, Spielanzeige 1280 × 720, von Toffee auf 852 × 480 verkleinert). (beobachtet) Am selben Tag folgte D unter denselben Bedingungen. 3b, 3a und 2 sind offen.
 
-| Lauf (UTC) | Dauer | Anfragen, beantwortet, verworfen | IDRs | längste Zeit ohne IDR | Sekunden mit QP ≤ 15 | RSSI | Bild |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 06:42 | 125 s | 9, 5, 4 | 10 | 49 s | 74 % | −62 dBm | – |
-| 06:45 | 153 s | 15, 10, 5 | 18 | 62 s | 71 % | −77 dBm | – |
-| 06:50 | 172 s | 9, 5, 4 | 10 | **104 s** | 74 % | −75 dBm | besonders viele Fehler |
+| Stufe | Lauf (UTC) | Dauer | Anfragen, beantwortet, verworfen | IDRs | längste Zeit ohne IDR | Sekunden mit QP ≤ 15 | RSSI | Bild |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 06:42 | 125 s | 9, 5, 4 | 10 | 49 s | 74 % | −62 dBm | Fehler |
+| 1 | 06:45 | 153 s | 15, 10, 5 | 18 | 62 s | 71 % | −77 dBm | Fehler |
+| 1 | 06:50 | 172 s | 9, 5, 4 | 10 | **104 s** | 74 % | −75 dBm | besonders viele Fehler |
+| D | 07:09 | 148 s | 11, 7, 3 | 11 | 84 s | 73 % | −64 dBm | weniger Fehler |
+| D | 07:13 | 134 s | 6, 4, 1 | 6 | 77 s | 72 % | −71 dBm | weniger Fehler |
+| D | 07:17 | 82 s | 2, 1, 1 | 5 | 44 s | 71 % | −61 dBm | weniger Fehler |
 
-Die meisten Fehler zeigte der Lauf mit der längsten Zeit ohne IDR. Das passt zu Fehlern, die sich bis zum nächsten IDR ansammeln, beweist aber die Drift noch nicht.
+**Ergebnis: D hilft, reicht aber nicht.** Mit D sind es weniger Fehler, sie sind aber von Anfang an da und werden mit der Zeit stärker. (beobachtet, mit bloßem Auge) Die Drift aus dem Deblocking ist also höchstens ein Teil der Ursache.
 
-Aufbau, Builds und Befehle in [toffee-local-build.md](toffee-local-build.md#varianten-für-190). Reihenfolge: erst 1 als Vergleich, dann D. Bleiben die Blockfehler mit D aus, ist die Ursache gefunden, und 3a, 3b und 2 zeigen nur noch, ob ein Paketverlust zusätzlich sichtbar ist. Bleiben sie, ist die Drift nicht die (einzige) Ursache, und 3a und 3b messen, ob ein Keyframe hilft.
+**Was den Rest verursacht, ist offen.** Zwei Erklärungen bleiben:
+
+- **Das GamePad rechnet noch an anderer Stelle anders als ffmpeg.** Der Vergleich am PC prüft nur gegen einen Decoder nach Norm. Dafür spricht, dass die Fehler auch ohne Meldung des GamePads kamen: Im Lauf 07:13 sendete es zwischen der ersten Sekunde und dem Ende keine Anfrage, im Lauf 07:17 nach dem Start gar keine. (beobachtet) Ein bekannter Fall ist die planare Vorhersage, die das GamePad nicht kann und die `b_drh_mode` deshalb auslässt (Abschnitt 1).
+- **Verlorene Funkpakete, die das GamePad nicht meldet** (H2). D ändert daran nichts.
+
+Ausgeschlossen sind am PC die Halte‑Bilder der Brücke (H4): 15 davon in 300 Bildern änderten in beiden Szenen, mit Stufe 1 und D, kein einziges Pixel, weder sofort noch später. (beobachtet)
+
+### Nächster Test: ein Build, der die Einstellung selbst wechselt
+
+Der Build `X-diagnose` (Branch `diagnose-encoder-phases`, auf D) trennt die beiden Erklärungen in einem Lauf. Alle 2400 Bilder, bei vollen 60 Bildern je Sekunde also alle 40 s, beginnt er mit einem IDR eine neue Phase und zeigt sie mit weißen Quadraten oben links an:
+
+| Quadrate | Encoder | Wird das Bild nur hier sauber, dann … |
+| --- | --- | --- |
+| 1 | wie D, zum Vergleich | – |
+| 2 | keine Blöcke mit Intra 4×4, auch nicht im IDR | … liegt es an Intra 4×4 |
+| 3 | jedes Bild mit QP 32 wie libdrc, auch das IDR | … liegt es am wechselnden QP. Das Bild ist hier gröber |
+
+Sammeln sich die Fehler in allen drei Phasen gleich an, spricht das für verlorene Pakete, und 3a oder 3b begrenzt sie auf etwa 5 s. Phase 3 braucht auch weniger Daten: Wird nur sie sauber, kann das zusätzlich an weniger Funkpaketen liegen.
+
+Am PC geprüft (beobachtet): Der Encoder wechselt an den IDRs, in Phase 2 enthält der Strom keinen Block mit Intra 4×4 mehr, in Phase 3 steht jeder Block auf QP 32.
+
+### Latenz: Stufe 1 gegen D
+
+Je ein Handyvideo in Zeitlupe (240 Bilder je Sekunde), beide Uhren im selben Bild von Hand abgelesen. GamePad minus Monitor, die Verzögerung des Monitors fehlt also. (beobachtet)
+
+| Stufe | Mittel | Median | Spanne | Ablesungen |
+| --- | --- | --- | --- | --- |
+| 1 | 89 ms | 92 ms | 63–118 ms | 42 |
+| D | 95 ms | 97 ms | 75–112 ms | 43 |
+
+6 ms Unterschied bei je einem Video sind kein belegter Unterschied. D kostet jedenfalls nicht spürbar Zeit.
+
+Aufbau, Builds und Befehle in [toffee-local-build.md](toffee-local-build.md#varianten-für-190). Reihenfolge: erst 1 als Vergleich, dann D. Die Blockfehler blieben mit D, die Drift ist also nicht die einzige Ursache. Als Nächstes kommt der Diagnose‑Build, danach messen 3a und 3b, ob ein Keyframe hilft.
 
 ---
 

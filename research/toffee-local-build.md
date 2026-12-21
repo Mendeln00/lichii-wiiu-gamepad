@@ -120,8 +120,9 @@ Für [#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190): Versch
 | 3b | `refresh-3b-periodic-keyframe` | 1 | IDR spätestens alle 300 Bilder (5 s) | Release |
 | 3a | `refresh-3a-intra-refresh` | D | Intra‑Refresh mit einem Zyklus von 300 Bildern | Release |
 | 2 | `refresh-2-keep-request` | 1 | Host und Brücke verlieren keine Anfrage mehr | **eigene** |
+| X | `diagnose-encoder-phases` | D | wechselt alle 2400 Bilder (40 s) eine Einstellung des Encoders und zeigt sie an | Release |
 
-„D“ stand nicht im Ticket, sie kam bei der Prüfung am PC dazu.
+„D“ und „X“ standen nicht im Ticket. D kam bei der Prüfung am PC dazu, X nach der Messung von D.
 
 ### Varianten bauen
 
@@ -170,15 +171,17 @@ Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board,
    .\research\tools\Use-ToffeeBuild.ps1 -Restore
    ```
 
+**Der Diagnose‑Build X** (`X-diagnose`) braucht nur einen Lauf von mindestens 4,5 Minuten, das sind zwei Durchgänge. Oben links zeigt er ein bis drei weiße Quadrate. An jedem Wechsel ist das Bild kurz frisch. Notieren, bei wie vielen Quadraten sich Fehler ansammeln und bei wie vielen nicht, am besten dieselbe ruhige Stelle im Spiel stehen lassen oder das GamePad filmen. Was die Phasen bedeuten: [blockfehler-bild.md](blockfehler-bild.md#nächster-test-ein-build-der-die-einstellung-selbst-wechselt).
+
 So liest sich das Ergebnis:
 
 | Beobachtung | Bedeutung |
 |---|---|
 | Fehler mit 1, keine mit D | Die Drift ist die Ursache, D behebt sie |
-| Fehler mit 1 und D, mit 3a oder 3b nach etwa 5 s weg | Die Ursache ist eine andere, etwa verlorene Pakete, aber ein Keyframe heilt sie |
+| Fehler mit 1 und D, mit 3a oder 3b nach etwa 5 s weg | Es gibt eine weitere Ursache, etwa verlorene Pakete, aber ein Keyframe heilt sie |
 | Fehler mit allen Stufen, gleich lang | Weder Drift noch IDR‑Weg. #189 geht dann als reine Code‑Beobachtung an Toffee |
 
-Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts.
+Mit 1 muss sich der Fehler zeigen, sonst sagt der Vergleich nichts. Stand 2026‑12‑21: 1 und D sind gemessen, mit D sind es weniger Fehler, aber nicht keine.
 
 ### Latenz der Stufen vergleichen
 
@@ -199,6 +202,7 @@ Ein Handyvideo reicht. [`tools/Show-LatencyFlash.ps1`](tools/Show-LatencyFlash.p
    ```
 
 - Die Zahl ist GamePad minus Monitor. Die eigene Verzögerung des Monitors fehlt darin, beim Vergleich zweier Stufen hebt sie sich auf.
+- Der Wächter legt das Spiel mehrmals je Sekunde wieder über alle Fenster (`Test-WindowPinned`). Das Werkzeug legt sein Feld deshalb vor jedem Bild wieder nach oben. Gegen ein Testfenster, das sich wie das Spiel anheftet, blieb es in 380 von 385 Bildern sichtbar (beobachtet), mit dem echten Spiel ist das noch nicht geprüft. In den ersten beiden Videos vom 2026‑12‑21 war das Feld noch meist verdeckt. Dort sind die Uhren von Hand abgelesen.
 - Am 2026‑12‑21 am PC geprüft (beobachtet): Beide Felder schalten in einer Aufnahme des Desktops im selben Bild um. Künstliche Videos mit bekannter Verzögerung, mit 30, 60 und 240 Bildern je Sekunde, traf die Auswertung auf 5 ms genau. Kleinere Unterschiede zwischen zwei Stufen sagen also nichts.
 
 ## Prüfen ohne Board
