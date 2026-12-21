@@ -25,7 +25,8 @@
 
     Research tool for issues #110 and #190. Needs no build and no installation.
 .PARAMETER Path
-    The session log. Defaults to the newest one.
+    The session log. Defaults to the newest one with a stream: toffee-cli starts a new log each time it
+    starts, and the watcher starts it again as soon as the GamePad is off.
 .EXAMPLE
     .\Measure-ToffeeSession.ps1 | Format-Table
 #>
@@ -37,9 +38,10 @@ $ErrorActionPreference = 'Stop'
 
 if (-not $Path) {
     $logs = Join-Path $env:LOCALAPPDATA 'Toffee\Toffee\logs'
-    $Path = (Get-ChildItem -LiteralPath $logs -Filter 'session-*.log' |
-            Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
-    if (-not $Path) { throw "No session log in $logs." }
+    $Path = Get-ChildItem -LiteralPath $logs -Filter 'session-*.log' | Sort-Object LastWriteTime -Descending |
+        Where-Object { Select-String -LiteralPath $_.FullName -Pattern ' HOST .* recovery requests' -Quiet } |
+        Select-Object -First 1 -ExpandProperty FullName
+    if (-not $Path) { throw "No session log with a stream in $logs." }
 }
 
 function Get-EmptyStreamRow {

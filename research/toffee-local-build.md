@@ -155,7 +155,7 @@ Je Stufe mindestens drei Läufe von 2 bis 3 Minuten, GamePad etwa 1 m vom Board,
    ```
 
 2. GamePad einschalten und spielen, mit ruhigen Bildern dazwischen, etwa einem offenen Menü. **Mit Uhrzeit notieren, wann ein Blockfehler erscheint und wann er weg ist.** Das ist das Hauptmaß. GamePad aus, für den nächsten Lauf wieder an.
-3. Nach jedem Lauf die Nebenmaße aus dem neuesten Log holen:
+3. Nach jedem Lauf die Nebenmaße aus dem neuesten Log mit einem Stream holen:
 
    ```powershell
    .\research\tools\Measure-ToffeeSession.ps1 | Format-List
