@@ -29,10 +29,11 @@ Die Schritte oben sind nach Tickets geordnet. Am Board geht es schneller in sech
 | D | 4, dann 3 | `toffee-cli` | 45 min |
 | E | 5, dann 6 | `toffee-cli` über den Wächter | 60–90 min |
 | F | 7 (Mini) | eigener Toffee‑Build mit Mini‑Firmware | 45 min |
+| G | offene Punkte aus 1, dann [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) | `toffee-cli` über den Wächter, dann die Toffee‑App | 40 min |
 
-Stand 2026‑12‑05: A bis E sind durch. Offen sind F und einzelne Punkte, die unten als offen markiert sind.
+Stand 2026‑12‑21: A bis E sind durch. F wartet auf das Mini. G ist die nächste Sitzung und nimmt auf, was seitdem offen geblieben ist.
 
-B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Danach das C5‑Zero neu koppeln (Regel 7).
+B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Danach das C5‑Zero neu koppeln (Regel 7). G passt an einen Abend und endet wieder an der Brücke.
 
 Regeln für die Reihenfolge:
 
@@ -50,6 +51,48 @@ Was vorher stehen muss:
 - **`eden-cli` mit `--display`** fehlt in Build 457. Es ist in nx2 ab `ae941e715` und im Release Build 596. Für D also Build 596 oder ein eigener Build, am besten vom Kopf von [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923), der das Fenster in 854 × 480 einpasst. Mit `-f` reicht auch nx2 ohne #2923 ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), Kommentar vom 2026‑12‑02).
 - **Für E ein Spielprofil mit `--display`.** Der Wächter startet das Spiel über den Befehl im Spielprofil, und das Host‑Modul schreibt dort heute kein `--display` hinein ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120), Abnahmepunkt 5 in [#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Wie man es von Hand ergänzt, steht in [docs/setup.md](../docs/setup.md#spiel-auf-der-spielanzeige-starten). Sonst öffnet das Spiel auf dem Hauptbildschirm, und das GamePad zeigt die leere Spielanzeige. Bis das Host‑Modul es kann, gibt es zwei Wege: den Befehl im Spielprofil von Hand um `--display` ergänzen, oder den Wächter mit dem Aufruf von Weg D (`--window 'Eden'`) testen.
 - **Für F eine Mini‑Firmware.** Sie lässt sich bauen, solange das Mini unterwegs ist. Wie, steht in [Schritt 7](#7-zweites-board-mini-mit-eigener-firmware).
+
+## Block G: die nächste Sitzung
+
+Stand 2026‑12‑21. G nimmt auf, was seit Block E offen geblieben ist und ohne das Mini geht: die Helligkeit unter Toffee ab v0.2.0 ([Schritt 1](#1-board-flashen-und-gamepad-koppeln)) und den Wechsel zwischen Wii U und Lichii ([#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161)). Zusammen etwa 40 Minuten. G1 braucht das GamePad an der Brücke, G2 koppelt es an die Wii U und am Ende zurück. G2 steht deshalb am Schluss (Regel 4).
+
+**Nicht in dieser Sitzung**, mit Grund:
+
+- **Gyro** ([#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121), [#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106), [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) Punkt 2). [Toffee#9](https://github.com/Gavwalsh15/toffee_wiiu/issues/9) ist am 2026‑12‑21 als erledigt geschlossen, ohne Kommentar und ohne verlinkten Commit. Geändert hat sich nichts: Der Tag `v0.2.2` zeigt auf denselben Commit wie `master` ([`c40fd91`](https://github.com/Gavwalsh15/toffee_wiiu/commit/c40fd9112cec1b5f525030b926c1054ae809d975)), und dort schreibt `dsu_server.cpp` die Beschleunigung weiter als (a0, −a2, a1) und das Gyro unverändert durch ([L251-L256](https://github.com/Gavwalsh15/toffee_wiiu/blob/c40fd9112cec1b5f525030b926c1054ae809d975/src/dsu/dsu_server.cpp#L251-L256)). Erbeten waren (a1, a2, −a0) und (g1, −g2, −g0) ([Kommentar in Toffee#9](https://github.com/Gavwalsh15/toffee_wiiu/issues/9#issuecomment-7511132071)). (belegt) Eine Messung am GamePad würde also nur bestätigen, was im Code steht. Erst die Rückfrage in Toffee#9, gemessen wird, sobald ein Release die Achsen ändert.
+- **Blockfehler im Bild** ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)). Die Korrektur liegt als [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) offen bei Toffee und ist in keinem Release. Am Testbuild ist sie schon geprüft ([#190](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/190)).
+- **Zweites Board** (Block F, [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). Das Mini ist nicht da.
+
+Was vorher steht:
+
+- Das GamePad ist an der Brücke gekoppelt, der Wächter läuft, die Wii U ist aus.
+- **Die Version bleibt v0.2.0.** v0.2.2 vom 2026‑12‑21 enthält nur die Option für die externe Antenne ([Toffee#14](https://github.com/Gavwalsh15/toffee_wiiu/pull/14), standardmäßig aus), belegt am Vergleich [`v0.2.0...v0.2.2`](https://github.com/Gavwalsh15/toffee_wiiu/compare/v0.2.0...v0.2.2) und an den Release‑Notizen. Für beide Teile von G ändert sie nichts. Ein Wechsel lohnt, sobald Toffee#15 in einem Release ist.
+- Ein Fenster von PowerShell im Ordner von `toffee-cli`:
+
+  ```powershell
+  Set-Location '<Toffee-Ordner>'
+  ```
+
+### G1: Helligkeit ab v0.2.0 (10 min)
+
+Offen seit dem Codelesen am 2026‑12‑10: Ab v0.2.0 schickt `toffee-cli` bei jeder Verbindung eine Stufe, am GamePad ist das nicht geprüft ([Schritt 1](#1-board-flashen-und-gamepad-koppeln), Punkt Helligkeit). Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19).
+
+- [ ] **Stufe nach dem Verbinden:** HOME halten und Minus drücken, bis das GamePad sichtbar dunkler ist. Dann das GamePad aus und wieder an, der Wächter verbindet neu. Erwartung: wieder Stufe 3, also sichtbar heller als eben. Notieren, wie es vorher und nachher aussieht.
+- [ ] **Fester Wert:** `brightness` im Abschnitt `[default]` von Toffees `config.ini` auf 1 setzen, GamePad aus und an. Erwartung: Es bleibt dunkel. Danach den Wert wieder entfernen ([setup.md](../docs/setup.md#helligkeit-des-gamepads)).
+- [ ] **HOME mit Plus im Spiel:** Ein Spiel über den Wächter starten, HOME halten und Plus drücken. Wird das GamePad heller, und kommt zugleich Plus im Spiel an? Erwartung aus dem Code: beides ([dsu_server.cpp L219-L232](https://github.com/Gavwalsh15/toffee_wiiu/blob/c40fd9112cec1b5f525030b926c1054ae809d975/src/dsu/dsu_server.cpp#L219-L232)).
+
+Ergebnis nach [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), mit dem Urteil, ob der Eintrag „Helligkeit“ im Menü der Brücke noch nötig ist.
+
+### G2: Wechsel zwischen Wii U und Lichii (25–30 min)
+
+Unverändert die Prüfliste F2 → F3 → F1 in [research/wechsel-wii-u-und-lichii.md](../research/wechsel-wii-u-und-lichii.md#prüfliste-fürs-board). Sie hält das GamePad zwischendurch an der Wii U und holt es mit `toffee-cli pair` zurück an die Brücke.
+
+- [ ] **F2:** GamePad an der Wii U, `stream --json` mit Zeitstempeln, dann Wii U und GamePad nacheinander aus.
+- [ ] **F3:** Die Toffee‑App bei belegtem Port, die sechs Schritte, dazu die umgekehrte Lage: `toffee-cli` bei belegtem Port.
+- [ ] **F1:** `toffee-cli pair --json`, erst der Abbruch, dann der ganze Durchgang mit Zeiten.
+
+Ergebnis nach [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161): Uhrzeiten, Zeilen aus der Ausgabe, Exit‑Codes, bei F2 das Sitzungslog. Danach kann ein Agent die Prototypen für Weg A und Weg B bauen.
+
+Danach: den Wächter starten, GamePad aus und an, das Spiel startet am GamePad. Was nicht klappt, ist auch ein Ergebnis und gehört in dasselbe Ticket.
 
 ## 0. Vorher, ohne Board
 
