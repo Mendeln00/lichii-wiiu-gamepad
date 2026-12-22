@@ -109,6 +109,7 @@ Am 2026‑12‑22 hing Let's Go am GamePad wieder, nachdem der Name per Touch ei
 | ohne Korrektur, simuliertes DSU‑Pad, 2 Läufe | hängt nach der ersten Eingabe |
 | ohne Korrektur, GamePad | hängt nach der ersten Eingabe, nach dem Wischen gehen zwei weitere ohne Hänger |
 | mit Korrektur, simuliertes DSU‑Pad, nur Touch und gemischt mit Plus | 3 von 3 Eingaben, kein Hänger |
+| mit Korrektur, GamePad | 3 von 3 Eingaben, kein Hänger, die letzten 16 von 184 Gesten ohne Lücke |
 
 Ob der Hänger vom 2026‑12‑15 dieselbe Ursache hatte, ist wahrscheinlich, aber nicht bewiesen: Log und Verhalten sind gleich, ob dabei Touch im Spiel war, ist nicht notiert. (Schluss)
 
@@ -230,7 +231,8 @@ Beide Häkchen der Vorlage („searched existing issues“, „dumped from my ow
 
 ## Offene Fragen
 
-- [ ] Test am GamePad mit beiden Korrekturen ([Testablauf](#testablauf))
+- [x] Test am GamePad mit beiden Korrekturen: am 2026‑12‑22 bestanden
+- [ ] Test am GamePad mit einem Lichii‑Release, das beide Korrekturen enthält ([Testablauf](#testablauf))
 - [ ] Sticks und Touch in der Tastatur der Firmware (am GamePad)
 - [ ] Die eingebettete Tastatur mit LLE, in einem Spiel, das sie nutzt
 - [x] Woran das Spiel nach dem Ende der Tastatur hängt ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532)): an [Lücken in den Touch‑Gesten](#ursache-des-hängers-lücken-in-den-touch-gesten)
@@ -244,7 +246,6 @@ Beide Häkchen der Vorlage („searched existing issues“, „dumped from my ow
 [li-tracked]: https://github.com/zortos293/Lichii/commit/c96f32983
 [li-unmap]: https://github.com/zortos293/Lichii/blob/ec988e126/src/core/device_memory_manager.inc#L395-L398
 [li-invalidate]: https://github.com/zortos293/Lichii/blob/ec988e126/src/video_core/renderer_vulkan/vk_rasterizer.cpp#L5017
-[li-muted]: https://github.com/zortos293/Lichii/blob/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df/src/common/settings.cpp#L312
 [li-labels]: https://github.com/zortos293/Lichii/blob/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df/src/qt_common/config/shared_translation.cpp#L606-L611
 [li-labels-de]: https://github.com/zortos293/Lichii/blob/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df/dist/languages/de.ts#L1199-L1208
 [li-qt-set]: https://github.com/zortos293/Lichii/blob/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df/src/lichii/main_window.cpp#L2652-L2665
