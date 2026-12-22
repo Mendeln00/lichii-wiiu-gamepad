@@ -51,6 +51,8 @@ function New-WatcherState {
         # Status lines with ready in a row, and the last ready, in the current run of toffee-cli.
         ReadyLines    = 0
         RunReady      = $null
+        # True while a pairing has the port of the bridge: no toffee-cli starts, and the grace time stands still (#161).
+        PortLent      = $false
         # False after the game ended by itself, until a status line says ready false.
         Armed         = $true
         # The program that kept the game from starting last time, so the log says it once.
@@ -152,9 +154,12 @@ function Step-Watcher {
           is no window; a minimized window lies where it was before), Minimized, Pinned (in front of all
           windows on its display and without a minimize box) and Style (its window style, GWL_STYLE, or
           nothing when unknown). The caller sends it while State.Window is set.
+        - PortRequested: a pairing asks for the port of the bridge (Start-LichiiGamepadPairing).
+        - PortReturned: that pairing is over, whether the GamePad is paired or not.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
+        LendPort (tell the pairing that the port is free), StopPairing (end a toffee-cli pair that a closed window left),
         StartGame, CloseGame, KillGame, RestoreGame (show its minimized window again without activating it),
         PinGame and UnpinGame (pin its window to its display, or let it go, without activating it) and Log
         (with Message).
@@ -256,6 +261,34 @@ function Step-Watcher {
                 $message += " Nachlauf $($setting.GraceSeconds) s."
             }
             $actions.Add(@{ Kind = 'Log'; Message = $message })
+        }
+        'PortRequested' {
+            $State.PortLent = $true
+            $State.ToffeeRunning = $false
+            $State.ReadyLines = 0
+            $State.RunReady = $null
+            $message = 'Eine Kopplung braucht den Port der Brücke. Der Wächter gibt ihn frei.'
+            # As when toffee-cli ends: without it no picture reaches the GamePad.
+            if ($State.Phase -eq 'Playing') {
+                $State.Phase = 'Grace'
+                $message += ' Das Spiel läuft so lange weiter.'
+            }
+            $actions.Add(@{ Kind = 'Log'; Message = $message })
+            $actions.Add(@{ Kind = 'StopToffee' })
+            $actions.Add(@{ Kind = 'LendPort' })
+        }
+        'PortReturned' {
+            $State.PortLent = $false
+            $State.RestartPause = $setting.RestartMinSeconds * 1000
+            $State.RestartAt = $now
+            $message = 'Die Kopplung ist vorbei. toffee-cli startet wieder.'
+            if ($State.Phase -eq 'Grace') {
+                # Pairing alone takes about 50 s (#161), so the whole grace time starts only now.
+                $State.GraceSince = $now
+                $message += " Nachlauf $($setting.GraceSeconds) s."
+            }
+            $actions.Add(@{ Kind = 'Log'; Message = $message })
+            $actions.Add(@{ Kind = 'StopPairing' })
         }
         'GameStarted' {
             if ($WatcherEvent['Display']) {
@@ -388,11 +421,11 @@ function Step-Watcher {
             $State.Phase = 'Waiting'
         }
         'Tick' {
-            if (-not $State.ToffeeRunning -and $now -ge $State.RestartAt) {
+            if (-not $State.PortLent -and -not $State.ToffeeRunning -and $now -ge $State.RestartAt) {
                 $State.ToffeeRunning = $true
                 $actions.Add(@{ Kind = 'StartToffee' })
             }
-            if ($State.Phase -eq 'Grace' -and $now - $State.GraceSince -ge $setting.GraceSeconds * 1000) {
+            if ($State.Phase -eq 'Grace' -and -not $State.PortLent -and $now - $State.GraceSince -ge $setting.GraceSeconds * 1000) {
                 $State.Phase = 'Closing'
                 $State.CloseSince = $now
                 $State.Killed = $false

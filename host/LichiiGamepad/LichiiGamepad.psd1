@@ -22,6 +22,7 @@
         'Set-LichiiGamepadLichiiConfig'
         'Set-LichiiGamepadStickCalibration'
         'Show-LichiiGamepadSetup'
+        'Start-LichiiGamepadPairing'
         'Start-LichiiGamepadWatcher'
         'Stop-LichiiGamepadWatcher'
         'Test-LichiiGamepadHost'
