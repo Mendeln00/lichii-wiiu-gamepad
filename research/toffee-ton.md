@@ -2,11 +2,13 @@
 
 Stand 2026‑12‑08. Gemessen mit Toffee v0.2.0 (Commit [`94de3c6`](https://github.com/Gavwalsh15/toffee_wiiu/commit/94de3c66377bdca49820197cb023615d4590716f)) am PC, an der Brücke und am GamePad, mit Lichii (eden-cli, Build aus Lichii#2923) in Pokémon Let's Go, Evoli!. Issues: #129, #119.
 
+**Nachtrag 2026‑12‑22:** Beim Spielen kommen Tonblöcke in vertauschter Reihenfolge am Board an. Das ist die größte bisher gemessene Störung und war beim ersten Bericht nicht bekannt, siehe [Vertauschte Tonblöcke](#vertauschte-tonblöcke-nachtrag-2026-12-22).
+
 Links auf Toffee zeigen auf diesen Commit. Der Tonweg ist seit v0.1.2 ([`26c483c`](https://github.com/Gavwalsh15/toffee_wiiu/commit/26c483c2778201d7a8b50eb85a46291dea05092c)) unverändert.
 
 ## Kurzfassung
 
-Vier Dinge verändern den Ton auf dem Weg vom PC zum GamePad. Gemessen sind ihre Größe und Häufigkeit, nicht wie stark man sie jeweils hört.
+Fünf Dinge verändern den Ton auf dem Weg vom PC zum GamePad. Gemessen sind ihre Größe und Häufigkeit, nicht wie stark man sie jeweils hört. Das fünfte, die vertauschten Tonblöcke, kam am 2026‑12‑22 dazu und steht im [eigenen Abschnitt](#vertauschte-tonblöcke-nachtrag-2026-12-22).
 
 1. **ADPCM zwischen PC und Board** (gemessen mit Toffees eigenem Code):
    - Beim echten Spielton bleiben zwischen Ton und Fehler 27 dB, zwischen 5 und 11 kHz nur 9–13 dB.
@@ -146,6 +148,42 @@ Das Kabel vom Kopfhörerausgang des GamePads in die Kombibuchse des PCs ergab ke
   - Die Spiegelungen entstehen also bei der Wiedergabe im GamePad. Ihr elektrischer Pegel ist offen, weil Lautsprecher und Mikrofon mitgemessen sind.
 - **Nicht messbar:** das ADPCM‑Rauschen am GamePad. Raum und Lüfter lagen vor dem Signal bei −20 bis −35 dBFS je Band, über dem Fehler.
 
+## Vertauschte Tonblöcke (Nachtrag 2026-12-22)
+
+**Ursache** (belegt): Toffee schickt Ton vor wartenden Bildern. `SerialWriteQueue::enqueue` setzt dafür jeden dringenden Record an den Anfang der Warteschlange oder direkt hinter den Record, der gerade geschrieben wird ([serial_write_queue.cpp L48-L52](https://github.com/Gavwalsh15/toffee_wiiu/blob/c40fd91/src/transport/serial_write_queue.cpp#L48-L52)). Dort wartet aber womöglich schon Ton. Sobald zwei Blöcke hinter einem Bild warten, geht der neuere zuerst raus. Die Firmware spielt in der Reihenfolge, in der die Blöcke ankommen, und prüft die Sequenznummer nicht ([usb_stream.cpp L148-L171](https://github.com/Gavwalsh15/toffee_wiiu/blob/c40fd91/firmware/src/transport/usb_stream.cpp#L148-L171)). Der Code ist in v0.1.2, v0.2.0 und v0.2.2 gleich.
+
+**Warum es bisher nicht auffiel** (Schluss): Zwei Blöcke warten nur, wenn ein Bild länger als etwa 10 ms über USB braucht. Die Testsignale liefen auf einem fast stehenden Desktop mit kleinen Bildern. In den aufgezeichneten Spielszenen ist jedes zehnte Bild größer als 15 KB.
+
+**Häufigkeit** (simuliert): `research/tools/toffee-queue-probe` lässt Toffees eigene Warteschlange über eine simulierte USB‑Strecke laufen, mit den Bildgrößen zweier Aufnahmen aus #190 (je 34 s, 3,1 und 2,6 Mbit/s). Je Minute entstehen 6000 Tonblöcke. „Verspätet“ heißt, der Block kommt nach einem neueren an.
+
+| Aufnahme | Strecke | verspätet je Minute, v0.2.0 | mit Fix | Unterläufe je Minute, beide |
+| --- | --- | --- | --- | --- |
+| 1 | 600 KB/s | 1151 | 0 | 19 |
+| 1 | 720 KB/s | 660 | 0 | 4 |
+| 2 | 600 KB/s | 984 | 0 | 20 |
+| 2 | 720 KB/s | 522 | 0 | 9 |
+
+Die Geschwindigkeit der echten Strecke ist nicht gemessen, sondern aus den Unterläufen geschätzt: Das Board zählte bei diesen Aufnahmen 3 je Minute (Aufnahme 1) und 26 je Minute (Aufnahme 2).
+
+**Wirkung** (gerechnet): 30 s echter Spielton nach Toffees ADPCM, in die simulierte Reihenfolge gebracht (Aufnahme 1, 720 KB/s), gegen den Ton vor ADPCM: **4,1 dB** mit v0.2.0, **27,0 dB** mit dem Fix. 27,0 dB sind es auch mit ADPCM allein.
+
+**Fix:** Branch `audio-in-order` für Toffee, auf v0.2.2 (`c40fd91`). Dringende Records reihen sich hinter die schon wartenden dringenden ein, weiter vor allen wartenden Bildern. Nur der PC ändert sich, Firmware und USB‑Format bleiben gleich, also muss niemand flashen. Vier neue Tests schlagen mit dem alten Code fehl und laufen mit dem Fix durch. Am GamePad ist er noch nicht geprüft.
+
+### Was das für die Wege heißt
+
+Die Unterläufe hängen am Bild (gemessen, alle Sitzungslogs bis 2026‑12‑21, Fenster zu 10 s): unter 1 Mbit/s Video 2 je Minute, bei 2–3 Mbit/s 28, bei 3–4 Mbit/s 23. Der Ton wartet, bis das laufende Bild ganz übertragen ist (Schluss). Mehr Ton auf USB verlängert das. Simuliert bei 700 KB/s, nur die bewegten 30 s jeder Aufnahme:
+
+| Nutzdaten je 10 ms | Unterläufe je Minute, Aufnahme 1 | Aufnahme 2 |
+| --- | --- | --- |
+| 248 Byte, ADPCM 24 kHz (heute) | 2 | 10 |
+| 480 Byte, µ‑law oder A‑law 24 kHz (Weg 4a) | 6 | 13 |
+| 960 Byte, PCM 24 kHz (Weg 1) | 16 | 16 |
+| 1920 Byte, PCM 48 kHz (Weg 3a) | 2 | 2 |
+
+Bei Weg 3a bricht dafür das Bild ein, bei 600 KB/s von 59,9 auf 54 bis 56 Bilder je Sekunde. Sein Tonpuffer bräuchte außerdem 6,7 KB mehr Speicher auf dem Board. Der kleinste freie Speicher in den Logs lag bei 13,3 KB. (gemessen, Schluss)
+
+Deshalb zuerst die Reihenfolge. Ob danach noch ein Weg gegen ADPCM nötig ist, zeigt die Hörprobe am GamePad.
+
 ## Wege
 
 Neutral nebeneinander, mit dem, was gemessen oder belegt ist. Die Messung der Wege läuft offline: dieselbe Referenz, ideal auf 24 oder 48 kHz gebracht, durch den jeweiligen Weg. SNR in dB unter 11 kHz:
@@ -255,6 +293,13 @@ Für alle drei gilt:
   ```
 
   Das Werkzeug bindet Toffees Quellen beim Bauen ein. Im Repo liegt kein Code von Toffee.
+- `research/tools/toffee-queue-probe/`, gebaut wie `toffee-audio-probe`, mit `-S Q:\research\tools\toffee-queue-probe`. Der Aufruf braucht eine Datei mit einer Bildgröße in Byte je Zeile:
+
+  ```powershell
+  toffee_queue_probe <bilder.txt> <KB/s> <Byte Ton je 10 ms> [Sekunden] [reihenfolge.txt]
+  ```
+
+  `reihenfolge.txt` bekommt je 10 ms die Nummer des Blocks, den das Board senden würde. Die Zeit ist simuliert, ein Lauf dauert unter einer Sekunde.
 - `research/tools/toffee_audio_analysis.py`, nur `numpy`, Aufruf mit `py -I`:
 
   | Befehl | Wirkung |
