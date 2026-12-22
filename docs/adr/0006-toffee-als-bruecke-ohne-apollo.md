@@ -16,7 +16,7 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 | Einschalten bis Spielbild | 4,5–4,8 s mit dem Wächter |
 | Reichweite | im Zimmer stabil bis etwa 5 m. Durch eine Steinwand reißt der Stream bei etwa 6 m ab. |
 | Kanal | 36, 40 und 44 ohne Unterschied. Die Brücke wählt ihn bei der Kopplung selbst ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)). |
-| Ton | Am GamePad kommt nur der Spielton an. Er kratzt ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)). Ursachen sind vertauschte Tonblöcke, ein zu kleiner Tonpuffer und ADPCM. Die Korrektur für die Reihenfolge liegt als [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16) bei Toffee, mit allen drei Korrekturen klingt der Ton am GamePad sauber. |
+| Ton | Am GamePad kommt nur der Spielton an. Er kratzt ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)). Ursachen sind vertauschte Tonblöcke, ein zu kleiner Tonpuffer und ADPCM. Die Korrekturen liegen als [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16) und [Toffee#17](https://github.com/Gavwalsh15/toffee_wiiu/pull/17) bei Toffee, mit beiden klingt der Ton am GamePad sauber. |
 | Eingabe | per DSU: alle Tasten mit dem richtigen Bit, linker Stick, Touch bis in die Ecken. Die Beschleunigungsachsen passen nicht zu Lichii ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)). |
 | Isolation | Abnahme bestanden ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16), [ADR 0004](0004-isolation-durch-eigene-kanaele.md)) |
 | Wächter | startet das Spiel beim Einschalten, beendet es nach dem Nachlauf und fängt Ab‑ und Anstecken des Boards ab ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)) |

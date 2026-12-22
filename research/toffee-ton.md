@@ -219,7 +219,7 @@ Abstand zwischen Spielton und Fehler, 30 s Spielton, bei verschiedener Lautstär
 
 Zwischen 5 und 8 kHz sind es bei normalem Pegel 23 statt 11 dB. Bei sehr leisem Ton ist ADPCM besser, der Fehler von µ‑law liegt dort aber bei −83 dBFS. µ‑law statt A‑law, weil es bei leisem Ton weniger verliert.
 
-**Stand:** Branch `audio-ulaw`, ein Commit für den Puffer und einer für µ‑law, auf [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16). Beides soll als ein PR an Toffee, damit alle nur einmal flashen. Er ist noch nicht eingereicht. µ‑law ändert das USB‑Format, die Protokollversion steigt von 4 auf 5. App und Firmware müssen also zusammenpassen, das Board muss neu geflasht werden.
+**Stand:** [Toffee#17](https://github.com/Gavwalsh15/toffee_wiiu/pull/17), eingereicht am 2026‑12‑22, Branch `audio-ulaw` auf [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16). Ein Commit für den Puffer und einer für µ‑law, zusammen in einem PR, damit alle nur einmal flashen. µ‑law ändert das USB‑Format, die Protokollversion steigt von 4 auf 5. App und Firmware müssen also zusammenpassen, das Board muss neu geflasht werden.
 
 **Am GamePad** (gehört und gezählt, 2026‑12‑22, C5‑Zero mit der Firmware von `audio-ulaw`): Der Ton ist sauber, kein Fehler zu hören. Das ist ein Lauf von 75 s, Puffer und µ‑law zusammen, der Puffer allein ist nicht geprüft.
 
