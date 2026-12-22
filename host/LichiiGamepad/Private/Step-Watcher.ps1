@@ -201,6 +201,17 @@ function Step-Watcher {
             # Only a change from true to false within one run is a fall. A new run starts with no value.
             if (-not $State.RunReady) {
                 $State.RunReady = $false
+                # Connection stopped: the port did not open, mostly because the Toffee app holds it. toffee-cli
+                # 0.2.0 never tries again, not even once the port is free (stream_session.cpp L26-L30, L283-L287,
+                # L368-L371; #194). The app may stay open for long, so the pause grows as when toffee-cli ends.
+                if ($WatcherEvent['Message'] -eq 'Connection stopped') {
+                    $State.ToffeeRunning = $false
+                    $State.RestartAt = $now + $State.RestartPause
+                    $actions.Add(@{ Kind = 'Log'; Message = "toffee-cli bekommt den Port der Brücke nicht. Meist hält ihn ein anderes Programm, etwa die Toffee-App. Neuer Versuch in $($State.RestartPause / 1000) s." })
+                    $actions.Add(@{ Kind = 'StopToffee' })
+                    $State.RestartPause = [Math]::Min($State.RestartPause * 2, $setting.RestartMaxSeconds * 1000)
+                    break
+                }
                 # Disconnected ends a run for good: after 8 s without an answer from the bridge, or after
                 # 60 tries to reconnect, toffee-cli 0.1.2 stops trying (stream_session.cpp L309-L320, L351-L357).
                 if ($WatcherEvent['Message'] -ne 'Disconnected') { break }
