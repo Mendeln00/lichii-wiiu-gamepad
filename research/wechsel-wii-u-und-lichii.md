@@ -18,7 +18,7 @@ Toffee‑Stand: v0.2.0, Tag bei [`94de3c6`][tf-tag]. Die Links auf `main.cpp` ze
 | Wann öffnet die Toffee‑App den Port? | Bei **„Connect“**. Ist der Modus „Second screen“ an, versucht sie es von selbst jede Sekunde. Start und „Refresh“ öffnen ihn nicht. (belegt, [unten](#die-toffee-app-und-der-port)) |
 | Geht „Connect“ nach der Freigabe ohne Neustart der App? | **Ja.** (am PC, [F3](#f3-am-board)) |
 | Gibt die App den Port beim Schließen frei? | **Ja**, eine Sekunde danach ist er frei. (am PC, [F3](#f3-am-board)) |
-| Was tut `toffee-cli`, wenn die App den Port hält? | Es versucht es nicht erneut und meldet „Connection stopped“, auch nicht nach der Freigabe. (am PC, [F3](#f3-am-board)) Der Wächter fängt das nicht ab: [#194](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/194). |
+| Was tut `toffee-cli`, wenn die App den Port hält? | Es versucht es nicht erneut und meldet „Connection stopped“, auch nicht nach der Freigabe. (am PC, [F3](#f3-am-board)) Der Wächter startet es seit [#194](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/194) mit wachsender Pause neu. |
 | Koppelt die Brücke nach einem abgebrochenen `pair` weiter? | **Ja**, mit denselben Symbolen; jeder Befehl am Port meldet sie. (am PC, [F1](#f1-am-board)) |
 | Stört die wartende Brücke den Wechsel zur Wii U? | **Die Brücke ja, das Programm am PC nicht.** Der ESP nimmt das GamePad auch ohne `toffee-cli`; die Zeit zur Wii U ist gleich. (am PC, [F4](#f4-am-board)) |
 | Weg C, eine Kopplung für Wii U und Brücke | **Verworfen**, siehe [unten](#weg-c-verworfen). |
@@ -62,7 +62,7 @@ Alle sieben Erwartungen sind eingetroffen. Zwei davon standen vorher nur als Sch
 | `pair` bei belegtem Port | Nach etwa 5 s „Could not open the bridge's port“, Exit‑Code 1 |
 
 - **Die App gibt den Port beim Schließen frei**, und **„Connect“ geht nach der Freigabe ohne Neustart.** Beides stand vorher nur als (Schluss) da, jetzt (am PC).
-- **`toffee-cli` versucht es nach „Cannot open“ nie wieder**, auch nicht, als der Port längst frei war. (am PC) Der Wächter fängt das nicht ab, weil er nur auf eine Statuszeile `Disconnected` reagiert und der Text hier `Connection stopped` heißt: [#194](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/194).
+- **`toffee-cli` versucht es nach „Cannot open“ nie wieder**, auch nicht, als der Port längst frei war. (am PC) Der Wächter fing das bei der Messung nicht ab, weil er nur auf eine Statuszeile `Disconnected` reagierte und der Text hier `Connection stopped` heißt. Seit [#194](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/194) startet er `toffee-cli` auch dann neu, mit wachsender Pause bis höchstens 60 s.
 - **Die App setzt Helligkeit 5, `toffee-cli` setzt 3**, im Sitzungslog als `HOST GamePad brightness`. (am PC) Gehört zu [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19).
 
 ### F1 am Board

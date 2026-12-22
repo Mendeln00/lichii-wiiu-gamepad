@@ -27,6 +27,10 @@
     function Get-Disconnected([double]$At) {
         @{ Kind = 'Status'; Time = $At * 1000; Ready = $false; Message = 'Disconnected'; Blocker = '' }
     }
+    # A status line of a toffee-cli that could not open the port, as toffee-cli 0.2.0 writes it (#194).
+    function Get-ConnectionStopped([double]$At) {
+        @{ Kind = 'Status'; Time = $At * 1000; Ready = $false; Message = 'Connection stopped'; Blocker = '' }
+    }
     function Get-Tick([double]$At) { @{ Kind = 'Tick'; Time = $At * 1000 } }
     function Get-ToffeeExit([double]$At, [int]$Code) { @{ Kind = 'ToffeeExited'; Time = $At * 1000; ExitCode = $Code } }
     function Get-GameExit([double]$At) { @{ Kind = 'GameExited'; Time = $At * 1000 } }
@@ -385,6 +389,67 @@ Describe 'Step-Watcher' {
                 Get-Disconnected 17
                 Get-Tick 19
             ) | Should -Be @('3 StartToffee', '8 StartToffee', '17 StopToffee', '19 StartToffee')
+        }
+    }
+
+    Context 'toffee-cli does not get the port (#194)' {
+        It 'restarts toffee-cli at the first Connection stopped of a run that never was ready' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ConnectionStopped 1
+                Get-Tick 2.9
+                Get-Tick 3
+            ) | Should -Be @('1 StopToffee', '3 StartToffee')
+        }
+
+        It 'lets the pause grow up to the longest while the port stays busy' {
+            $state = Get-RunningWatcher @{ RestartMinSeconds = 2; RestartMaxSeconds = 5 }
+
+            # Pauses 2, 4, 5, 5 s.
+            Invoke-Watcher $state @(
+                Get-ConnectionStopped 1
+                Get-Tick 3
+                Get-ConnectionStopped 4
+                Get-Tick 7.9
+                Get-Tick 8
+                Get-ConnectionStopped 9
+                Get-Tick 13.9
+                Get-Tick 14
+                Get-ConnectionStopped 15
+                Get-Tick 20
+            ) | Should -Be @(
+                '1 StopToffee', '3 StartToffee', '4 StopToffee', '8 StartToffee'
+                '9 StopToffee', '14 StartToffee', '15 StopToffee', '20 StartToffee'
+            )
+        }
+
+        It 'starts with the shortest pause again after the GamePad was ready' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ConnectionStopped 1
+                Get-Tick 3
+                Get-ConnectionStopped 4
+                Get-Tick 8
+                Get-Status 9 $true
+                Get-Status 10 $false
+                Get-ConnectionStopped 11
+                Get-Tick 13
+            ) | Should -Be @('1 StopToffee', '3 StartToffee', '4 StopToffee', '8 StartToffee', '10 RestartToffee', '11 StopToffee', '13 StartToffee')
+        }
+
+        It 'says in the log why nothing comes, with the pause' {
+            $state = Get-RunningWatcher
+
+            Get-WatcherLog $state @(
+                Get-ConnectionStopped 1
+                Get-Tick 3
+                Get-ConnectionStopped 4
+            ) | Should -Be @(
+                'toffee-cli bekommt den Port der Brücke nicht. Meist hält ihn ein anderes Programm, etwa die Toffee-App. Neuer Versuch in 2 s.'
+                'toffee-cli bekommt den Port der Brücke nicht. Meist hält ihn ein anderes Programm, etwa die Toffee-App. Neuer Versuch in 4 s.'
+            )
         }
     }
 
@@ -1442,6 +1507,25 @@ stop
         Find-LogLine $result.Log '*toffee-cli erreicht die Brücke nicht. Neuer Versuch in 0.2 s.*' |
             Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
         $result.ToffeeTrace | Should -Be @('run 1: stream --json --dsu', 'run 2: stream --json --dsu')
+    }
+
+    It 'starts toffee-cli anew when it does not get the port (#194)' {
+        # Like toffee-cli while the Toffee app holds the port: Connection stopped, and no end.
+        $stopped = '{"dsuClients":0,"event":"status","message":"Connection stopped","ready":false,"streaming":false}'
+        $result = Invoke-WatcherRun @"
+print $stopped
+---
+print $stopped
+---
+print $script:Off
+stop
+"@
+
+        $first = Find-LogLine $result.Log '*toffee-cli bekommt den Port der Brücke nicht.*Neuer Versuch in 0.2 s.*'
+        $first | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+        Find-LogLine $result.Log '*toffee-cli bekommt den Port der Brücke nicht.*Neuer Versuch in 0.4 s.*' $first |
+            Should -BeGreaterThan $first -Because ($result.Log -join "`n")
+        $result.ToffeeTrace | Should -Be @('run 1: stream --json --dsu', 'run 2: stream --json --dsu', 'run 3: stream --json --dsu')
     }
 
     It 'does nothing when the watcher already runs' {

@@ -13,7 +13,9 @@ function Start-LichiiGamepadWatcher {
         hard after another 20 s. When ready falls it starts toffee-cli again, because toffee-cli streams
         only once per run. When a run that never was ready says Disconnected, it ends toffee-cli and starts
         it again after the shortest pause: such a run met the bridge while it started, and toffee-cli does not
-        try again. It starts no game while lichii.exe or eden-cli runs.
+        try again. When such a run says Connection stopped, it did not get the port, mostly because the Toffee
+        app holds it: the watcher ends it too and starts it again after a pause that grows with each try (#194).
+        It starts no game while lichii.exe or eden-cli runs.
         When toffee-cli streams a display by its name (--display), that is the game display (Spielanzeige):
         before each start the watcher looks it up among the active displays and gives eden-cli its number
         with --display. It starts no game when the game display is missing, ambiguous or the primary
