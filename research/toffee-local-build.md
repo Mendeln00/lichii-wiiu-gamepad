@@ -96,7 +96,7 @@ subst W: /D
 
 Für [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110): Liegt es am Funk, wenn das Bild Blockfehler zeigt? Das C5‑Zero schaltet über GPIO26 zwischen Keramikantenne und IPEX‑Buchse um, low wählt die Keramikantenne, high die IPEX‑Buchse ([Waveshare, Abschnitt „Antenna Switching“](https://docs.waveshare.com/ESP32-C5-Zero#antenna-switching), Hinweis im Bild). (belegt) Toffee v0.2.0 zieht GPIO26 fest auf low ([wifi_setup.cpp L14-L18](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/firmware/src/network/wifi_setup.cpp#L14-L18)). (belegt)
 
-Der Branch `zero-board-external-antenna` in `local\toffee` (auf `v0.2.0`, am 2026‑12‑19 als [Toffee#14](https://github.com/Gavwalsh15/toffee_wiiu/pull/14) in Toffee gemergt, noch in keinem Release) ergänzt die Option `CONFIG_ZERO_BOARD_EXTERNAL_ANTENNA`, standardmäßig aus. Ist sie an, setzt die Firmware GPIO26 auf high und schreibt beim Start „C5-Zero antenna: external (IPEX)“ ins Log. Darauf liegt der nur lokale Branch `external-antenna-test`, der die Option in `firmware\sdkconfig.defaults` einschaltet. Am 2026‑12‑16 so gebaut (belegt):
+Der Branch `zero-board-external-antenna` in `local\toffee` (auf `v0.2.0`, am 2026‑12‑19 als [Toffee#14](https://github.com/Gavwalsh15/toffee_wiiu/pull/14) in Toffee gemergt, seit v0.2.2 im Release) ergänzt die Option `CONFIG_ZERO_BOARD_EXTERNAL_ANTENNA`, standardmäßig aus. Ist sie an, setzt die Firmware GPIO26 auf high und schreibt beim Start „C5-Zero antenna: external (IPEX)“ ins Log. Darauf liegt der nur lokale Branch `external-antenna-test`, der die Option in `firmware\sdkconfig.defaults` einschaltet. Am 2026‑12‑16 so gebaut (belegt):
 
 ```powershell
 git -C local\toffee switch external-antenna-test
