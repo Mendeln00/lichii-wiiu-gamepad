@@ -408,11 +408,11 @@ Am GamePad ändert HOME halten und Plus oder Minus drücken die Stufe ([input_co
 
 ### Zwischen Wii U und Lichii wechseln
 
-Das GamePad behält nur eine Kopplung. Wer es an der Wii U koppelt, muss es danach für Lichii neu mit der Brücke koppeln. Das geht bisher nur über die Toffee‑App, und die braucht den COM‑Port. Den hält aber der Wächter. Toffee meldet dann „Cannot open COM3: Zugriff verweigert“. Ein kürzerer Weg ist in Arbeit ([#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161), [research/wechsel-wii-u-und-lichii.md](../research/wechsel-wii-u-und-lichii.md)).
+Das GamePad behält nur eine Kopplung. Wer es an der Wii U koppelt, muss es danach für Lichii neu mit der Brücke koppeln. Dafür braucht es den COM‑Port der Brücke, und den hält der Wächter. Er muss also kurz aus dem Weg. Ein Weg ohne diesen Umweg ist in Arbeit ([#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161), [research/wechsel-wii-u-und-lichii.md](../research/wechsel-wii-u-und-lichii.md)).
 
-Zur Wii U: Das GamePad dort neu koppeln, mit SYNC an Konsole und GamePad. Am PC ist nichts zu tun. Der Wächter wartet weiter auf das GamePad.
+Zur Wii U: Das GamePad dort neu koppeln, mit SYNC an Konsole und GamePad. Am PC ist nichts zu tun, auch der Wächter darf weiterlaufen. Das GamePad muss dafür aber **frisch starten**: Solange es schon mit der Brücke verbunden ist, bleibt SYNC wirkungslos. Also erst das GamePad ausschalten, dann SYNC an der Konsole drücken, dann das GamePad einschalten und dort SYNC drücken. Bis das Menü der Wii U erscheint, vergehen etwa 30 Sekunden.
 
-Zurück zu Lichii, am PC am 2026‑12‑14 so durchgeführt:
+Zurück zu Lichii, am PC am 2026‑12‑22 so durchgeführt:
 
 1. Den Wächter anhalten. Damit endet sein `toffee-cli`, und der Port wird frei:
 
@@ -420,11 +420,18 @@ Zurück zu Lichii, am PC am 2026‑12‑14 so durchgeführt:
    Stop-LichiiGamepadWatcher
    ```
 
-2. Die Wii U ausschalten.
-3. In der Toffee‑App den Port wählen und „Connect“ klicken. Dann „Pair new GamePad“ klicken, hinten am GamePad SYNC drücken und die vier Symbole eingeben. Der Status wird „GamePad ready“.
-4. Die Toffee‑App schließen, sonst hält sie den Port.
-5. Den Wächter wieder starten. Beim nächsten Einschalten des GamePads startet das Spiel:
+2. Die Wii U ausschalten, und das GamePad ebenfalls: SYNC greift nur bei einem frischen Start.
+3. Die Kopplung starten:
+
+   ```powershell
+   & '<Toffee-Ordner>\toffee-cli.exe' pair --json
+   ```
+
+   Nach gut einer Sekunde steht die Zeile `pairing` mit den vier Symbolen da. Dann das GamePad einschalten, hinten SYNC drücken und die Symbole eingeben. Der Befehl meldet `paired` und endet mit 0. Am 2026‑12‑22 dauerte das vom Befehl an knapp 51 Sekunden, fast alles davon am GamePad.
+4. Den Wächter wieder starten. Beim nächsten Einschalten des GamePads startet das Spiel:
 
    ```powershell
    Start-ScheduledTask -TaskName "LichiiGamepadWatcher-$([Security.Principal.WindowsIdentity]::GetCurrent().User)"
    ```
+
+Über die Toffee‑App geht es auch: „Connect“, dann „Pair new GamePad“. Sie hält den Port aber, bis man sie schließt, und solange der Wächter noch läuft, meldet sie „Cannot open COM3: Zugriff verweigert“.

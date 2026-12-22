@@ -1,6 +1,6 @@
 # Wechsel zwischen Wii U und Lichii
 
-Stand: 2026-12-14. Am 2026‑12‑15 nachgetragen: F3 aus dem Code der Toffee‑App, was der Code für F1 und F2 erwarten lässt, und die Prüfliste fürs Board. Frage: Wie kommt das GamePad nach dem Spielen an der Wii U ohne Umweg zurück zu Lichii? Heute steht dabei der belegte COM‑Port der Brücke im Weg.
+Stand: 2026-12-14. Am 2026‑12‑15 nachgetragen: F3 aus dem Code der Toffee‑App, was der Code für F1 und F2 erwarten lässt, und die Prüfliste fürs Board. Am 2026‑12‑22 nachgetragen: die Messungen vom Board zu F2 und der neue Schritt F4. Frage: Wie kommt das GamePad nach dem Spielen an der Wii U ohne Umweg zurück zu Lichii? Heute steht dabei der belegte COM‑Port der Brücke im Weg.
 
 Bezug: [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) (dieses Vorhaben), [#82](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/82) (Wächter), [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) (Upstream an Toffee: Ein‑ und Ausschalten verfolgbar machen).
 
@@ -14,20 +14,90 @@ Toffee‑Stand: v0.2.0, Tag bei [`94de3c6`][tf-tag]. Die Links auf `main.cpp` ze
 | --- | --- |
 | Braucht der Wechsel zurück zu Lichii eine neue Kopplung? | **Ja.** Das GamePad behält nur eine Kopplung. (am PC) |
 | Warum ist der Port im Weg? | Koppeln geht heute nur über die Toffee‑App. Den Port hält aber der Wächter. (am PC) |
-| Kann `toffee-cli` selbst koppeln? | **Ja**, mit `toffee-cli pair`. (belegt) |
+| Kann `toffee-cli` selbst koppeln? | **Ja**, mit `toffee-cli pair`. (belegt) Von Hand 50,8 s. (am PC, [F1](#f1-am-board)) |
 | Wann öffnet die Toffee‑App den Port? | Bei **„Connect“**. Ist der Modus „Second screen“ an, versucht sie es von selbst jede Sekunde. Start und „Refresh“ öffnen ihn nicht. (belegt, [unten](#die-toffee-app-und-der-port)) |
-| Geht „Connect“ nach der Freigabe ohne Neustart der App? | **Ja**, laut Code. (Schluss) Am Board: F3. |
-| Gibt die App den Port beim Schließen frei? | **Ja**, das Fenster zu schließen beendet die App. (Schluss) Am Board: F3. |
-| Was tut `toffee-cli`, wenn die App den Port hält? | Es versucht es nicht erneut und meldet „Connection stopped“. Der Wächter startet es dann nicht neu. (Schluss, [unten](#toffee-cli-bei-belegtem-port)) |
+| Geht „Connect“ nach der Freigabe ohne Neustart der App? | **Ja.** (am PC, [F3](#f3-am-board)) |
+| Gibt die App den Port beim Schließen frei? | **Ja**, eine Sekunde danach ist er frei. (am PC, [F3](#f3-am-board)) |
+| Was tut `toffee-cli`, wenn die App den Port hält? | Es versucht es nicht erneut und meldet „Connection stopped“, auch nicht nach der Freigabe. (am PC, [F3](#f3-am-board)) Der Wächter fängt das nicht ab: [#194](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/194). |
+| Koppelt die Brücke nach einem abgebrochenen `pair` weiter? | **Ja**, mit denselben Symbolen; jeder Befehl am Port meldet sie. (am PC, [F1](#f1-am-board)) |
+| Stört die wartende Brücke den Wechsel zur Wii U? | **Die Brücke ja, das Programm am PC nicht.** Der ESP nimmt das GamePad auch ohne `toffee-cli`; die Zeit zur Wii U ist gleich. (am PC, [F4](#f4-am-board)) |
 | Weg C, eine Kopplung für Wii U und Brücke | **Verworfen**, siehe [unten](#weg-c-verworfen). |
 | Weg A oder B? | **offen.** Der Vergleich folgt dem [Plan](#plan-für-den-vergleich). |
+
+## Am Board am 2026-12-22
+
+### F2 am Board
+
+F2 aus der [Prüfliste](#prüfliste-fürs-board), ein Lauf `stream --json` von 10:31:06 bis 10:34:11, dazu das Sitzungslog `session-20261222-093106-693.log`. Ablauf: Befehl am PC gestartet, dann an der Konsole das GamePad eingeschaltet und dort gekoppelt, gewartet, die Wii U ausgeschaltet, zurück am PC mit Strg+C beendet.
+
+| Zeit | Ereignis |
+| --- | --- |
+| 10:31:06 | `Port open · waiting for GamePad`, dazu `HOST GamePad brightness 3` |
+| 10:31:34 | Das GamePad tritt der **Brücke** bei: `station … join`, rssi −78 dBm, 5 GHz, 20 MHz, L‑MCS3. Der Stream läuft |
+| 10:31:34–10:32:08 | 35–60 fps, 1766 Bilder, bis 172 recovery requests, QP zwischen 8 und 36 |
+| 10:32:09 | `GamePad lost or ESP restarted; stopped. Start stream after readiness returns.` |
+| 10:32:18–10:32:37 | Das GamePad ist wieder an der Brücke, rssi −79 dBm, aber `ready: true` bei `streaming: false` |
+| 10:32:37 | `station … leave, reason = 8`, das GamePad trennt selbst |
+| 10:33:05 | `No GamePad input/control for 30 seconds; restarting into pairing`, danach `PAIRED AP ssid=WiiU… … no pairing needed` |
+| 10:32:38–10:34:11 | durchgehend `Port open · waiting for GamePad` mit `ready: false` |
+
+- **Beim Einschalten gewinnt die Brücke.** Das GamePad wurde unmittelbar vor der Wii U eingeschaltet und nahm trotzdem die Brücke, ein Stockwerk entfernt, bei −78 dBm. Am GamePad stand das Bild des PCs. (am PC)
+- **Beim Umkoppeln holt sich die Brücke das GamePad noch einmal zurück**, hier für 20 Sekunden, bevor es endgültig zur Konsole ging. (am PC) Ob der Wechsel dadurch länger dauert, misst F4. offen
+- **Die Kopplung an der Wii U hält.** Danach kam das GamePad in 90 Sekunden nicht zurück, obwohl die Brücke weiter wartete und zwischendurch neu in die Kopplung startete. (am PC)
+- **`stream` nimmt das Bild nach einem Abriss nicht von selbst wieder auf.** Von 10:32:18 bis 10:32:37 war das GamePad bereit, ohne dass ein Bild lief, obwohl die Meldung „Start stream after readiness returns“ genau das ankündigt. (am PC) Der Wächter hätte hier neu gestartet, weil `ready` vorher gefallen war; von Hand gestartet bleibt `stream` hängen. (Schluss)
+- **„GamePad ist bei der Wii U“ und „GamePad ist aus“ sehen am PC gleich aus:** beides `Port open · waiting for GamePad` mit `ready: false`, wortgleich mit dem Leerlauf. Unterscheiden muss die Brücke die Fälle aber nicht, denn ohne Konsole schaltet sich das GamePad selbst ab und fällt von allein in den zweiten Fall. (am PC)
+- **Die Brücke schickt bei jeder Verbindung Helligkeit 3**, im Log als `HOST GamePad brightness 3` um 10:31:06 und noch einmal nach dem Neustart des ESP um 10:33:05. (am PC) Gehört zu [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19).
+
+### F3 am Board
+
+Alle sieben Erwartungen sind eingetroffen. Zwei davon standen vorher nur als Schluss aus dem Code da.
+
+| Lage | Beobachtung |
+| --- | --- |
+| Der Wächter hält den Port, „Second screen“ ist aus | Kein Fehler beim Start, „Refresh“ meldet nichts, „Connect“ meldet „Cannot open COM3: Zugriff verweigert“ |
+| nach `Stop-LichiiGamepadWatcher` | „Connect“ öffnet den Port, ohne die App neu zu starten |
+| 10:49:35 | Eine Sekunde nach dem Schließen der App bekommt `toffee-cli` den Port: `Port open · waiting for GamePad` |
+| 10:52:31–10:54:42 | Umgekehrt: Die App hält den Port, `toffee-cli` meldet „Connection stopped“ und „Cannot open COM3“ |
+| bis ~10:57 | Nach dem Schließen der App versucht `toffee-cli` es über drei Minuten lang nicht erneut |
+| `pair` bei belegtem Port | Nach etwa 5 s „Could not open the bridge's port“, Exit‑Code 1 |
+
+- **Die App gibt den Port beim Schließen frei**, und **„Connect“ geht nach der Freigabe ohne Neustart.** Beides stand vorher nur als (Schluss) da, jetzt (am PC).
+- **`toffee-cli` versucht es nach „Cannot open“ nie wieder**, auch nicht, als der Port längst frei war. (am PC) Der Wächter fängt das nicht ab, weil er nur auf eine Statuszeile `Disconnected` reagiert und der Text hier `Connection stopped` heißt: [#194](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/194).
+- **Die App setzt Helligkeit 5, `toffee-cli` setzt 3**, im Sitzungslog als `HOST GamePad brightness`. (am PC) Gehört zu [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19).
+
+### F1 am Board
+
+| Von | Bis | Dauer |
+| --- | --- | --- |
+| `connecting` 11:18:27.029 | `pair` 11:18:27.089 | 60 ms |
+| `pair` | `pairing` 11:18:28.462 | 1,37 s |
+| `pairing` | `paired` 11:19:17.839 | 49,4 s |
+
+Zusammen 50,8 s vom Befehl bis zur fertigen Kopplung, Exit‑Code 0. (am PC)
+
+- **Der Abbruch** mit Strg+C nach der Zeile `pairing` endet mit Exit‑Code 1, wie der Code es erwarten lässt. (am PC)
+- **Die Brücke koppelt nach dem Abbruch weiter**, und `toffee-cli input --json` meldet dieselben vier Symbole. Die Kopplung ließ sich allein mit `input` zu Ende bringen, ohne `pair` erneut zu starten. (am PC) Das war vorher offen.
+- **Die Symbole hängen nicht an dem Prozess, der die Kopplung angestoßen hat.** Jeder Befehl am Port meldet sie, solange die Brücke im Koppelmodus steht. Für Weg A heißt das: Der Wächter kann sie selbst anzeigen, denn er liest die Ereignisse von `stream` schon. (Schluss)
+- **Jeder Vorgang würfelt einen neuen Code**, hier erst `club club spade heart`, dann `spade diamond club club`. (am PC)
+- **Die 5‑Sekunden‑Grenze fürs Öffnen der Brücke war nie in Sicht**, der Port stand nach 60 ms. (am PC)
+- **Am Befehl selbst ist nichts zu gewinnen.** Von den 50,8 s entfallen 49,4 s auf die Handgriffe am GamePad. Weg A und Weg B können nur bei den Schritten am PC sparen. (Schluss)
+
+### F4 am Board
+
+Die Gegenprobe dreht die Frage um: Die Brücke **schweigt gar nicht**, wenn am PC kein Programm läuft. Das GamePad zeigte Toffees Standbild, nicht den Desktop. Der ESP hängt am USB, hält seinen Access Point und nimmt das GamePad auch ohne `toffee-cli` an; im Sitzungslog heißt dieser Zustand `PC video idle; showing standby IDR/P loop`. Dass am PC nichts lief, ist dadurch belegt, dass in dieser Zeit keine neue Datei unter `%LOCALAPPDATA%\Toffee\Toffee\logs` entstand.
+
+- **Die Zeit ist dieselbe**: etwa 30 Sekunden bis zum Menü der Wii U, gegenüber 28 Sekunden mit laufendem `stream` in F2. Das Programm am PC verzögert den Wechsel also nicht. (am PC)
+- **SYNC greift nur bei einem frisch gestarteten GamePad**, nicht solange es schon verbunden ist. (am PC) Das erklärt die zwei Anläufe in F2: Das GamePad hing an der Brücke, und SYNC lief ins Leere, bis die Verbindung abriss.
+- **Im Weg steht nicht der belegte Port, sondern die Brücke selbst.** Solange das GamePad an sie gekoppelt ist und der ESP Strom hat, bekommt sie es beim Einschalten. Den Wächter anzuhalten ändert daran nichts. (Schluss)
+
+Für [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) heißt das: Der Weg zur Wii U braucht kein Zutun am PC, nur ein aus‑ und wieder eingeschaltetes GamePad und SYNC an beiden Geräten. Der belegte Port stört allein in der Gegenrichtung, zurück zu Lichii.
 
 ## Heute
 
 - **Eine Kopplung je GamePad.** Am 2026‑12‑05 kannte die Wii U das GamePad nach der Kopplung mit der Brücke nicht mehr ([Prüfliste, Schritt 1](../bridge/board-checklist.md#1-board-flashen-und-gamepad-koppeln)). Am 2026‑12‑14 ging es umgekehrt: Nach dem Koppeln an der Wii U fand die Brücke das GamePad nicht mehr. Erst „Pair new GamePad“ holte es zurück. (am PC)
 - **Der Wächter hält den Port.** Er startet bei der Anmeldung und führt `toffee-cli stream` aus. Auch während das GamePad an der Wii U gekoppelt ist, wartet `toffee-cli` mit offenem Port („Connecting to COM3“, danach nichts mehr bis zum Anhalten). Die Toffee‑App meldet dann „Cannot open COM3: Zugriff verweigert“. (am PC)
 - **„Pair new GamePad“** ist in der App nur aktiv, wenn das Board verbunden ist und kein Stream läuft ([ConnectPage.qml L172-L176][tf-connectpage], Stand `26c483c`). (belegt)
-- **Ablauf heute**, am PC am 2026‑12‑14 so durchgeführt: Wächter anhalten (`Stop-LichiiGamepadWatcher`), Wii U ausschalten, in der App verbinden, „Pair new GamePad“, SYNC am GamePad und die vier Symbole, App schließen, Wächter starten (`Start-ScheduledTask LichiiGamepadWatcher`). Das sind sieben Schritte, drei davon Befehle in PowerShell. Beschrieben in [setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln).
+- **Ablauf heute**, seit dem 2026‑12‑22: Wächter anhalten (`Stop-LichiiGamepadWatcher`), Wii U und GamePad ausschalten, `toffee-cli pair --json`, SYNC am GamePad und die vier Symbole, Wächter starten (`Start-ScheduledTask LichiiGamepadWatcher`). Das sind **fünf Schritte**, drei davon Befehle in PowerShell. Beschrieben in [setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln). Bis dahin lief es über die Toffee‑App, mit zwei Schritten mehr: verbinden, „Pair new GamePad“, App wieder schließen. (am PC)
 
 ## Was toffee-cli v0.2.0 kann
 
@@ -57,7 +127,7 @@ Das ist F3 aus dem Code, gelesen am 2026‑12‑15 am Tag v0.2.0. Am Board best�
 
 - Die Zeilen kommen in dieser Folge: `connecting` mit dem Port, `pair`, `pairing` mit den Symbolen im Feld `code`, `paired`. Danach endet der Befehl mit 0. (belegt)
 - **Es gibt kein Zeitlimit.** Nach `pair` wartet der Befehl, bis das GamePad gekoppelt ist oder Strg+C kommt. (belegt) Weg A braucht also ein eigenes Zeitlimit. (Schluss)
-- **Strg+C** beendet den Befehl mit 1 ([L40-L44][tf-interrupt], [L561][tf-pair]). (belegt) Die Brücke hat ihr altes GamePad dann schon vergessen. Ob sie weiter auf eine Kopplung wartet, entscheidet ihre Firmware. offen
+- **Strg+C** beendet den Befehl mit 1 ([L40-L44][tf-interrupt], [L561][tf-pair]). (belegt) Die Brücke hat ihr altes GamePad dann schon vergessen. Ob sie weiter auf eine Kopplung wartet, entscheidet ihre Firmware: Sie wartet weiter, und jeder Befehl am Port meldet dieselben Symbole. (am PC, [F1](#f1-am-board))
 - **Hält die App den Port**, endet `pair` nach 5 s mit „Could not open the bridge's port“ und 1 ([L573-L577][tf-pair-port]). (belegt)
 
 **F2: `toffee-cli stream --json`, das GamePad an der Wii U** ([main.cpp L451-L466][tf-stream-report])
@@ -139,9 +209,11 @@ Grenzen für beide Wege: Toffee wird nur konfiguriert ([ADR 0006](../docs/adr/00
 | K4 Abhängigkeit von Toffee | offen | offen |
 | K5 Aufwand im Host‑Modul | offen | offen |
 
+Ausgangswerte, am 2026‑12‑22 gemessen. **K1:** fünf Schritte, drei davon Befehle in PowerShell ([setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln)). **K2:** die Kopplung selbst braucht 50,8 s ([F1](#f1-am-board)), davon 49,4 s am GamePad. Beide Wege müssen sich daran messen.
+
 ## Prüfliste fürs Board
 
-Zum Plan, Schritt 2, etwa 25 Minuten. Die Reihenfolge folgt der Kopplung: F2 braucht das GamePad an der Wii U, F1 holt es zurück an die Brücke. Ergebnisse kommen als Kommentar in [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161), mit der Uhrzeit, Zeilen aus der Ausgabe und Exit‑Codes.
+Zum Plan, Schritt 2, etwa 35 Minuten. Die Reihenfolge folgt der Kopplung: F2 braucht das GamePad an der Wii U, F1 holt es zurück an die Brücke, F4 bringt es noch einmal hin und misst dabei. Ergebnisse kommen als Kommentar in [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161), mit der Uhrzeit, Zeilen aus der Ausgabe und Exit‑Codes.
 
 **Vorher:** Das GamePad ist an der Brücke gekoppelt, der Wächter läuft. Ein Fenster von PowerShell im Ordner von `toffee-cli`:
 
@@ -204,14 +276,36 @@ Das GamePad ist seit F2 an der Wii U gekoppelt, die Wii U ist aus.
 
    Am GamePad SYNC drücken und die Symbole eingeben, sobald sie da sind. Erwartung: `connecting`, `pair`, `pairing`, `paired`, Exit‑Code 0. Notieren: die Sekunden von `pair` bis `pairing` und vom Eingeben der Symbole bis `paired`.
 
+### F4: Wechsel zur Wii U mit angehaltener Brücke
+
+Die Gegenprobe zu F2. Dort lief `stream` weiter, und die Brücke holte sich das GamePad beim Umkoppeln noch einmal zurück. Hier hält kein Programm den Port.
+
+**Vorher:** Das GamePad ist nach F1 wieder an der Brücke gekoppelt, die Wii U ist aus.
+
+1. Alles vom Port nehmen und prüfen, dass nichts mehr läuft:
+
+   ```powershell
+   Stop-LichiiGamepadWatcher
+   Get-Process -Name 'toffee*' -ErrorAction SilentlyContinue
+   ```
+
+   Erwartung: keine Ausgabe.
+
+2. Die Wii U einschalten, dann das GamePad. Notieren: Was zeigt das GamePad, solange die Brücke schweigt?
+3. SYNC an der Konsole drücken, dann am GamePad. Notieren: die Uhrzeit des zweiten SYNC und die Uhrzeit, zu der das Menü der Wii U am GamePad steht.
+4. Mit F2 vergleichen: am 2026‑12‑22 vergingen dort bei laufendem `stream` vom ersten Abriss (10:32:09) bis zum endgültigen `leave` (10:32:37) 28 Sekunden, mit einem Rückfall von 20 Sekunden zur Brücke dazwischen.
+
+Erwartung: ohne die wartende Brücke kein Rückfall und ein kürzerer Weg. Dauert es gleich lang, lag es nicht an der Brücke.
+
+**Zurück an die Brücke:** mit F1, Schritt 3.
+
 **Danach:** Den Wächter starten, mit `Start-ScheduledTask` wie in F3 Schritt 1. Das GamePad aus- und wieder einschalten. Das Spiel startet am GamePad.
 
 ## Offene Fragen
 
-- F1 und F2 am Board, F3 als Bestätigung des Codes. Ablauf: [Prüfliste](#prüfliste-fürs-board).
-- Was die Brücke nach einem abgebrochenen `pair` tut (F1, Schritt 2).
-- Weg A: Wie erreicht ein Befehl den laufenden Wächter, und wo erscheinen die Symbole ohne Terminal?
-- Stört die wartende Brücke die Verbindung zwischen Wii U und GamePad? Am 2026‑12‑14 fiel nichts auf, gemessen ist es nicht.
+- F2, F3, F1 und F4 sind am 2026‑12‑22 gemessen ([oben](#am-board-am-2026-12-22)). Ablauf: [Prüfliste](#prüfliste-fürs-board).
+- Weg A: Wie erreicht ein Befehl den laufenden Wächter? Wo die Symbole erscheinen, ist geklärt — der Wächter sieht sie selbst, solange die Brücke koppelt.
+- Ob sich die Brücke still stellen lässt, ohne ihr den Strom zu nehmen. Sie nimmt das GamePad auch dann an, wenn am PC nichts läuft ([F4](#f4-am-board)).
 
 ## Quellen
 
