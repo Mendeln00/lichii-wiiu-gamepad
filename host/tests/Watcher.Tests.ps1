@@ -33,6 +33,8 @@
     }
     function Get-Tick([double]$At) { @{ Kind = 'Tick'; Time = $At * 1000 } }
     function Get-ToffeeExit([double]$At, [int]$Code) { @{ Kind = 'ToffeeExited'; Time = $At * 1000; ExitCode = $Code } }
+    # The watcher looked whether the Toffee app runs (#161).
+    function Get-ToffeeApp([double]$At, [bool]$Running) { @{ Kind = 'ToffeeApp'; Time = $At * 1000; Running = $Running } }
     function Get-GameExit([double]$At) { @{ Kind = 'GameExited'; Time = $At * 1000 } }
     # The game started, meant for the game display Display (a GDI name) as Lichii's display number Index.
     # Fullscreen: its profile starts eden-cli with -f.
@@ -450,6 +452,101 @@ Describe 'Step-Watcher' {
                 'toffee-cli bekommt den Port der Brücke nicht. Meist hält ihn ein anderes Programm, etwa die Toffee-App. Neuer Versuch in 2 s.'
                 'toffee-cli bekommt den Port der Brücke nicht. Meist hält ihn ein anderes Programm, etwa die Toffee-App. Neuer Versuch in 4 s.'
             )
+        }
+    }
+
+    Context 'the Toffee app is open (#161)' {
+        It 'ends toffee-cli once, and starts it only once the app is closed' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-Status 1 $false
+                Get-ToffeeApp 2 $true
+                Get-Tick 2
+                Get-ToffeeApp 3 $true
+                Get-Tick 90
+                Get-ToffeeApp 91 $false
+                Get-Tick 91
+                Get-ToffeeApp 92 $false
+            ) | Should -Be @('2 StopToffee', '91 StartToffee')
+        }
+
+        It 'does not start toffee-cli when the app is open before the watcher' {
+            Invoke-Watcher -State (& $script:NewWatcher) -EventList @(
+                Get-ToffeeApp 0 $true
+                Get-Tick 0
+                Get-ToffeeApp 5 $false
+                Get-Tick 5
+            ) | Should -Be @('0 StopToffee', '5 StartToffee')
+        }
+
+        It 'starts toffee-cli right after the app closed, not after the grown pause' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-ToffeeApp 5 $true
+                Get-Tick 30
+                Get-ToffeeApp 31 $false
+                Get-Tick 31
+                Get-ToffeeExit 32 3
+                Get-Tick 33.9
+                Get-Tick 34
+            ) | Should -Be @('3 StartToffee', '5 StopToffee', '31 StartToffee', '34 StartToffee')
+        }
+
+        It 'starts the game once the GamePad paired in the app is ready' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-ToffeeApp 1 $true
+                Get-ToffeeApp 60 $false
+                Get-Tick 60
+                Get-Status 61 $true
+                Get-Status 62 $true
+            ) | Should -Be @('1 StopToffee', '60 StartToffee', '62 StartGame')
+        }
+
+        It 'keeps the port while a game runs, and frees it once the game has ended' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-ToffeeApp 10 $true
+                Get-Status 11 $true
+                Get-ToffeeApp 12 $true
+                Get-GameExit 20
+                Get-ToffeeApp 21 $true
+            ) | Should -Be @('2 StartGame', '21 StopToffee')
+        }
+
+        It 'keeps the port in the grace time too, so the GamePad can come back' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-Status 10 $false
+                Get-ToffeeApp 11 $true
+                Get-Status 20 $true
+                Get-Tick 100
+            ) | Should -Be @('2 StartGame', '10 RestartToffee')
+        }
+
+        It 'says in the log once why nothing starts, and when it goes on' {
+            Get-WatcherLog -State (Get-RunningWatcher) -EventList @(
+                Get-ToffeeApp 1 $true
+                Get-ToffeeApp 2 $true
+                Get-ToffeeApp 3 $false
+                Get-ToffeeApp 4 $false
+            ) | Should -Be @(
+                'Die Toffee-App ist offen. Der Wächter gibt den Port der Brücke frei, bis sie geschlossen ist. So lange startet kein Spiel.'
+                'Die Toffee-App ist zu. toffee-cli startet wieder.'
+            )
+        }
+
+        It 'says once per opening that a running game keeps the port' {
+            @(Get-WatcherLog -State (Get-RunningWatcher) -EventList @(
+                    Get-Status 1 $true
+                    Get-Status 2 $true
+                    Get-ToffeeApp 3 $true
+                    Get-ToffeeApp 4 $true
+                    Get-ToffeeApp 5 $false
+                    Get-ToffeeApp 6 $true
+                ) | Where-Object { $_ -like '*das Spiel läuft noch*' }).Count | Should -Be 2
         }
     }
 
@@ -1334,6 +1431,31 @@ Describe 'Start-LichiiGamepadWatcher' {
             Stop-Process -Force -ErrorAction SilentlyContinue
     }
 
+    BeforeEach {
+        # The app of whoever runs the tests must not count.
+        Mock Get-ToffeeAppProcess -ModuleName LichiiGamepad { }
+    }
+
+    It 'frees the port while the Toffee app is open and takes it back after it (#161)' {
+        # The watcher looks once per second: no app, twice the app, then none again.
+        $script:AppCheck = 0
+        Mock Get-ToffeeAppProcess -ModuleName LichiiGamepad {
+            $script:AppCheck++
+            if ($script:AppCheck -in 2, 3) { [pscustomobject]@{ ProcessName = 'toffee-v0.2.0-windows-x64' } }
+        }
+        $result = Invoke-WatcherRun @"
+print $script:Off
+---
+print $script:Off
+stop
+"@
+
+        $freed = Find-LogLine $result.Log '*Die Toffee-App ist offen.*'
+        $freed | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+        Find-LogLine $result.Log '*Die Toffee-App ist zu.*' $freed | Should -BeGreaterThan $freed -Because ($result.Log -join "`n")
+        $result.ToffeeTrace | Should -Be @('run 1: stream --json --dsu', 'run 2: stream --json --dsu')
+    }
+
     It 'starts the game, closes it after the grace time and starts toffee-cli again' {
         # The second run of toffee-cli ends only after the game has ended. The watcher notices both on its own
         # and logs them in no fixed order, so a fixed time would race on a slow runner.
@@ -1544,6 +1666,32 @@ stop
         $clock.Elapsed.TotalSeconds | Should -BeLessThan 10
         Find-LogLine $result.Log '*Der Wächter läuft schon*' | Should -BeGreaterOrEqual 0
         $result.ToffeeTrace | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Get-ToffeeAppProcess' {
+    It 'finds the Toffee app by the name of its file, and not toffee-cli' {
+        $compile = & (Get-Module LichiiGamepad) { Get-Command Invoke-CSharpCompiler }
+        $folder = Join-Path $TestDrive 'app'
+        $null = New-Item -ItemType Directory -Path $folder
+        $app = Join-Path $folder 'toffee-v0.2.0-windows-x64.exe'
+        $cli = Join-Path $folder 'toffee-cli-v0.2.0-windows-x64.exe'
+        & $compile -SourcePath (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs') -OutputPath $app -Target exe
+        Copy-Item -LiteralPath $app -Destination $cli
+        $started = @()
+        try {
+            $started = @(foreach ($file in $app, $cli) {
+                    Start-Process -FilePath $file -ArgumentList 'hold-mutex', "Local\LichiiGamepadTest-$([guid]::NewGuid().ToString('n'))", '20' -PassThru -WindowStyle Hidden
+                })
+            $found = @(& (Get-Module LichiiGamepad) { Get-ToffeeAppProcess } | Where-Object { $_.Id -in $started.Id })
+            $found.Id | Should -Be $started[0].Id
+        }
+        finally {
+            foreach ($process in $started) {
+                Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+                $null = $process.WaitForExit(5000)
+            }
+        }
     }
 }
 

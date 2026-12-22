@@ -15,6 +15,8 @@ function Start-LichiiGamepadWatcher {
         it again after the shortest pause: such a run met the bridge while it started, and toffee-cli does not
         try again. When such a run says Connection stopped, it did not get the port, mostly because the Toffee
         app holds it: the watcher ends it too and starts it again after a pause that grows with each try (#194).
+        While the Toffee app is open and no game runs, it ends toffee-cli, so the app gets the port of the bridge, and
+        starts it again once the app is closed (#161). While a game runs, it keeps the port.
         It starts no game while lichii.exe or eden-cli runs.
         When toffee-cli streams a display by its name (--display), that is the game display (Spielanzeige):
         before each start the watcher looks it up among the active displays and gives eden-cli its number
@@ -68,6 +70,7 @@ function Start-LichiiGamepadWatcher {
         $state = New-WatcherState -Setting $setting
         $clock = [System.Diagnostics.Stopwatch]::StartNew()
         $queue = [System.Collections.Generic.Queue[hashtable]]::new()
+        $nextAppCheck = 0.0
 
         while (-not $stop.WaitOne(0)) {
             if ($toffee) {
@@ -143,6 +146,11 @@ function Start-LichiiGamepadWatcher {
                 }
                 $windowEvent.Time = $clock.Elapsed.TotalMilliseconds
                 $queue.Enqueue($windowEvent)
+            }
+            if ($clock.Elapsed.TotalMilliseconds -ge $nextAppCheck) {
+                # Before the Tick, so toffee-cli does not even start while the app is open.
+                $nextAppCheck = $clock.Elapsed.TotalMilliseconds + 1000
+                $queue.Enqueue(@{ Kind = 'ToffeeApp'; Time = $clock.Elapsed.TotalMilliseconds; Running = @(Get-ToffeeAppProcess).Count -gt 0 })
             }
             $queue.Enqueue(@{ Kind = 'Tick'; Time = $clock.Elapsed.TotalMilliseconds })
 

@@ -51,6 +51,10 @@ function New-WatcherState {
         # Status lines with ready in a row, and the last ready, in the current run of toffee-cli.
         ReadyLines    = 0
         RunReady      = $null
+        # True while the Toffee app has the port of the bridge: no toffee-cli starts (#161).
+        AppHasPort    = $false
+        # The app is open during a game, so the log says once that it does not get the port.
+        AppRefused    = $false
         # False after the game ended by itself, until a status line says ready false.
         Armed         = $true
         # The program that kept the game from starting last time, so the log says it once.
@@ -152,6 +156,7 @@ function Step-Watcher {
           is no window; a minimized window lies where it was before), Minimized, Pinned (in front of all
           windows on its display and without a minimize box) and Style (its window style, GWL_STYLE, or
           nothing when unknown). The caller sends it while State.Window is set.
+        - ToffeeApp: whether the Toffee app runs, with Running. The caller looks about once per second.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
@@ -256,6 +261,33 @@ function Step-Watcher {
                 $message += " Nachlauf $($setting.GraceSeconds) s."
             }
             $actions.Add(@{ Kind = 'Log'; Message = $message })
+        }
+        'ToffeeApp' {
+            if (-not $WatcherEvent.Running) {
+                $State.AppRefused = $false
+                if (-not $State.AppHasPort) { break }
+                $State.AppHasPort = $false
+                $State.RestartPause = $setting.RestartMinSeconds * 1000
+                $State.RestartAt = $now
+                $actions.Add(@{ Kind = 'Log'; Message = 'Die Toffee-App ist zu. toffee-cli startet wieder.' })
+                break
+            }
+            if ($State.AppHasPort) { break }
+            if ($State.Phase -ne 'Waiting') {
+                # Without toffee-cli the picture on the GamePad is gone, and an app opened by mistake would cost the game.
+                if (-not $State.AppRefused) {
+                    $State.AppRefused = $true
+                    $actions.Add(@{ Kind = 'Log'; Message = 'Die Toffee-App ist offen, aber das Spiel läuft noch. Der Wächter behält den Port der Brücke, bis es beendet ist.' })
+                }
+                break
+            }
+            $State.AppHasPort = $true
+            $State.AppRefused = $false
+            $State.ToffeeRunning = $false
+            $State.ReadyLines = 0
+            $State.RunReady = $null
+            $actions.Add(@{ Kind = 'Log'; Message = 'Die Toffee-App ist offen. Der Wächter gibt den Port der Brücke frei, bis sie geschlossen ist. So lange startet kein Spiel.' })
+            $actions.Add(@{ Kind = 'StopToffee' })
         }
         'GameStarted' {
             if ($WatcherEvent['Display']) {
@@ -388,7 +420,7 @@ function Step-Watcher {
             $State.Phase = 'Waiting'
         }
         'Tick' {
-            if (-not $State.ToffeeRunning -and $now -ge $State.RestartAt) {
+            if (-not $State.AppHasPort -and -not $State.ToffeeRunning -and $now -ge $State.RestartAt) {
                 $State.ToffeeRunning = $true
                 $actions.Add(@{ Kind = 'StartToffee' })
             }
