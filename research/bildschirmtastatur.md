@@ -25,7 +25,7 @@ Begriffe hier: Die **eingebaute Tastatur** (HLE) ist Lichiis eigener Ersatz. Die
 | 4. Wie kommt der Wert in die GamePad‑Konfiguration? | Heute gar nicht. Sind beide Fehler in Lichii behoben, wird er ein eigener Wert der GamePad‑Konfiguration wie `use_docked_mode=0`. (Schluss, [unten](#4-der-wert-in-der-gamepad-konfiguration)) |
 | 5. Andere Wege? | Gesammelt [unten](#5-andere-wege). Zuerst die Meldung an Lichii. |
 
-**Nachtrag 2026‑12‑22:** Die Ursache des Hängers ist gefunden: Er kommt von Touch‑Eingaben auf der Tastatur. Dazu zeigte sich ein zweiter Fehler: Ab dem zweiten Aufruf in einer Sitzung fehlen auf der Tastatur fast alle Buchstaben, und der Rest flackert. Beide Fehler liegen in Lichii, für beide ist eine Korrektur gebaut und getestet. An der Entscheidung ändert das noch nichts: Die GamePad‑Konfiguration bleibt bei „Eden“, bis Lichii beide Fehler behoben hat. Einzelheiten: [Nachtest am PC](#nachtest-am-pc-2026-12-22).
+**Nachtrag 2026‑12‑22:** Die Ursache des Hängers ist gefunden: Er kommt von Touch‑Eingaben auf der Tastatur. Dazu zeigte sich ein zweiter Fehler: Ab dem zweiten Aufruf in einer Sitzung fehlen auf der Tastatur fast alle Buchstaben, und der Rest flackert. Beide Fehler liegen in Lichii, für beide ist eine Korrektur gebaut, am GamePad bestätigt und als PR eingereicht: [Lichii#3728](https://github.com/zortos293/Lichii/pull/3728) (Hänger) und [Lichii#3727](https://github.com/zortos293/Lichii/pull/3727) (Buchstaben). An der Entscheidung ändert das noch nichts: Die GamePad‑Konfiguration bleibt bei „Eden“, bis Lichii beide Fehler behoben hat. Einzelheiten: [Nachtest am PC](#nachtest-am-pc-2026-12-22).
 
 ## Warum „Eden“
 
@@ -102,7 +102,7 @@ Am 2026‑12‑22 hing Let's Go am GamePad wieder, nachdem der Name per Touch ei
 - In den Einträgen des Spiels fehlten zwei Nummern: 62, 63, 64, **66**, **68**, 69, 70, 71. Die Funktion kehrt damit nie zurück. (gemessen)
 - **Ursache in Lichii:** `TouchResource::OnTouchUpdate` fragt die Gesten für jedes Programm einzeln ab, jede Abfrage verbraucht aber das Ereignis ([touch_screen_resource.cpp L526-L534][li-gesture]). Sind Spiel und Tastatur zugleich offen, bekommt mal das eine, mal das andere ein Ereignis. (belegt) Eglantine hat dieselbe Stelle.
 - **Gegenprobe:** Zwei bis drei Sekunden Wischen füllt die Einträge mit lückenlosen Nummern. Danach lief das Spiel weiter, am GamePad und am PC. (gemessen)
-- **Korrektur:** Lichii fragt einmal ab und gibt jedem Programm dasselbe Ereignis. Ein verdecktes Programm bekommt eine leere Geste.
+- **Korrektur:** Lichii fragt einmal ab und gibt jedem Programm dasselbe Ereignis. Ein verdecktes Programm bekommt eine leere Geste. Eingereicht als [Lichii#3728](https://github.com/zortos293/Lichii/pull/3728).
 
 | Lichii `ec988e1`, Eingabe per Touch | Ergebnis |
 | --- | --- |
@@ -118,7 +118,7 @@ Ob der Hänger vom 2026‑12‑15 dieselbe Ursache hatte, ist wahrscheinlich, ab
 - Der erste Aufruf ist richtig beschriftet. Ab dem zweiten bleiben die Tasten fast leer, auch nach mehreren Sekunden. Eingaben kommen trotzdem an. (gemessen)
 - **Ursache:** Endet die Tastatur, gibt Lichii ihre Geräteadressen mit `DeviceMemoryManager::Unmap` frei ([device_memory_manager.inc L395-L398][li-unmap]). Der Aufruf `InvalidateRegion` darin lässt die Seiten im Buffer Cache seit [`c96f329`][li-tracked] (2026‑12‑08) als überwacht stehen ([vk_rasterizer.cpp L5017][li-invalidate]). Die nächste Tastatur bekommt dieselben Adressen. Weil die Seiten schon als überwacht gelten, setzt Lichii für sie keinen Schreibschutz, bemerkt ihre Änderungen nicht und zeichnet alte Daten. (belegt, mit einem Unit‑Test gemessen)
 - Eden und Eglantine heben die Überwachung an dieser Stelle auf. Der Fehler ist also nur in Lichii. (belegt)
-- **Korrektur:** `Unmap` ruft zusätzlich `OnCacheInvalidation` auf, das hebt die Überwachung auf. Der neue Unit‑Test scheitert ohne die Zeile und besteht mit ihr. Alle Tests mit Korrektur: 2767 bestanden, 8 übersprungen, keiner fehlgeschlagen. (gemessen)
+- **Korrektur:** `Unmap` ruft zusätzlich `OnCacheInvalidation` auf, das hebt die Überwachung auf. Der neue Unit‑Test scheitert ohne die Zeile und besteht mit ihr. Alle Tests mit Korrektur: 2767 bestanden, 8 übersprungen, keiner fehlgeschlagen. (gemessen) Eingereicht als [Lichii#3727](https://github.com/zortos293/Lichii/pull/3727).
 - Vermutlich trifft der Fehler auch andere Applets der Firmware, die in einer Sitzung mehrmals öffnen. (Schluss)
 
 ### Flackern der Buchstaben
@@ -156,7 +156,7 @@ LLE trägt heute nicht, und selbst behoben braucht es Firmware und Schlüssel au
 
 | Weg | Wer | Deckt ab | Braucht | Stand |
 | --- | --- | --- | --- | --- |
-| A. Hänger in Lichii beheben | Lichii | jede Eingabe, mit Tastatur der Switch | Firmware und passende Schlüssel | gemeldet als [Lichii#3532](https://github.com/zortos293/Lichii/issues/3532) |
+| A. Hänger in Lichii beheben | Lichii | jede Eingabe, mit Tastatur der Switch | Firmware und passende Schlüssel | gemeldet als [Lichii#3532](https://github.com/zortos293/Lichii/issues/3532), Korrekturen eingereicht als [Lichii#3728](https://github.com/zortos293/Lichii/pull/3728) und [Lichii#3727](https://github.com/zortos293/Lichii/pull/3727) |
 | B. Eigene Tastatur in `eden-cli` | Lichii (Feature Request) | jede Eingabe, ohne Firmware | eine Tastatur, die `eden-cli` selbst ins Bild zeichnet und per Controller bedient | offen. Vorbild: Lichiis Android‑Oberfläche meldet eine eigene Tastatur an ([native.cpp L299-L310][li-android]) |
 | C. Text per Argument oder Einstellung statt „Eden“ | Lichii (Feature Request) | einen festen Text, etwa den Namen des Spielers | eine Option in `eden-cli` oder `[LibraryApplet]` | offen |
 | D. Qt‑Oberfläche statt `eden-cli` | – | jede Eingabe, mit dem Dialog der Qt‑Oberfläche | – | **verworfen** in ADR 0007 |
@@ -166,7 +166,7 @@ LLE trägt heute nicht, und selbst behoben braucht es Firmware und Schlüssel au
 - **C** ist klein. `DefaultSoftwareKeyboardApplet` nimmt heute einen festen Text ([software_keyboard.cpp L66-L106][li-eden]). Eine Option dafür reicht für Spielernamen. Für Suchfelder oder Passwörter reicht sie nicht. (Schluss)
 - **D** bringt die Probleme zurück, die ADR 0007 löst: Die Einstellungen fürs GamePad stünden wieder in der globalen `qt-config.ini` oder in einer zweiten Installation. Dazu käme der Dialog als eigenes Fenster, nicht im Spielbild. (Schluss)
 
-A ist gemeldet ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532)). Über B oder C entscheidet der Maintainer, wenn klar ist, ob und wann A kommt.
+Für A liegen die Korrekturen bei Lichii ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728), [Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)). Über B oder C entscheidet der Maintainer, wenn klar ist, ob und wann A kommt.
 
 ## Testablauf
 
@@ -233,7 +233,8 @@ Beide Häkchen der Vorlage („searched existing issues“, „dumped from my ow
 
 - [x] Test am GamePad mit beiden Korrekturen: am 2026‑12‑22 bestanden
 - [ ] Test am GamePad mit einem Lichii‑Release, das beide Korrekturen enthält ([Testablauf](#testablauf))
-- [ ] Sticks und Touch in der Tastatur der Firmware (am GamePad)
+- [x] Touch in der Tastatur der Firmware (am GamePad): geht
+- [ ] Sticks in der Tastatur der Firmware (am GamePad)
 - [ ] Die eingebettete Tastatur mit LLE, in einem Spiel, das sie nutzt
 - [x] Woran das Spiel nach dem Ende der Tastatur hängt ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532)): an [Lücken in den Touch‑Gesten](#ursache-des-hängers-lücken-in-den-touch-gesten)
 - [ ] Ob andere Applets auf LLE, etwa die Nutzerauswahl, nach ihrem Ende ebenso hängen
