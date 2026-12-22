@@ -97,7 +97,7 @@ Für [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) heißt 
 - **Eine Kopplung je GamePad.** Am 2026‑12‑05 kannte die Wii U das GamePad nach der Kopplung mit der Brücke nicht mehr ([Prüfliste, Schritt 1](../bridge/board-checklist.md#1-board-flashen-und-gamepad-koppeln)). Am 2026‑12‑14 ging es umgekehrt: Nach dem Koppeln an der Wii U fand die Brücke das GamePad nicht mehr. Erst „Pair new GamePad“ holte es zurück. (am PC)
 - **Der Wächter hält den Port.** Er startet bei der Anmeldung und führt `toffee-cli stream` aus. Auch während das GamePad an der Wii U gekoppelt ist, wartet `toffee-cli` mit offenem Port („Connecting to COM3“, danach nichts mehr bis zum Anhalten). Die Toffee‑App meldet dann „Cannot open COM3: Zugriff verweigert“. (am PC)
 - **„Pair new GamePad“** ist in der App nur aktiv, wenn das Board verbunden ist und kein Stream läuft ([ConnectPage.qml L172-L176][tf-connectpage], Stand `26c483c`). (belegt)
-- **Ablauf heute**, am PC am 2026‑12‑14 so durchgeführt: Wächter anhalten (`Stop-LichiiGamepadWatcher`), Wii U ausschalten, in der App verbinden, „Pair new GamePad“, SYNC am GamePad und die vier Symbole, App schließen, Wächter starten (`Start-ScheduledTask LichiiGamepadWatcher`). Das sind sieben Schritte, drei davon Befehle in PowerShell. Beschrieben in [setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln).
+- **Ablauf heute**, seit dem 2026‑12‑22: Wächter anhalten (`Stop-LichiiGamepadWatcher`), Wii U und GamePad ausschalten, `toffee-cli pair --json`, SYNC am GamePad und die vier Symbole, Wächter starten (`Start-ScheduledTask LichiiGamepadWatcher`). Das sind **fünf Schritte**, drei davon Befehle in PowerShell. Beschrieben in [setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln). Bis dahin lief es über die Toffee‑App, mit zwei Schritten mehr: verbinden, „Pair new GamePad“, App wieder schließen. (am PC)
 
 ## Was toffee-cli v0.2.0 kann
 
@@ -209,7 +209,7 @@ Grenzen für beide Wege: Toffee wird nur konfiguriert ([ADR 0006](../docs/adr/00
 | K4 Abhängigkeit von Toffee | offen | offen |
 | K5 Aufwand im Host‑Modul | offen | offen |
 
-Ausgangswert für K2, am 2026‑12‑22 gemessen: die Kopplung selbst braucht 50,8 s ([F1](#f1-am-board)), davon 49,4 s am GamePad. Dazu kommen die sieben Schritte am PC aus [setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln).
+Ausgangswerte, am 2026‑12‑22 gemessen. **K1:** fünf Schritte, drei davon Befehle in PowerShell ([setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln)). **K2:** die Kopplung selbst braucht 50,8 s ([F1](#f1-am-board)), davon 49,4 s am GamePad. Beide Wege müssen sich daran messen.
 
 ## Prüfliste fürs Board
 
