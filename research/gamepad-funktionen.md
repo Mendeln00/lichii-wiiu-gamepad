@@ -4,7 +4,7 @@ Stand: 2026-12-22. Frage: Welche Funktionen des GamePads gehen auf dem Weg über
 
 Bezug: [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) (Akku und Power‑Taste, Request an Toffee), [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19) (Menü auf dem GamePad), [`docs/input-mapping.md`](../docs/input-mapping.md) (Tasten), [`gamepad-mic-camera-nfc.md`](gamepad-mic-camera-nfc.md) (Mikrofon, Kamera, NFC).
 
-Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(gemessen)** heißt, am PC so beobachtet. **(Schluss)** heißt, das ist unsere Ableitung, nicht getestet. Am GamePad ist von dieser Recherche noch nichts geprüft.
+Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(gemessen)** heißt, am PC so beobachtet. **(Schluss)** heißt, das ist unsere Ableitung, nicht getestet. Den Fork hat der Maintainer am 2026‑12‑22 am GamePad geprüft: Alle Werte kommen richtig an, Rumble wirkt.
 
 Stände: Toffee [v0.2.2][tf-tag], der Fork‑Branch [`lichii-gamepad`][fork] bei `da5dded`, Lichii `nx2` bei `74b5271`.
 
@@ -36,11 +36,11 @@ Der Fork‑Branch `lichii-gamepad` ergänzt beides:
 | 14 | Lautstärkeregler, 0 bis 255 | [libdrc][drc-volume] (belegt), Wertebereich (Schluss) |
 | 73 | Bits 4 bis 6: Akkustufe | siehe unten |
 
-**Akkustufe.** Sie liegt in freien Bits des letzten der zehn Touch‑Punkte ([libdrc von GaryOderNichts][gary-level], [Vanilla][vanilla-level]). (belegt) Die Lage in Byte 73 ist aus Vanillas Code abgeleitet, der dieselben Berichte für eine echte Wii U erzeugt. (Schluss) Die Stufen heißen bei Vanilla 0 lädt, 1 unbekannt, 2 sehr niedrig, 3 niedrig, 4 mittel, 5 hoch, 6 voll ([vanilla.h][vanilla-enum]). (belegt)
+**Akkustufe.** Sie liegt in freien Bits des letzten der zehn Touch‑Punkte ([libdrc von GaryOderNichts][gary-level], [Vanilla][vanilla-level]). (belegt) Die Lage in Byte 73 ist aus Vanillas Code abgeleitet, der dieselben Berichte für eine echte Wii U erzeugt. (Schluss, am GamePad bestätigt) Die Stufen heißen bei Vanilla 0 lädt, 1 unbekannt, 2 sehr niedrig, 3 niedrig, 4 mittel, 5 hoch, 6 voll ([vanilla.h][vanilla-enum]). (belegt)
 
 **Stufe 0** heißt nicht leer. Der Stromchip des GamePads meldet sie beim Laden und auch danach, solange das Kabel steckt ([wup-homebrew, sys.c][wup-power]). (belegt) Der Fork nimmt deshalb „Kabel steckt, lädt nicht, Stufe 0“ als voll.
 
-**Power‑Taste.** Nach dem Einschalten kann sie noch gedrückt sein. Sie zählt erst, wenn sie einmal losgelassen war, wie bei [wup-homebrew][wup-button]. Am 2026‑12‑05 löste ein kurzer Druck am GamePad nichts Sichtbares aus. Ob dabei das Bit ankommt, ist offen ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)).
+**Power‑Taste.** Nach dem Einschalten kann sie noch gedrückt sein. Sie zählt erst, wenn sie einmal losgelassen war, wie bei [wup-homebrew][wup-button]. Am 2026‑12‑05 löste ein kurzer Druck am GamePad nichts Sichtbares aus. Das Bit kommt trotzdem an, der Test vom 2026‑12‑22 hat es gezeigt.
 
 ## Was Lichii daraus macht
 
@@ -67,6 +67,8 @@ Im Spiel sieht man den Akku des GamePads daher kaum. Verlässlich steht er auf T
 - DSU kennt dafür zwei inoffizielle Nachrichten: `0x110001` fragt nach den Motoren, `0x110002` setzt die Stärke ([cemuhook-protocol][dsu-rumble]). (belegt)
 - Der Fork meldet einen Motor und gibt die Stärke auf dem Weg weiter, den Rumble vom virtuellen Xbox‑Controller schon nimmt. Der Motor kann nur an oder aus, deshalb wird die Stärke zur Häufigkeit. Es wirkt nur, solange das Bild läuft. Bleibt der Client 5 s still, hört es auf.
 - **Lichii sendet nichts.** Sein DSU‑Treiber kennt beide Nachrichten nicht und erbt für `SetVibration` nur „nicht unterstützt“ ([input_engine.h][li-vibration]). (belegt) Damit ein Spiel am GamePad rumpelt, muss dieser Treiber Rumble senden. Das wäre eine Änderung an Lichii.
+- **Der Rest des Wegs in Lichii steht.** Lichii nimmt Vibration von Spielen auch für den Handheld an ([hid_util.h][li-handle]). (belegt) Es reicht also der DSU‑Treiber. (Schluss)
+- **Grenze:** Die Switch kennt Frequenz und Stärke je Seite (HD Rumble). Der Motor des GamePads kann nur an oder aus. Stöße kommen an, feine Effekte nicht. (Schluss)
 
 ## Der Fork
 
@@ -90,14 +92,14 @@ Der Branch [`lichii-gamepad`][fork] baut auf Toffee v0.2.2 auf:
 
 Am PC geprüft (gemessen): Toffees Tests, darunter neue für Akku, Power‑Taste und Rumble (`tests/dsu_test.cpp`), und ein DSU‑Client gegen `toffee-cli dsu --simulate`.
 
-Offen am GamePad, mit dem Build aus dem Fork und seiner Firmware:
+Am GamePad geprüft, mit dem Build aus dem Fork und seiner Firmware, vom Maintainer am 2026‑12‑22:
 
-- [ ] Akkustufe und Rohwert: Passen `battery` und `batteryRaw` zur Anzeige des GamePads, im Akkubetrieb, beim Laden und fertig geladen?
-- [ ] Kurzer Druck auf Power: Kommt `powerButton`?
-- [ ] Kopfhörer und Lautstärkeregler: Folgen `headphones` und `volume`?
-- [ ] Rumble: Rumpelt das GamePad bei laufendem Bild mit [`tools/Test-DsuRumble.ps1`](tools/Test-DsuRumble.ps1)?
+- Akku, Power‑Taste, Kopfhörer und Lautstärkeregler kommen richtig an. Damit ist auch die Lage der Akkustufe in Byte 73 bestätigt.
+- Rumble wirkt.
 
-Die ersten drei zeigt `toffee-cli input --json`.
+Einzelne Messwerte sind nicht notiert, etwa der Rohwert `batteryRaw` je Stufe. Zum Nachprüfen: `toffee-cli input --json` für die Werte, [`tools/Test-DsuRumble.ps1`](tools/Test-DsuRumble.ps1) bei laufendem Bild für Rumble.
+
+Offen: Rumble aus einem Spiel. Dafür fehlt die Änderung an Lichii.
 
 [tf-tag]: https://github.com/Gavwalsh15/toffee_wiiu/tree/c40fd9112cec1b5f525030b926c1054ae809d975
 [tf-forward]: https://github.com/Gavwalsh15/toffee_wiiu/blob/c40fd9112cec1b5f525030b926c1054ae809d975/firmware/src/gamepad/input_forwarder.cpp#L35-L43
@@ -120,4 +122,5 @@ Die ersten drei zeigt `toffee-cli input --json`.
 [li-npad]: https://github.com/zortos293/Lichii/blob/74b5271053e1675d05aa4904979cf3bfc59319e5/src/hid_core/resources/npad/npad.cpp#L186-L199
 [li-handheld]: https://github.com/zortos293/Lichii/blob/74b5271053e1675d05aa4904979cf3bfc59319e5/src/hid_core/resources/npad/npad.cpp#L256-L279
 [li-psm]: https://github.com/zortos293/Lichii/blob/74b5271053e1675d05aa4904979cf3bfc59319e5/src/core/hle/service/ptm/psm.cpp#L153-L167
+[li-handle]: https://github.com/zortos293/Lichii/blob/74b5271053e1675d05aa4904979cf3bfc59319e5/src/hid_core/hid_util.h#L42-L68
 [li-vibration]: https://github.com/zortos293/Lichii/blob/74b5271053e1675d05aa4904979cf3bfc59319e5/src/input_common/input_engine.h#L122-L131
