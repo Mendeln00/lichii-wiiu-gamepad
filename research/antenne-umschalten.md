@@ -104,7 +104,7 @@ Geprüft ohne Board (beobachtet): Firmware und App bauen, Toffees Tests laufen d
 
 ### Test am Board
 
-**Erster Stand (c1, `5467244`), 2026‑12‑22, 17:04 bis 17:29, App mit „Interactive demo“.** Alles in diesem Abschnitt (beobachtet), aus Toffees Sitzungslogs, sofern nicht anders vermerkt.
+**Erster Stand (c1, `5467244`), 2026‑12‑22, 17:04 bis 17:29, über die App.** Gestreamt wurde mit der defekten Antenne „Interactive demo“, mit der heilen der Desktop. Alles in diesem Abschnitt (beobachtet), aus Toffees Sitzungslogs, sofern nicht anders vermerkt.
 
 - **Zuerst war die Antenne defekt.** An ihrem Stecker war ein Pin abgebrochen. Das GamePad meldete sich mit „External“ an, der Stream brach nach wenigen Sekunden ab, auch nach einem Neustart. RSSI beim Verbinden −69 bis −74 dBm, also kaum anders als mit der Keramikantenne. Am RSSI allein fällt so ein Defekt nicht auf. Mit einer zweiten Antenne derselben Bestellung lief es.
 - **Umschalten bei laufendem Stream, heile Antenne:** 4 von 6 Wechseln liefen glatt. Bei zweien ging sofort danach kein Bild mehr hinaus:
@@ -119,13 +119,13 @@ Geprüft ohne Board (beobachtet): Firmware und App bauen, Toffees Tests laufen d
 - **Die Wahl blieb erhalten**, nach Ab‑ und Anstecken und nach erneutem Flashen.
 - **RSSI beim Verbinden:** −67 dBm mit der Keramikantenne, −53 dBm mit der externen, je ein Wert.
 
-**Umbau (c2, `87d35d8`), 2026‑12‑22, 17:44 bis 17:46, App mit „Interactive demo“, heile Antenne:**
+**Umbau (c2, `87d35d8`), 2026‑12‑22, 17:44 bis 17:46, über die App, heile Antenne.** Gestreamt wurde der Desktop, auf dem ein Fenster hin und her bewegt wurde. „Interactive demo“ steht fast still und schickt kaum Daten.
 
 - Acht Wechsel bei laufendem Stream, vier je Richtung. Die Brücke startete jedes Mal mit der gewählten Antenne neu, und das GamePad war 1,4 s nach dem Start wieder verbunden, ohne Zutun.
 - Neun Streams, zusammen 76 s: kein abgewiesenes Paket, kein ausgefallenes Bild, je Stream höchstens 4 Recovery Requests.
 - RSSI beim Verbinden: Keramik −56 bis −57 dBm, extern −45 bis −54 dBm, je vier Werte. Im Mittel sind das 9 dB, wie in #110.
 - Nach jedem Wechsel startet man den Stream in der App von Hand. Das ist bei Toffee nach jedem Verbindungsverlust so.
-- Die Bildrate fiel zeitweise auf 20 bis 45 fps. In diesen Sekunden brauchte der Encoder am PC bis 0,5 s je Bild, während dort nebenher ein großer Build lief. Mit der Antenne hat das nichts zu tun (Schluss).
+- Die Bildrate blieb bei stehendem Bild meist bei 60 fps und fiel bei bewegtem auf etwa 37 bis 52 fps im Mittel. Dann wartete die App am PC lange auf den Encoder, einzelne Bilder brauchten bis 0,5 s. Mit der Antenne hat das nichts zu tun, denn die Brücke wies kein Paket ab (Schluss). Woran der Encoder hing: offen. Mit einem Spiel hielt Toffee v0.2.0 bei mehr Daten (3,3 Mbit/s) 57 bis 59 fps, ein bewegtes Bild allein erklärt es also nicht. Anders waren hier das bewegte Fenster, die Toffee‑Version und ein großer Build, der nebenher am PC lief.
 
 Der Testbuild liegt in `local\toffee-antenne`, mit der Firmware in `toffee.exe`. Er passt zum Release: Protokoll 4 wie v0.2.0 und v0.2.2.
 
