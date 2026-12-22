@@ -2,7 +2,7 @@
 
 Stand 2026‑12‑08. Gemessen mit Toffee v0.2.0 (Commit [`94de3c6`](https://github.com/Gavwalsh15/toffee_wiiu/commit/94de3c66377bdca49820197cb023615d4590716f)) am PC, an der Brücke und am GamePad, mit Lichii (eden-cli, Build aus Lichii#2923) in Pokémon Let's Go, Evoli!. Issues: #129, #119.
 
-**Nachtrag 2026‑12‑22:** Beim Spielen kommen Tonblöcke in vertauschter Reihenfolge am Board an. Das ist die größte bisher gemessene Störung und war beim ersten Bericht nicht bekannt, siehe [Vertauschte Tonblöcke](#vertauschte-tonblöcke-nachtrag-2026-12-22). Der Fix dafür klingt am GamePad deutlich besser. Gegen die übrigen Aussetzer und das Rauschen liegen ein [größerer Tonpuffer](#größerer-tonpuffer-in-der-firmware) und [µ‑law](#µlaw-statt-adpcm) als Testbuild bereit.
+**Nachtrag 2026‑12‑22:** Beim Spielen kommen Tonblöcke in vertauschter Reihenfolge am Board an. Das ist die größte bisher gemessene Störung und war beim ersten Bericht nicht bekannt, siehe [Vertauschte Tonblöcke](#vertauschte-tonblöcke-nachtrag-2026-12-22). Der Fix dafür klingt am GamePad deutlich besser. Mit einem [größeren Tonpuffer](#größerer-tonpuffer-in-der-firmware) und [µ‑law](#µlaw-statt-adpcm) dazu ist er sauber.
 
 Links auf Toffee zeigen auf diesen Commit. Der Tonweg ist seit v0.1.2 ([`26c483c`](https://github.com/Gavwalsh15/toffee_wiiu/commit/26c483c2778201d7a8b50eb85a46291dea05092c)) unverändert.
 
@@ -219,7 +219,17 @@ Abstand zwischen Spielton und Fehler, 30 s Spielton, bei verschiedener Lautstär
 
 Zwischen 5 und 8 kHz sind es bei normalem Pegel 23 statt 11 dB. Bei sehr leisem Ton ist ADPCM besser, der Fehler von µ‑law liegt dort aber bei −83 dBFS. µ‑law statt A‑law, weil es bei leisem Ton weniger verliert.
 
-**Stand:** Branches `audio-deeper-buffer` (nur Firmware, auf v0.2.2) und `audio-ulaw` (baut auf beiden auf). µ‑law ändert das USB‑Format, die Protokollversion steigt von 4 auf 5. App und Firmware müssen also zusammenpassen, das Board muss neu geflasht werden. Am GamePad ist beides noch nicht geprüft.
+**Stand:** Branches `audio-deeper-buffer` (nur Firmware, auf v0.2.2) und `audio-ulaw` (baut auf beiden auf). µ‑law ändert das USB‑Format, die Protokollversion steigt von 4 auf 5. App und Firmware müssen also zusammenpassen, das Board muss neu geflasht werden.
+
+**Am GamePad** (gehört und gezählt, 2026‑12‑22, C5‑Zero mit der Firmware von `audio-ulaw`): Der Ton ist sauber, kein Fehler zu hören. Das ist ein Lauf von 75 s, Puffer und µ‑law zusammen, der Puffer allein ist nicht geprüft.
+
+| | nur Reihenfolge, Firmware 0.2.0 | mit Puffer und µ‑law |
+| --- | --- | --- |
+| Unterläufe | 37 in 90 s | 2 in 60 s |
+| verworfene Blöcke | 5 | 0 |
+| Video | 1,2 bis 3,6 Mbit/s | 0,9 bis 3,9 Mbit/s |
+| Bilder je Sekunde | 58,9 | 59,0 |
+| kleinster freier Speicher | 37,5 KB | 37,7 KB |
 
 ## Wege
 
