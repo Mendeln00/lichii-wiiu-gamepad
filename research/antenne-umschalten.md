@@ -92,7 +92,7 @@ Die Bewertung ist unsere (Schluss), die Belege stehen in den Abschnitten 1 bis 4
 
 ## Umsetzung
 
-Stand 2026‑12‑22: gebaut auf Toffee `c40fd91`, Branch `antenna-setting` in `local\toffee`, noch nicht bei Toffee eingereicht. Am Board und am GamePad getestet, nur `toffee-cli --antenna` lief bisher allein gegen eine nachgebildete Brücke.
+Stand 2026‑12‑22: gebaut auf Toffee `c40fd91`, Branch `antenna-setting`, eingereicht als [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18). Am Board und am GamePad getestet, nur `toffee-cli --antenna` lief bisher allein gegen eine nachgebildete Brücke.
 
 - **Record** `ANTENNA_SELECT` (Typ 10, u32: 1 Keramik, 2 extern). `BRIDGE_PROTOCOL_VERSION` bleibt 4: Alte Firmware meldet in `BRIDGE_STATE` 0, dann schickt der PC den Record gar nicht erst. Ein alter PC liest das Byte nicht.
 - **Firmware:** eigenes Modul `antenna.cpp`. Es setzt GPIO26 nur beim Start, vor dem WLAN. Scheitert das Speichern, gibt es eine Warnung im Log, und die Brücke bleibt ohne Neustart bei ihrer Antenne. Ohne `CONFIG_ZERO_BOARD` tut es nichts und meldet 0.
