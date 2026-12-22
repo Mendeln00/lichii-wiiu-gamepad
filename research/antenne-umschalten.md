@@ -92,7 +92,7 @@ Die Bewertung ist unsere (Schluss), die Belege stehen in den Abschnitten 1 bis 4
 
 ## Umsetzung
 
-Stand 2026‑12‑22: gebaut auf Toffee `c40fd91`, Branch `antenna-setting` in `local\toffee`, noch nicht bei Toffee eingereicht. Der erste Stand (c1) lief am Board, **der Umbau auf c2 noch nicht.**
+Stand 2026‑12‑22: gebaut auf Toffee `c40fd91`, Branch `antenna-setting` in `local\toffee`, noch nicht bei Toffee eingereicht. Am Board und am GamePad getestet, nur `toffee-cli --antenna` lief bisher allein gegen eine nachgebildete Brücke.
 
 - **Record** `ANTENNA_SELECT` (Typ 10, u32: 1 Keramik, 2 extern). `BRIDGE_PROTOCOL_VERSION` bleibt 4: Alte Firmware meldet in `BRIDGE_STATE` 0, dann schickt der PC den Record gar nicht erst. Ein alter PC liest das Byte nicht.
 - **Firmware:** eigenes Modul `antenna.cpp`. Es setzt GPIO26 nur beim Start, vor dem WLAN. Scheitert das Speichern, gibt es eine Warnung im Log, und die Brücke bleibt ohne Neustart bei ihrer Antenne. Ohne `CONFIG_ZERO_BOARD` tut es nichts und meldet 0.
@@ -119,18 +119,21 @@ Geprüft ohne Board (beobachtet): Firmware und App bauen, Toffees Tests laufen d
 - **Die Wahl blieb erhalten**, nach Ab‑ und Anstecken und nach erneutem Flashen.
 - **RSSI beim Verbinden:** −67 dBm mit der Keramikantenne, −53 dBm mit der externen, je ein Wert.
 
-**Noch zu testen: der Umbau (c2, `87d35d8`).** Der Testbuild liegt in `local\toffee-antenne`, mit der Firmware in `toffee.exe`. Er passt zum Release: Protokoll 4 wie v0.2.0 und v0.2.2. Die externe Antenne muss angesteckt sein, bevor „External“ gewählt wird (Abschnitt 2).
+**Umbau (c2, `87d35d8`), 2026‑12‑22, 17:44 bis 17:46, App mit „Interactive demo“, heile Antenne:**
 
-1. Wächter anhalten (`Stop-LichiiGamepadWatcher`), `local\toffee-antenne\toffee.exe` starten, „Flash ESP“ → „Flash firmware“.
-2. Verbinden, GamePad einschalten, „Interactive demo“ streamen.
-3. Unter „Settings“ die „Bridge antenna“ umstellen. Der Stream endet. **Verbindet sich das GamePad von selbst neu, und läuft der nächste Stream sauber?** Mindestens sechsmal, abwechselnd in beide Richtungen.
-4. App schließen. `local\toffee-antenne\toffee-cli.exe input --antenna onboard`, dann dasselbe mit `external`: **Kommt „GamePad ready“ erst nach dem Wechsel?**
-5. Zum Schluss auf die Antenne stellen, die angesteckt bleibt, und den Wächter starten. Das Release `toffee-cli` kommt mit der Test‑Firmware zurecht (Schluss, gleiche Protokollversion).
+- Acht Wechsel bei laufendem Stream, vier je Richtung. Die Brücke startete jedes Mal mit der gewählten Antenne neu, und das GamePad war 1,4 s nach dem Start wieder verbunden, ohne Zutun.
+- Neun Streams, zusammen 76 s: kein abgewiesenes Paket, kein ausgefallenes Bild, je Stream höchstens 4 Recovery Requests.
+- RSSI beim Verbinden: Keramik −56 bis −57 dBm, extern −45 bis −54 dBm, je vier Werte. Im Mittel sind das 9 dB, wie in #110.
+- Nach jedem Wechsel startet man den Stream in der App von Hand. Das ist bei Toffee nach jedem Verbindungsverlust so.
+- Die Bildrate fiel zeitweise auf 20 bis 45 fps. In diesen Sekunden brauchte der Encoder am PC bis 0,5 s je Bild, während dort nebenher ein großer Build lief. Mit der Antenne hat das nichts zu tun (Schluss).
+
+Der Testbuild liegt in `local\toffee-antenne`, mit der Firmware in `toffee.exe`. Er passt zum Release: Protokoll 4 wie v0.2.0 und v0.2.2.
 
 ## Offene Punkte
 
 - [x] Umschalten bei laufendem Stream: blockiert manchmal das Senden, deshalb jetzt mit Neustart. Die Wahl bleibt nach Abziehen und neuem Flashen erhalten.
-- [ ] Der Umbau mit Neustart am Board und am GamePad.
+- [x] Der Umbau mit Neustart am Board und am GamePad: acht von acht Wechseln sauber.
+- [ ] `toffee-cli --antenna` am Board, auch über den Wächter.
 - [ ] Typ des Schalter‑ICs: Aufdruck am Board lesen oder Waveshare fragen. Für den Weg mit Neustart nicht mehr nötig, weil bei laufendem WLAN nicht umgeschaltet wird.
 - [ ] Will Toffee die Protokollversion für den neuen Record erhöhen?
 
