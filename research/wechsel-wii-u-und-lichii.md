@@ -20,7 +20,7 @@ Toffee‑Stand: v0.2.0, Tag bei [`94de3c6`][tf-tag]. Die Links auf `main.cpp` ze
 | Gibt die App den Port beim Schließen frei? | **Ja**, eine Sekunde danach ist er frei. (am PC, [F3](#f3-am-board)) |
 | Was tut `toffee-cli`, wenn die App den Port hält? | Es versucht es nicht erneut und meldet „Connection stopped“, auch nicht nach der Freigabe. (am PC, [F3](#f3-am-board)) Der Wächter fängt das nicht ab: [#194](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/194). |
 | Koppelt die Brücke nach einem abgebrochenen `pair` weiter? | **Ja**, mit denselben Symbolen; jeder Befehl am Port meldet sie. (am PC, [F1](#f1-am-board)) |
-| Stört die wartende Brücke den Wechsel zur Wii U? | **Ja.** Sie holt sich das GamePad beim Umkoppeln zurück. (am PC) Ob das die Kopplung verzögert: F4. |
+| Stört die wartende Brücke den Wechsel zur Wii U? | **Die Brücke ja, das Programm am PC nicht.** Der ESP nimmt das GamePad auch ohne `toffee-cli`; die Zeit zur Wii U ist gleich. (am PC, [F4](#f4-am-board)) |
 | Weg C, eine Kopplung für Wii U und Brücke | **Verworfen**, siehe [unten](#weg-c-verworfen). |
 | Weg A oder B? | **offen.** Der Vergleich folgt dem [Plan](#plan-für-den-vergleich). |
 
@@ -81,6 +81,16 @@ Zusammen 50,8 s vom Befehl bis zur fertigen Kopplung, Exit‑Code 0. (am PC)
 - **Jeder Vorgang würfelt einen neuen Code**, hier erst `club club spade heart`, dann `spade diamond club club`. (am PC)
 - **Die 5‑Sekunden‑Grenze fürs Öffnen der Brücke war nie in Sicht**, der Port stand nach 60 ms. (am PC)
 - **Am Befehl selbst ist nichts zu gewinnen.** Von den 50,8 s entfallen 49,4 s auf die Handgriffe am GamePad. Weg A und Weg B können nur bei den Schritten am PC sparen. (Schluss)
+
+### F4 am Board
+
+Die Gegenprobe dreht die Frage um: Die Brücke **schweigt gar nicht**, wenn am PC kein Programm läuft. Das GamePad zeigte Toffees Standbild, nicht den Desktop. Der ESP hängt am USB, hält seinen Access Point und nimmt das GamePad auch ohne `toffee-cli` an; im Sitzungslog heißt dieser Zustand `PC video idle; showing standby IDR/P loop`. Dass am PC nichts lief, ist dadurch belegt, dass in dieser Zeit keine neue Datei unter `%LOCALAPPDATA%\Toffee\Toffee\logs` entstand.
+
+- **Die Zeit ist dieselbe**: etwa 30 Sekunden bis zum Menü der Wii U, gegenüber 28 Sekunden mit laufendem `stream` in F2. Das Programm am PC verzögert den Wechsel also nicht. (am PC)
+- **SYNC greift nur bei einem frisch gestarteten GamePad**, nicht solange es schon verbunden ist. (am PC) Das erklärt die zwei Anläufe in F2: Das GamePad hing an der Brücke, und SYNC lief ins Leere, bis die Verbindung abriss.
+- **Im Weg steht nicht der belegte Port, sondern die Brücke selbst.** Solange das GamePad an sie gekoppelt ist und der ESP Strom hat, bekommt sie es beim Einschalten. Den Wächter anzuhalten ändert daran nichts. (Schluss)
+
+Für [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) heißt das: Der Weg zur Wii U braucht kein Zutun am PC, nur ein aus‑ und wieder eingeschaltetes GamePad und SYNC an beiden Geräten. Der belegte Port stört allein in der Gegenrichtung, zurück zu Lichii.
 
 ## Heute
 
@@ -293,9 +303,9 @@ Erwartung: ohne die wartende Brücke kein Rückfall und ein kürzerer Weg. Dauer
 
 ## Offene Fragen
 
-- F2, F3 und F1 sind am 2026‑12‑22 gemessen ([oben](#am-board-am-2026-12-22)). F4 steht aus. Ablauf: [Prüfliste](#prüfliste-fürs-board).
+- F2, F3, F1 und F4 sind am 2026‑12‑22 gemessen ([oben](#am-board-am-2026-12-22)). Ablauf: [Prüfliste](#prüfliste-fürs-board).
 - Weg A: Wie erreicht ein Befehl den laufenden Wächter? Wo die Symbole erscheinen, ist geklärt — der Wächter sieht sie selbst, solange die Brücke koppelt.
-- Verzögert die wartende Brücke das Koppeln an der Wii U? Dass sie das GamePad beim Umkoppeln noch einmal zurückholt, ist belegt (am PC); die Zeit dafür misst F4.
+- Ob sich die Brücke still stellen lässt, ohne ihr den Strom zu nehmen. Sie nimmt das GamePad auch dann an, wenn am PC nichts läuft ([F4](#f4-am-board)).
 
 ## Quellen
 

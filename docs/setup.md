@@ -410,7 +410,7 @@ Am GamePad ändert HOME halten und Plus oder Minus drücken die Stufe ([input_co
 
 Das GamePad behält nur eine Kopplung. Wer es an der Wii U koppelt, muss es danach für Lichii neu mit der Brücke koppeln. Das geht bisher nur über die Toffee‑App, und die braucht den COM‑Port. Den hält aber der Wächter. Toffee meldet dann „Cannot open COM3: Zugriff verweigert“. Ein kürzerer Weg ist in Arbeit ([#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161), [research/wechsel-wii-u-und-lichii.md](../research/wechsel-wii-u-und-lichii.md)).
 
-Zur Wii U: Das GamePad dort neu koppeln, mit SYNC an Konsole und GamePad. Am PC ist nichts zu tun. Der Wächter wartet weiter auf das GamePad.
+Zur Wii U: Das GamePad dort neu koppeln, mit SYNC an Konsole und GamePad. Am PC ist nichts zu tun, auch der Wächter darf weiterlaufen. Das GamePad muss dafür aber **frisch starten**: Solange es schon mit der Brücke verbunden ist, bleibt SYNC wirkungslos. Also erst das GamePad ausschalten, dann SYNC an der Konsole drücken, dann das GamePad einschalten und dort SYNC drücken. Bis das Menü der Wii U erscheint, vergehen etwa 30 Sekunden.
 
 Zurück zu Lichii, am PC am 2026‑12‑14 so durchgeführt:
 
