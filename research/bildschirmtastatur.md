@@ -1,6 +1,6 @@
 # Bildschirmtastatur in eden-cli am GamePad
 
-Stand: 2026-12-15. Frage: Verlangt ein Spiel am GamePad Text, gibt `eden-cli` ohne Rückfrage „Eden“ ein. Hilft die Tastatur aus der Firmware?
+Stand: 2026-12-22 (Test am GamePad vom 2026-12-15, [Nachtest am PC](#nachtest-am-pc-2026-12-22) vom 2026-12-22). Frage: Verlangt ein Spiel am GamePad Text, gibt `eden-cli` ohne Rückfrage „Eden“ ein. Hilft die Tastatur aus der Firmware?
 
 Bezug: [#155](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/155) (dieses Vorhaben), [ADR 0007](../docs/adr/0007-eden-cli-mit-eigener-konfiguration.md#folgen) (Folgen von `eden-cli`), [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) (Punkt 4, Namenseingabe), [#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179) (Meldung an Lichii und was danach kommt), [#178](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/178) (Wächter, beim Test gefunden).
 
@@ -22,8 +22,10 @@ Begriffe hier: Die **eingebaute Tastatur** (HLE) ist Lichiis eigener Ersatz. Die
 | 2. Erscheint sie am GamePad, lässt sie sich bedienen? | **Ja**, sie erscheint sofort im Spielbild. Die Tasten gehen. Sticks und Touch sind ungeprüft. (gemessen) |
 | … kommt der Text im Spiel an, auch mit Umlauten? | Die Tastatur gibt „Tennisäöü“ richtig zurück, das Spiel liest ihn. Danach **hängt das Spiel**, auch mit „Tennis“. (gemessen) |
 | 3. Nebenwirkungen? | Hänger nach jeder Eingabe, in beiden Oberflächen. Steht der Wert in `qt-config.ini`, gilt er auch im normalen Lichii. Die Firmware braucht Schlüssel, die mindestens so neu sind wie sie. (gemessen, belegt) |
-| 4. Wie kommt der Wert in die GamePad‑Konfiguration? | Heute gar nicht. Behebt Lichii den Hänger, wird er ein eigener Wert der GamePad‑Konfiguration wie `use_docked_mode=0`. (Schluss, [unten](#4-der-wert-in-der-gamepad-konfiguration)) |
+| 4. Wie kommt der Wert in die GamePad‑Konfiguration? | Heute gar nicht. Behebt Lichii die fehlenden Buchstaben und läuft der Test am GamePad ohne Hänger, wird er ein eigener Wert der GamePad‑Konfiguration wie `use_docked_mode=0`. (Schluss, [unten](#4-der-wert-in-der-gamepad-konfiguration)) |
 | 5. Andere Wege? | Gesammelt [unten](#5-andere-wege). Zuerst die Meldung an Lichii. |
+
+**Nachtrag 2026‑12‑22:** Am PC ließ sich der Hänger nicht nachstellen, auch nicht mit Build 650. Dafür zeigte sich ein zweiter Fehler: Ab dem zweiten Aufruf in einer Sitzung fehlen auf der Tastatur fast alle Buchstaben, und der Rest flackert. Seine Ursache in Lichii ist gefunden, die Korrektur ist gebaut und getestet. An der Entscheidung ändert das noch nichts: Die GamePad‑Konfiguration bleibt bei „Eden“, bis Lichii die Buchstaben behebt und der Test am GamePad ohne Hänger läuft. Einzelheiten: [Nachtest am PC](#nachtest-am-pc-2026-12-22).
 
 ## Warum „Eden“
 
@@ -73,9 +75,52 @@ Die Firmware installiert man in Lichii unter Werkzeuge → Installieren Firmware
 - Eine Tastatur über das ganze Bild verdeckt das Spiel. Lichii setzt es dann in den verdeckten Zustand und prüft dabei, ob es angehalten wird ([window_system.cpp L473-L516][li-obscure]). (belegt) Die eingebaute Tastatur hat keinen laufenden Prozess und verdeckt nichts. (Schluss) Woran das Spiel nach dem Ende der Tastatur hängt, ist offen. Das zu klären ist Sache von Lichii.
 - Das Spiel lässt sich danach nur hart beenden. Am GamePad tut das der Wächter nach dem Nachlauf von 60 s. (gemessen)
 
+## Nachtest am PC, 2026-12-22
+
+Let's Go mit der Tastatur der Firmware, in `eden-cli` in einem getrennten Ordner: Kopien von Schlüsseln, Firmware 20.1.1 und Update, keine Spielstände, Ton stumm. Die übrigen Werte stammen aus der GamePad‑Konfiguration. Ein Skript drückt sich bis zur Namenseingabe durch, tippt, bestätigt mit Plus und prüft, ob das Spiel weiterläuft. Bei „Er heißt also …?“ wählt es „Nein“, dann öffnet sich die Tastatur in derselben Sitzung noch einmal.
+
+| Lichii | Eingabe | Aufrufe | Hänger | Buchstaben ab dem 2. Aufruf |
+| --- | --- | --- | --- | --- |
+| Build 731, wie installiert | Debug‑Server von Lichii | 3 und 2 | keiner | fehlen fast alle |
+| `nx2` [`ec988e1`][li-nx2], selbst gebaut | Debug‑Server | 2 und 3 | keiner | fehlen fast alle |
+| Build 650 (`4c0e80c`), selbst gebaut | Debug‑Server | 2 und 3 | keiner | fehlen fast alle |
+| Build 650 (`4c0e80c`), selbst gebaut | simuliertes DSU‑Pad, ohne Debug‑Server | 3 und 3 | keiner | fehlen fast alle (nur im zweiten Lauf aufgenommen) |
+| `nx2` `ec988e1` mit Korrektur | Debug‑Server | 2, 4 und 3 | keiner | **vollständig** |
+| `nx2` `ec988e1` mit Korrektur | simuliertes DSU‑Pad, ohne Debug‑Server | 3 | keiner | **vollständig** |
+
+Alles in der Tabelle ist gemessen.
+
+### Der Hänger bleibt ungeklärt
+
+- In keinem der 33 Aufrufe hing das Spiel. Nach dem Bestätigen zeigt das Log dieselbe Folge wie am 2026‑12‑15, bis zur Zeile `GetVibrationMasterVolume`. Danach läuft das Spiel mit 30 FPS weiter. (gemessen)
+- Damit ist **nicht** gezeigt, dass Lichii den Hänger behoben hat: Auch der selbst gebaute Stand von Build 650 hängt hier nicht. (Schluss)
+- Unterschiede zum Test vom 2026‑12‑15, die übrig bleiben: das echte Datenverzeichnis mit Spielständen, die GamePad‑Konfiguration von damals (seit der Neueinrichtung am 2026‑12‑19 nicht mehr da), Vollbild auf der Spielanzeige und das fertige Release von Build 650 statt des eigenen Builds. Welcher davon zählt, ist offen.
+- Stummschalten setzt in Lichii nur die Lautstärke auf 0 ([settings.cpp L312][li-muted]). Am Ton liegt der Unterschied also vermutlich nicht. (belegt, Schluss)
+
+### Fehlende Buchstaben ab dem zweiten Aufruf
+
+- Der erste Aufruf ist richtig beschriftet. Ab dem zweiten bleiben die Tasten fast leer, auch nach mehreren Sekunden. Eingaben kommen trotzdem an. (gemessen)
+- **Ursache:** Endet die Tastatur, gibt Lichii ihre Geräteadressen mit `DeviceMemoryManager::Unmap` frei ([device_memory_manager.inc L395-L398][li-unmap]). Der Aufruf `InvalidateRegion` darin lässt die Seiten im Buffer Cache seit [`c96f329`][li-tracked] (2026‑12‑08) als überwacht stehen ([vk_rasterizer.cpp L5017][li-invalidate]). Die nächste Tastatur bekommt dieselben Adressen. Weil die Seiten schon als überwacht gelten, setzt Lichii für sie keinen Schreibschutz, bemerkt ihre Änderungen nicht und zeichnet alte Daten. (belegt, mit einem Unit‑Test gemessen)
+- Eden und Eglantine heben die Überwachung an dieser Stelle auf. Der Fehler ist also nur in Lichii. (belegt)
+- **Korrektur:** `Unmap` ruft zusätzlich `OnCacheInvalidation` auf, das hebt die Überwachung auf. Der neue Unit‑Test scheitert ohne die Zeile und besteht mit ihr. Alle Tests mit Korrektur: 2767 bestanden, 8 übersprungen, keiner fehlgeschlagen. (gemessen)
+- Vermutlich trifft der Fehler auch andere Applets der Firmware, die in einer Sitzung mehrmals öffnen. (Schluss)
+
+### Flackern der Buchstaben
+
+Der Maintainer sah in den Läufen ohne Korrektur, dass die Tastatur stark zitterte und schnell ein‑ und ausgeblendet wurde. Das ist derselbe Fehler: Die wenigen übrigen Buchstaben wechseln ständig zwischen alten Ständen. Gezählt sind Wechsel auf den Tasten pro Sekunde, 4 s lang ohne Eingabe, aus Aufnahmen des Fensters mit rund 30 bis 90 Bildern pro Sekunde (gemessen):
+
+| Aufruf | `nx2` ohne Korrektur | mit Korrektur |
+| --- | --- | --- |
+| 1 | 2,0 | 3,0 |
+| 2 | 19,5 | 3,7 |
+| 3 | 57,0 | 2,0 |
+
+Zwei bis drei Wechsel pro Sekunde hat auch der fehlerfreie erste Aufruf. Mit Korrektur bleiben die weiteren Aufrufe in dieser Größenordnung. Der Maintainer sah beim Lauf mit Korrektur zu und meldete „sieht gut aus“.
+
 ## 3. Nebenwirkungen
 
-- **Hänger** nach jeder Eingabe, siehe oben. Mit LLE ist eine Namenseingabe heute schlechter als „Eden“. (gemessen)
+- **Hänger** nach jeder Eingabe am 2026‑12‑15, siehe oben. Am PC nicht nachstellbar.
+- **Fehlende, flackernde Buchstaben** ab dem zweiten Aufruf in einer Sitzung, siehe [oben](#fehlende-buchstaben-ab-dem-zweiten-aufruf). Mit LLE ist eine Namenseingabe heute schlechter als „Eden“. (gemessen)
 - **Ladezeit:** keine spürbare. Das Programm lud in 25 ms, die Tastatur erschien sofort. (gemessen)
 - **Normales Lichii:** Die Wahl hängt nicht von der Oberfläche ab ([library_applet_creator.cpp L32-L58][li-is-lle]). Ein Wert in `qt-config.ini` gilt also auch dort und ersetzt den Dialog der Qt‑Oberfläche. (belegt, gemessen)
 - **Schlüssel:** Eine Firmware, die neuer ist als die Schlüssel, scheitert still. Das betrifft auch alle anderen Applets auf LLE. (gemessen, Schluss)
@@ -87,7 +132,7 @@ Zwei Wege, wie bei den anderen Werten aus ADR 0007:
 - **Aus `qt-config.ini` übernehmen**, wie heute: Wer LLE will, stellt es im normalen Lichii ein und ruft `Update-LichiiGamepadConfig` auf. Dann gilt es auch am PC, wo der Dialog der Qt‑Oberfläche mit Maus und Tastatur gut geht.
 - **Eigener Wert der GamePad‑Konfiguration**, wie `use_docked_mode=0`: Das Host‑Modul setzt `swkbd_applet_mode=1` bei jedem Schreiben. Am PC bleibt der Dialog. Ohne Firmware oder ohne passende Schlüssel fällt Lichii still auf „Eden“ zurück, wie heute. (belegt, gemessen)
 
-**Heute: keiner von beiden.** Mit LLE hängt das Spiel, mit HLE kommt „Eden“. Die GamePad‑Konfiguration bleibt bei HLE. Am Test‑PC ist sie zurückgestellt. Behebt Lichii den Hänger, ist der eigene Wert der bessere Weg: Er trifft nur das GamePad, und ohne Firmware schadet er nicht. (Schluss) Das verfolgt [#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179).
+**Heute: keiner von beiden.** Mit LLE hing das Spiel am GamePad, und ab dem zweiten Aufruf fehlen die Buchstaben. Mit HLE kommt „Eden“. Die GamePad‑Konfiguration bleibt bei HLE. Am Test‑PC ist sie zurückgestellt. Sind die Buchstaben in Lichii behoben und läuft der Test am GamePad ohne Hänger, ist der eigene Wert der bessere Weg: Er trifft nur das GamePad, und ohne Firmware schadet er nicht. (Schluss) Das verfolgt [#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179).
 
 ## 5. Andere Wege
 
@@ -170,6 +215,7 @@ Beide Häkchen der Vorlage („searched existing issues“, „dumped from my ow
 
 ## Offene Fragen
 
+- [ ] Hängt das Spiel am GamePad mit Build 731 oder neuer noch? ([Testablauf](#testablauf))
 - [ ] Sticks und Touch in der Tastatur der Firmware (am GamePad)
 - [ ] Die eingebettete Tastatur mit LLE, in einem Spiel, das sie nutzt
 - [ ] Woran das Spiel nach dem Ende der Tastatur hängt ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532))
@@ -178,6 +224,11 @@ Beide Häkchen der Vorlage („searched existing issues“, „dumped from my ow
 ## Quellen
 
 [li-tag]: https://github.com/zortos293/Lichii/commit/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df
+[li-nx2]: https://github.com/zortos293/Lichii/commit/ec988e126
+[li-tracked]: https://github.com/zortos293/Lichii/commit/c96f32983
+[li-unmap]: https://github.com/zortos293/Lichii/blob/ec988e126/src/core/device_memory_manager.inc#L395-L398
+[li-invalidate]: https://github.com/zortos293/Lichii/blob/ec988e126/src/video_core/renderer_vulkan/vk_rasterizer.cpp#L5017
+[li-muted]: https://github.com/zortos293/Lichii/blob/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df/src/common/settings.cpp#L312
 [li-labels]: https://github.com/zortos293/Lichii/blob/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df/src/qt_common/config/shared_translation.cpp#L606-L611
 [li-labels-de]: https://github.com/zortos293/Lichii/blob/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df/dist/languages/de.ts#L1199-L1208
 [li-qt-set]: https://github.com/zortos293/Lichii/blob/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df/src/lichii/main_window.cpp#L2652-L2665
