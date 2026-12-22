@@ -2,7 +2,7 @@
 
 Stand 2026‑12‑08. Gemessen mit Toffee v0.2.0 (Commit [`94de3c6`](https://github.com/Gavwalsh15/toffee_wiiu/commit/94de3c66377bdca49820197cb023615d4590716f)) am PC, an der Brücke und am GamePad, mit Lichii (eden-cli, Build aus Lichii#2923) in Pokémon Let's Go, Evoli!. Issues: #129, #119.
 
-**Nachtrag 2026‑12‑22:** Beim Spielen kommen Tonblöcke in vertauschter Reihenfolge am Board an. Das ist die größte bisher gemessene Störung und war beim ersten Bericht nicht bekannt, siehe [Vertauschte Tonblöcke](#vertauschte-tonblöcke-nachtrag-2026-12-22).
+**Nachtrag 2026‑12‑22:** Beim Spielen kommen Tonblöcke in vertauschter Reihenfolge am Board an. Das ist die größte bisher gemessene Störung und war beim ersten Bericht nicht bekannt, siehe [Vertauschte Tonblöcke](#vertauschte-tonblöcke-nachtrag-2026-12-22). Der Fix dafür klingt am GamePad deutlich besser. Gegen die übrigen Aussetzer und das Rauschen liegen ein [größerer Tonpuffer](#größerer-tonpuffer-in-der-firmware) und [µ‑law](#µlaw-statt-adpcm) als Testbuild bereit.
 
 Links auf Toffee zeigen auf diesen Commit. Der Tonweg ist seit v0.1.2 ([`26c483c`](https://github.com/Gavwalsh15/toffee_wiiu/commit/26c483c2778201d7a8b50eb85a46291dea05092c)) unverändert.
 
@@ -167,7 +167,9 @@ Die Geschwindigkeit der echten Strecke ist nicht gemessen, sondern aus den Unter
 
 **Wirkung** (gerechnet): 30 s echter Spielton nach Toffees ADPCM, in die simulierte Reihenfolge gebracht (Aufnahme 1, 720 KB/s), gegen den Ton vor ADPCM: **4,1 dB** mit v0.2.0, **27,0 dB** mit dem Fix. 27,0 dB sind es auch mit ADPCM allein.
 
-**Fix:** Branch `audio-in-order` für Toffee, auf v0.2.2 (`c40fd91`). Dringende Records reihen sich hinter die schon wartenden dringenden ein, weiter vor allen wartenden Bildern. Nur der PC ändert sich, Firmware und USB‑Format bleiben gleich, also muss niemand flashen. Vier neue Tests schlagen mit dem alten Code fehl und laufen mit dem Fix durch. Am GamePad ist er noch nicht geprüft.
+**Fix:** Branch `audio-in-order` für Toffee, auf v0.2.2 (`c40fd91`). Dringende Records reihen sich hinter die schon wartenden dringenden ein, weiter vor allen wartenden Bildern. Nur der PC ändert sich, Firmware und USB‑Format bleiben gleich, also muss niemand flashen. Vier neue Tests schlagen mit dem alten Code fehl und laufen mit dem Fix durch.
+
+**Am GamePad** (gehört, 2026‑12‑22, C5‑Zero mit Release‑Firmware 0.2.0): Der Ton ist deutlich besser, es bleiben wenige Aussetzer und Kratzer. Das Log dazu zählt 37 Unterläufe in 90 s Spiel bei 1,2 bis 3,6 Mbit/s Video.
 
 ### Was das für die Wege heißt
 
@@ -182,7 +184,42 @@ Die Unterläufe hängen am Bild (gemessen, alle Sitzungslogs bis 2026‑12‑21,
 
 Bei Weg 3a bricht dafür das Bild ein, bei 600 KB/s von 59,9 auf 54 bis 56 Bilder je Sekunde. Sein Tonpuffer bräuchte außerdem 6,7 KB mehr Speicher auf dem Board. Der kleinste freie Speicher in den Logs lag bei 13,3 KB. (gemessen, Schluss)
 
-Deshalb zuerst die Reihenfolge. Ob danach noch ein Weg gegen ADPCM nötig ist, zeigt die Hörprobe am GamePad.
+Deshalb zuerst die Reihenfolge. Die Tabelle gilt für den Tonpuffer der Firmware, wie er ist. Mit einem größeren Puffer sieht es anders aus, siehe unten.
+
+### Größerer Tonpuffer in der Firmware
+
+Heute fasst der Puffer 7 Blöcke zu 10 ms, die Firmware beginnt bei 3 und spielt ab 6 zwei Blöcke auf einmal, um aufzuholen. Damit liegen im Mittel nur 40 ms bereit. Ein Bild mit 60 KB hält den Ton aber 80 bis 100 ms auf. (belegt, simuliert)
+
+Simuliert mit 480 Byte Ton je 10 ms, Mittel über beide Aufnahmen bei 580, 650 und 720 KB/s, je 3 Minuten. „Mit großen Bildern“ heißt, alle 10 s kommt ein Bild mit 60 KB dazu. So große Bilder gab es im Test am GamePad.
+
+| Puffer, Start, Aufholen ab | Unterläufe je Minute | Stille je Minute | mit großen Bildern | Stille je Minute | Ton im Puffer |
+| --- | --- | --- | --- | --- | --- |
+| 7, 3, 6 (heute) | 17,4 | 214 ms | 22,7 | 525 ms | 40 ms |
+| 14, 3, 7 | 4,5 | 48 ms | 9,6 | 314 ms | 50 ms |
+| **14, 3, 8** | **0,6** | **8 ms** | **6,2** | **226 ms** | **56 ms** |
+| 14, 3, 10 | 0,6 | 7 ms | 5,6 | 121 ms | 57 ms, mit großen Bildern 79 ms |
+
+- **Gewählt:** 14, 3, 8. Mehr bringt im normalen Spiel nichts und verzögert den Ton nach jedem großen Bild weiter.
+- **Kosten:** rund 16 ms mehr Verzögerung.
+- **Speicher:** Die Blöcke warten komprimiert und werden erst beim Senden ausgepackt. 14 Blöcke ADPCM brauchen 3,4 KB, mit µ‑law sind es 6,7 KB wie heute für 7 Blöcke PCM.
+- **Bleibt:** Ein Bild mit 60 KB kann den Puffer immer noch leeren. Dagegen hülfe nur, Ton auch mitten in einem Bild zu senden, das wäre ein neues USB‑Format.
+
+### µ‑law statt ADPCM
+
+Weg 4a, mit dem Puffer von oben. Simuliert sinken die Unterläufe trotz der doppelten Datenmenge von 23 auf 1 je Minute (Aufnahme 2, 600 KB/s). Dafür wiederholt das Board öfter ein Bild, 39‑ statt 15‑mal je Minute von 3600. Mit PCM (Weg 1) wären es bei 580 KB/s 60 bis 140, deshalb µ‑law.
+
+Abstand zwischen Spielton und Fehler, 30 s Spielton, bei verschiedener Lautstärke (gerechnet):
+
+| Pegel | ADPCM | µ‑law | A‑law |
+| --- | --- | --- | --- |
+| −17 dBFS | 28 dB | 37 dB | 38 dB |
+| −41 dBFS | 28 dB | 35 dB | 35 dB |
+| −53 dBFS | 28 dB | 29 dB | 24 dB |
+| −65 dBFS | 27 dB | 18 dB | 12 dB |
+
+Zwischen 5 und 8 kHz sind es bei normalem Pegel 23 statt 11 dB. Bei sehr leisem Ton ist ADPCM besser, der Fehler von µ‑law liegt dort aber bei −83 dBFS. µ‑law statt A‑law, weil es bei leisem Ton weniger verliert.
+
+**Stand:** Branches `audio-deeper-buffer` (nur Firmware, auf v0.2.2) und `audio-ulaw` (baut auf beiden auf). µ‑law ändert das USB‑Format, die Protokollversion steigt von 4 auf 5. App und Firmware müssen also zusammenpassen, das Board muss neu geflasht werden. Am GamePad ist beides noch nicht geprüft.
 
 ## Wege
 
@@ -266,7 +303,7 @@ Für alle drei gilt:
 
 ### Unabhängig von den Wegen
 
-- **Aussetzer:** Puffergröße (7 Blöcke), Startschwelle (3) und Aufholen (ab 6) stehen fest im Code der Firmware. Andere Werte und ihre Folgen sind nicht gemessen.
+- **Aussetzer:** Puffergröße (7 Blöcke), Startschwelle (3) und Aufholen (ab 6) stehen fest im Code der Firmware. Andere Werte: [Größerer Tonpuffer in der Firmware](#größerer-tonpuffer-in-der-firmware).
 - **Anhebung:** Standard 200 %. Im gemessenen Spiel griff sie selten. Bei lauteren Spielen oder höherer Lautstärke in Lichii greift sie öfter. Das folgt aus der Schwelle, gemessen ist es nicht.
 
 ## Grenzen
@@ -296,10 +333,10 @@ Für alle drei gilt:
 - `research/tools/toffee-queue-probe/`, gebaut wie `toffee-audio-probe`, mit `-S Q:\research\tools\toffee-queue-probe`. Der Aufruf braucht eine Datei mit einer Bildgröße in Byte je Zeile:
 
   ```powershell
-  toffee_queue_probe <bilder.txt> <KB/s> <Byte Ton je 10 ms> [Sekunden] [reihenfolge.txt]
+  toffee_queue_probe <bilder.txt> <KB/s> <Byte Ton je 10 ms> [Sekunden] [Puffer,Start,Aufholen] [reihenfolge.txt]
   ```
 
-  `reihenfolge.txt` bekommt je 10 ms die Nummer des Blocks, den das Board senden würde. Die Zeit ist simuliert, ein Lauf dauert unter einer Sekunde.
+  Der Puffer steht in Blöcken, ohne Angabe `7,3,6` wie in Toffee v0.2.2. `held` zählt Bilder, die das Board mangels Nachschub wiederholt. `reihenfolge.txt` bekommt je 10 ms die Nummer des Blocks, den das Board senden würde. Die Zeit ist simuliert, ein Lauf dauert unter einer Sekunde.
 - `research/tools/toffee_audio_analysis.py`, nur `numpy`, Aufruf mit `py -I`:
 
   | Befehl | Wirkung |

@@ -3,9 +3,9 @@
 // firmware's audio buffer would run dry.
 //
 // Time is virtual, so a run takes well under a second. The audio buffer follows audio_stream.cpp of
-// Toffee c40fd91 (7 chunks, starts at 3, catches up from 6).
+// Toffee c40fd91. Its three values are 7 chunks, starts at 3, catches up from 6; "7,3,6" by default.
 //
-//   toffee_queue_probe <pictures.txt> <link KB/s> <audio payload bytes per 10 ms> [seconds] [order.txt]
+//   toffee_queue_probe <pictures.txt> <link KB/s> <audio payload bytes per 10 ms> [seconds] [buffer] [order.txt]
 //
 // pictures.txt: one picture size in bytes per line, sent at 59.94 per second and repeated from the start.
 // order.txt: receives, for every 10 ms, the number of the audio chunk the bridge would send, -1 for none.
@@ -25,7 +25,7 @@
 namespace {
 constexpr double PicturePeriodUs = 1e6 / 59.94;
 constexpr double ChunkUs = 10000;
-constexpr size_t BufferChunks = 7, PrimeChunks = 3, CatchUpChunks = 6;
+size_t BufferChunks = 7, PrimeChunks = 3, CatchUpChunks = 6;
 
 // Takes one block at a time, like NativeSerialWriter, and reports it written once the link carried it.
 class Link : public QIODevice {
@@ -53,7 +53,9 @@ struct Bridge {
     std::deque<std::pair<double, uint32_t>> done;
     double nextSlot = 0;
     bool primed = false;
-    unsigned received = 0, swapped = 0, dropped = 0, underruns = 0, breaks = 0;
+    unsigned received = 0, swapped = 0, dropped = 0, underruns = 0, silent = 0, doubled = 0, held = 0;
+    double waiting = 0;
+    unsigned played = 0;
     long lastReceived = -1, lastPlayed = -1;
     std::vector<long> order;
 
@@ -62,6 +64,7 @@ struct Bridge {
         if (type == VIDEO_FRAME)
         {
             const double sent = std::max(now, nextSlot);
+            held += nextSlot > 0 && now > nextSlot; // the bridge had nothing new to show in this slot
             nextSlot = std::max(nextSlot, now) + PicturePeriodUs;
             done.push_back({sent + 2000, sequence});
             return;
@@ -86,11 +89,14 @@ struct Bridge {
         if (!primed)
         {
             order.push_back(-1);
+            silent += lastPlayed >= 0;
             return;
         }
+        waiting += double(buffer.size());
+        ++played;
+        doubled += buffer.size() >= CatchUpChunks;
         for (size_t count = buffer.size() >= CatchUpChunks ? 2 : 1; count; --count)
         {
-            breaks += lastPlayed >= 0 && long(buffer.front()) != lastPlayed + 1;
             lastPlayed = buffer.front();
             order.push_back(lastPlayed);
             buffer.pop_front();
@@ -112,7 +118,7 @@ int main(int argc, char** argv)
     QCoreApplication app(argc, argv);
     if (argc < 4)
     {
-        std::fprintf(stderr, "toffee_queue_probe <pictures.txt> <link KB/s> <audio payload bytes> [seconds] [order.txt]\n");
+        std::fprintf(stderr, "toffee_queue_probe <pictures.txt> <link KB/s> <audio payload bytes> [seconds] [buffer] [order.txt]\n");
         return 2;
     }
     std::vector<int> pictures;
@@ -121,6 +127,8 @@ int main(int argc, char** argv)
         pictures.push_back(size);
     const int audioBytes = std::atoi(argv[3]);
     const double end = (argc > 4 ? std::atof(argv[4]) : 240) * 1e6;
+    if (argc > 5 && std::sscanf(argv[5], "%zu,%zu,%zu", &BufferChunks, &PrimeChunks, &CatchUpChunks) != 3)
+        return 2;
     if (pictures.empty() || audioBytes <= 0)
         return 2;
 
@@ -183,17 +191,18 @@ int main(int argc, char** argv)
             return 1;
         }
     }
-    if (argc > 5)
+    if (argc > 6)
     {
-        std::ofstream order(argv[5]);
+        std::ofstream order(argv[6]);
         for (long chunk : bridge.order)
             order << chunk << '\n';
     }
     const double minutes = end / 60e6;
-    std::printf("link=%s KB/s audio=%d B fps=%.1f chunks=%u out_of_order=%u (%.0f/min) breaks=%u (%.0f/min) "
-                "underruns=%.1f/min dropped=%.1f/min\n",
-                argv[2], audioBytes, picture / (end / 1e6), bridge.received, bridge.swapped,
-                bridge.swapped / minutes, bridge.breaks, bridge.breaks / minutes, bridge.underruns / minutes,
-                bridge.dropped / minutes);
+    std::printf("link=%s audio=%d buffer=%zu,%zu,%zu fps=%.1f out_of_order=%.0f/min underruns=%.1f/min "
+                "silent=%.0f ms/min dropped=%.1f/min caught_up=%.1f/min waiting=%.0f ms held=%.0f/min\n",
+                argv[2], audioBytes, BufferChunks, PrimeChunks, CatchUpChunks, picture / (end / 1e6),
+                bridge.swapped / minutes, bridge.underruns / minutes, bridge.silent * 10 / minutes,
+                bridge.dropped / minutes, bridge.doubled / minutes,
+                bridge.played ? bridge.waiting / bridge.played * 10 : 0, bridge.held / minutes);
     return 0;
 }
