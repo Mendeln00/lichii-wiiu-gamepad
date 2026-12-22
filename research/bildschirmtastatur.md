@@ -19,13 +19,13 @@ Begriffe hier: Die **eingebaute Tastatur** (HLE) ist Lichiis eigener Ersatz. Die
 | 1. Startet `eden-cli` mit `swkbd_applet_mode=1` die Tastatur der Firmware? | **Ja**, wenn Firmware installiert ist und die Schlüssel zu ihr passen. Sonst nimmt Lichii ohne eigene Meldung die eingebaute Tastatur. (belegt, gemessen) |
 | … als normale und als eingebettete Tastatur? | Let's Go nutzt die **normale**. Die eingebettete ist ungeprüft. Für eine ihrer zwei Arten liefert Lichii nur ein leeres Bild. (gemessen, belegt, [unten](#normale-und-eingebettete-tastatur)) |
 | … welche Systemarchive braucht sie? | Lichii prüft für die Tastatur vorab keine. Mit Firmware 20.1.1 fehlte keins, die Zeile aus Lichii#2967 kam nicht. (belegt, gemessen) |
-| 2. Erscheint sie am GamePad, lässt sie sich bedienen? | **Ja**, sie erscheint sofort im Spielbild. Die Tasten gehen. Sticks und Touch sind ungeprüft. (gemessen) |
+| 2. Erscheint sie am GamePad, lässt sie sich bedienen? | **Ja**, sie erscheint sofort im Spielbild. Die Tasten gehen, Touch auch (2026‑12‑22). Sticks sind ungeprüft. (gemessen) |
 | … kommt der Text im Spiel an, auch mit Umlauten? | Die Tastatur gibt „Tennisäöü“ richtig zurück, das Spiel liest ihn. Danach **hängt das Spiel**, auch mit „Tennis“. (gemessen) |
 | 3. Nebenwirkungen? | Hänger nach jeder Eingabe, in beiden Oberflächen. Steht der Wert in `qt-config.ini`, gilt er auch im normalen Lichii. Die Firmware braucht Schlüssel, die mindestens so neu sind wie sie. (gemessen, belegt) |
-| 4. Wie kommt der Wert in die GamePad‑Konfiguration? | Heute gar nicht. Behebt Lichii die fehlenden Buchstaben und läuft der Test am GamePad ohne Hänger, wird er ein eigener Wert der GamePad‑Konfiguration wie `use_docked_mode=0`. (Schluss, [unten](#4-der-wert-in-der-gamepad-konfiguration)) |
+| 4. Wie kommt der Wert in die GamePad‑Konfiguration? | Heute gar nicht. Sind beide Fehler in Lichii behoben, wird er ein eigener Wert der GamePad‑Konfiguration wie `use_docked_mode=0`. (Schluss, [unten](#4-der-wert-in-der-gamepad-konfiguration)) |
 | 5. Andere Wege? | Gesammelt [unten](#5-andere-wege). Zuerst die Meldung an Lichii. |
 
-**Nachtrag 2026‑12‑22:** Am PC ließ sich der Hänger nicht nachstellen, auch nicht mit Build 650. Dafür zeigte sich ein zweiter Fehler: Ab dem zweiten Aufruf in einer Sitzung fehlen auf der Tastatur fast alle Buchstaben, und der Rest flackert. Seine Ursache in Lichii ist gefunden, die Korrektur ist gebaut und getestet. An der Entscheidung ändert das noch nichts: Die GamePad‑Konfiguration bleibt bei „Eden“, bis Lichii die Buchstaben behebt und der Test am GamePad ohne Hänger läuft. Einzelheiten: [Nachtest am PC](#nachtest-am-pc-2026-12-22).
+**Nachtrag 2026‑12‑22:** Die Ursache des Hängers ist gefunden: Er kommt von Touch‑Eingaben auf der Tastatur. Dazu zeigte sich ein zweiter Fehler: Ab dem zweiten Aufruf in einer Sitzung fehlen auf der Tastatur fast alle Buchstaben, und der Rest flackert. Beide Fehler liegen in Lichii, für beide ist eine Korrektur gebaut und getestet. An der Entscheidung ändert das noch nichts: Die GamePad‑Konfiguration bleibt bei „Eden“, bis Lichii beide Fehler behoben hat. Einzelheiten: [Nachtest am PC](#nachtest-am-pc-2026-12-22).
 
 ## Warum „Eden“
 
@@ -90,12 +90,27 @@ Let's Go mit der Tastatur der Firmware, in `eden-cli` in einem getrennten Ordner
 
 Alles in der Tabelle ist gemessen.
 
-### Der Hänger bleibt ungeklärt
+### Ohne Touch kein Hänger
 
-- In keinem der 33 Aufrufe hing das Spiel. Nach dem Bestätigen zeigt das Log dieselbe Folge wie am 2026‑12‑15, bis zur Zeile `GetVibrationMasterVolume`. Danach läuft das Spiel mit 30 FPS weiter. (gemessen)
-- Damit ist **nicht** gezeigt, dass Lichii den Hänger behoben hat: Auch der selbst gebaute Stand von Build 650 hängt hier nicht. (Schluss)
-- Unterschiede zum Test vom 2026‑12‑15, die übrig bleiben: das echte Datenverzeichnis mit Spielständen, die GamePad‑Konfiguration von damals (seit der Neueinrichtung am 2026‑12‑19 nicht mehr da), Vollbild auf der Spielanzeige und das fertige Release von Build 650 statt des eigenen Builds. Welcher davon zählt, ist offen.
-- Stummschalten setzt in Lichii nur die Lautstärke auf 0 ([settings.cpp L312][li-muted]). Am Ton liegt der Unterschied also vermutlich nicht. (belegt, Schluss)
+In keinem der 33 Aufrufe aus der Tabelle hing das Spiel, auch nicht mit Build 650. (gemessen) Alle liefen nur mit Tasten. Der Grund steht im nächsten Abschnitt.
+
+### Ursache des Hängers: Lücken in den Touch-Gesten
+
+Am 2026‑12‑22 hing Let's Go am GamePad wieder, nachdem der Name per Touch eingegeben war. Der Zustand ließ sich im laufenden Prozess auslesen:
+
+- Das Spiel steckt in `nn::hid::GetGestureStates`, der Abfrage der Touch‑Gesten. Die Funktion liest bis zu 16 Einträge und fängt von vorn an, solange deren laufende Nummern nicht lückenlos sind. (gemessen, am Code des Spiels im Speicher gelesen)
+- In den Einträgen des Spiels fehlten zwei Nummern: 62, 63, 64, **66**, **68**, 69, 70, 71. Die Funktion kehrt damit nie zurück. (gemessen)
+- **Ursache in Lichii:** `TouchResource::OnTouchUpdate` fragt die Gesten für jedes Programm einzeln ab, jede Abfrage verbraucht aber das Ereignis ([touch_screen_resource.cpp L526-L534][li-gesture]). Sind Spiel und Tastatur zugleich offen, bekommt mal das eine, mal das andere ein Ereignis. (belegt) Eglantine hat dieselbe Stelle.
+- **Gegenprobe:** Zwei bis drei Sekunden Wischen füllt die Einträge mit lückenlosen Nummern. Danach lief das Spiel weiter, am GamePad und am PC. (gemessen)
+- **Korrektur:** Lichii fragt einmal ab und gibt jedem Programm dasselbe Ereignis. Ein verdecktes Programm bekommt eine leere Geste.
+
+| Lichii `ec988e1`, Eingabe per Touch | Ergebnis |
+| --- | --- |
+| ohne Korrektur, simuliertes DSU‑Pad, 2 Läufe | hängt nach der ersten Eingabe |
+| ohne Korrektur, GamePad | hängt nach der ersten Eingabe, nach dem Wischen gehen zwei weitere ohne Hänger |
+| mit Korrektur, simuliertes DSU‑Pad, nur Touch und gemischt mit Plus | 3 von 3 Eingaben, kein Hänger |
+
+Ob der Hänger vom 2026‑12‑15 dieselbe Ursache hatte, ist wahrscheinlich, aber nicht bewiesen: Log und Verhalten sind gleich, ob dabei Touch im Spiel war, ist nicht notiert. (Schluss)
 
 ### Fehlende Buchstaben ab dem zweiten Aufruf
 
@@ -119,7 +134,7 @@ Zwei bis drei Wechsel pro Sekunde hat auch der fehlerfreie erste Aufruf. Mit Kor
 
 ## 3. Nebenwirkungen
 
-- **Hänger** nach jeder Eingabe am 2026‑12‑15, siehe oben. Am PC nicht nachstellbar.
+- **Hänger** nach jeder Eingabe am 2026‑12‑15, siehe oben. Er kommt von Touch auf der Tastatur ([Ursache](#ursache-des-hängers-lücken-in-den-touch-gesten)).
 - **Fehlende, flackernde Buchstaben** ab dem zweiten Aufruf in einer Sitzung, siehe [oben](#fehlende-buchstaben-ab-dem-zweiten-aufruf). Mit LLE ist eine Namenseingabe heute schlechter als „Eden“. (gemessen)
 - **Ladezeit:** keine spürbare. Das Programm lud in 25 ms, die Tastatur erschien sofort. (gemessen)
 - **Normales Lichii:** Die Wahl hängt nicht von der Oberfläche ab ([library_applet_creator.cpp L32-L58][li-is-lle]). Ein Wert in `qt-config.ini` gilt also auch dort und ersetzt den Dialog der Qt‑Oberfläche. (belegt, gemessen)
@@ -132,7 +147,7 @@ Zwei Wege, wie bei den anderen Werten aus ADR 0007:
 - **Aus `qt-config.ini` übernehmen**, wie heute: Wer LLE will, stellt es im normalen Lichii ein und ruft `Update-LichiiGamepadConfig` auf. Dann gilt es auch am PC, wo der Dialog der Qt‑Oberfläche mit Maus und Tastatur gut geht.
 - **Eigener Wert der GamePad‑Konfiguration**, wie `use_docked_mode=0`: Das Host‑Modul setzt `swkbd_applet_mode=1` bei jedem Schreiben. Am PC bleibt der Dialog. Ohne Firmware oder ohne passende Schlüssel fällt Lichii still auf „Eden“ zurück, wie heute. (belegt, gemessen)
 
-**Heute: keiner von beiden.** Mit LLE hing das Spiel am GamePad, und ab dem zweiten Aufruf fehlen die Buchstaben. Mit HLE kommt „Eden“. Die GamePad‑Konfiguration bleibt bei HLE. Am Test‑PC ist sie zurückgestellt. Sind die Buchstaben in Lichii behoben und läuft der Test am GamePad ohne Hänger, ist der eigene Wert der bessere Weg: Er trifft nur das GamePad, und ohne Firmware schadet er nicht. (Schluss) Das verfolgt [#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179).
+**Heute: keiner von beiden.** Mit LLE hängt das Spiel nach Touch‑Eingaben, und ab dem zweiten Aufruf fehlen die Buchstaben. Mit HLE kommt „Eden“. Die GamePad‑Konfiguration bleibt bei HLE. Am Test‑PC ist sie zurückgestellt. Sind beide Fehler in Lichii behoben, ist der eigene Wert der bessere Weg: Er trifft nur das GamePad, und ohne Firmware schadet er nicht. (Schluss) Das verfolgt [#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179).
 
 ## 5. Andere Wege
 
@@ -215,15 +230,16 @@ Beide Häkchen der Vorlage („searched existing issues“, „dumped from my ow
 
 ## Offene Fragen
 
-- [ ] Hängt das Spiel am GamePad mit Build 731 oder neuer noch? ([Testablauf](#testablauf))
+- [ ] Test am GamePad mit beiden Korrekturen ([Testablauf](#testablauf))
 - [ ] Sticks und Touch in der Tastatur der Firmware (am GamePad)
 - [ ] Die eingebettete Tastatur mit LLE, in einem Spiel, das sie nutzt
-- [ ] Woran das Spiel nach dem Ende der Tastatur hängt ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532))
+- [x] Woran das Spiel nach dem Ende der Tastatur hängt ([Lichii#3532](https://github.com/zortos293/Lichii/issues/3532)): an [Lücken in den Touch‑Gesten](#ursache-des-hängers-lücken-in-den-touch-gesten)
 - [ ] Ob andere Applets auf LLE, etwa die Nutzerauswahl, nach ihrem Ende ebenso hängen
 
 ## Quellen
 
 [li-tag]: https://github.com/zortos293/Lichii/commit/4c0e80cc9aa08c643a92ddb6eb5ec3df748049df
+[li-gesture]: https://github.com/zortos293/Lichii/blob/ec988e126/src/hid_core/resources/touch_screen/touch_screen_resource.cpp#L526-L534
 [li-nx2]: https://github.com/zortos293/Lichii/commit/ec988e126
 [li-tracked]: https://github.com/zortos293/Lichii/commit/c96f32983
 [li-unmap]: https://github.com/zortos293/Lichii/blob/ec988e126/src/core/device_memory_manager.inc#L395-L398
