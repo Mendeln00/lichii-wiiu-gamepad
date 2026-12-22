@@ -167,7 +167,7 @@ Die Geschwindigkeit der echten Strecke ist nicht gemessen, sondern aus den Unter
 
 **Wirkung** (gerechnet): 30 s echter Spielton nach Toffees ADPCM, in die simulierte Reihenfolge gebracht (Aufnahme 1, 720 KB/s), gegen den Ton vor ADPCM: **4,1 dB** mit v0.2.0, **27,0 dB** mit dem Fix. 27,0 dB sind es auch mit ADPCM allein.
 
-**Fix:** Branch `audio-in-order` für Toffee, auf v0.2.2 (`c40fd91`). Dringende Records reihen sich hinter die schon wartenden dringenden ein, weiter vor allen wartenden Bildern. Nur der PC ändert sich, Firmware und USB‑Format bleiben gleich, also muss niemand flashen. Vier neue Tests schlagen mit dem alten Code fehl und laufen mit dem Fix durch.
+**Fix:** [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16), eingereicht am 2026‑12‑22, Branch `audio-in-order` auf v0.2.2 (`c40fd91`). Dringende Records reihen sich hinter die schon wartenden dringenden ein, weiter vor allen wartenden Bildern. Nur der PC ändert sich, Firmware und USB‑Format bleiben gleich, also muss niemand flashen. Vier neue Tests schlagen mit dem alten Code fehl und laufen mit dem Fix durch.
 
 **Am GamePad** (gehört, 2026‑12‑22, C5‑Zero mit Release‑Firmware 0.2.0): Der Ton ist deutlich besser, es bleiben wenige Aussetzer und Kratzer. Das Log dazu zählt 37 Unterläufe in 90 s Spiel bei 1,2 bis 3,6 Mbit/s Video.
 
@@ -219,7 +219,7 @@ Abstand zwischen Spielton und Fehler, 30 s Spielton, bei verschiedener Lautstär
 
 Zwischen 5 und 8 kHz sind es bei normalem Pegel 23 statt 11 dB. Bei sehr leisem Ton ist ADPCM besser, der Fehler von µ‑law liegt dort aber bei −83 dBFS. µ‑law statt A‑law, weil es bei leisem Ton weniger verliert.
 
-**Stand:** Branches `audio-deeper-buffer` (nur Firmware, auf v0.2.2) und `audio-ulaw` (baut auf beiden auf). µ‑law ändert das USB‑Format, die Protokollversion steigt von 4 auf 5. App und Firmware müssen also zusammenpassen, das Board muss neu geflasht werden.
+**Stand:** Branch `audio-ulaw`, ein Commit für den Puffer und einer für µ‑law, auf [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16). Beides soll als ein PR an Toffee, damit alle nur einmal flashen. Er ist noch nicht eingereicht. µ‑law ändert das USB‑Format, die Protokollversion steigt von 4 auf 5. App und Firmware müssen also zusammenpassen, das Board muss neu geflasht werden.
 
 **Am GamePad** (gehört und gezählt, 2026‑12‑22, C5‑Zero mit der Firmware von `audio-ulaw`): Der Ton ist sauber, kein Fehler zu hören. Das ist ein Lauf von 75 s, Puffer und µ‑law zusammen, der Puffer allein ist nicht geprüft.
 
