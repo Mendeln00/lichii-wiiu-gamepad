@@ -18,6 +18,9 @@ $script:WatcherRestoreSeconds = 5
 # How long the watcher waits for the fullscreen style of a game started with -f before it pins it anyway (#178).
 # SDL switches right after it opened the window (EmuWindow_SDL3, Fullscreen()). Reasoned, not measured.
 $script:WatcherFullscreenSeconds = 10
+# How long the window of the game may stay without an answer before the log says so (#204). Windows itself counts a
+# window as hanging after 5 s.
+$script:WatcherStallSeconds = 5
 # Window styles (winuser.h): SDL 3 gives a fullscreen window WS_POPUP and no WS_CAPTION (SDL_windowswindow.c L71-L77).
 $script:WindowStylePopup = 0x80000000
 $script:WindowStyleCaption = 0x00C00000
@@ -77,6 +80,8 @@ function New-WatcherWindow {
         Fullscreen whether eden-cli started with -f, FullscreenSeen whether its window had the fullscreen style
         once, WaitSince since when the watcher waits for that style before it pins the window ($null before),
         PinAnyway whether it stopped waiting, and Framed whether the framed style came back after fullscreen (#178).
+        StalledSince since when the window does not answer while the watcher wants to pin it ($null while it does),
+        and StallLogged whether the log says so (#204).
     .PARAMETER Fullscreen
         eden-cli started with -f: the watcher pins the window only once it is fullscreen.
     #>
@@ -102,6 +107,8 @@ function New-WatcherWindow {
         WaitSince      = $null
         PinAnyway      = $false
         Framed         = $false
+        StalledSince   = $null
+        StallLogged    = $false
     }
 }
 
@@ -150,8 +157,9 @@ function Step-Watcher {
         - GameFailed: StartGame did not start it, with Message.
         - GameWindow: where the window of the game lies, with Display (a GDI name, or nothing while there
           is no window; a minimized window lies where it was before), Minimized, Pinned (in front of all
-          windows on its display and without a minimize box) and Style (its window style, GWL_STYLE, or
-          nothing when unknown). The caller sends it while State.Window is set.
+          windows on its display and without a minimize box), Responding (false while its program does not
+          answer; missing counts as true) and Style (its window style, GWL_STYLE, or nothing when unknown).
+          The caller sends it while State.Window is set.
         - Tick: time passes.
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
@@ -321,7 +329,23 @@ function Step-Watcher {
                     $window.Framed = $true
                     $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel hat wieder Rahmen und Titelleiste (Stil $(Format-WindowStyle -Style $style)), obwohl es im Vollbild lief. Am GamePad ist das Bild nicht mehr voll." })
                 }
-                if (-not $WatcherEvent['Pinned']) {
+                $stalled = $WatcherEvent['Responding'] -eq $false
+                if (-not $stalled) {
+                    $window.StalledSince = $null
+                    $window.StallLogged = $false
+                }
+                if (-not $WatcherEvent['Pinned'] -and $stalled) {
+                    # A game may not answer for a while, as when it loads, once for 72 s, and Windows changes no style of its
+                    # window until it does (#204). Pinned meanwhile, it would get the style from before back, as in #178. The wait
+                    # for the fullscreen style starts over: the game cannot switch while it does not answer.
+                    if ($null -eq $window.StalledSince) { $window.StalledSince = $now }
+                    if ($null -ne $window.WaitSince) { $window.WaitSince = $now }
+                    if (-not $window.StallLogged -and $now - $window.StalledSince -ge $script:WatcherStallSeconds * 1000) {
+                        $window.StallLogged = $true
+                        $actions.Add(@{ Kind = 'Log'; Message = "Das Fenster des Spiels antwortet seit $script:WatcherStallSeconds s nicht, etwa weil das Spiel lädt. Der Wächter heftet es an, sobald es wieder antwortet." })
+                    }
+                }
+                elseif (-not $WatcherEvent['Pinned']) {
                     $pin = $true
                     if ($window.Fullscreen -and -not $window.FullscreenSeen -and -not $window.PinAnyway) {
                         if ($null -eq $window.WaitSince) {
