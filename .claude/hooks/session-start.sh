@@ -126,4 +126,12 @@ if [ -f "$watch" ] && [ -n "$ps" ]; then
     echo "Upstream: Abfrage fehlgeschlagen."
 fi
 
+# The daily Toffee build in the fork: failed or missing runs, a newer build (ADR 0006).
+build=tools/toffee-build/Get-ToffeeBuildStatus.ps1
+if [ -f "$build" ] && [ -n "$ps" ]; then
+  echo
+  "$ps" -NoProfile -ExecutionPolicy Bypass -File "$build" 2>/dev/null ||
+    echo "Toffee-Build im Fork: Abfrage fehlgeschlagen."
+fi
+
 exit 0
