@@ -20,7 +20,7 @@ Der Fork‑Branch `lichii-gamepad` ergänzt beides:
 | Ladekabel, Laden | – | wie der Akkustand | wie der Akkustand |
 | Power‑Taste | – | Ereignis `powerButton`, Seite „Inputs“ | kein Feld in DSU, keine Taste an der Switch |
 | Kopfhörer, Lautstärkeregler | – | `toffee-cli --json`, Seite „Inputs“ | kein Feld in DSU |
-| Rumble | nur über den virtuellen Xbox‑Controller | auch über DSU | **sendet über DSU kein Rumble**, [braucht eine Änderung](#rumble) |
+| Rumble | nur über den virtuellen Xbox‑Controller | auch über DSU | sendet über DSU kein Rumble, [Änderung eingereicht](#rumble) |
 | TV‑Taste | nur Anzeige in Toffee | unverändert | Belegung ist Teil von [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19) |
 | Magnetometer | – | – | kein Feld in DSU |
 | Mikrofon, Kamera, NFC | – | – | braucht neue Firmware, siehe [`gamepad-mic-camera-nfc.md`](gamepad-mic-camera-nfc.md) |
@@ -66,7 +66,7 @@ Im Spiel sieht man den Akku des GamePads daher kaum. Verlässlich steht er auf T
 
 - DSU kennt dafür zwei inoffizielle Nachrichten: `0x110001` fragt nach den Motoren, `0x110002` setzt die Stärke ([cemuhook-protocol][dsu-rumble]). (belegt)
 - Der Fork meldet einen Motor und gibt die Stärke auf dem Weg weiter, den Rumble vom virtuellen Xbox‑Controller schon nimmt. Der Motor kann nur an oder aus, deshalb wird die Stärke zur Häufigkeit. Es wirkt nur, solange das Bild läuft. Bleibt der Client 5 s still, hört es auf.
-- **Lichii sendet nichts.** Sein DSU‑Treiber kennt beide Nachrichten nicht und erbt für `SetVibration` nur „nicht unterstützt“ ([input_engine.h][li-vibration]). (belegt) Damit ein Spiel am GamePad rumpelt, muss dieser Treiber Rumble senden. Das wäre eine Änderung an Lichii.
+- **Lichii sendet nichts.** Sein DSU‑Treiber kennt beide Nachrichten nicht und erbt für `SetVibration` nur „nicht unterstützt“ ([input_engine.h][li-vibration]). (belegt) Die Änderung liegt als [Lichii#3733](https://github.com/zortos293/Lichii/pull/3733) bei Lichii: Der Treiber fragt alle 3 s nach den Motoren und schickt die Stärke bei jeder Änderung und alle 250 ms. Fragt das Spiel 2 s lang nicht neu an, endet die Vibration, wie beim SDL‑Treiber. Sonst liefe der Motor weiter, wenn der Stopp nicht ankommt, etwa bei pausiertem Spiel.
 - **Der Rest des Wegs in Lichii steht.** Lichii nimmt Vibration von Spielen auch für den Handheld an ([hid_util.h][li-handle]). (belegt) Es reicht also der DSU‑Treiber. (Schluss)
 - **Grenze:** Die Switch kennt Frequenz und Stärke je Seite (HD Rumble). Der Motor des GamePads kann nur an oder aus. Stöße kommen an, feine Effekte nicht. (Schluss)
 
@@ -99,7 +99,21 @@ Am GamePad geprüft, mit dem Build aus dem Fork und seiner Firmware, vom Maintai
 
 Einzelne Messwerte sind nicht notiert, etwa der Rohwert `batteryRaw` je Stufe. Zum Nachprüfen: `toffee-cli input --json` für die Werte, [`tools/Test-DsuRumble.ps1`](tools/Test-DsuRumble.ps1) bei laufendem Bild für Rumble.
 
-Offen: Rumble aus einem Spiel. Dafür fehlt die Änderung an Lichii.
+Rumble aus einem Spiel, mit dem Lichii‑Build aus [Lichii#3733](https://github.com/zortos293/Lichii/pull/3733), am 2026‑12‑22 (gemessen): Läuft der Motor, schwankt der Beschleunigungssensor des GamePads stärker. In Ruhe sind es rund 8 mg, bei voller Stärke 57 mg. Ein Switch‑Spiel vibrierte 0,84 s lang, der Sensor stieg im selben Moment auf 46 mg und fiel danach auf 8 mg zurück. In den übrigen 6 Minuten blieb er ruhig. Die Tasten kamen dabei aus einem Skript, das die Rumble‑Nachrichten unverändert an Toffee weitergab.
+
+Ein Stopp, der nicht ankommt, am 2026‑12‑23 (gemessen): Lichiis Vibrationstest startet die Vibration auch für einen Spieler, dessen Vibration aus ist. Den Stopp danach weist Lichii ab. Mit dem ersten Stand von Lichii#3733 lief der Motor 9 s später noch, bei rund 70 mg. Mit dem jetzigen Stand (`89059be2b`) endet er nach etwa 2 s. Fragt ein Programm alle 16 ms nach derselben Vibration, läuft er 5 s ohne Lücke durch. Hier sprach Lichiis Treiber direkt mit Toffee, ohne Spiel.
+
+**Android:** Der erste Stand ließ sich dort nicht linken, der jetzige lässt sich bauen. (gemessen, Build in GitHub Actions) Auf einem Gerät lief er nicht. Lichiis CI baut kein Android, bei Änderungen an gemeinsam genutztem Code fällt so etwas dort nicht auf.
+
+## Was bei Toffee noch nötig ist
+
+- **Für Rumble braucht es den Fork.** Toffee v0.2.2 beantwortet die Frage nach den Motoren nicht. Lichii schickt dann kein Rumble, alles andere bleibt, wie es ist.
+- **Eine neue Firmware braucht es dafür nicht.** Die drei DSU‑Commits (`6bec36f`, `51108cc`, `da5dded`) passen auch auf v0.2.2 mit Protokoll 4. Nur die Testliste in `CMakeLists.txt` hat Konflikte, weil Toffee#17 dort auch einen Test einträgt. Die Messung oben lief mit genau diesem Build. (gemessen)
+- **Absturz beim Schließen:** `toffee.exe` stürzt beim Beenden manchmal in `set_thread_data(QThreadData*)::Cleanup::~Cleanup()` ab, während das Fenster schon abgebaut wird. Die offizielle v0.2.0 stürzt an derselben Stelle ab, es liegt also nicht am Fork. (gemessen, Windows‑Ereignisprotokoll und Absturzabbild)
+
+Akku und Rumble liegen als [Toffee#19](https://github.com/Gavwalsh15/toffee_wiiu/pull/19) bei Toffee, ohne die geänderten Bewegungsachsen (`6bec36f`).
+
+Offen: Lichii#3733 und Toffee#19.
 
 [tf-tag]: https://github.com/Gavwalsh15/toffee_wiiu/tree/c40fd9112cec1b5f525030b926c1054ae809d975
 [tf-forward]: https://github.com/Gavwalsh15/toffee_wiiu/blob/c40fd9112cec1b5f525030b926c1054ae809d975/firmware/src/gamepad/input_forwarder.cpp#L35-L43

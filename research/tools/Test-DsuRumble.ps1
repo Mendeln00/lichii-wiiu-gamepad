@@ -6,7 +6,7 @@
     (0x110001 and 0x110002, https://github.com/v1993/cemuhook-protocol). The strength is repeated every
     200 ms, as the protocol asks, and set to 0 at the end.
 
-    Lichii sends no rumble over DSU, so this is the way to feel it on the GamePad. The bridge must be
+    Lichii only sends rumble over DSU with zortos293/Lichii#3733. This works without it. The bridge must be
     streaming, and its toffee-cli must be a build that knows these messages. Any other server does not
     answer, which the script reports.
 
