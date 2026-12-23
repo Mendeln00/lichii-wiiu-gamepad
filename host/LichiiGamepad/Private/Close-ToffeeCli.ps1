@@ -6,18 +6,23 @@
         Thin wrapper. Ends it hard: without a shared console Ctrl+C cannot reach it. The bridge shows its
         clip once no picture comes for 500 ms, and the encoder ends when its input closes
         (research/gamepad-power-start.md, section 4).
+        Waits at most 5 s and returns whether it ended. While it is still there, as in the middle of a crash, it
+        may hold its ports, and the next toffee-cli ends at once with exit code 1 (#204).
     #>
     [CmdletBinding()]
+    [OutputType([bool])]
     param([Parameter(Mandatory)][pscustomobject]$Toffee)
 
+    $ended = $false
     try {
-        if (-not $Toffee.Process.HasExited) {
-            $Toffee.Process.Kill()
-            $null = $Toffee.Process.WaitForExit(5000)
-        }
+        if (-not $Toffee.Process.HasExited) { $Toffee.Process.Kill() }
     }
     catch {
+        # Windows refuses to end a process that is ending already: wait for it all the same.
         Write-Verbose "toffee-cli ließ sich nicht beenden: $($_.Exception.Message)"
     }
+    try { $ended = $Toffee.Process.WaitForExit(5000) }
+    catch { Write-Verbose "Das Ende von toffee-cli ist unklar: $($_.Exception.Message)" }
     $Toffee.Process.Dispose()
+    $ended
 }

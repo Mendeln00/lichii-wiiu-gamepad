@@ -5,6 +5,7 @@
 //   print <text>     write the text to stdout as one line
 //   sleep <ms>       wait
 //   wait-log <text>  wait until watcher.log next to the scenario file holds the text
+//   touch <name>     create an empty file next to the scenario file
 //   exit <code>      end with this exit code
 //   stop             signal the stop event of the test's watcher, named in LICHII_FAKE_TOFFEE_STOP
 // After the last command the run waits until it is ended. Every start appends "run <n>: <arguments>"
@@ -68,6 +69,7 @@ static class FakeToffee
                 {
                     case "print": Console.Out.WriteLine(rest); Console.Out.Flush(); break;
                     case "sleep": Thread.Sleep(int.Parse(rest)); break;
+                    case "touch": File.WriteAllText(Path.Combine(Path.GetDirectoryName(scenario), rest), ""); break;
                     case "exit": return int.Parse(rest);
                     case "stop":
                         {
