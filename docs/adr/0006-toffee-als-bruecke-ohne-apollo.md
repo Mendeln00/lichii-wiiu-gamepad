@@ -1,6 +1,6 @@
 # 0006: Toffee mit ESP32‑C5 als Brücke, ohne Apollo
 
-- Status: angenommen
+- Status: angenommen. „Toffee bleibt unverändert“ schränkt der [Nachtrag 2026‑12‑23](#nachtrag-2026-12-23-eigene-builds-auf-zeit) ein: Bis Toffee unsere Korrekturen hat, baut der Fork sie auf das neueste Release.
 - Datum: 2026-12-05
 
 ## Kontext
@@ -45,3 +45,21 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 - **Kanal und Funkregion** stellt niemand ein. Ruckelt es, koppelt man neu, dann sucht die Brücke den Kanal von vorn. Die Region bleibt bei Toffees fester Einstellung Irland. In Europa ändert das nichts ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)).
 - **Stückliste:** Sie nennt die Version von Toffee (App und Firmware) und das Board.
 - **Meilensteine:** M3 heißt jetzt: Toffee bringt Spielanzeige und Spielton zum GamePad. Dazu gehören [#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79), [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110), [#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119) und [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120). Zu M4 gehören [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), [#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106) und [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121).
+
+## Nachtrag 2026-12-23: Eigene Builds auf Zeit
+
+**Anlass:** Mit Toffee v0.2.2 stimmen die Achsen der Bewegung für Lichii weiterhin nicht ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)), und Toffee#9 ist geschlossen. Die Korrekturen für Bild, Ton, Akku und Rumble liegen als PRs bei Toffee. Auf jedes Release zu warten, dauert dem Nutzer zu lange. Einen eigenen Stand von Hand zu pflegen, kostet bei jedem Release wieder Arbeit.
+
+**Entscheidung:**
+
+- **Jede Korrektur ist ein eigener Zweig und geht als PR an Toffee.** Der Fork ist kein eigenes Toffee, sondern überbrückt die Zeit bis zur Übernahme.
+- **Der Fork baut selbst.** Der Branch `lichii-build` in [`Mendeln00/toffee_wiiu`](https://github.com/Mendeln00/toffee_wiiu) setzt täglich auf GitHub die Korrekturen aus `stack.txt` auf das neueste Release von Toffee und veröffentlicht das Ergebnis als Vorabversion, etwa `v0.2.2-lichii.1`. Der PC muss dafür nicht laufen.
+- **Eine Korrektur fällt von selbst weg**, sobald das Release sie enthält. Für die Achsen entscheidet zusätzlich ein Test: Besteht ihn das unveränderte Release, hat Toffee das Problem auf eigene Art gelöst.
+- **Im Zweifel kein Build.** Lässt sich eine Korrektur nicht zusammenführen oder schlägt ein Test fehl, bleibt der letzte Build stehen, und der Sitzungsstart meldet es (`tools/toffee-build`).
+
+**Folgen:**
+
+- Übernommen wird ein Build von Hand: laden, bei geänderter Firmware das Board flashen, am GamePad prüfen. Der Sitzungsstart nennt die Befehle. Ein automatischer Wechsel könnte das GamePad ohne passende Firmware stehen lassen.
+- Die Stückliste nennt weiter nur das offizielle Release. Tester bekommen die Korrekturen erst, wenn sie auf den Fork zeigt. Das ist eine eigene Entscheidung.
+- In dieses Repo kommt weiterhin kein Code von Toffee ([ADR 0005](0005-direktmodus-als-ziel.md)).
+- Enthält ein Release alles aus `stack.txt`, schlägt der Lauf mit genau dieser Meldung fehl. Dann geht es zurück zum offiziellen Release, und der Lauf wird abgeschaltet.
