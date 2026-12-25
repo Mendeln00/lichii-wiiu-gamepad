@@ -138,7 +138,7 @@ function New-SetupWindow {
     $panel.Controls.Add($detail, 0, 1)
 
     # The pairing symbols, or the arrow of the stick calibration: read with the GamePad in hand, so larger.
-    $symbolFont = @{ Pairing = & $font 40 'Segoe UI Symbol'; Arrow = & $font 110 'Segoe UI Symbol' }
+    $symbolFont = @{ Pairing = & $font 40 'Segoe UI Symbol'; Arrow = & $font 90 'Segoe UI Symbol' }
     $symbols = New-Object System.Windows.Forms.Label
     $symbols.Font = $symbolFont.Pairing
     $symbols.AutoSize = $true
@@ -148,7 +148,7 @@ function New-SetupWindow {
 
     # Old and new values of the stick calibration, a table in columns.
     $result = New-Object System.Windows.Forms.Label
-    $result.Font = & $font 10 'Consolas'
+    $result.Font = & $font 9 'Consolas'
     $result.AutoSize = $true
     $result.UseMnemonic = $false
     $result.Margin = & $padding 0 0 0 12
