@@ -14,7 +14,7 @@ Toffee gibt es für dieses Projekt in zwei Ausgaben:
 | --- | --- | --- |
 | Woher | [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) | [Releases unseres Forks](https://github.com/Mendeln00/toffee_wiiu/releases), etwa `v0.2.2-lichii.2` |
 | Inhalt | was Toffee veröffentlicht | das neueste Release von Toffee plus unsere Korrekturen |
-| Einrichten | macht nur noch die Vorschau v0.2.0 | macht die Einrichtung, immer den neuesten. Einen anderen [stellst du von Hand ein](../docs/setup.md#einen-toffeebuild-von-hand-einstellen). |
+| Einrichten | machte nur die Vorschau v0.2.0 | macht die Einrichtung, immer den neuesten. Einen anderen [stellst du von Hand ein](../docs/setup.md#einen-toffeebuild-von-hand-einstellen). |
 | Geprüft | v0.2.0 am GamePad | jeder Build mit Toffees Tests, am GamePad zuletzt der aus der [Stückliste](../host/LichiiGamepad/bill-of-materials.json) |
 | Protokoll zwischen PC und Board | 4 (v0.2.0 bis v0.2.2) | 5 |
 

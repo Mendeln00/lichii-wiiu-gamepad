@@ -17,11 +17,11 @@ Danach helfen [Wenn etwas nicht geht](#wenn-etwas-nicht-geht), [Rückmeldung](#r
 | Board Waveshare ESP32‑C5‑Zero | das einzige geprüfte Board. Andere ESP32‑C5‑Boards sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 | USB‑**Daten**kabel für das Board | Manche Kabel laden nur und übertragen keine Daten. |
 | PC mit Windows 10 oder 11, 64 Bit | mit freiem USB‑Port und Internet. Du brauchst Adminrechte oder das Kennwort eines Admins. |
-| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 650. Du installierst es selbst, aus seiner offiziellen Quelle. |
+| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 797. Du installierst es selbst, aus seiner offiziellen Quelle. |
 
 Vor der Einrichtung Lichii einmal starten und dort mindestens einen Spieleordner eintragen.
 
-Alles andere lädt die Einrichtung selbst: die Software der Brücke ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) und die Treiber für Ton und Anzeige. Von Toffee nimmt sie ab der nächsten Vorschau den neuesten Build. Welche Versionen zusammen geprüft sind, steht im Text des Releases unter „Getestet mit“. Lichii, Schlüssel, Firmware und Spiele liefert das Projekt nie mit und verlinkt auch keine inoffiziellen Quellen dafür.
+Alles andere lädt die Einrichtung selbst: die Software der Brücke ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) und die Treiber für Ton und Anzeige. Von Toffee nimmt sie immer den neuesten Build aus [unserem Fork](setup.md#toffee-mit-unseren-korrekturen). Welche Versionen zusammen geprüft sind, steht im Text des Releases unter „Getestet mit“. Lichii, Schlüssel, Firmware und Spiele liefert das Projekt nie mit und verlinkt auch keine inoffiziellen Quellen dafür.
 
 > **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs oder Screenshots. Die Einrichtung liest keine der beiden Dateien ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)).
 
@@ -78,7 +78,7 @@ Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ ma
 
 **Heb das Programm auf.** Damit reparierst und deinstallierst du die Einrichtung auch.
 
-**Du hattest schon eine ältere Vorschau?** Das neue Programm starten und „Einrichtung starten“ klicken. Deine Einstellungen und Spielprofile bleiben. Gibt es inzwischen eine andere Firmware, flasht das Programm das Board neu, und die Kopplung bleibt. Nur wenn du v0.1.0 von Hand eingerichtet hast, koppelst du das GamePad noch einmal. Läuft das Spiel wieder am GamePad, kannst du den Ordner mit dem alten ZIP löschen.
+**Du hattest schon eine ältere Vorschau?** Das neue Programm starten und „Einrichtung starten“ klicken. Deine Einstellungen und Spielprofile bleiben. Gibt es inzwischen eine andere Firmware, flasht das Programm das Board neu, und die Kopplung bleibt. Nur wenn du v0.1.0 von Hand eingerichtet hast, koppelst du das GamePad noch einmal. Läuft das Spiel wieder am GamePad, lösch das alte Programm und den Ordner mit dem alten ZIP. Das alte Programm würde auf sein altes Toffee zurückstellen.
 
 ## Spielen
 
@@ -110,16 +110,13 @@ Hilft das nicht, [melde es](#rückmeldung).
 
 ## Bekannte Haken
 
-Ton, Bild und Gyro betreffen nur die Vorschau v0.2.0.
-
 | Haken | Was du merkst |
 | --- | --- |
-| **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | Er kratzt. |
-| **Bild** ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) | Zeitweise erscheinen Blockfehler, die nach einer Weile verschwinden. |
-| **Gyro** ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) | Hoch und runter sind vertauscht und legen nur den halben Weg zurück. |
+| **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | Selten ist noch ein leichter Kratzer zu hören. |
+| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | Das GamePad vibriert nur mit einem Lichii, das neuer ist als Build 797 (2026.12.4), zurzeit also mit der Nightly. |
 | **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | Verlangt ein Spiel Text, erscheint keine Tastatur. Lichii gibt ohne Rückfrage „Eden“ ein. |
 
-**Ton, Bild und Gyro sind schon behoben.** Unsere Korrekturen liegen bei Toffee. Bis sie dort in einem Release stecken, baut unser Fork täglich einen Toffee‑Build mit ihnen. Ab der nächsten Vorschau lädt die Einrichtung immer den neuesten. Wer sich PowerShell zutraut, kann ihn schon mit v0.2.0 nutzen: [Toffee mit unseren Korrekturen](setup.md#toffee-mit-unseren-korrekturen).
+**Kratzt der Ton ständig, zeigt das Bild Blockfehler oder sind beim Gyro hoch und runter vertauscht?** Dann läuft noch das Toffee einer älteren Vorschau. Das neue Programm starten und „Einrichtung starten“ klicken.
 
 **Die Tastatur** hängt an Lichii. Stell sie dort nicht auf „Echtes Applet“ um, sonst hängt das Spiel nach der Eingabe. Eine von zwei Korrekturen hat Lichii übernommen ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728)), die andere ist noch offen ([Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)).
 
