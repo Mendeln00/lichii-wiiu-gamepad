@@ -373,19 +373,35 @@ Spieler 1 ist am GamePad ein **Handheld**, kein Pro Controller, denn manche Spie
 
 ### Sticks kalibrieren
 
-Wandert ein Stick von selbst, federt er nicht genau in die Mitte zurück. Das kommt bei älteren GamePads vor. Der Befehl misst deine Sticks und stellt Mitte, Deadzone und Bereich dafür ein:
+Das hilft, wenn
 
-```powershell
-Set-LichiiGamepadStickCalibration
-```
+- ein Stick von selbst wandert, oder
+- die Figur in eine Richtung nur geht und nicht rennt, obwohl du den Stick bis zum Anschlag drückst.
 
-Vorher das GamePad mit der Brücke verbinden, Spieler 1 [aufs GamePad legen](#spieler-1-auf-das-gamepad-legen) und das Spiel beenden. Dann führt der Befehl in etwa einer halben Minute durch:
+Beides kommt bei älteren GamePads vor: Der Stick federt nicht genau in die Mitte zurück, und auf einer Seite fehlt ihm dann der Weg. Der Befehl misst deine Sticks und stellt Mitte, Deadzone und Bereich dafür ein.
 
-1. GamePad hinlegen, Sticks nicht berühren.
-2. Zu jedem Pfeil beide Sticks bis zum Anschlag drücken und loslassen: → ↗ ↑ ↖ ← ↙ ↓ ↘, zwei Runden.
-3. Er zeigt alte und neue Werte und speichert mit Backup.
+1. Das GamePad einschalten und warten, bis das Spiel erscheint.
+2. Am PC das [Modul laden](#modul-laden-und-pc-prüfen) und das Spiel beenden. Der Wächter startet es erst wieder, wenn das GamePad einmal aus war:
 
-Die Kalibrierung gilt für genau ein GamePad. Nimmt die Drift mit der Zeit zu, misst du neu. `-WhatIf` misst und zeigt nur an, `-Reset` stellt Lichiis Standard wieder her. Lichiis eigene Regler für Deadzone und „Center axis“ wirken am GamePad nicht.
+   ```powershell
+   $game = Get-Process eden-cli
+   $null = $game.CloseMainWindow()
+   Wait-Process -InputObject $game -Timeout 20
+   ```
+
+3. Die Messung starten:
+
+   ```powershell
+   Set-LichiiGamepadStickCalibration
+   ```
+
+4. Das GamePad hinlegen und die Sticks 3 Sekunden nicht berühren.
+5. Zu jedem Pfeil beide Sticks bis zum Anschlag drücken und loslassen: → ↗ ↑ ↖ ← ↙ ↓ ↘, zwei Runden. Danach zeigt der Befehl alte und neue Werte und speichert mit Backup.
+6. Das GamePad aus‑ und wieder einschalten. Das Spiel startet mit den neuen Werten.
+
+Hast du von Hand eingerichtet, muss Spieler 1 vorher [auf dem GamePad liegen](#spieler-1-auf-das-gamepad-legen).
+
+Die Kalibrierung gilt für genau ein GamePad. Nimmt die Drift mit der Zeit zu, misst du neu. Das gilt auch nach dem Deinstallieren ohne das Häkchen zum Behalten. `-WhatIf` misst und zeigt nur an, `-Reset` stellt Lichiis Standard wieder her. Lichiis eigene Regler für Deadzone und „Center axis“ wirken am GamePad nicht.
 
 <details>
 <summary>So rechnet der Befehl</summary>

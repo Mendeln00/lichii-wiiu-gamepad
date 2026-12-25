@@ -158,6 +158,10 @@ Voraussetzung: In Toffee ist „Settings“ → „Input sharing“ an und „Sh
     - Links: Mitte x +10,2 %, y +5,9 %. Deadzone 8,5 %, Bereich 0,92, Rückstellfehler 2,2 %.
     - Rechts: Mitte x −2,0 %, y +3,1 %. Deadzone 8,3 %, Bereich 0,97, Rückstellfehler 2,0 %.
     - Die Ruhelagen, die vorher Drift gaben, liegen jetzt innen: links 5,4 %, rechts 6,0 % neben der Mitte. In Let's Go kein Drift mehr nach Loslassen, und der volle Ausschlag kommt im Spiel an.
+  - Stand 2026‑12‑25, Toffee‑Build `v0.2.2-lichii.2`, Lichii Build 797, ohne Kalibrierung: Die Figur rennt nach links und unten nicht, halber Druck lässt sie gehen. Mitgelesen über DSU: rechts und oben 255, links 9, unten 6 bis 9, in Ruhe 143, 128. Nach Lichiis Rechnung kommen links 96,5 bis 97,3 % an und unten meist weniger als 98 %, rechts und oben 100 %.
+  - Stand 2026‑12‑25, neu kalibriert, zwei Runden: Die Figur rennt in alle Richtungen.
+    - Links: Mitte x +9,6 %, y +5,8 %. Deadzone 7,9 %, Bereich 0,91.
+    - Rechts: Mitte x −2,4 %, y +6,3 %. Deadzone 10,6 %, Bereich 0,97.
 - [x] **Toffee#7 am GamePad**: Toffee‑App schließen, `local\toffee\build\pc-w\toffee-cli.exe dsu` starten (der Build aus Schritt 0, nur als CLI). Einen Stick langsam durch die Mitte bewegen und `research\tools\Measure-DsuSticks.ps1` mitlaufen lassen. Ohne Deadzone kommen auch Werte zwischen 117 und 139 an. Ergebnis in [Toffee#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7) und [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74).
   - Stand 2026‑12‑04: `toffee-cli dsu` aus dem lokalen Build, Toffee‑App zu, GamePad ohne Bild. Zwei Läufe zu 20 s, je 1251 Pakete. Erster Lauf nur waagerecht: LeftX 9 bis 255, 180 verschiedene Werte, nahe der Mitte alle von 116 bis 140. Zweiter Lauf waagerecht und senkrecht: LeftX 8 bis 255, 159 Werte, LeftY 10 bis 255, 165 Werte. Nahe der Mitte fehlen nur einzelne Werte, die der Stick beim Durchfahren übersprungen hat. Toffee#7 gibt die Sticks also ohne Deadzone weiter.
   - Der rechte Stick ruhte dabei bei 122 und 131, passend zur Mitte aus der Kalibrierung.
