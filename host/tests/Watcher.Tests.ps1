@@ -316,6 +316,36 @@ Describe 'Step-Watcher' {
             ) | Should -Be @('3 StartToffee', '8 StartToffee', '12 StartToffee')
         }
 
+        It 'pauses briefly again after a run that lasted as long as the longest pause' {
+            # The PC went to standby or woke up while the GamePad was off: toffee-cli loses the desktop capture and
+            # ends, hours apart. Such runs never report ready, so the pause grew to 60 s over the day.
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-Tick 8
+                Get-ToffeeExit 68 1
+                Get-Tick 69.9
+                Get-Tick 70
+                Get-ToffeeExit 1000 1
+                Get-Tick 1002
+            ) | Should -Be @('3 StartToffee', '8 StartToffee', '70 StartToffee', '1002 StartToffee')
+        }
+
+        It 'lets the pause grow after a run shorter than the longest pause' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 62 1
+                Get-Tick 65.9
+                Get-Tick 66
+            ) | Should -Be @('3 StartToffee', '66 StartToffee')
+        }
+
         It 'starts the grace time when toffee-cli ends during the game' {
             $state = Get-RunningWatcher
 
