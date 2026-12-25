@@ -1,6 +1,6 @@
 # 0008: Verbreitung über GitHub Releases, signiert über SignPath, gespiegelt auf GitLab
 
-- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät), Spiegel im [Nachtrag 2026‑12‑15](#nachtrag-2026-12-15-spiegel-auf-gitlab). Die Signatur verschiebt der [Nachtrag 2026‑12‑15: Antwort von SignPath](#nachtrag-2026-12-15-antwort-von-signpath) auf die Zeit nach 1.0.
+- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät), Spiegel im [Nachtrag 2026‑12‑15](#nachtrag-2026-12-15-spiegel-auf-gitlab). Die Signatur verschiebt der [Nachtrag 2026‑12‑15: Antwort von SignPath](#nachtrag-2026-12-15-antwort-von-signpath) auf die Zeit nach 1.0. Toffee kommt seit dem 2026‑12‑25 nicht aus seiner offiziellen Quelle, sondern als neuester Toffee‑Build aus unserem Fork, auch wenn dieser noch nicht in der Stückliste steht ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild)).
 - Datum: 2026-12-02
 
 ## Kontext

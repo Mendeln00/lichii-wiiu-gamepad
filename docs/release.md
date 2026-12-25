@@ -27,7 +27,7 @@ Das Skript nimmt nur Dateien, die Git verfolgt. Liegt im Modulordner eine Datei 
 ## Ablauf
 
 1. **Version:** `ModuleVersion` in `host/LichiiGamepad/LichiiGamepad.psd1` setzen, per PR. Bis 1.0 gilt 0.x, und jede 0.x erscheint als Pre‑Release (research/distribution.md, Abschnitt 7).
-2. **Text:** In `tools/release/release-notes.md` den Abschnitt „Neu seit …“ für die neue Version schreiben und die bekannten Haken auf den Stand bringen, per PR. Die Stückliste trägt der Workflow selbst ein.
+2. **Text:** In `tools/release/release-notes.md` den Abschnitt „Neu seit …“ für die neue Version schreiben und die bekannten Haken auf den Stand bringen, per PR. In `README.md`, `docs/tester.md` und `docs/setup.md` dabei streichen, was nur für die vorige Vorschau gilt. Die Stückliste trägt der Workflow selbst ein.
 3. **Probelauf:** In GitHub unter Actions → Release → „Run workflow“ auf `main` starten, oder:
 
    ```powershell

@@ -214,14 +214,51 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Fix | Should -Match ([regex]::Escape('https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v0.3.0'))
         }
 
-        It 'warns for a toffee-cli that is not the tested version, comparing by number: <Version>' -ForEach @(
+        It 'warns for a toffee-cli that is older than the tested version, or an own build: <Version>' -ForEach @(
             @{ Version = '0.2.0' }
-            @{ Version = '0.10.0' }
             @{ Version = '0.3.0-dev' }
         ) {
             $check = Get-Check (New-VersionState -Toffee $Version) 'toffee-version'
             $check.Status | Should -Be 'Warn'
             $check.Message | Should -Match 'geprüft ist v0\.3\.0'
+        }
+
+        # The setup always takes the newest build, so a newer one is as it should be.
+        It 'passes a toffee-cli newer than the tested version, comparing by number, and names both' {
+            $check = Get-Check (New-VersionState -Toffee '0.10.0') 'toffee-version'
+            $check.Status | Should -Be 'Pass'
+            $check.Message | Should -BeLike '*v0.10.0*neuer*v0.3.0*'
+        }
+
+        # The versions of the bill of materials since #209: builds of the fork (ADR 0006).
+        It 'compares builds of the fork by their number, after the release they start from: <Version> is a <Status>' -ForEach @(
+            @{ Version = '0.2.0'; Status = 'Fail' }
+            @{ Version = '0.2.2'; Status = 'Fail' }
+            @{ Version = '0.2.2-lichii.1'; Status = 'Fail' }
+            @{ Version = '0.2.2-lichii.2'; Status = 'Warn' }
+            @{ Version = '0.2.2-lichii.9'; Status = 'Warn' }
+            @{ Version = '0.2.2-lichii.10'; Status = 'Pass' }
+            @{ Version = '0.2.2-lichii.11'; Status = 'Pass' }
+            @{ Version = '0.2.3-lichii.1'; Status = 'Pass' }
+            # An official release does not have the fixes of the fork.
+            @{ Version = '0.2.3'; Status = 'Warn' }
+            # Own builds: only their release tells their age.
+            @{ Version = '0.2.2-dev'; Status = 'Warn' }
+            @{ Version = '0.2.2-lichii.1.ton2'; Status = 'Warn' }
+            @{ Version = '0.2.1-dev'; Status = 'Fail' }
+        ) {
+            $state = New-VersionState -Toffee $Version
+            $state.BillOfMaterials = [pscustomobject]@{
+                Lichii = $script:TestBom.Lichii
+                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Mendeln00/toffee_wiiu'; MinVersion = '0.2.2-lichii.2'; TestedVersion = '0.2.2-lichii.10' }
+            }
+            (Get-Check $state 'toffee-version').Status | Should -Be $Status
+        }
+
+        It 'says why a toffee-cli is too old, and sends to the setup, which flashes the matching firmware too' {
+            $check = Get-Check (New-VersionState -Toffee '0.1.2') 'toffee-version'
+            $check.Message | Should -BeLike '*mindestens v0.2.0*Firmware*'
+            $check.Fix | Should -BeLike '*Einrichtung*flasht*'
         }
 
         It 'warns when the file version of toffee-cli names no version' {

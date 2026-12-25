@@ -6,9 +6,11 @@
         Pure function (ADR 0008, #151). Returns an object with
         - Lichii: MinBuild and TestedBuild, whole numbers. Below MinBuild the solution does not work, TestedBuild
           is the one tested on hardware.
-        - Bridge: Name, Repository, MinVersion, TestedVersion (major.minor.patch) and Sha256, the files of the
-          tested release from its SHA256SUMS.txt. App, toffee-cli and firmware come from one release, so every
-          file name carries "v" and the tested version.
+        - Bridge: Name, Repository, MinVersion, TestedVersion, FirmwareKey and Sha256, the files of the tested
+          release from its SHA256SUMS.txt. App, toffee-cli and firmware come from one release, so every file name
+          carries "v" and the tested version. A version is a release (0.2.2) or a build of the fork
+          (0.2.2-lichii.2, ADR 0006). FirmwareKey is the "Firmware key" in the notes of that build: builds with the
+          same key have the same firmware, so the board needs no flashing between them.
         - Audio: Device, Name, HardwareId, Version, Package (Repository, Commit, Path, Sha256) and Source
           (Repository, Tag, Sha256). Package names the signed driver package at a fixed commit, Source the
           source code at its tag, with the license texts (#47). For an INF the checksum is the one of its CRLF
@@ -117,16 +119,23 @@
     }
 
     # --- Bridge: one release of Toffee --------------------------------------
-    $semver = '^\d+\.\d+\.\d+$'
-    $minVersion = & $read 'bridge.minVersion' $semver
-    $testedVersion = & $read 'bridge.testedVersion' $semver
-    if ([version]$minVersion -gt [version]$testedVersion) {
-        throw "bridge.minVersion ($minVersion) in der Stückliste liegt über bridge.testedVersion ($testedVersion)."
+    $readVersion = {
+        param([string]$Path)
+        $value = & $read $Path '^\d'
+        $version = ConvertFrom-ToffeeVersion -Version $value
+        if ($null -eq $version -or $version.Own) { throw "$Path in der Stückliste ist ungültig: $value" }
+        [pscustomobject]@{ Text = $value; Order = $version.Order }
+    }
+    $minVersion = & $readVersion 'bridge.minVersion'
+    $testedVersion = & $readVersion 'bridge.testedVersion'
+    if ($minVersion.Order -gt $testedVersion.Order) {
+        throw "bridge.minVersion ($($minVersion.Text)) in der Stückliste liegt über bridge.testedVersion ($($testedVersion.Text))."
     }
     $bridgeFiles = & $readFiles 'bridge.sha256'
     foreach ($name in $bridgeFiles.Keys) {
-        if ($name.IndexOf("v$testedVersion", [System.StringComparison]::Ordinal) -lt 0) {
-            throw "Die Datei $name in bridge.sha256 der Stückliste stammt nicht aus dem geprüften Release v$testedVersion."
+        # The whole version: "v0.2.2" is also the start of "v0.2.2-lichii.2".
+        if ($name -cnotmatch "-v$([regex]::Escape($testedVersion.Text))-(?!lichii\.)") {
+            throw "Die Datei $name in bridge.sha256 der Stückliste stammt nicht aus dem geprüften Release v$($testedVersion.Text)."
         }
     }
 
@@ -158,8 +167,9 @@
         Bridge        = [pscustomobject][ordered]@{
             Name          = [string](& $read 'bridge.name')
             Repository    = & $read 'bridge.repository' $repository
-            MinVersion    = $minVersion
-            TestedVersion = $testedVersion
+            MinVersion    = $minVersion.Text
+            TestedVersion = $testedVersion.Text
+            FirmwareKey   = & $read 'bridge.firmwareKey' '^[0-9a-f]+$'
             Sha256        = $bridgeFiles
         }
         Audio         = $audio

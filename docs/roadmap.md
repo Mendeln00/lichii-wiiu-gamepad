@@ -7,8 +7,8 @@ Ziel ist der **Direktmodus**: Das GamePad wird ohne Wii U gekoppelt und von der 
 | M0 | **Fundament** | Repo, Skills, Doku, CI, Host‑Modul mit Diagnose | ✅ fertig | — |
 | M1 | **Host bereit** | Die Spielanzeige ist isoliert, Lichii nimmt DSU an, der Spielton ist getrennt | ✅ fertig | M0 |
 | M2 | **GamePad koppeln ohne Wii U** | Die Brücke koppelt das GamePad ohne Konsole und zeigt ein Testbild. Das war der riskanteste Teil und kam deshalb zuerst. | ✅ fertig | M0 |
-| M3 | **Bild und Ton zum GamePad** | Toffee bringt Spielanzeige und Spielton ohne Bild‑ und Tonfehler zum GamePad. | Läuft. Blockfehler und Kratzen sind im [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild) behoben und warten auf ein Release von Toffee ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)). | M1, M2 |
-| M4 | **Eingabe an Lichii** | Tasten, Sticks, Gyro und Touch gehen von der Brücke per DSU an Lichii | Läuft. Es fehlt nur das Gyro: im Toffee‑Build behoben, wartet auf ein Release von Toffee ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106), [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)). | M2 |
+| M3 | **Bild und Ton zum GamePad** | Toffee bringt Spielanzeige und Spielton ohne Bild‑ und Tonfehler zum GamePad. | Läuft. Blockfehler und Kratzen sind im [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild) behoben, den die Einrichtung ab der nächsten Vorschau lädt. Offen ist die Übernahme in ein Release von Toffee ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)). | M1, M2 |
+| M4 | **Eingabe an Lichii** | Tasten, Sticks, Gyro und Touch gehen von der Brücke per DSU an Lichii | Läuft. Tasten, Sticks und Touch sind fertig. Das Gyro ist im Toffee‑Build behoben, offen ist die Übernahme in ein Release von Toffee ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106), [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121)). | M2 |
 | M5 | **Isolation und Komfort** | Der PC bleibt nutzbar, Einrichtung per Doppelklick, Spielprofile, Tastenbelegung | Das meiste ist fertig. Offen sind das Menü am GamePad ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19)), der Wechsel zur Wii U ([#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161)), die Tastatur im Spiel ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) und ein zweites Board ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). | M3, M4 |
 | M6 | **Upstream** | Verbesserungen gehen als PRs an Lichii und Toffee | Läuft. Mehrere Korrekturen sind übernommen, weitere liegen als PR bei Toffee und Lichii. | M4 |
 | Plan B | **Wii U als Relay** | Nur falls der Direktmodus scheitert: moonlight‑wiiu auf der Konsole, Fork mit DSU‑Server | ruht | — |
@@ -17,7 +17,7 @@ Ziel ist der **Direktmodus**: Das GamePad wird ohne Wii U gekoppelt und von der 
 
 - **Risiko zuerst**: Erst beweisen, dass Kopplung und Testbild ohne Konsole klappen, dann alles andere darauf bauen.
 - **Tracer Bullets**: Erst ein dünner Durchstich durch alle Schichten, dann verbreitern.
-- **Upstream zuerst**: Lichii und Toffee nur konfigurieren. Wo ein Patch nötig ist, geht er als Issue oder PR an das Projekt. Bis Toffee ihn übernimmt, steckt er im Toffee‑Build ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-23-eigene-builds-auf-zeit)).
+- **Upstream zuerst**: Lichii und Toffee nur konfigurieren. Wo ein Patch nötig ist, geht er als Issue oder PR an das Projekt. Bis Toffee ihn übernimmt, steckt er im Toffee‑Build, den die Einrichtung lädt ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-23-eigene-builds-auf-zeit)).
 - **Testbar**: Logik ist reine Funktion mit Tests. Hardware‑Schritte stehen als Prüfliste im Issue oder als Wizard (`/wizard`).
 
 ## Verbreitung
