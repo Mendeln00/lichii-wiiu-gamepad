@@ -1,17 +1,24 @@
 ﻿function Get-SetupStepTitle {
     <#
     .SYNOPSIS
-        Returns the titles of the ten steps of the setup, or of the five of the removal, in their order.
+        Returns the titles of the ten steps of the setup, of the five of the removal or of the four of the stick
+        calibration (Stick-Kalibrierung), in their order.
     .DESCRIPTION
         Pure function. The window of the setup lists them before the run starts; Get-SetupPlan names the steps
         the same way.
     .PARAMETER Removal
         The steps of Uninstall-LichiiGamepad.
+    .PARAMETER Calibration
+        The steps of Invoke-StickCalibrationRun: connecting, then the three of Set-LichiiGamepadStickCalibration.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param([switch]$Removal)
+    param(
+        [switch]$Removal,
+        [switch]$Calibration
+    )
 
+    if ($Calibration) { return 'GamePad verbinden', 'Sticks ruhen lassen', 'Sticks messen', 'Werte speichern' }
     if ($Removal) { return 'PC prüfen', 'Wächter', 'Treiber', 'Eingabeprofil', 'Dateien' }
     'PC prüfen', 'Brücke laden', 'Board flashen', 'GamePad koppeln', 'Tongerät', 'Lichii einstellen', 'Spielprofile', 'Spielanzeige', 'Wächter', 'Diagnose'
 }
@@ -19,25 +26,53 @@
 function ConvertFrom-SetupMessage {
     <#
     .SYNOPSIS
-        Reads what a message of Install-LichiiGamepad means for the window of the setup.
+        Reads what a message of a run means for the window of the setup.
     .DESCRIPTION
         Pure function. Returns Kind and the fields of that kind:
-        - Step: the header of a step ("== Schritt 3 von 10: Board flashen =="), with Number, Total and Title.
+        - Step: the header of a step ("== Schritt 3 von 10: Board flashen =="), with Number, Total, Title and Detail.
+          Detail is what to do in the whole step: the lines after the header, mostly none. The steps of
+          Set-LichiiGamepadStickCalibration ("Schritt 1 von 3: GamePad hinlegen ...") count from the second one of
+          Get-SetupStepTitle -Calibration on.
         - Pairing: the symbols to enter at the GamePad, with Symbols ("♠ ♥ ♦ ♣") and Names ("Pik, Herz, Karo, Kreuz").
+        - Arrow: the next press of the stick calibration (Measure-GamepadStick), with Arrow ("↑"), Progress ("Runde 1
+          von 2, Pfeil 3 von 8") and Detail, what to do.
+        - Result: the table of old and new values of Set-LichiiGamepadStickCalibration.
         - Text: any other message.
         Every kind carries Text, the message without the blank lines around it.
     .PARAMETER Text
-        The message, as Install-LichiiGamepad writes it to the information stream.
+        The message, as the command writes it to the information stream.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
 
     $trimmed = $Text.Trim("`r", "`n")
-    $header = [regex]::Match($trimmed, '^\s*== Schritt (\d+) von (\d+): (.+?) ==\s*$')
+    $header = [regex]::Match($trimmed, '^\s*== Schritt (\d+) von (\d+): (.+?) ==\s*?(?:\r?\n([\s\S]+))?$')
     if ($header.Success) {
-        return [pscustomobject][ordered]@{ Kind = 'Step'; Number = [int]$header.Groups[1].Value; Total = [int]$header.Groups[2].Value; Title = $header.Groups[3].Value; Text = $trimmed.Trim() }
+        return [pscustomobject][ordered]@{
+            Kind = 'Step'; Number = [int]$header.Groups[1].Value; Total = [int]$header.Groups[2].Value; Title = $header.Groups[3].Value
+            Detail = $header.Groups[4].Value.Trim(); Text = $trimmed.Trim()
+        }
     }
+    $measuring = [regex]::Match($trimmed, '^Schritt ([1-3]) von 3: (.+)$')
+    if ($measuring.Success) {
+        $titles = @(Get-SetupStepTitle -Calibration)
+        $number = [int]$measuring.Groups[1].Value + 1
+        $title = $titles[$number - 1]
+        $detail = $measuring.Groups[2].Value.Trim()
+        return [pscustomobject][ordered]@{
+            Kind = 'Step'; Number = $number; Total = $titles.Count; Title = $title; Detail = $detail
+            Text = "== Schritt $number von $($titles.Count): $title ==`n$detail"
+        }
+    }
+    $press = [regex]::Match($trimmed, '^\s*(Runde \d+ von \d+, Pfeil \d+ von \d+):\s+(\S)\s+(\S)(.+)$')
+    if ($press.Success) {
+        return [pscustomobject][ordered]@{
+            Kind = 'Arrow'; Arrow = $press.Groups[2].Value; Progress = $press.Groups[1].Value
+            Detail = $press.Groups[3].Value.ToUpperInvariant() + $press.Groups[4].Value.TrimEnd(); Text = $trimmed
+        }
+    }
+    if ($trimmed -match '^Stick\s+Wert\s+Alt\s+Neu\s') { return [pscustomobject][ordered]@{ Kind = 'Result'; Text = $trimmed } }
     $pairing = [regex]::Match($trimmed, '(?m)^\s*Symbole:\s*(.+?)\s*$')
     if ($pairing.Success) {
         $symbols = $pairing.Groups[1].Value
@@ -111,6 +146,8 @@ function Get-SetupOption {
     .DESCRIPTION
         Pure function. Each option has Id, the value of -Redo of Install-LichiiGamepad or the switch of
         Uninstall-LichiiGamepad, Step, the number of the step that does it, and Text with the symptom it helps against.
+        StickCalibration is no part of the setup but a run of its own (Invoke-StickCalibrationRun), so it is ticked
+        alone (Get-SetupOptionConflict).
     .PARAMETER Action
         Repair or Remove.
     #>
@@ -127,6 +164,32 @@ function Get-SetupOption {
     & $option 'GameProfiles' 7 'Spielprofile neu anlegen: Spiele fehlen oder liegen jetzt woanders'
     & $option 'LichiiConfig' 6 'Lichii am GamePad zurücksetzen: Grafik oder Steuerung sind verstellt'
     & $option 'Watcher' 9 'Wächter neu anmelden: Das Spiel startet nicht, oder es soll ein anderes sein'
+    & $option 'StickCalibration' 0 'Sticks kalibrieren: Ein Stick wandert, oder die Figur rennt in eine Richtung nicht'
+}
+
+function Get-SetupOptionConflict {
+    <#
+    .SYNOPSIS
+        Returns the positions of the options that cannot stay ticked once another one is ticked.
+    .DESCRIPTION
+        Pure function. The stick calibration and the repair are different runs, and one click starts one run. After a
+        repair the watcher starts a game when the GamePad is on, so the calibration could not simply follow.
+    .PARAMETER Option
+        The options (Get-SetupOption).
+    .PARAMETER Index
+        The position of the option just ticked, from 0.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [Parameter(Mandatory)][object[]]$Option,
+        [Parameter(Mandatory)][int]$Index
+    )
+
+    $alone = $Option[$Index].Id -eq 'StickCalibration'
+    for ($i = 0; $i -lt $Option.Count; $i++) {
+        if ($i -ne $Index -and ($alone -or $Option[$i].Id -eq 'StickCalibration')) { $i }
+    }
 }
 
 function Select-SetupRedo {

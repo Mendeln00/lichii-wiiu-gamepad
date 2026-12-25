@@ -10,14 +10,22 @@
         Lichii's settings, the game profiles and the game display are always Pending: their commands compare and
         change only what differs, and say so. Flashing and pairing leave nothing on the PC; the note of the setup
         (setup.json) says whether they are done. Redo repeats steps that are done, to repair them.
+        The board is flashed when its firmware changes, not when only the version of Toffee does: builds with the
+        same firmware key have the same firmware. It is also flashed when the watcher starts a toffee-cli that the
+        setup does not know. Somebody chose it by hand and may have flashed its firmware, and with a firmware that
+        does not fit the GamePad does not connect (ADR 0006, #209).
+        Old builds of Toffee are an entry of their own, Cleanup, between steps 9 and 10. It has no number and is
+        there only when a folder is to be deleted (#212).
     .PARAMETER State
         What the setup found on the PC:
-        BridgeVersion, BridgeFolder, BridgeFromToffeePath, BridgeMissing (names of the files to load),
-        FlashedVersion, Paired, Redo, WatcherRunning, AudioAction (Install or Reuse), AudioCreated (the setup created
+        BridgeVersion, BridgeRepository, FirmwareKey, BridgeFolder, BridgeFromToffeePath, BridgeMissing (names of the
+        files to load), FlashedVersion, FlashedFirmware, WatcherToffee (the toffee-cli the watcher starts now, or
+        $null), KnownToffee (those the setup gave it), Paired, Redo, WatcherRunning, AudioAction (Install or Reuse), AudioCreated (the setup created
         the device), AudioName, AudioVersion, AudioHardwareId, LichiiConfigPath, LichiiConfigExists, InputProfilePath,
         GameFolder (paths), GameProfilePath, GameDisplayName ($null when the watcher streams a window), GameDisplayActive,
         DisplayDriverPresent, DisplayDriverName, DisplayDriverTag,
-        WatcherCurrent, WatcherGameProfile, WatcherTaskName and WatcherConfigPath.
+        WatcherCurrent, WatcherGameProfile, WatcherTaskName, WatcherConfigPath and OldBridge (the folders to delete,
+        as Select-OldBridgeFolder returns them).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -40,17 +48,21 @@
     }
     else {
         $bridge = & $step 2 'Bridge' 'Brücke laden' 'Pending' -Change @(
-            "Toffee $version aus seinem Release auf GitHub laden und gegen die Prüfsummen der Stückliste prüfen: $($missing -join ', '). Ablage: $($State.BridgeFolder)"
+            "Toffee $version von GitHub laden ($($State.BridgeRepository)) und die Prüfsummen vergleichen: $($missing -join ', '). Ablage: $($State.BridgeFolder)"
         )
     }
 
     # 3 and 4: flash and pair
-    $flashPending = $State.FlashedVersion -ne $version -or $redo -contains 'Flash'
+    $byHand = [bool]$State.WatcherToffee -and @($State.KnownToffee) -notcontains $State.WatcherToffee
+    $flashPending = $State.FlashedFirmware -ne $State.FirmwareKey -or $byHand -or $redo -contains 'Flash'
     $pairPending = -not $State.Paired -or $redo -contains 'Pair'
 
     if ($flashPending) {
         $change = @("Die Firmware von Toffee $version auf das Board flashen, mit dem esptool aus Toffees Firmware-Paket. Das Board steckt dafür am nativen USB-Port.")
-        if ($State.FlashedVersion -and $State.FlashedVersion -ne $version) {
+        if ($byHand) {
+            $change[0] += " Der Wächter nutzt zurzeit ein von Hand gewähltes toffee-cli ($($State.WatcherToffee)), auf dem Board ist deshalb vielleicht eine andere Firmware."
+        }
+        elseif ($State.FlashedVersion -and $State.FlashedVersion -ne $version) {
             $change[0] += " Auf dem Board ist bisher die Firmware von Toffee $($State.FlashedVersion)."
         }
         $flash = & $step 3 'Flash' 'Board flashen' 'Pending' -Change $change
@@ -135,6 +147,7 @@
     }
     else {
         $which = if ($State.WatcherGameProfile -and $redo -notcontains 'Watcher') { " Er startet weiter `"$($State.WatcherGameProfile)`"." } else { ' Welches Spiel er startet, fragt die Einrichtung.' }
+        if ($byHand) { $which += " Er nutzt dann wieder toffee-cli aus Toffee $version." }
         $watcher = & $step 9 'Watcher' 'Wächter' 'Pending' -Change @(
             ("Wächter anmelden: Einstellungen $($State.WatcherConfigPath), daneben den Starter LichiiGamepadWatcher.exe bauen, " +
             "die Aufgabe $($State.WatcherTaskName) bei deiner Anmeldung anlegen (ohne Adminrechte) und den Wächter starten.$which")
@@ -162,6 +175,13 @@
     $profiles
     $display
     $watcher
+    $old = @($State.OldBridge | Where-Object { $_ })
+    if ($old.Count -gt 0) {
+        [pscustomobject][ordered]@{
+            Number = $null; Id = 'Cleanup'; Title = 'Alte Toffee-Builds löschen'; Status = 'Pending'; Note = ''
+            Change = @($old | ForEach-Object { 'Toffee {0} ({1} MB), sobald der Wächter umgestellt ist: {2}' -f $_.Name, [math]::Round($_.Length / 1MB), $_.Path })
+        }
+    }
     & $step 10 'Diagnose' 'Diagnose' 'ReadOnly'
 }
 

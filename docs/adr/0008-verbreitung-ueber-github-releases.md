@@ -1,6 +1,6 @@
 # 0008: Verbreitung über GitHub Releases, signiert über SignPath, gespiegelt auf GitLab
 
-- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät), Spiegel im [Nachtrag 2026‑12‑15](#nachtrag-2026-12-15-spiegel-auf-gitlab). Die Signatur verschiebt der [Nachtrag 2026‑12‑15: Antwort von SignPath](#nachtrag-2026-12-15-antwort-von-signpath) auf die Zeit nach 1.0.
+- Status: angenommen. Tongerät ergänzt im [Nachtrag 2026‑12‑09](#nachtrag-2026-12-09-tongerät), Spiegel im [Nachtrag 2026‑12‑15](#nachtrag-2026-12-15-spiegel-auf-gitlab). Die Signatur verschiebt der [Nachtrag 2026‑12‑15: Antwort von SignPath](#nachtrag-2026-12-15-antwort-von-signpath) auf die Zeit nach 1.0. Toffee kommt seit dem 2026‑12‑25 nicht aus seiner offiziellen Quelle, sondern als neuester Toffee‑Build aus unserem Fork, auch wenn dieser noch nicht in der Stückliste steht ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild)).
 - Datum: 2026-12-02
 
 ## Kontext
@@ -81,7 +81,7 @@ SignPath hat dem Maintainer auf die Anfrage vom 2026‑12‑09 per E‑Mail gean
 - **Bekanntheit entscheidet.** Neue oder wenig bekannte Projekte lehnt SignPath nach eigener Aussage in der Regel ab, auch bei gutem Code. Gemeint sind Sichtbarkeit und eine Community: Sterne, Forks, Mitwirkende, Erwähnungen von anderen, Rückhalt durch Institutionen. Am 2026‑12‑15 hatte das Repo einen Stern, keine Forks, einen Mitwirkenden und noch kein Release.
 - **1.0 erscheint unsigniert.** Ein Antrag zu 1.0 hätte nach dieser Antwort kaum Aussicht. Die Signatur über SignPath bleibt das Ziel. Der Antrag folgt, wenn das Projekt bekannter ist ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)). Die Entscheidung oben, „Signatur über die SignPath Foundation“, gilt damit erst ab dem Antrag, nicht für 1.0.
 - **Verworfen:** ein Antrag schon zu 1.0. Er kostet wenig, wäre aber nach der Antwort voraussichtlich abgelehnt. Certum bleibt verworfen (Kosten, Klarname im Zertifikat).
-- **Folgen von unsigniert:** SmartScreen warnt, Smart App Control blockiert das Setup. PowerShell lädt Skripte aus dem Internet ohne Signatur nur, wenn der Nutzer sie freigibt, wie heute bei der [Tester‑Vorschau](../tester.md#entpacken-und-laden).
+- **Folgen von unsigniert:** SmartScreen warnt, Smart App Control blockiert das Setup. PowerShell lädt Skripte aus dem Internet ohne Signatur nur, wenn der Nutzer sie freigibt, wie heute bei der [Tester‑Vorschau](../setup.md#modul-laden-und-pc-prüfen).
 - **Seiten:** „Code signing policy“ und die Rollen kommen erst mit dem Antrag. Die Datenschutzerklärung hängt nicht an SignPath und bleibt für 1.0 geplant.
 - **Treiber von FxSound:** Die Antwort verlangt die OSI‑Lizenz für die Bestandteile in den signierten Dateien. Das passt zum Laden aus dem Nachtrag 2026‑12‑09, ist aber keine Zusage. Es bleibt beim Laden.
 - **PowerShell‑Skripte:** weiter offen. Die Bedingungen nennen nur Binärdateien, Pakete und Installer. Beide Fragen gehören in den Antrag (#174).

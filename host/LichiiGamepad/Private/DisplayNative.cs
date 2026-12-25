@@ -2,14 +2,19 @@
 // moves a display, for Set-DisplayPosition, turns on the display of the Virtual Display Driver, for Enable-GameDisplay,
 // makes the window of the setup sharp, for Show-LichiiGamepadSetup,
 // and keeps a window visible, for Test-WindowMinimized,
-// Restore-WindowInBackground, Test-WindowPinned and Set-WindowPinned. Bounds and positions are in physical pixels.
+// Restore-WindowInBackground, Test-WindowResponding, Test-WindowPinned and Set-WindowPinned.
+// Bounds and positions are in physical pixels.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace LichiiGamepad
 {
+    // What became of PinWindow: Pending while the program of the window does not answer yet.
+    public enum PinResult { Done, Refused, Pending }
+
     public sealed class DisplayInfo
     {
         public string GdiName;
@@ -67,6 +72,15 @@ namespace LichiiGamepad
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam,
+            uint flags, uint milliseconds, out IntPtr result);
+
+        private const uint MessageNull = 0;             // WM_NULL: does nothing, but the window has to answer it.
+        // SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT: no wait for a program Windows already counts as hanging, nor for
+        // a window that goes away.
+        private const uint GiveUpWhenHungOrGone = 0x2 | 0x20;
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetWindow(IntPtr window, uint command);
@@ -408,6 +422,15 @@ namespace LichiiGamepad
             return ShowWindowAsync(window, ShowNoActivate);
         }
 
+        // Whether the program of a window takes its messages, waiting at most that many milliseconds for the answer. False for
+        // a window that is gone.
+        public static bool IsWindowResponding(IntPtr window, int milliseconds)
+        {
+            IntPtr result;
+            return SendMessageTimeout(window, MessageNull, IntPtr.Zero, IntPtr.Zero, GiveUpWhenHungOrGone,
+                (uint)milliseconds, out result) != IntPtr.Zero;
+        }
+
         // The window style (GWL_STYLE), as SDL 3 sets it: WS_POPUP in fullscreen, WS_CAPTION and more in a window.
         public static int GetWindowStyle(IntPtr window)
         {
@@ -451,12 +474,31 @@ namespace LichiiGamepad
         // Pins a window to its display, or lets it go, without moving or activating it. "Show desktop" minimizes
         // every window it can, and lays the desktop window over the others. A window without a minimize box it
         // leaves alone, and a topmost window stays above the desktop; HWND_TOPMOST also lays it over the taskbar
-        // of its display. Asynchronous, so a hanging program does not hold the caller. False when Windows could
-        // not pass it on, as for a window that is gone.
+        // of its display. Refused when Windows could not pass it on, as for a window that is gone.
+        // SetWindowLong sends WM_STYLECHANGING to the window and returns only once its program answered, for a game
+        // once after 72 s (#204). So it runs on a thread of its own, and the caller waits at most that many
+        // milliseconds. Pending says it goes on there and takes effect once the program answers. One call after the
+        // other, so the last one counts.
+        public static PinResult PinWindow(IntPtr window, bool pin, int milliseconds)
+        {
+            Task<bool> task;
+            lock (PinLock)
+            {
+                task = lastPin.ContinueWith<bool>(delegate (Task<bool> before) { return PinWindowAndWait(window, pin); },
+                    TaskScheduler.Default);
+                lastPin = task;
+            }
+            if (!task.Wait(milliseconds)) { return PinResult.Pending; }
+            return task.Result ? PinResult.Done : PinResult.Refused;
+        }
+
+        private static readonly object PinLock = new object();
+        private static Task<bool> lastPin = Task.FromResult(true);
+
         // Reading and writing the style is no single step: should the program switch its style in between, as SDL
         // does when it goes fullscreen, the old style comes back. The watcher pins eden-cli -f only once it is
-        // fullscreen, and checks the style afterwards (#178).
-        public static bool PinWindow(IntPtr window, bool pin)
+        // fullscreen and answers, and checks the style afterwards (#178, #204).
+        private static bool PinWindowAndWait(IntPtr window, bool pin)
         {
             int style = GetWindowLong(window, WindowStyle);
             int wanted = pin ? style & ~StyleMinimizeBox : style | StyleMinimizeBox;

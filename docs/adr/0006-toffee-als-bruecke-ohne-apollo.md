@@ -1,6 +1,6 @@
 # 0006: Toffee mit ESP32‑C5 als Brücke, ohne Apollo
 
-- Status: angenommen
+- Status: angenommen. „Toffee bleibt unverändert“ schränkt der [Nachtrag 2026‑12‑23](#nachtrag-2026-12-23-eigene-builds-auf-zeit) ein: Bis Toffee unsere Korrekturen hat, baut der Fork sie auf das neueste Release. Welches Toffee die Einrichtung lädt, legt der [Nachtrag 2026‑12‑25](#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild) fest: immer den neuesten Toffee‑Build aus dem Fork.
 - Datum: 2026-12-05
 
 ## Kontext
@@ -16,7 +16,7 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 | Einschalten bis Spielbild | 4,5–4,8 s mit dem Wächter |
 | Reichweite | im Zimmer stabil bis etwa 5 m. Durch eine Steinwand reißt der Stream bei etwa 6 m ab. |
 | Kanal | 36, 40 und 44 ohne Unterschied. Die Brücke wählt ihn bei der Kopplung selbst ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)). |
-| Ton | Am GamePad kommt nur der Spielton an. Er kratzt, die Ursache ist offen ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)). |
+| Ton | Am GamePad kommt nur der Spielton an. Er kratzt ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)). Ursachen sind vertauschte Tonblöcke, ein zu kleiner Tonpuffer und ADPCM. Die Korrekturen liegen als [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16) und [Toffee#17](https://github.com/Gavwalsh15/toffee_wiiu/pull/17) bei Toffee, mit beiden klingt der Ton am GamePad sauber. |
 | Eingabe | per DSU: alle Tasten mit dem richtigen Bit, linker Stick, Touch bis in die Ecken. Die Beschleunigungsachsen passen nicht zu Lichii ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)). |
 | Isolation | Abnahme bestanden ([#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16), [ADR 0004](0004-isolation-durch-eigene-kanaele.md)) |
 | Wächter | startet das Spiel beim Einschalten, beendet es nach dem Nachlauf und fängt Ab‑ und Anstecken des Boards ab ([#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85)) |
@@ -45,3 +45,51 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 - **Kanal und Funkregion** stellt niemand ein. Ruckelt es, koppelt man neu, dann sucht die Brücke den Kanal von vorn. Die Region bleibt bei Toffees fester Einstellung Irland. In Europa ändert das nichts ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)).
 - **Stückliste:** Sie nennt die Version von Toffee (App und Firmware) und das Board.
 - **Meilensteine:** M3 heißt jetzt: Toffee bringt Spielanzeige und Spielton zum GamePad. Dazu gehören [#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79), [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110), [#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119) und [#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120). Zu M4 gehören [#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74), [#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106) und [#121](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/121).
+
+## Nachtrag 2026-12-23: Eigene Builds auf Zeit
+
+**Anlass:** Mit Toffee v0.2.2 stimmen die Achsen der Bewegung für Lichii weiterhin nicht ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)), und Toffee#9 ist geschlossen. Die Korrekturen für Bild, Ton, Akku und Rumble liegen als PRs bei Toffee. Auf jedes Release zu warten, dauert dem Nutzer zu lange. Einen eigenen Stand von Hand zu pflegen, kostet bei jedem Release wieder Arbeit.
+
+**Entscheidung:**
+
+- **Jede Korrektur ist ein eigener Zweig und geht als PR an Toffee.** Der Fork ist kein eigenes Toffee, sondern überbrückt die Zeit bis zur Übernahme.
+- **Der Fork baut selbst.** Der Branch `lichii-build` in [`Mendeln00/toffee_wiiu`](https://github.com/Mendeln00/toffee_wiiu) setzt täglich auf GitHub die Korrekturen aus `stack.txt` auf das neueste Release von Toffee und veröffentlicht das Ergebnis als Vorabversion, etwa `v0.2.2-lichii.1`. Der PC muss dafür nicht laufen.
+- **Eine Korrektur fällt von selbst weg**, sobald das Release sie enthält. Für die Achsen entscheidet zusätzlich ein Test: Besteht ihn das unveränderte Release, hat Toffee das Problem auf eigene Art gelöst.
+- **Im Zweifel kein Build.** Lässt sich eine Korrektur nicht zusammenführen oder schlägt ein Test fehl, bleibt der letzte Build stehen, und der Sitzungsstart meldet es (`tools/toffee-build`).
+
+**Folgen:**
+
+- Übernommen wird ein Build von Hand, seit dem 2026‑12‑25 mit der Einrichtung ([Nachtrag](#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild)): laden, bei geänderter Firmware das Board flashen, am GamePad prüfen. Der Sitzungsstart nennt die Befehle. Ein automatischer Wechsel könnte das GamePad ohne passende Firmware stehen lassen.
+- Die Stückliste nennt weiter nur das offizielle Release. Tester bekommen die Korrekturen erst, wenn sie auf den Fork zeigt. Das ist eine eigene Entscheidung. Sie fiel am 2026‑12‑25, siehe den [Nachtrag](#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild).
+- In dieses Repo kommt weiterhin kein Code von Toffee ([ADR 0005](0005-direktmodus-als-ziel.md)).
+- Enthält ein Release alles aus `stack.txt`, schlägt der Lauf mit genau dieser Meldung fehl. Dann geht es zurück zum offiziellen Release, und der Lauf wird abgeschaltet.
+
+## Nachtrag 2026-12-25: Die Einrichtung lädt den Toffee‑Build
+
+**Anlass:** Tester bekommen mit der Einrichtung Toffee v0.2.0, also kratzenden Ton, Blockfehler im Bild und ein vertauschtes Gyro. Alles drei ist im Toffee‑Build behoben. Ihn von Hand einzustellen, verlangt PowerShell und das Flashen in der Toffee‑App. Dazu kam eine Falle: Ein späterer Lauf der Einrichtung stellte den Wächter auf v0.2.0 zurück, flashte das Board aber nicht. Beide sprachen dann verschiedene Protokolle, und das GamePad verband sich nicht ([#209](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/209)).
+
+**Entscheidung des Maintainers:** Die Einrichtung nimmt immer den neuesten Toffee‑Build, also das neueste Toffee plus unsere Korrekturen. Zuerst war ein fester Build aus der Stückliste geplant.
+
+- **Jeder Lauf fragt GitHub** nach den Releases von [`Mendeln00/toffee_wiiu`](https://github.com/Mendeln00/toffee_wiiu/releases) und nimmt den Build mit der höchsten Version. Er zählt nur, wenn App, `toffee-cli` und Firmware vollständig mit Prüfsumme daliegen.
+- **Die Prüfsummen kommen von GitHub**, aus demselben Release wie die Dateien.
+- **Die Stückliste bleibt** und nennt den Build, der zuletzt am GamePad geprüft wurde. Er ist der Rückfall, wenn GitHub die Liste nicht hergibt, etwa ohne Internet oder nach zu vielen Anfragen. Hat ein früherer Lauf schon einen neueren geladen, bleibt es bei diesem. Dafür merkt sich die Einrichtung den Build in `setup.json`.
+- **Mindestens `v0.2.2-lichii.1`.** Ab diesem Build spricht Toffee Protokoll 5 mit dem Board. Das offizielle Toffee v0.2.0 bis v0.2.2 spricht Protokoll 4 und erreicht die Firmware nicht, die die Einrichtung flasht.
+- **Der Zusatz `-lichii.N` zählt nach dem Release, auf dem er aufbaut:** v0.2.2 < v0.2.2-lichii.1 < v0.2.2-lichii.2 < v0.2.3. Semantic Versioning würde ihn als Vorabversion vor v0.2.2 einordnen. Hier ist es umgekehrt, denn der Build ist das Release plus Korrekturen.
+- **Geflasht wird nach der Firmware, nicht nach der Version.** Jeder Build nennt in seinem Text einen Firmware‑Schlüssel (`Firmware key`), gleicher Schlüssel heißt gleiche Firmware. Die Einrichtung merkt ihn sich beim Flashen. Fehlt er, zählt die Prüfsumme des Firmware‑Pakets.
+- **Im Zweifel flashen.** Startet der Wächter ein anderes `toffee-cli`, als die Einrichtung ihm zuletzt gab, hat jemand Toffee von Hand gewechselt, vielleicht samt Firmware. Dann flasht die Einrichtung das Board neu. Das dauert eine halbe Minute, und die Kopplung bleibt.
+
+**Verworfen:**
+
+- **Ein fester Build in der Stückliste:** Alle Tester hätten dieselben, am GamePad geprüften Dateien. Jede Korrektur käme aber erst nach einem PR und einem neuen Release der Einrichtung an.
+- **Das offizielle v0.2.2:** Ton, Bild und Gyro haben dort dieselben Fehler wie in v0.2.0.
+- **Einen von Hand gewählten Build im Wächter stehen lassen:** Dann prüft die Einrichtung etwas, das sie nicht kennt. Wer einen anderen Build nutzen will, stellt ihn nach dem Lauf wieder ein.
+
+**Folgen:**
+
+- **Tester können einen Build bekommen, der noch nicht am GamePad lief.** Er hat nur Toffees Tests und die des Forks bestanden. Die Einrichtung nennt deshalb die zuletzt geprüfte Version dazu.
+- **Einen schlechten Build zurückziehen:** sein Release im Fork löschen und die schuldige Korrektur aus `stack.txt` nehmen, sonst baut ihn der tägliche Lauf wieder. Die Einrichtung nimmt dann den vorigen Build und flasht, falls die Firmware anders ist. Die Schritte stehen in [bridge/README.md](../../bridge/README.md#einen-build-prüfen-und-zurückziehen).
+- **Die Prüfsummen belegen nur, dass die Dateien vollständig ankommen.** Wer den Fork ändern kann, ändert auch sie. Die Sicherheit der Tester hängt damit am GitHub‑Konto des Forks.
+- Neu wird Toffee nur, wenn die Einrichtung läuft. Der Wächter lädt nichts nach.
+- Toffee kommt nicht mehr aus der offiziellen Quelle, wie es [ADR 0008](0008-verbreitung-ueber-github-releases.md) für fremde Teile vorsieht, sondern aus unserem Fork. Verteiler im Sinne der GPL‑3.0 ist der Fork: Der Quellcode jedes Builds liegt dort unter seinem Tag.
+- Umsteiger von der Vorschau v0.2.0 flasht die Einrichtung einmal neu.
+- Enthält ein Release von Toffee alle Korrekturen, baut der Fork nicht mehr. Dann zeigt die Stückliste per PR wieder auf das offizielle Toffee, und die Einrichtung nimmt dessen neuestes Release.

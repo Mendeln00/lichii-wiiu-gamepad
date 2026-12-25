@@ -6,11 +6,13 @@
         Leads through ten steps (#18) and calls the commands of the module, carrying names from one to the next:
         1. PC prüfen: asks for lichii.exe and checks Windows 64-bit, qt-config.ini, the games folders in Lichii and,
            when something is to be loaded, the internet. Changes nothing; on a failure it stops with a hint.
-        2. Brücke laden: app, toffee-cli and firmware of Toffee in the version of the bill of materials, from its
-           GitHub release, checked against the SHA-256 of the bill of materials. They go to
-           %LOCALAPPDATA%\LichiiGamepad\Toffee\<version>. -ToffeePath takes a folder loaded before, checked the same way.
-        3. Board flashen: waits for the board on a USB port and flashes the firmware of Toffee's release with the
-           esptool packed with it, as the Toffee app does (Write-BridgeFirmware).
+        2. Brücke laden: app, toffee-cli and firmware of the newest build of our fork, checked against the SHA-256 of
+           its release. A build is the newest release of Toffee with fixes that Toffee has not taken over yet
+           (ADR 0006). When GitHub does not list the builds, the setup stays with the one of its last run, else it takes
+           the tested one of the bill of materials. The files go to %LOCALAPPDATA%\LichiiGamepad\Toffee\<version>.
+           -ToffeePath takes a folder loaded before, checked the same way.
+        3. Board flashen: waits for the board on a USB port and flashes the firmware of that Toffee with the esptool
+           packed with it, as the Toffee app does (Write-BridgeFirmware).
         4. GamePad koppeln: toffee-cli pair, with the four symbols in this window and a time limit of its own.
         5. Tongerät: Install-LichiiGamepadAudioDevice (one UAC prompt), and takes the name of the device.
         6. Lichii einstellen: Set-LichiiGamepadLichiiConfig with that name, and Set-LichiiGamepadInputProfile.
@@ -22,11 +24,14 @@
         9. Wächter: lists the game profiles with numbers, asks for one and runs Register-LichiiGamepadWatcher with the
            loaded toffee-cli and -Start.
         10. Diagnose: Test-LichiiGamepadHost -Detailed, whose checks it returns.
+        Between steps 9 and 10 it deletes the folders of old builds of Toffee that nobody needs any more. The current
+        build, the one the watcher starts and the previous one stay (#212).
         Before step 2 it shows the list of changes to the PC and asks. -WhatIf shows the list only.
         A second run skips what is done and says so: bridge loaded and checked, audio device there, watcher
         registered for this module and this toffee-cli. Lichii's settings, game profiles and game display are compared,
         and only what differs changes. A watcher whose task imports the module from another folder is registered anew.
-        Flashing and pairing leave nothing on the PC to check, so the setup notes them in setup.json. -Redo does a
+        Flashing and pairing leave nothing on the PC to check, so the setup notes them in setup.json. It flashes again
+        when the firmware changes, and when somebody gave the watcher another toffee-cli by hand. -Redo does a
         step anew that counts as done, to repair it. When a step fails, the setup stops, says what is missing, and a
         new run goes on from there.
         Needs no admin rights; only the audio device and the display driver ask through UAC. Lichii and Toffee are only called and
@@ -35,7 +40,7 @@
         Path to lichii.exe. Without it the setup takes Lichii from the game profiles, else it asks.
     .PARAMETER ToffeePath
         Folder with Toffee loaded before: the three files of the release, toffee-cli also as toffee-cli.exe. The
-        setup then loads nothing, but still checks the checksums.
+        setup then loads nothing, but still checks the checksums. It never deletes anything in that folder.
     .PARAMETER GameProfile
         The game profile the watcher starts, instead of the question in step 9.
     .PARAMETER Redo
@@ -121,8 +126,7 @@
         $bridge = $billOfMaterials.Bridge
         $audio = $billOfMaterials.Audio
         $displayDriver = $billOfMaterials.DisplayDriver
-        $version = $bridge.TestedVersion
-        $releaseUrl = Get-BridgeReleaseUrl -Bridge $bridge
+        $note = Read-SetupNote -Path $notePath
 
         # Lichii: from the parameter, else from the game profiles, else asked.
         $profiles = @(& $readProfiles)
@@ -164,13 +168,30 @@
             throw "$which. In Lichii einen Spieleordner hinzufügen (Doppelklick in die Spieleliste), Lichii beenden und die Einrichtung neu starten."
         }
 
-        # The bridge: in its folder, or in the one given.
-        $bridgeFolder = if ($ToffeePath) { & $full $ToffeePath } else { Join-Path $DataPath "Toffee\$version" }
-        $bridgeFiles = @(Get-BridgeFolderState -Path $bridgeFolder -File @(Get-BridgeFile -Bridge $bridge) -ShortName:([bool]$ToffeePath))
+        # The bridge: the newest build in its folder, or the one that lies in the folder given.
+        $releases = @()
+        $listError = 'Dort liegt kein vollständiger Build.'
+        try { $releases = @(Get-BridgeRelease -Repository $bridge.Repository) }
+        catch { $listError = $_.Exception.Message }
+        $builds = @(Select-BridgeBuild -Bridge $bridge -Release $releases -Noted $note.Build)
+        $build = $null
+        foreach ($candidate in @(if ($ToffeePath) { $builds } else { $builds[0] })) {
+            $folder = if ($ToffeePath) { & $full $ToffeePath } else { Join-Path $DataPath "Toffee\$($candidate.Version)" }
+            $files = @(Get-BridgeFolderState -Path $folder -File @(Get-BridgeFile -Build $candidate) -ShortName:([bool]$ToffeePath))
+            $complete = @($files | Where-Object { $_.Status -ne 'Valid' }).Count -eq 0
+            if ($null -eq $build -or $complete) { $build = $candidate; $bridgeFolder = $folder; $bridgeFiles = $files }
+            if ($complete) { break }
+        }
+        $version = $build.Version
+        $releaseUrl = Get-BridgeReleaseUrl -Repository $build.Repository -Version $version
+        $listed = @($releases | Where-Object { $_.tag_name -eq "v$version" }).Count -gt 0
+        if (-not $listed) {
+            Write-Warning "Der neueste Toffee-Build ließ sich nicht ermitteln ($($bridge.Repository) auf GitHub): $listError Die Einrichtung nimmt v$version."
+        }
         if ($ToffeePath) {
             $bad = @($bridgeFiles | Where-Object { $_.Status -ne 'Valid' } | ForEach-Object {
                     if ($_.Status -eq 'Missing') { "$($_.Name) fehlt" }
-                    else { "$(Split-Path -Leaf $_.Path) hat die Prüfsumme $($_.Actual), die Stückliste nennt $($_.Sha256)" }
+                    else { "$(Split-Path -Leaf $_.Path) hat die Prüfsumme $($_.Actual), richtig ist $($_.Sha256)" }
                 })
             if ($bad.Count -gt 0) {
                 throw "Im Ordner $bridgeFolder stimmt Toffee $version nicht: $($bad -join '; '). Die Dateien gibt es hier: $releaseUrl"
@@ -219,7 +240,6 @@
             throw $message
         }
 
-        $note = Read-SetupNote -Path $notePath
         $watcherRunning = Test-WatcherRunning
         $watcherSetting = $null
         if (Test-Path -LiteralPath $WatcherConfigPath -PathType Leaf) {
@@ -230,18 +250,39 @@
             -ProfileName @($profiles | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { $_.Name }) `
             -AudioDevice (Get-GamepadAudioDevice -LichiiConfig (& $readText $LichiiConfigPath))
 
+        # The toffee-cli the watcher has from the setup. The preview v0.2.0 did not note it, but had only one place for it.
+        $watcherToffee = if ($null -ne $watcherSetting) { [string]$watcherSetting.ToffeeCliPath }
+        $knownToffee = @($cli, $note.ToffeeCliPath)
+        if (-not $note.ToffeeCliPath -and $note.FlashedVersion) {
+            $knownToffee += Join-Path $DataPath "Toffee\$($note.FlashedVersion)\toffee-cli-v$($note.FlashedVersion)-windows-x64.exe"
+        }
+
+        # Old builds nobody needs once this run is through. Only in the folder of the setup itself.
+        $toffeeRoot = Join-Path $DataPath 'Toffee'
+        $previousVersion = Get-PreviousBridgeVersion -Root $toffeeRoot -Version $version -ToffeeCliPath (@($watcherToffee) + $knownToffee) -Noted $note.PreviousVersion
+        $selectOldBridge = { Select-OldBridgeFolder -Folder @(Get-BridgeFolder -Path $toffeeRoot) -Version $version -PreviousVersion $previousVersion -ToffeeCliPath $cli }
+        $oldBridge = @(& $selectOldBridge)
     }
     catch {
         throw "$($_.Exception.Message) Die Einrichtung hat nichts geändert."
     }
     & $say "Windows mit 64 Bit, Lichii in $(Split-Path -Parent $LichiiPath), $($gameFolders.Count) Spieleordner aus Lichii."
+    if ($listed -and -not $ToffeePath) {
+        $tested = if ($version -eq $bridge.TestedVersion) { 'am GamePad geprüft.' } else { "am GamePad geprüft ist zuletzt v$($bridge.TestedVersion)." }
+        & $say "Neuester Toffee-Build: v$version, $tested"
+    }
 
     $plan = @(Get-SetupPlan -State ([pscustomobject]@{
                 BridgeVersion        = $version
+                BridgeRepository     = $build.Repository
+                FirmwareKey          = $build.FirmwareKey
                 BridgeFolder         = $bridgeFolder
                 BridgeFromToffeePath = [bool]$ToffeePath
                 BridgeMissing        = $missing
                 FlashedVersion       = $note.FlashedVersion
+                FlashedFirmware      = $note.FlashedFirmware
+                WatcherToffee        = $watcherToffee
+                KnownToffee          = $knownToffee
                 Paired               = $note.Paired
                 Redo                 = $Redo
                 WatcherRunning       = $watcherRunning
@@ -264,6 +305,7 @@
                 WatcherGameProfile   = $watcherState.GameProfile
                 WatcherTaskName      = $script:WatcherTaskName
                 WatcherConfigPath    = $WatcherConfigPath
+                OldBridge            = $oldBridge
             }))
     $step = @{}
     foreach ($item in $plan) { $step[$item.Id] = $item }
@@ -299,6 +341,10 @@
             Save-BridgeRelease -State $bridgeFiles -ReleaseUrl $releaseUrl -Confirm:$false
             & $say "Toffee $version ist geladen und geprüft: $bridgeFolder"
         }
+        $before = ConvertTo-SetupNote -Note $note
+        $note.Build = $build
+        $note.PreviousVersion = $previousVersion
+        if ((ConvertTo-SetupNote -Note $note) -ne $before) { Save-SetupNote -Path $notePath -Note $note }
 
         # --- Step 3: flash the board -----------------------------------------------------------------------------
         $current = $step.Flash
@@ -315,6 +361,9 @@
             & $say "Flashe die Firmware von Toffee $version auf das Board an $port. Das dauert etwa eine halbe Minute."
             Write-BridgeFirmware -ZipPath $firmware -Port $port -Confirm:$false
             $note.FlashedVersion = $version
+            $note.FlashedFirmware = $build.FirmwareKey
+            # Now the board does not have the firmware of a toffee-cli chosen by hand any more. Step 9 replaces that one.
+            $note.ToffeeCliPath = $watcherToffee
             Save-SetupNote -Path $notePath -Note $note
             & $say 'Das Board ist geflasht.'
         }
@@ -488,6 +537,10 @@
             Register-LichiiGamepadWatcher @register
             & $say "Der Wächter ist angemeldet und läuft. Er startet `"$choice`", sobald das GamePad angeht."
         }
+        if ($note.ToffeeCliPath -ne $cli) {
+            $note.ToffeeCliPath = $cli
+            Save-SetupNote -Path $notePath -Note $note
+        }
         $finished = $true
     }
     catch {
@@ -502,6 +555,11 @@
             catch { Write-Warning "Der Wächter ließ sich nicht wieder starten: $($_.Exception.Message)" }
         }
     }
+
+    # --- Old builds of Toffee: only now that board and watcher have the new one, and only what the list named. ---------
+    $listedPath = @($oldBridge | ForEach-Object { $_.Path })
+    $oldBridge = @(& $selectOldBridge | Where-Object { $listedPath -contains $_.Path })
+    if ($oldBridge.Count -gt 0) { Remove-BridgeFolder -Folder $oldBridge -Confirm:$false }
 
     # --- Step 10: diagnose -------------------------------------------------------------------------------------------
     & $header $step.Diagnose

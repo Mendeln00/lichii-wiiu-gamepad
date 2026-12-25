@@ -20,6 +20,10 @@ _Avoid_: Bridge, Relay, Dongle
 Die ESP32‑C5‑Platine der Brücke am USB des Hosts. Sie koppelt das GamePad und funkt mit ihm.
 _Avoid_: Dongle (das ist der WLAN‑Stick im Linux‑Weg), Stick, ESP
 
+**Toffee‑Build**:
+Toffees neuestes Release mit unseren Korrekturen, die Toffee noch nicht übernommen hat. GitHub baut ihn täglich in unserem Fork, etwa `v0.2.2-lichii.2`. Er überbrückt nur die Zeit, bis Toffee sie übernimmt. Die Einrichtung lädt immer den neuesten.
+_Avoid_: eigenes Toffee, Patch‑Version, Fork (das ist das Repo, aus dem er kommt)
+
 **Konsole**:
 Die Wii U selbst. Sie wird nur im Relay gebraucht.
 _Avoid_: WiiU‑Box
@@ -93,7 +97,7 @@ Lichiis Controller‑Typ für die an der Konsole angesteckten Joy‑Cons. Am Gam
 _Avoid_: Pro Controller (manche Spiele melden ihn ab), Handheld‑Modus für den Controller‑Typ
 
 **Stick‑Kalibrierung**:
-Mitte, Deadzone und Bereich der beiden Sticks für genau ein GamePad, gemessen mit `Set-LichiiGamepadStickCalibration`. Sie steht an den Stick‑Einträgen des Eingabeprofils und von Spieler 1 in der GamePad‑Konfiguration, dort beim Handheld‑Controller. Ohne sie gilt Lichiis Standard. Die Deadzone setzt Lichii, nicht die Brücke.
+Mitte, Deadzone und Bereich der beiden Sticks für genau ein GamePad, gemessen mit `Set-LichiiGamepadStickCalibration` oder im Fenster der Einrichtung unter „Reparieren“. Sie steht an den Stick‑Einträgen des Eingabeprofils und von Spieler 1 in der GamePad‑Konfiguration, dort beim Handheld‑Controller. Ohne sie gilt Lichiis Standard. Die Deadzone setzt Lichii, nicht die Brücke.
 _Avoid_: Stick‑Profil, Deadzone der Brücke
 
 **Rückstellfehler**:

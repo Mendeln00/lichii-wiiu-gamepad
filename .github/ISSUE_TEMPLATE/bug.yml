@@ -25,7 +25,9 @@ body:
   - type: input
     id: versions
     attributes:
-      label: Versionen (Lichii-Build, Brücke oder Client, WLAN-Dongle; Apollo nur im Plan B)
+      label: Versionen (Einrichtung, Lichii-Build, Toffee, Board)
+      description: Bei Toffee bitte dazuschreiben, ob es das offizielle Release oder der Toffee-Build aus unserem Fork ist.
+      placeholder: Einrichtung 0.2.0, Lichii Build 650, Toffee v0.2.0, Waveshare ESP32-C5-Zero
   - type: checkboxes
     id: private-data
     attributes:

@@ -33,8 +33,11 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         $bom.Lichii.TestedBuild | Should -BeOfType [int]
         $bom.Lichii.MinBuild | Should -BeLessOrEqual $bom.Lichii.TestedBuild
         $bom.Bridge.Name | Should -Be 'Toffee'
-        $bom.Bridge.Repository | Should -Be 'Gavwalsh15/toffee_wiiu'
-        [version]$bom.Bridge.MinVersion | Should -BeLessOrEqual ([version]$bom.Bridge.TestedVersion)
+        # The Toffee build of the fork, until Toffee has the fixes (ADR 0006).
+        $bom.Bridge.Repository | Should -Be 'Mendeln00/toffee_wiiu'
+        # The first build that speaks protocol 5 with the board, like the firmware the setup flashes.
+        $bom.Bridge.MinVersion | Should -Be '0.2.2-lichii.1'
+        $bom.Bridge.FirmwareKey | Should -Match '^[0-9a-f]{16}$'
         # App, toffee-cli and firmware come from one release (bridge/README.md).
         @($bom.Bridge.Sha256.Keys) | Should -Contain "toffee-cli-v$($bom.Bridge.TestedVersion)-windows-x64.exe"
         @($bom.Bridge.Sha256.Values) | ForEach-Object { $_ | Should -Match '^[0-9a-f]{64}$' }
@@ -81,10 +84,12 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw '*lichii.minBuild*lichii.testedBuild*'
     }
 
-    It 'refuses a version of the bridge that is not major.minor.patch: <Value>' -ForEach @(
+    It 'refuses a version of the bridge that is neither a release nor a build of the fork: <Value>' -ForEach @(
         @{ Value = 'v0.2.0' }
         @{ Value = '0.2' }
         @{ Value = '0.2.0-dev' }
+        @{ Value = '0.2.2-lichii' }
+        @{ Value = '0.2.2-lichii.1.ton2' }
     ) {
         $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.minVersion' = $Value }
         { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw '*bridge.minVersion*'
@@ -95,14 +100,41 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw '*bridge.minVersion*bridge.testedVersion*'
     }
 
-    It 'refuses a file of the bridge from another release than the tested one' {
-        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.sha256' = [ordered]@{ 'toffee-cli-v0.1.2-windows-x64.exe' = 'a' * 64 } }
-        { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw '*toffee-cli-v0.1.2-windows-x64.exe*v0.2.0*'
+    It 'counts the builds of the fork by number, after the release they start from: <Minimum> is above <Tested>' -ForEach @(
+        @{ Minimum = '0.2.2-lichii.10'; Tested = '0.2.2-lichii.2' }
+        @{ Minimum = '0.2.2-lichii.1'; Tested = '0.2.2' }
+        @{ Minimum = '0.2.3'; Tested = '0.2.2-lichii.2' }
+    ) {
+        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.minVersion' = $Minimum; 'bridge.testedVersion' = $Tested }
+        { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw '*bridge.minVersion*liegt über*bridge.testedVersion*'
+    }
+
+    It 'refuses a file of the bridge from another release than the tested one: <Version> for <Tested>' -ForEach @(
+        @{ Version = '0.1.2'; Tested = '0.2.0' }
+        # Names that only start with the tested version.
+        @{ Version = '0.2.2-lichii.2'; Tested = '0.2.2' }
+        @{ Version = '0.2.2-lichii.10'; Tested = '0.2.2-lichii.1' }
+    ) {
+        $file = "toffee-cli-v$Version-windows-x64.exe"
+        $json = New-TestBillOfMaterialsJson -Override @{
+            'bridge.minVersion' = '0.1.0'; 'bridge.testedVersion' = $Tested; 'bridge.sha256' = [ordered]@{ $file = 'a' * 64 }
+        }
+        { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw "*$file*v$Tested*"
     }
 
     It 'keeps the checksums of the bridge in lower case' {
-        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.sha256' = [ordered]@{ 'toffee-cli-v0.2.0-windows-x64.exe' = 'A' * 64 } }
-        (ConvertFrom-TestBillOfMaterials -Json $json).Bridge.Sha256['toffee-cli-v0.2.0-windows-x64.exe'] | Should -BeExactly ('a' * 64)
+        $file = 'toffee-cli-v0.2.2-lichii.2-windows-x64.exe'
+        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.sha256' = [ordered]@{ $file = 'A' * 64 } }
+        (ConvertFrom-TestBillOfMaterials -Json $json).Bridge.Sha256[$file] | Should -BeExactly ('a' * 64)
+    }
+
+    It 'refuses a firmware key that is missing or no hex number: <Value>' -ForEach @(
+        @{ Value = $null }
+        @{ Value = '' }
+        @{ Value = 'unknown' }
+    ) {
+        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.firmwareKey' = $Value }
+        { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw '*bridge.firmwareKey*'
     }
 
     It 'refuses a list of boards without a name: <Case>' -ForEach @(

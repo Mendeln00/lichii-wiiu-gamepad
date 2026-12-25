@@ -49,8 +49,8 @@
     # Where the window of the game lies: a GDI name, or nothing while there is no window. A minimized window
     # lies where it was before. Pinned: in front of all windows on its display and not minimizable, as the watcher
     # keeps it; only the tests of that pass -Pinned $false. Style: its window style (GWL_STYLE), nothing when unknown.
-    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Pinned = $true, [object]$Style = $null) {
-        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Pinned = $Pinned; Style = $Style }
+    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Pinned = $true, [object]$Style = $null, [switch]$Stalled) {
+        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Pinned = $Pinned; Responding = -not $Stalled; Style = $Style }
     }
     # Window styles of eden-cli, as SDL 3 sets them (SDL_windowswindow.c L71-L77): framed as measured on 2026-12-15
     # (#178), fullscreen with the minimize box SDL gives it, and fullscreen as the watcher pins it.
@@ -318,6 +318,36 @@ Describe 'Step-Watcher' {
                 Get-ToffeeExit 10 1
                 Get-Tick 12
             ) | Should -Be @('3 StartToffee', '8 StartToffee', '12 StartToffee')
+        }
+
+        It 'pauses briefly again after a run that lasted as long as the longest pause' {
+            # The PC went to standby or woke up while the GamePad was off: toffee-cli loses the desktop capture and
+            # ends, hours apart. Such runs never report ready, so the pause grew to 60 s over the day.
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-Tick 8
+                Get-ToffeeExit 68 1
+                Get-Tick 69.9
+                Get-Tick 70
+                Get-ToffeeExit 1000 1
+                Get-Tick 1002
+            ) | Should -Be @('3 StartToffee', '8 StartToffee', '70 StartToffee', '1002 StartToffee')
+        }
+
+        It 'lets the pause grow after a run shorter than the longest pause' {
+            $state = Get-RunningWatcher
+
+            Invoke-Watcher $state @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 62 1
+                Get-Tick 65.9
+                Get-Tick 66
+            ) | Should -Be @('3 StartToffee', '66 StartToffee')
         }
 
         It 'starts the grace time when toffee-cli ends during the game' {
@@ -786,6 +816,71 @@ Describe 'Step-Watcher' {
                 Get-GameStart 2 '\\.\DISPLAY19'
                 Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
             ) | Should -Be @('2 StartGame', '3 PinGame')
+        }
+    }
+
+    Context 'game whose window does not answer' {
+        # A game that loads takes no messages, once for 72 s (#204).
+        It 'pins the game once its window answers again' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Stalled
+                Get-GameWindow 40 '\\.\DISPLAY19' -Pinned $false -Stalled
+                Get-GameWindow 41 '\\.\DISPLAY19' -Pinned $false
+            ) | Should -Be @('2 StartGame', '41 PinGame')
+        }
+
+        It 'says so once per time, after 5 s' {
+            $stall = 'Das Fenster des Spiels antwortet seit 5 s nicht, etwa weil das Spiel lädt. Der Wächter heftet es an, sobald es wieder antwortet.'
+            $events = @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Stalled
+                Get-GameWindow 7.9 '\\.\DISPLAY19' -Pinned $false -Stalled
+            )
+            Get-WatcherLog (Get-RunningWatcher) $events | Should -Not -Contain $stall
+
+            $events += @(
+                Get-GameWindow 8 '\\.\DISPLAY19' -Pinned $false -Stalled
+                Get-GameWindow 9 '\\.\DISPLAY19' -Pinned $false -Stalled
+                Get-GameWindow 10 '\\.\DISPLAY19' -Pinned $false
+                Get-GameWindow 11 '\\.\DISPLAY19'
+                Get-GameWindow 20 '\\.\DISPLAY19' -Pinned $false -Stalled
+                Get-GameWindow 24 '\\.\DISPLAY19' -Pinned $false -Stalled
+            )
+            @(Get-WatcherLog (Get-RunningWatcher) $events | Where-Object { $_ -eq $stall }).Count | Should -Be 1
+
+            $events += Get-GameWindow 25 '\\.\DISPLAY19' -Pinned $false -Stalled
+            @(Get-WatcherLog (Get-RunningWatcher) $events | Where-Object { $_ -eq $stall }).Count | Should -Be 2
+        }
+
+        It 'does not count that time while it waits for the fullscreen style' {
+            # Pinned in the framed style while SDL switches, the frame would come back (#178).
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19' -Fullscreen
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                Get-GameWindow 4 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle -Stalled
+                Get-GameWindow 60 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle -Stalled
+                Get-GameWindow 61 '\\.\DISPLAY19' -Pinned $false -Style $script:FramedStyle
+                Get-GameWindow 62 '\\.\DISPLAY19' -Pinned $false -Style $script:FullscreenStyle
+            ) | Should -Be @('2 StartGame', '62 PinGame')
+        }
+
+        It 'restarts toffee-cli and closes the game after the grace time all the same' {
+            Invoke-Watcher (Get-RunningWatcher) @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-GameStart 2 '\\.\DISPLAY19'
+                Get-GameWindow 3 '\\.\DISPLAY19' -Pinned $false -Stalled
+                Get-Status 4 $false
+                Get-GameWindow 63 '\\.\DISPLAY19' -Pinned $false -Stalled
+                Get-Tick 64
+            ) | Should -Be @('2 StartGame', '4 RestartToffee', '64 CloseGame')
         }
     }
 
@@ -1273,6 +1368,39 @@ Describe 'Game audio before each game' {
     }
 }
 
+Describe 'Close-ToffeeCli' {
+    BeforeAll {
+        # Stands in for the process: Kill may fail, as for a process that is ending already.
+        function Get-FakeProcess([bool]$HasExited, [bool]$KillFails, [bool]$Ends) {
+            $process = [pscustomobject]@{ HasExited = $HasExited; KillFails = $KillFails; Ends = $Ends; Calls = [System.Collections.Generic.List[string]]::new() }
+            $process | Add-Member -MemberType ScriptMethod -Name Kill -Value {
+                $this.Calls.Add('Kill')
+                if ($this.KillFails) { throw 'Zugriff verweigert' }
+            }
+            $process | Add-Member -MemberType ScriptMethod -Name WaitForExit -Value { param($Milliseconds) $this.Calls.Add("Wait $Milliseconds"); $this.Ends }
+            $process | Add-Member -MemberType ScriptMethod -Name Dispose -Value { $this.Calls.Add('Dispose') }
+            $process
+        }
+    }
+
+    It 'returns <Ends> for a process that <Name>' -ForEach @(
+        @{ Name = 'ends'; HasExited = $false; KillFails = $false; Ends = $true; Calls = 'Kill', 'Wait 5000', 'Dispose' }
+        @{ Name = 'is still there after 5 s, as in the middle of a crash'; HasExited = $false; KillFails = $false; Ends = $false; Calls = 'Kill', 'Wait 5000', 'Dispose' }
+        @{ Name = 'is ending already, so Kill fails'; HasExited = $false; KillFails = $true; Ends = $true; Calls = 'Kill', 'Wait 5000', 'Dispose' }
+        @{ Name = 'ended before'; HasExited = $true; KillFails = $false; Ends = $true; Calls = 'Wait 5000', 'Dispose' }
+    ) {
+        $process = Get-FakeProcess -HasExited $HasExited -KillFails $KillFails -Ends $Ends
+
+        $result = InModuleScope LichiiGamepad -Parameters @{ Process = $process } {
+            param($Process)
+            Close-ToffeeCli -Toffee ([pscustomobject]@{ Process = $Process })
+        }
+
+        $result | Should -Be $Ends
+        $process.Calls | Should -Be $Calls
+    }
+}
+
 Describe 'Join-CommandLineArgument' {
     # Expected strings after Microsoft's rules for parsing C++ command-line arguments, which
     # CommandLineToArgvW and the C runtime of toffee-cli and powershell.exe follow.
@@ -1356,7 +1484,8 @@ Describe 'Start-LichiiGamepadWatcher' {
         $script:On = '{"dsuClients":1,"event":"status","message":"GamePad ready","ready":true,"streaming":true}'
 
         # Runs the watcher until the scenario says stop (at the latest after 30 s) and returns what happened.
-        function Invoke-WatcherRun([string]$Scenario, [string[]]$ToffeeArgument) {
+        # With BlockGame the window of the game does not answer until the scenario says "touch release".
+        function Invoke-WatcherRun([string]$Scenario, [string[]]$ToffeeArgument, [double]$GraceSeconds = 1, [switch]$BlockGame) {
             $run = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
             $null = New-Item -ItemType Directory -Path $run
             $scenarioFile = Join-Path $run 'scenario.txt'
@@ -1367,7 +1496,7 @@ Describe 'Start-LichiiGamepadWatcher' {
                 ToffeeCliPath     = $script:FakeToffee
                 GameProfilePath   = $script:ProfileList
                 StartLines        = 2
-                GraceSeconds      = 1
+                GraceSeconds      = $GraceSeconds
                 KillSeconds       = 2
                 RestartMinSeconds = 0.2
                 RestartMaxSeconds = 1
@@ -1378,6 +1507,7 @@ Describe 'Start-LichiiGamepadWatcher' {
 
             $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenarioFile
             $env:LICHII_FAKE_TOFFEE_STOP = $script:TestStopName
+            if ($BlockGame) { $env:LICHII_FAKE_GAME_BLOCK = Join-Path $run 'release' }
             $safety = Start-Process -FilePath $script:FakeToffee -ArgumentList 'stop-after', $script:TestStopName, '30' -PassThru -WindowStyle Hidden
             try {
                 Start-LichiiGamepadWatcher -ConfigPath $config -InformationAction SilentlyContinue
@@ -1385,6 +1515,7 @@ Describe 'Start-LichiiGamepadWatcher' {
             finally {
                 Stop-Process -Id $safety.Id -Force -ErrorAction SilentlyContinue
                 Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO, Env:\LICHII_FAKE_TOFFEE_STOP
+                Remove-Item Env:\LICHII_FAKE_GAME_BLOCK -ErrorAction SilentlyContinue
             }
             [pscustomobject]@{
                 Log         = @(Get-Content -LiteralPath (Join-Path $run 'watcher.log') -Encoding UTF8)
@@ -1501,6 +1632,73 @@ print $script:On
             Find-LogLine $result.Log '*Das Spiel wurde minimiert*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             Find-LogLine $result.Log '*Das Spiel ist wieder zu sehen.*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             $result.GameTrace | Should -Contain 'restored'
+        }
+
+        It 'starts toffee-cli again while the window of the game does not answer, and pins it afterwards (#204)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+
+            # Only the second run of toffee-cli lets the window answer again: a watcher that waits for it gets there too late.
+            $result = Invoke-WatcherRun -BlockGame -GraceSeconds 20 -ToffeeArgument $script:ToGameDisplay -Scenario @"
+$script:Ready
+wait-log Das Spiel liegt auf der Spielanzeige.
+print $script:Off
+---
+touch release
+print $script:On
+wait-log Das Spiel liegt jetzt vor allen Fenstern
+stop
+"@
+
+            $result.GameTrace | Should -Contain 'unblocked' -Because ($result.Log -join "`n")
+            @($result.ToffeeTrace).Count | Should -Be 2
+            Find-LogLine $result.Log '*Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige*' | Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
+            Find-LogLine $result.Log '*wieder Rahmen und Titelleiste*' | Should -Be -1 -Because ($result.Log -join "`n")
+        }
+
+        It 'does not wait for a window that does not answer: it is pinned once it answers, still in fullscreen (#204)' {
+            $release = Join-Path $TestDrive "release-$([guid]::NewGuid().ToString('n'))"
+            $env:LICHII_FAKE_GAME_BLOCK = $release
+            try { $fake = Start-Process -FilePath $script:FakeGame -ArgumentList '-f' -PassThru }
+            finally { Remove-Item Env:\LICHII_FAKE_GAME_BLOCK }
+            try {
+                for ($i = 0; $i -lt 100 -and $fake.MainWindowHandle -eq [IntPtr]::Zero; $i++) {
+                    Start-Sleep -Milliseconds 50
+                    $fake.Refresh()
+                }
+                $seen = InModuleScope LichiiGamepad -Parameters @{ Handle = $fake.MainWindowHandle; Release = $release } {
+                    param($Handle, $Release)
+                    $blocked = Test-WindowResponding -Handle $Handle
+                    $clock = [System.Diagnostics.Stopwatch]::StartNew()
+                    Set-WindowPinned -Handle $Handle -Pinned $true
+                    $seconds = $clock.Elapsed.TotalSeconds
+                    $early = Test-WindowPinned -Handle $Handle
+                    $null = New-Item -ItemType File -Path $Release
+                    for ($i = 0; $i -lt 100 -and -not (Test-WindowPinned -Handle $Handle); $i++) { Start-Sleep -Milliseconds 50 }
+                    [pscustomobject]@{
+                        Blocked    = $blocked
+                        Seconds    = $seconds
+                        Early      = $early
+                        Pinned     = Test-WindowPinned -Handle $Handle
+                        Fullscreen = Test-FullscreenStyle -Style (Get-WindowStyle -Handle $Handle)
+                        Responding = Test-WindowResponding -Handle $Handle
+                    }
+                }
+            }
+            finally { Stop-Process -Id $fake.Id -Force -ErrorAction SilentlyContinue }
+
+            $seen.Blocked | Should -BeFalse
+            $seen.Seconds | Should -BeLessThan 3
+            $seen.Early | Should -BeFalse
+            $seen.Pinned | Should -BeTrue
+            $seen.Fullscreen | Should -BeTrue
+            $seen.Responding | Should -BeTrue
+        }
+
+        It 'throws for a window that is gone' {
+            InModuleScope LichiiGamepad {
+                Test-WindowResponding -Handle ([IntPtr]1) | Should -BeFalse
+                { Set-WindowPinned -Handle ([IntPtr]1) -Pinned $true } | Should -Throw -ExpectedMessage '*nicht umgelegt*'
+            }
         }
 
         It 'reads the window style of the game: fullscreen with -f, framed without' {

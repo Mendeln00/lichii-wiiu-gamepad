@@ -1,5 +1,5 @@
-﻿# What Show-LichiiGamepadSetup runs in a runspace of its own: Install-LichiiGamepad or Uninstall-LichiiGamepad, with
-# the questions sent to the window.
+﻿# What Show-LichiiGamepadSetup runs in a runspace of its own: Install-LichiiGamepad, Uninstall-LichiiGamepad or
+# Invoke-StickCalibrationRun, which the module does not export, with the questions sent to the window.
 # A string, not a script block, so it belongs to that runspace and not to the one of the window.
 $script:SetupEngineScript = @'
 param($ModulePath, $Sync, $Command, $Parameters)
@@ -16,7 +16,7 @@ $handler = {
     $answer
 }.GetNewClosure()
 & $module { param($Handler) $script:SetupPromptHandler = $Handler } $handler
-& $Command @Parameters
+& $module { param($Command, $Parameters) & $Command @Parameters } $Command $Parameters
 '@
 
 function New-SetupWindow {
@@ -24,9 +24,10 @@ function New-SetupWindow {
     .SYNOPSIS
         Builds the window of the setup without showing it.
     .DESCRIPTION
-        Returns a hashtable with its controls, Form, Steps, Headline, Detail, Symbols, Choice, Option, Log, Primary,
-        Secondary, Repair and Remove, and its state, Mode, StepTitle, StepStatus and Present (something of the setup
-        is on this PC). Show-LichiiGamepadSetup gives them their behaviour.
+        Returns a hashtable with its controls, Form, Steps, Headline, Detail, Symbols, Result, Hint, Choice, Option,
+        Log, Primary, Secondary, Repair and Remove, and its state, Mode, StepTitle, StepStatus, Present (something of
+        the setup is on this PC), Guided (Detail says what to do in the whole step, so messages go to Hint) and
+        HintIsNew (no arrow came after the hint). Show-LichiiGamepadSetup gives them their behaviour.
         Needs System.Windows.Forms and System.Drawing loaded.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds controls only, changes nothing on the system.')]
@@ -115,10 +116,10 @@ function New-SetupWindow {
     $panel = New-Object System.Windows.Forms.TableLayoutPanel
     $panel.Dock = [System.Windows.Forms.DockStyle]::Fill
     $panel.ColumnCount = 1
-    $panel.RowCount = 6
+    $panel.RowCount = 8
     $panel.Margin = & $padding 0 0 0 0
     [void]$panel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 100)))
-    foreach ($row in 1..5) { [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize))) }
+    foreach ($row in 1..7) { [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize))) }
     [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 100)))
     $root.Controls.Add($panel, 1, 1)
 
@@ -136,12 +137,32 @@ function New-SetupWindow {
     $detail.Margin = & $padding 0 0 0 12
     $panel.Controls.Add($detail, 0, 1)
 
+    # The pairing symbols, or the arrow of the stick calibration: read with the GamePad in hand, so larger.
+    $symbolFont = @{ Pairing = & $font 40 'Segoe UI Symbol'; Arrow = & $font 90 'Segoe UI Symbol' }
     $symbols = New-Object System.Windows.Forms.Label
-    $symbols.Font = & $font 40 'Segoe UI Symbol'
+    $symbols.Font = $symbolFont.Pairing
     $symbols.AutoSize = $true
     $symbols.Margin = & $padding 0 0 0 12
     $symbols.Visible = $false
     $panel.Controls.Add($symbols, 0, 2)
+
+    # Old and new values of the stick calibration, a table in columns.
+    $result = New-Object System.Windows.Forms.Label
+    $result.Font = & $font 9 'Consolas'
+    $result.AutoSize = $true
+    $result.UseMnemonic = $false
+    $result.Margin = & $padding 0 0 0 12
+    $result.Visible = $false
+    $panel.Controls.Add($result, 0, 3)
+
+    # What happened during a step of the stick calibration, below what to do, so the arrow keeps its place.
+    $hint = New-Object System.Windows.Forms.Label
+    $hint.AutoSize = $true
+    $hint.UseMnemonic = $false
+    $hint.Anchor = $wide
+    $hint.Margin = & $padding 0 0 0 12
+    $hint.Visible = $false
+    $panel.Controls.Add($hint, 0, 4)
 
     $choice = New-Object System.Windows.Forms.ListBox
     $choice.Font = & $font 11
@@ -150,7 +171,7 @@ function New-SetupWindow {
     $choice.Anchor = $wide
     $choice.Margin = & $padding 0 0 0 12
     $choice.Visible = $false
-    $panel.Controls.Add($choice, 0, 3)
+    $panel.Controls.Add($choice, 0, 5)
 
     # What to repair, or what to keep (Get-SetupOption).
     $option = New-Object System.Windows.Forms.CheckedListBox
@@ -162,7 +183,7 @@ function New-SetupWindow {
     $option.Anchor = $wide
     $option.Margin = & $padding 0 0 0 12
     $option.Visible = $false
-    $panel.Controls.Add($option, 0, 4)
+    $panel.Controls.Add($option, 0, 6)
 
     $log = New-Object System.Windows.Forms.TextBox
     $log.Multiline = $true
@@ -182,7 +203,7 @@ function New-SetupWindow {
         $log.ScrollToCaret()
     }.GetNewClosure()
     $log.Add_SizeChanged({ if ($log.IsHandleCreated) { [void]$log.BeginInvoke($scrollToEnd) } }.GetNewClosure())
-    $panel.Controls.Add($log, 0, 5)
+    $panel.Controls.Add($log, 0, 7)
 
     $buttons = New-Object System.Windows.Forms.FlowLayoutPanel
     $buttons.FlowDirection = [System.Windows.Forms.FlowDirection]::RightToLeft
@@ -225,9 +246,10 @@ function New-SetupWindow {
     $remove.Margin = & $padding 0 0 24 0
 
     $window = @{
-        Form = $form; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Choice = $choice; Option = $option; Log = $log
-        Primary = $primary; Secondary = $secondary; Repair = $repair; Remove = $remove
-        Mode = 'Ready'; StepTitle = $stepTitle; StepStatus = $stepStatus; Present = $false
+        Form = $form; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Result = $result; Hint = $hint
+        Choice = $choice; Option = $option; Log = $log; Primary = $primary; Secondary = $secondary; Repair = $repair; Remove = $remove
+        Mode = 'Ready'; StepTitle = $stepTitle; StepStatus = $stepStatus; Present = $false; Guided = $false; HintIsNew = $false
+        SymbolFont = $symbolFont
     }
     Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
     $form.ResumeLayout($true)
@@ -255,6 +277,52 @@ function Set-SetupWindowStepList {
     $Window.StepTitle.AddRange($Title)
     $Window.Steps.Items.Clear()
     for ($i = 0; $i -lt $Title.Count; $i++) { [void]$Window.Steps.Items.Add((Format-SetupStepItem -Number ($i + 1) -Title $Title[$i] -Status Pending)) }
+}
+
+function Clear-SetupWindowMessage {
+    <#
+    .SYNOPSIS
+        Takes the symbols, the hint and the table of values out of the window of the setup, for a new page or step.
+    .PARAMETER Window
+        The window (New-SetupWindow).
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][hashtable]$Window)
+
+    foreach ($label in $Window.Symbols, $Window.Result, $Window.Hint) {
+        $label.Visible = $false
+        $label.Text = ''
+    }
+    $Window.Guided = $false
+    $Window.HintIsNew = $false
+}
+
+function Set-SetupWindowTick {
+    <#
+    .SYNOPSIS
+        Adjusts the page "Reparieren" to a tick: takes back the ticks that do not go with it and names the run on the button.
+    .PARAMETER Window
+        The window (New-SetupWindow).
+    .PARAMETER Option
+        The options of the page (Get-SetupOption).
+    .PARAMETER Index
+        The position of the option, from 0.
+    .PARAMETER Checked
+        It is ticked now, otherwise unticked.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only controls of the window.')]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][hashtable]$Window,
+        [Parameter(Mandatory)][object[]]$Option,
+        [Parameter(Mandatory)][int]$Index,
+        [switch]$Checked
+    )
+
+    if ($Checked) {
+        foreach ($other in @(Get-SetupOptionConflict -Option $Option -Index $Index)) { $Window.Option.SetItemChecked($other, $false) }
+    }
+    if ($Option[$Index].Id -eq 'StickCalibration') { $Window.Primary.Text = if ($Checked) { 'Kalibrierung starten' } else { 'Reparatur starten' } }
 }
 
 function Set-SetupWindowOption {
@@ -339,11 +407,15 @@ function Set-SetupWindowStep {
 function Add-SetupWindowMessage {
     <#
     .SYNOPSIS
-        Shows a message of Install-LichiiGamepad or Uninstall-LichiiGamepad in the window of the setup.
+        Shows a message of a run in the window of the setup.
     .DESCRIPTION
         Every message goes to the log. The header of a step marks the step before as done and this one as running,
         and becomes the headline. The pairing symbols appear in large type. Any other message of up to six lines
         appears under the headline; longer ones, such as the list of changes, only in the log.
+        A step that says what to do in the whole step, as those of the stick calibration, keeps that under the
+        headline. Its other messages appear as the hint. The arrow to press comes in large type, and the hint before
+        it stays until the next arrow. The hint collects the messages between two arrows, one per stick, and all
+        after the table of old and new values.
     .PARAMETER Window
         The window (New-SetupWindow).
     .PARAMETER Text
@@ -372,19 +444,42 @@ function Add-SetupWindowMessage {
                 if ($Window.StepStatus[$number] -eq 'Running') { Set-SetupWindowStep -Window $Window -Number $number -Status Done }
             }
             Set-SetupWindowStep -Window $Window -Number $message.Number -Status Running
+            Clear-SetupWindowMessage -Window $Window
             $Window.Headline.Text = "Schritt $($message.Number) von $($message.Total): $($message.Title)"
-            $Window.Detail.Text = ''
-            $Window.Symbols.Visible = $false
+            $Window.Detail.Text = $message.Detail
+            $Window.Guided = [bool]$message.Detail
+        }
+        'Arrow' {
+            if (-not $Window.HintIsNew) { $Window.Hint.Visible = $false }
+            $Window.HintIsNew = $false
+            $Window.Headline.Text = $message.Progress
+            $Window.Detail.Text = $message.Detail
+            $Window.Symbols.Font = $Window.SymbolFont.Arrow
+            $Window.Symbols.Text = $message.Arrow
+            $Window.Symbols.Visible = $true
+        }
+        'Result' {
+            $Window.Result.Text = $message.Text
+            $Window.Result.Visible = $true
         }
         'Pairing' {
+            $Window.Symbols.Font = $Window.SymbolFont.Pairing
             $Window.Symbols.Text = $message.Symbols
             $Window.Symbols.Visible = $true
             $names = if ($message.Names) { " ($($message.Names))" } else { '' }
             $Window.Detail.Text = "Jetzt SYNC hinten am GamePad drücken und diese Symbole$names am GamePad eingeben."
         }
         default {
-            $Window.Symbols.Visible = $false
             $text = if ($Warning) { "Warnung: $($message.Text)" } else { $message.Text }
+            if ($Window.Guided) {
+                $text = $text.Trim()
+                $collect = $Window.Hint.Text -and ($Window.Result.Text -or ($Window.Symbols.Text -and $Window.HintIsNew))
+                $Window.Hint.Text = if ($collect) { "$($Window.Hint.Text)`n$text" } else { $text }
+                $Window.Hint.Visible = $true
+                $Window.HintIsNew = $true
+                return
+            }
+            $Window.Symbols.Visible = $false
             if (@($text -split "`n").Count -le 6) { $Window.Detail.Text = $text }
         }
     }
@@ -398,21 +493,24 @@ function Get-SetupRunParameter {
         With -ShowOnly the run only shows its changes (WhatIf). Otherwise the click on "Einrichtung starten" stands
         for the confirmation. A lichii.exe chosen in an earlier run of the same window goes along: until step 7 has
         made game profiles, nothing else names Lichii, and "Erneut versuchen" would ask again.
+        The stick calibration takes neither.
         Returns Command and Parameter.
     .PARAMETER Action
-        Install, Repair (Install-LichiiGamepad -Redo) or Remove (Uninstall-LichiiGamepad).
+        Install, Repair (Install-LichiiGamepad -Redo), Remove (Uninstall-LichiiGamepad) or Calibrate
+        (Invoke-StickCalibrationRun).
     .PARAMETER Option
         The ticked options (Id of Get-SetupOption).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [ValidateSet('Install', 'Repair', 'Remove')][string]$Action = 'Install',
+        [ValidateSet('Install', 'Repair', 'Remove', 'Calibrate')][string]$Action = 'Install',
         [AllowEmptyCollection()][string[]]$Option = @(),
         [switch]$ShowOnly,
         [string]$LichiiPath
     )
     $parameters = if ($ShowOnly) { @{ WhatIf = $true } } else { @{ Confirm = $false } }
+    if ($Action -eq 'Calibrate') { return [pscustomobject]@{ Command = 'Invoke-StickCalibrationRun'; Parameter = $parameters } }
     if ($Action -eq 'Remove') {
         if ($Option -contains 'KeepSettings') { $parameters.KeepSettings = $true }
         return [pscustomobject]@{ Command = 'Uninstall-LichiiGamepad'; Parameter = $parameters }

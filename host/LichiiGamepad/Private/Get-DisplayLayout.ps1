@@ -109,6 +109,24 @@ function Restore-WindowInBackground {
     }
 }
 
+function Test-WindowResponding {
+    <#
+    .SYNOPSIS
+        Returns whether the program of a window takes its messages, as a game that loads may not.
+    .DESCRIPTION
+        Thin wrapper around SendMessageTimeout with WM_NULL. Waits at most 100 ms for the answer. False for a window
+        that is gone.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    [LichiiGamepad.DisplayNative]::IsWindowResponding($Handle, 100)
+}
+
 function Test-WindowPinned {
     <#
     .SYNOPSIS
@@ -134,8 +152,9 @@ function Set-WindowPinned {
     .DESCRIPTION
         Thin wrapper around SetWindowLong and SetWindowPos. Pinned, the window has no minimize box and lies in
         front of all windows (HWND_TOPMOST); let go, it gets the minimize box back and lies among the others.
-        Neither moves nor activates the window. Throws when Windows could not pass it on, as for a window that
-        is gone.
+        Neither moves nor activates the window. Waits at most 250 ms: when the program of the window does not
+        answer, it takes effect once it does, and Test-WindowPinned shows it then (#204). Throws when Windows could
+        not pass it on, as for a window that is gone.
     .PARAMETER Handle
         The window, such as MainWindowHandle of a process.
     .PARAMETER Pinned
@@ -149,7 +168,8 @@ function Set-WindowPinned {
     )
 
     Initialize-DisplayNative
-    if (-not [LichiiGamepad.DisplayNative]::PinWindow($Handle, $Pinned)) {
+    $result = [LichiiGamepad.DisplayNative]::PinWindow($Handle, $Pinned, 250)
+    if ($result -eq [LichiiGamepad.PinResult]::Refused) {
         throw "Windows hat das Fenster $Handle nicht umgelegt."
     }
 }

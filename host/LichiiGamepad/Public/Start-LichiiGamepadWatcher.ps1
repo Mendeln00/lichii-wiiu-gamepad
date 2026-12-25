@@ -25,8 +25,9 @@ function Start-LichiiGamepadWatcher {
         runs there, it pins its window to that display, in front of all windows and without a minimize box, so
         "Show desktop" neither minimizes nor covers it, and restores it should it be minimized anyway, both
         without activating it (#16). A game started with -f it pins only once its window is fullscreen, at the
-        latest after 10 s, and it logs when the window shows frame and title bar again (#178). It starts no game
-        either when the playback device of the GamePad config is not active: Lichii would play the game audio
+        latest after 10 s, and it logs when the window shows frame and title bar again (#178). While the window does
+        not answer, as when the game loads, it goes on with everything else and pins it afterwards (#204). It starts
+        no game either when the playback device of the GamePad config is not active: Lichii would play the game audio
         on the PC (#47).
         Runs until Stop-LichiiGamepadWatcher or the end of the session. A second watcher in the same
         session does nothing. Writes its log next to watcher.json (watcher.log).
@@ -128,7 +129,7 @@ function Start-LichiiGamepadWatcher {
                 $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
             }
             elseif ($game -and $state.Window) {
-                $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Style = $null }
+                $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null }
                 try {
                     $game.Refresh()
                     $gameWindow = $game.MainWindowHandle
@@ -136,12 +137,14 @@ function Start-LichiiGamepadWatcher {
                         $windowEvent.Display = Get-WindowDisplay -Handle $gameWindow
                         $windowEvent.Minimized = Test-WindowMinimized -Handle $gameWindow
                         $windowEvent.Pinned = Test-WindowPinned -Handle $gameWindow
+                        # Only pinning needs an answer from the window.
+                        $windowEvent.Responding = $windowEvent.Pinned -or (Test-WindowResponding -Handle $gameWindow)
                         $windowEvent.Style = Get-WindowStyle -Handle $gameWindow
                     }
                 }
                 catch {
                     $gameWindow = [IntPtr]::Zero
-                    $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Style = $null }
+                    $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null }
                 }
                 $windowEvent.Time = $clock.Elapsed.TotalMilliseconds
                 $queue.Enqueue($windowEvent)
@@ -162,23 +165,20 @@ function Start-LichiiGamepadWatcher {
                 foreach ($action in $state.Actions) {
                     switch ($action.Kind) {
                         'Log' { Write-WatcherLog -Path $LogPath -Message $action.Message }
-                        'StopToffee' {
-                            if ($toffee) {
-                                Close-ToffeeCli -Toffee $toffee
-                                $toffee = $null
-                            }
-                        }
                         'LendPort' { Grant-PortRequest }
                         'StopPairing' {
                             if (Stop-AbandonedPairing -FilePath $setting.ToffeeCliPath) {
                                 Write-WatcherLog -Path $LogPath -Message 'Das Fenster der Kopplung wurde geschlossen, toffee-cli pair lief noch. Es ist beendet.'
                             }
                         }
-                        { $_ -in 'StartToffee', 'RestartToffee' } {
+                        { $_ -in 'StopToffee', 'StartToffee', 'RestartToffee' } {
                             if ($toffee) {
-                                Close-ToffeeCli -Toffee $toffee
+                                if (-not (Close-ToffeeCli -Toffee $toffee)) {
+                                    Write-WatcherLog -Path $LogPath -Message 'Das alte toffee-cli ist nach 5 s noch nicht beendet. Hält es seine Ports noch, endet das nächste mit einem Fehler, und der Wächter versucht es noch einmal.'
+                                }
                                 $toffee = $null
                             }
+                            if ($action.Kind -eq 'StopToffee') { break }
                             try {
                                 $toffee = Invoke-ToffeeCli -FilePath $setting.ToffeeCliPath -Argument $setting.ToffeeArguments
                             }
@@ -242,7 +242,7 @@ function Start-LichiiGamepadWatcher {
         throw
     }
     finally {
-        if ($toffee) { Close-ToffeeCli -Toffee $toffee }
+        if ($toffee) { $null = Close-ToffeeCli -Toffee $toffee }
         # A running game stays: whoever stops the watcher may still be playing.
         if ($game) { $game.Dispose() }
         Write-WatcherLog -Path $LogPath -Message 'Wächter beendet.'

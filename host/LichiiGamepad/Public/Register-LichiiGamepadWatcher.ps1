@@ -40,7 +40,8 @@ function Register-LichiiGamepadWatcher {
     .PARAMETER KillSeconds
         How long the game may take to close before it is ended hard. Default 20.
     .PARAMETER RestartMinSeconds
-        First pause before toffee-cli starts again after it ended. Doubles each time. Default 2.
+        First pause before toffee-cli starts again after it ended. Doubles each time, and starts over after a
+        run of at least RestartMaxSeconds. Default 2.
     .PARAMETER RestartMaxSeconds
         Longest such pause. Default 60.
     .PARAMETER Start

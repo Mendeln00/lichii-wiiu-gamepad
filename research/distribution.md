@@ -197,6 +197,7 @@ Gebaut in [#152](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/152): Z
 ### Ohne Signatur
 
 - **SmartScreen** warnt vor unsignierten Programmen. EV‑Zertifikate überspringen SmartScreen nicht mehr. Die Reputation wächst mit der Zeit ([SmartScreen reputation][ms-smartscreen]). (belegt)
+  - Am Test‑PC kam am 2026‑12‑25 keine Warnung: Die `.exe` von v0.3.0 lag auf einem Laufwerk mit exFAT. Es kennt keine benannten Datenströme, und dort speichert Windows die Markierung „aus dem Internet“. Die Datei trug keine. (gemessen) Dass die Warnung deshalb ausblieb, ist nicht gegengeprüft. (Schluss)
 - **Smart App Control** blockiert unsignierte Apps. Eine Ausnahme für einzelne Apps gibt es nicht. Wer es ausschaltet, bekommt es nur mit einem Zurücksetzen von Windows zurück ([Smart App Control FAQ][ms-sac]). (belegt)
 
 ### Wege

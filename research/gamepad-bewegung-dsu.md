@@ -76,7 +76,7 @@ Der linke Stick schob damit etwa 2,7 % nach oben und 0,8 % nach links. Nach ein 
 
 ## Offene Wege
 
-- **Achsen in Toffee:** Toffee#9 braucht die Korrektur unserer Achsenbeschreibung und die Zuordnung oben.
+- **Achsen in Toffee:** Toffee#9 ist ohne Änderung geschlossen. Die Zuordnung oben liegt jetzt als [Toffee#20](https://github.com/Gavwalsh15/toffee_wiiu/pull/20) bei Toffee und steckt im [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild). Mit ihm darf `Start-DsuRelay.ps1` nicht laufen, sonst werden die Achsen zweimal umgeordnet.
 - **Ruhewert des Gyros:** Toffee könnte einen gemessenen Ruhewert abziehen. Nach den 10 Minuten reicht ein einmal gemessener Wert. Alternativ verdeckt ein höherer `threshold` in Lichii den Drift, mit dem Nachteil oben.
 
 ## Quellen

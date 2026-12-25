@@ -8,6 +8,22 @@ This project is not affiliated with, endorsed or sponsored by FxSound or Nintend
 Third-party software the setup downloads
 ========================================
 
+Toffee (toffee_wiiu), build of the fork Mendeln00/toffee_wiiu
+-------------------------------------------------------------
+
+- What: the app, toffee-cli and the firmware package for the board. This is
+  not an official Toffee release: the fork takes a release of Toffee and adds
+  changes that Toffee has not taken over yet. The text of each build lists
+  them.
+- From where: the setup (Save-BridgeRelease) downloads the newest build from
+  https://github.com/Mendeln00/toffee_wiiu/releases and checks the SHA-256 of
+  each file against that release. When GitHub does not list the builds, it
+  takes the one in host/LichiiGamepad/bill-of-materials.json. This repository
+  contains no file of Toffee.
+- Source code: the tag of the build in https://github.com/Mendeln00/toffee_wiiu
+- Original project: https://github.com/Gavwalsh15/toffee_wiiu
+- License: GNU General Public License version 3 only (GPL-3.0-only).
+
 FxSound Audio Enhancer driver (fxvad), version 14.1.0.0
 -------------------------------------------------------
 
