@@ -7,6 +7,7 @@
         - Release: major.minor.patch as [version].
         - Order: a [version] to compare with. A build of the fork is the release plus fixes, so it comes after the
           release it starts from: 0.2.2 < 0.2.2-lichii.1 < 0.2.2-lichii.10 < 0.2.3. SemVer would put it before 0.2.2.
+        - Build: the number of a build of the fork, 2 for "-lichii.2", else 0.
         - Own: the version has another suffix. It is an own build or a pre-release, and only its Release says
           something about its age.
     .PARAMETER Version
@@ -22,12 +23,13 @@
     $build = 0
     $own = $suffix -ne ''
     if ($suffix -match '^-lichii\.(\d{1,9})$') {
-        $build = $Matches[1]
+        $build = [int]$Matches[1]
         $own = $false
     }
     [pscustomobject][ordered]@{
         Release = [version]$number
         Order   = [version]"$number.$build"
+        Build   = $build
         Own     = $own
     }
 }

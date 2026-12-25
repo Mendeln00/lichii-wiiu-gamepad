@@ -1,10 +1,10 @@
 ﻿function Get-BridgeFolderState {
     <#
     .SYNOPSIS
-        Checks the files of the bridge (Brücke) in a folder against the bill of materials. Read-only.
+        Checks the files of the bridge (Brücke) in a folder against the checksums of their build. Read-only.
     .DESCRIPTION
         Thin wrapper: looks for each file under its name, and with -ShortName also under its short name
-        (Get-BridgeFile), and compares its SHA-256 with the bill of materials. A matching file wins over one that
+        (Get-BridgeFile), and compares its SHA-256 with the one of the build. A matching file wins over one that
         does not match. Returns each file with Path (where it lies, else where it belongs), Status (Valid,
         Missing or Invalid) and Actual (its checksum, or $null).
     .PARAMETER Path
@@ -61,7 +61,7 @@ function Save-BridgeRelease {
         Loads the files of the bridge (Brücke) that are missing or wrong in their folder, and checks each one.
     .DESCRIPTION
         Thin wrapper around Save-WebFile. Each file first goes to "<name>.download" next to its place and gets
-        its name only when its SHA-256 is the one of the bill of materials. A file with another checksum is
+        its name only when its SHA-256 is the one of its build (Select-BridgeBuild). A file with another checksum is
         deleted, so nothing unchecked stays (ADR 0008). A wrong file under the name is deleted before loading.
         Throws with the way by hand when a file cannot be loaded, for example while the release is missing
         upstream.
@@ -78,7 +78,7 @@ function Save-BridgeRelease {
 
     $names = ($State | ForEach-Object { $_.Name }) -join ', '
     $byHand = "Von Hand: $names von $ReleaseUrl in einen Ordner laden und Install-LichiiGamepad -ToffeePath '<Ordner>' ausführen. " +
-    'Die Einrichtung prüft sie dann ebenso gegen die Stückliste.'
+    'Die Einrichtung prüft dann ebenso ihre Prüfsummen.'
     foreach ($file in @($State | Where-Object { $_.Status -ne 'Valid' })) {
         if (-not $PSCmdlet.ShouldProcess($file.Path, "$($file.Name) laden und prüfen")) { continue }
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $file.Path) -Force
@@ -93,7 +93,7 @@ function Save-BridgeRelease {
         $actual = (Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actual -ne $file.Sha256) {
             Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
-            throw ("$($file.Name) ist nicht die geprüfte Datei: Ihre Prüfsumme (SHA-256) ist $actual, die Stückliste nennt $($file.Sha256). " +
+            throw ("$($file.Name) ist nicht die richtige Datei: Ihre Prüfsumme (SHA-256) ist $actual, richtig ist $($file.Sha256). " +
                 "Die Datei ist gelöscht. Bleibt es dabei, nicht von Hand weitermachen, sondern melden.")
         }
         Move-Item -LiteralPath $partial -Destination $file.Path -Force -ErrorAction Stop

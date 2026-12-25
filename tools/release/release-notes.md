@@ -22,7 +22,7 @@ Host‑Modul `LichiiGamepad` {{version}}: Lichii auf dem Wii U GamePad spielen, 
 | `bill-of-materials.json` | die Stückliste, dieselbe Datei wie im Modul |
 | `SHA256SUMS.txt` | die SHA‑256 der drei Dateien darüber |
 
-Im Release liegt nur Code dieses Projekts. Die Einrichtung lädt den Treiber von FxSound und den Anzeigetreiber aus ihrer offiziellen Quelle. Toffee lädt sie aus dem Fork des Projekts, mit Korrekturen für Ton, Bild und Gyro, die Toffee noch nicht übernommen hat. Alle Versionen stehen in der Stückliste, und jede Datei wird gegen deren Prüfsumme geprüft. Lichii installierst du selbst. Schlüssel, Firmware und Spiele liefert das Projekt nie mit.
+Im Release liegt nur Code dieses Projekts. Die Einrichtung lädt den Treiber von FxSound und den Anzeigetreiber aus ihrer offiziellen Quelle. Ihre Versionen und Prüfsummen stehen in der Stückliste. Toffee lädt sie aus dem Fork des Projekts, mit Korrekturen für Ton, Bild und Gyro, die Toffee noch nicht übernommen hat. Sie nimmt immer den neuesten Build und prüft ihn gegen die Prüfsummen seines Releases. Unten steht der zuletzt am GamePad geprüfte. Lichii installierst du selbst. Schlüssel, Firmware und Spiele liefert das Projekt nie mit.
 
 **Prüfen:** Die Prüfsumme vergleichst du mit `SHA256SUMS.txt`. Woher die Datei stammt, belegt GitHubs Herkunftsnachweis:
 
@@ -42,4 +42,4 @@ gh attestation verify {{setup-program}} --repo {{repository}}
 
 ## In English
 
-Host module `LichiiGamepad` {{version}}, a preview for testers: unsigned, with the known issues above. Double-click `{{setup-program}}` to set up the PC in one window. The same program repairs the setup or removes it; both are new since v0.1.0. The program and the ZIP hold only this project's code. Setup loads the drivers for audio and display from their official sources, and Toffee from this project's fork, with fixes for audio, picture and gyro that Toffee has not taken over yet. The bill of materials lists all versions. Lichii you install yourself. Keys, firmware and games are never included. The [tester guide]({{tester-guide}}) is in German.
+Host module `LichiiGamepad` {{version}}, a preview for testers: unsigned, with the known issues above. Double-click `{{setup-program}}` to set up the PC in one window. The same program repairs the setup or removes it; both are new since v0.1.0. The program and the ZIP hold only this project's code. Setup loads the drivers for audio and display from their official sources, and the newest build of Toffee from this project's fork, with fixes for audio, picture and gyro that Toffee has not taken over yet. The bill of materials lists the versions tested last. Lichii you install yourself. Keys, firmware and games are never included. The [tester guide]({{tester-guide}}) is in German.

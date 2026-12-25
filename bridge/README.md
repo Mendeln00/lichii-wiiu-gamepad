@@ -14,8 +14,8 @@ Toffee gibt es für dieses Projekt in zwei Ausgaben:
 | --- | --- | --- |
 | Woher | [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) | [Releases unseres Forks](https://github.com/Mendeln00/toffee_wiiu/releases), etwa `v0.2.2-lichii.2` |
 | Inhalt | was Toffee veröffentlicht | das neueste Release von Toffee plus unsere Korrekturen |
-| Einrichten | macht nur noch die Vorschau v0.2.0 | macht die Einrichtung, Version laut [Stückliste](../host/LichiiGamepad/bill-of-materials.json). Einen anderen [stellst du von Hand ein](../docs/setup.md#einen-toffeebuild-von-hand-einstellen). |
-| Geprüft | v0.2.0 am GamePad | jeder Build mit Toffees Tests, am GamePad nur ausgewählte |
+| Einrichten | macht nur noch die Vorschau v0.2.0 | macht die Einrichtung, immer den neuesten. Einen anderen [stellst du von Hand ein](../docs/setup.md#einen-toffeebuild-von-hand-einstellen). |
+| Geprüft | v0.2.0 am GamePad | jeder Build mit Toffees Tests, am GamePad zuletzt der aus der [Stückliste](../host/LichiiGamepad/bill-of-materials.json) |
 | Protokoll zwischen PC und Board | 4 (v0.2.0 bis v0.2.2) | 5 |
 
 **App, `toffee-cli` und Firmware müssen zusammenpassen.** Mit verschiedenen Protokollen verbindet sich das GamePad nicht.
@@ -37,17 +37,23 @@ Maßgeblich ist [`stack.txt`](https://github.com/Mendeln00/toffee_wiiu/blob/lich
 
 Der Toffee‑Build überbrückt nur die Zeit, bis Toffee die Korrekturen übernimmt ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-23-eigene-builds-auf-zeit)). Neue Korrekturen gehen als Issue oder PR an Toffee. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo.
 
-### Einen neuen Build in die Stückliste aufnehmen
+### Einen Build prüfen und zurückziehen
 
-Die Einrichtung lädt immer genau den Build, den [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json) unter `bridge` nennt. Ein neuer kommt per PR hinein:
+Die Einrichtung nimmt immer den neuesten Build. Die Stückliste [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json) nennt unter `bridge` den, der zuletzt am GamePad geprüft wurde. Ihn nimmt sie, wenn GitHub die Liste der Builds nicht hergibt.
 
-1. **Am GamePad prüfen:** Den Build [von Hand einstellen](../docs/setup.md#einen-toffeebuild-von-hand-einstellen), mit seiner eigenen Firmware auf dem Board. Bild, Ton, Tasten und Bewegung prüfen.
-2. **`testedVersion`** auf den Build setzen, ohne `v`.
-3. **`sha256`:** Namen und Prüfsummen von App, `toffee-cli` und Firmware‑Paket aus `SHA256SUMS.txt` übernehmen und mit `Get-FileHash` an den geladenen Dateien nachrechnen.
-4. **`firmwareKey`:** Der Text des Builds nennt ihn als „Firmware key“. Bleibt er gleich, flasht die Einrichtung nicht neu.
-5. **`minVersion`** nur anheben, wenn ältere Versionen nicht mehr mit der Firmware sprechen, also bei einem neuen „bridge protocol“.
-6. **Doku:** „Getestet mit“ und „Tested with“ im [README](../README.md) und die Version in [setup.md](../docs/setup.md) nachziehen. Der Test `BillOfMaterials.Tests.ps1` vergleicht das README mit der Stückliste.
-7. **Anzeigetreiber:** Baut Toffee eine neuere Version ein (`cmake/DisplayDriver.cmake`), auch `displayDriver` anpassen.
+**Der neue Build ist gut:** Nach der Prüfung am GamePad kommt er per PR in die Stückliste.
+
+1. **`testedVersion`** auf den Build setzen, ohne `v`.
+2. **`sha256`:** Namen und Prüfsummen von App, `toffee-cli` und Firmware‑Paket aus `SHA256SUMS.txt` übernehmen und mit `Get-FileHash` an den geladenen Dateien nachrechnen.
+3. **`firmwareKey`:** Der Text des Builds nennt ihn als „Firmware key“.
+4. **`minVersion`** nur anheben, wenn ältere Versionen nicht mehr mit der Firmware sprechen, also bei einem neuen „bridge protocol“.
+5. **Doku:** „Getestet mit“ und „Tested with“ im [README](../README.md) nachziehen. Der Test `BillOfMaterials.Tests.ps1` vergleicht beides mit der Stückliste.
+6. **Anzeigetreiber:** Baut Toffee eine neuere Version ein (`cmake/DisplayDriver.cmake`), auch `displayDriver` anpassen.
+
+**Der neue Build ist schlecht:**
+
+1. **Sofort:** sein Release im Fork löschen. Die Einrichtung nimmt dann den vorigen Build und flasht das Board, falls dessen Firmware anders ist.
+2. **Am selben Tag:** die schuldige Korrektur in [`stack.txt`](https://github.com/Mendeln00/toffee_wiiu/blob/lichii-build/stack.txt) herausnehmen oder reparieren. Sonst baut der tägliche Lauf denselben Build am nächsten Morgen wieder. Liegt es an Toffees Release selbst, den Lauf so lange abschalten.
 
 ## Tasten
 

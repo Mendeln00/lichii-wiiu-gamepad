@@ -79,7 +79,7 @@ Install-LichiiGamepad
 
 **Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks und Touch, Start und Ende über das Einschalten, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
 
-**Bekannte Haken:** Einige Fehler im offiziellen Toffee haben wir behoben und die Korrekturen dort eingereicht. Bis sie in einem Release von Toffee stecken, baut unser Fork einen [Toffee‑Build](https://github.com/Mendeln00/toffee_wiiu/releases) mit ihnen. Die Einrichtung lädt ihn ab der nächsten Vorschau, aus dem Repo schon jetzt. Die Vorschau v0.2.0 lädt noch das offizielle Toffee v0.2.0.
+**Bekannte Haken:** Einige Fehler im offiziellen Toffee haben wir behoben und die Korrekturen dort eingereicht. Bis sie in einem Release von Toffee stecken, baut unser Fork täglich einen [Toffee‑Build](https://github.com/Mendeln00/toffee_wiiu/releases) mit ihnen. Ab der nächsten Vorschau lädt die Einrichtung immer den neuesten, aus dem Repo schon jetzt. Die Vorschau v0.2.0 lädt noch das offizielle Toffee v0.2.0.
 
 | | Vorschau v0.2.0 (offizielles Toffee) | Ab der nächsten Vorschau (Toffee‑Build) |
 | --- | --- | --- |
@@ -196,7 +196,7 @@ The messages are in German, but `Get-Help <command> -Full` explains each command
 
 **What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks and touch, starting and ending the game by switching the GamePad on and off, using the PC as usual meanwhile, and setup, repair and removal by double-click.
 
-**Known issues:** We fixed some bugs of the official Toffee and sent the fixes there. Until a Toffee release has them, our fork builds a [patched Toffee](https://github.com/Mendeln00/toffee_wiiu/releases) with them. The setup loads it from the next preview on, and from the repo already today. The preview v0.2.0 still loads the official Toffee v0.2.0.
+**Known issues:** We fixed some bugs of the official Toffee and sent the fixes there. Until a Toffee release has them, our fork builds a [patched Toffee](https://github.com/Mendeln00/toffee_wiiu/releases) with them every day. From the next preview on, the setup always loads the newest one, and from the repo already today. The preview v0.2.0 still loads the official Toffee v0.2.0.
 
 | | Preview v0.2.0 (official Toffee) | From the next preview on (patched Toffee) |
 | --- | --- | --- |

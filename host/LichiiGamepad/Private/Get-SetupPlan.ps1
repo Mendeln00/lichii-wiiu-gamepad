@@ -45,7 +45,7 @@
     }
     else {
         $bridge = & $step 2 'Bridge' 'Brücke laden' 'Pending' -Change @(
-            "Toffee $version von GitHub laden ($($State.BridgeRepository)) und gegen die Prüfsummen der Stückliste prüfen: $($missing -join ', '). Ablage: $($State.BridgeFolder)"
+            "Toffee $version von GitHub laden ($($State.BridgeRepository)) und die Prüfsummen vergleichen: $($missing -join ', '). Ablage: $($State.BridgeFolder)"
         )
     }
 

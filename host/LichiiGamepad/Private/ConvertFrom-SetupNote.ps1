@@ -9,6 +9,8 @@
           that version (ConvertFrom-BillOfMaterials). The preview v0.2.0 noted no key, so it is empty there.
         - ToffeeCliPath, the toffee-cli of the watcher (Wächter) as the setup last left it. Another one in the
           watcher's settings was chosen by hand.
+        - Build, the build of Toffee it loaded last, as New-BridgeBuild describes it. The setup stays with it when
+          GitHub does not list the builds. An incomplete one counts as none.
         - Paired.
         An empty text is a note with nothing done. Throws on a text that is no JSON object.
     .PARAMETER Json
@@ -18,7 +20,7 @@
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Json)
 
-    $note = [pscustomobject][ordered]@{ FlashedVersion = $null; FlashedFirmware = $null; ToffeeCliPath = $null; Paired = $false }
+    $note = [pscustomobject][ordered]@{ FlashedVersion = $null; FlashedFirmware = $null; ToffeeCliPath = $null; Build = $null; Paired = $false }
     if ([string]::IsNullOrWhiteSpace($Json)) { return $note }
     try { $data = ConvertFrom-Json -InputObject $Json -ErrorAction Stop }
     catch { $data = $null }
@@ -28,6 +30,22 @@
     foreach ($name in 'FlashedVersion', 'FlashedFirmware', 'ToffeeCliPath') {
         $property = $data.PSObject.Properties[$name]
         if ($null -ne $property -and $property.Value -is [string] -and $property.Value) { $note.$name = $property.Value }
+    }
+    $build = $data.PSObject.Properties['build']
+    if ($null -ne $build -and $build.Value -is [System.Management.Automation.PSCustomObject]) {
+        $text = @{}
+        foreach ($name in 'repository', 'version', 'firmwareKey') {
+            $property = $build.Value.PSObject.Properties[$name]
+            $text[$name] = if ($null -ne $property) { [string]$property.Value } else { '' }
+        }
+        $checksum = @{}
+        $sha256 = $build.Value.PSObject.Properties['sha256']
+        if ($null -ne $sha256 -and $sha256.Value -is [System.Management.Automation.PSCustomObject]) {
+            foreach ($file in $sha256.Value.PSObject.Properties) { $checksum[$file.Name] = [string]$file.Value }
+        }
+        if ($text.repository) {
+            $note.Build = New-BridgeBuild -Repository $text.repository -Version $text.version -FirmwareKey $text.firmwareKey -Checksum $checksum
+        }
     }
     $paired = $data.PSObject.Properties['paired']
     if ($null -ne $paired -and $paired.Value -is [bool]) { $note.Paired = $paired.Value }
@@ -45,12 +63,19 @@ function ConvertTo-SetupNote {
     [OutputType([string])]
     param([Parameter(Mandatory)][pscustomobject]$Note)
 
+    $build = $null
+    if ($null -ne $Note.Build) {
+        $build = [ordered]@{
+            repository = $Note.Build.Repository; version = $Note.Build.Version; firmwareKey = $Note.Build.FirmwareKey; sha256 = $Note.Build.Sha256
+        }
+    }
     [ordered]@{
         flashedVersion  = $Note.FlashedVersion
         flashedFirmware = $Note.FlashedFirmware
         toffeeCliPath   = $Note.ToffeeCliPath
+        build           = $build
         paired          = [bool]$Note.Paired
-    } | ConvertTo-Json
+    } | ConvertTo-Json -Depth 4
 }
 
 function Read-SetupNote {

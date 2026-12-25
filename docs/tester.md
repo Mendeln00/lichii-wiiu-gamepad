@@ -21,7 +21,7 @@ Danach helfen [Wenn etwas nicht geht](#wenn-etwas-nicht-geht), [Rückmeldung](#r
 
 Vor der Einrichtung Lichii einmal starten und dort mindestens einen Spieleordner eintragen.
 
-Alles andere lädt die Einrichtung selbst: die Software der Brücke ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) und die Treiber für Ton und Anzeige. Welche Versionen zusammen geprüft sind, steht im Text des Releases unter „Getestet mit“. Lichii, Schlüssel, Firmware und Spiele liefert das Projekt nie mit und verlinkt auch keine inoffiziellen Quellen dafür.
+Alles andere lädt die Einrichtung selbst: die Software der Brücke ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) und die Treiber für Ton und Anzeige. Von Toffee nimmt sie ab der nächsten Vorschau den neuesten Build. Welche Versionen zusammen geprüft sind, steht im Text des Releases unter „Getestet mit“. Lichii, Schlüssel, Firmware und Spiele liefert das Projekt nie mit und verlinkt auch keine inoffiziellen Quellen dafür.
 
 > **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs oder Screenshots. Die Einrichtung liest keine der beiden Dateien ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)).
 
@@ -78,7 +78,7 @@ Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ ma
 
 **Heb das Programm auf.** Damit reparierst und deinstallierst du die Einrichtung auch.
 
-**Du hattest schon eine ältere Vorschau?** Das neue Programm starten und „Einrichtung starten“ klicken. Deine Einstellungen und Spielprofile bleiben. Bringt die neue Version eine andere Firmware mit, flasht das Programm das Board neu, und die Kopplung bleibt. Nur wenn du v0.1.0 von Hand eingerichtet hast, koppelst du das GamePad noch einmal. Läuft das Spiel wieder am GamePad, kannst du den Ordner mit dem alten ZIP löschen.
+**Du hattest schon eine ältere Vorschau?** Das neue Programm starten und „Einrichtung starten“ klicken. Deine Einstellungen und Spielprofile bleiben. Gibt es inzwischen eine andere Firmware, flasht das Programm das Board neu, und die Kopplung bleibt. Nur wenn du v0.1.0 von Hand eingerichtet hast, koppelst du das GamePad noch einmal. Läuft das Spiel wieder am GamePad, kannst du den Ordner mit dem alten ZIP löschen.
 
 ## Spielen
 
@@ -119,7 +119,7 @@ Ton, Bild und Gyro betreffen nur die Vorschau v0.2.0.
 | **Gyro** ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) | Hoch und runter sind vertauscht und legen nur den halben Weg zurück. |
 | **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | Verlangt ein Spiel Text, erscheint keine Tastatur. Lichii gibt ohne Rückfrage „Eden“ ein. |
 
-**Ton, Bild und Gyro sind schon behoben.** Unsere Korrekturen liegen bei Toffee. Bis sie dort in einem Release stecken, baut unser Fork einen Toffee‑Build mit ihnen, und den lädt die Einrichtung ab der nächsten Vorschau von selbst. Wer sich PowerShell zutraut, kann ihn schon mit v0.2.0 nutzen: [Toffee mit unseren Korrekturen](setup.md#toffee-mit-unseren-korrekturen).
+**Ton, Bild und Gyro sind schon behoben.** Unsere Korrekturen liegen bei Toffee. Bis sie dort in einem Release stecken, baut unser Fork täglich einen Toffee‑Build mit ihnen. Ab der nächsten Vorschau lädt die Einrichtung immer den neuesten. Wer sich PowerShell zutraut, kann ihn schon mit v0.2.0 nutzen: [Toffee mit unseren Korrekturen](setup.md#toffee-mit-unseren-korrekturen).
 
 **Die Tastatur** hängt an Lichii. Stell sie dort nicht auf „Echtes Applet“ um, sonst hängt das Spiel nach der Eingabe. Eine von zwei Korrekturen hat Lichii übernommen ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728)), die andere ist noch offen ([Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)).
 
