@@ -6,7 +6,8 @@ $script:WatcherDefault = [ordered]@{
     GraceSeconds      = 60
     # How long the game may take to close before it is ended hard.
     KillSeconds       = 20
-    # Pause before toffee-cli starts again after it ended: doubles from Min up to Max.
+    # Pause before toffee-cli starts again after it ended: doubles from Min up to Max. A run of at least Max sets it
+    # back to Min.
     RestartMinSeconds = 2
     RestartMaxSeconds = 60
 }
@@ -51,6 +52,8 @@ function New-WatcherState {
         ToffeeRunning = $false
         RestartAt     = 0.0
         RestartPause  = $merged.RestartMinSeconds * 1000
+        # Since when the current run of toffee-cli runs.
+        RunSince      = 0.0
         # Status lines with ready in a row, and the last ready, in the current run of toffee-cli.
         ReadyLines    = 0
         RunReady      = $null
@@ -239,6 +242,7 @@ function Step-Watcher {
                 $State.GraceSince = $now
                 $message += " Nachlauf $($setting.GraceSeconds) s."
             }
+            $State.RunSince = $now
             $actions.Add(@{ Kind = 'Log'; Message = $message })
             $actions.Add(@{ Kind = 'RestartToffee' })
         }
@@ -246,6 +250,12 @@ function Step-Watcher {
             $State.ToffeeRunning = $false
             $State.ReadyLines = 0
             $State.RunReady = $null
+            # The pause grows while toffee-cli ends again and again. After a run at least as long as the longest
+            # pause it starts over: a PC that sleeps, locks or wakes up while the GamePad is off takes the desktop
+            # capture away, and toffee-cli ends, a few times a day. Such runs never report ready.
+            if ($now - $State.RunSince -ge $setting.RestartMaxSeconds * 1000) {
+                $State.RestartPause = $setting.RestartMinSeconds * 1000
+            }
             $State.RestartAt = $now + $State.RestartPause
             $reason = @{ 0 = 'beendet'; 1 = 'Fehler'; 2 = 'falscher Aufruf'; 3 = 'keine Brücke'; 4 = 'keine Quelle' }
             $message = 'toffee-cli läuft nicht.'
@@ -414,6 +424,7 @@ function Step-Watcher {
         'Tick' {
             if (-not $State.ToffeeRunning -and $now -ge $State.RestartAt) {
                 $State.ToffeeRunning = $true
+                $State.RunSince = $now
                 $actions.Add(@{ Kind = 'StartToffee' })
             }
             if ($State.Phase -eq 'Grace' -and $now - $State.GraceSince -ge $setting.GraceSeconds * 1000) {
