@@ -2,7 +2,7 @@
 
 Wozu: eine Änderung an Toffee am PC prüfen, bevor sie als PR upstream geht, auch ohne ESP32‑C5‑Board. Erstmals genutzt für #74: [Gavwalsh15/toffee_wiiu#7](https://github.com/Gavwalsh15/toffee_wiiu/pull/7), DSU sendet die Sticks ohne Deadzone. Stand 2026‑12‑01, Toffee `master` [`26c483c`](https://github.com/Gavwalsh15/toffee_wiiu/commit/26c483c2778201d7a8b50eb85a46291dea05092c).
 
-Wie bei Lichii (ADR 0002) dient der lokale Build nur zum Testen eines Upstream‑PRs. Für die Brücke gilt weiter das offizielle Release.
+Wie bei Lichii (ADR 0002) dient der lokale Build nur zum Testen eines Upstream‑PRs. Die Brücke nutzt das offizielle Release oder den [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild), den GitHub täglich aus dem Fork baut. Für beide braucht es keinen lokalen Build.
 
 ## Werkzeuge
 

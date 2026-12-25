@@ -8,6 +8,8 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(gemesse
 
 Stände: Toffee [v0.2.2][tf-tag], der Fork‑Branch [`lichii-gamepad`][fork] bei `da5dded`, Lichii `nx2` bei `74b5271`.
 
+**Nachtrag 2026‑12‑25:** Akku und Rumble stecken jetzt im [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild), der täglich im Fork entsteht. Er löst den Branch `lichii-gamepad` ab, von dem hier die Rede ist. Lichii hat die Vibration übernommen ([Lichii#3733](https://github.com/zortos293/Lichii/pull/3733)), sie ist ab der nächsten Nightly dabei.
+
 ## Ergebnis
 
 Akku, Ladezustand, Power‑Taste, Kopfhörer und Lautstärkeregler stecken in jedem Eingabebericht. Die Firmware der Brücke reicht ihn unverändert an den PC weiter ([input_forwarder.cpp][tf-forward]), nur liest Toffee diese Bytes dort nicht. Es reicht also eine Änderung am PC. Rumble geht den umgekehrten Weg und fehlt im DSU‑Server.
@@ -20,7 +22,7 @@ Der Fork‑Branch `lichii-gamepad` ergänzt beides:
 | Ladekabel, Laden | – | wie der Akkustand | wie der Akkustand |
 | Power‑Taste | – | Ereignis `powerButton`, Seite „Inputs“ | kein Feld in DSU, keine Taste an der Switch |
 | Kopfhörer, Lautstärkeregler | – | `toffee-cli --json`, Seite „Inputs“ | kein Feld in DSU |
-| Rumble | nur über den virtuellen Xbox‑Controller | auch über DSU | sendet über DSU kein Rumble, [Änderung eingereicht](#rumble) |
+| Rumble | nur über den virtuellen Xbox‑Controller | auch über DSU | sendet Rumble über DSU seit [Lichii#3733](#rumble) |
 | TV‑Taste | nur Anzeige in Toffee | unverändert | Belegung ist Teil von [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19) |
 | Magnetometer | – | – | kein Feld in DSU |
 | Mikrofon, Kamera, NFC | – | – | braucht neue Firmware, siehe [`gamepad-mic-camera-nfc.md`](gamepad-mic-camera-nfc.md) |
@@ -66,27 +68,27 @@ Im Spiel sieht man den Akku des GamePads daher kaum. Verlässlich steht er auf T
 
 - DSU kennt dafür zwei inoffizielle Nachrichten: `0x110001` fragt nach den Motoren, `0x110002` setzt die Stärke ([cemuhook-protocol][dsu-rumble]). (belegt)
 - Der Fork meldet einen Motor und gibt die Stärke auf dem Weg weiter, den Rumble vom virtuellen Xbox‑Controller schon nimmt. Der Motor kann nur an oder aus, deshalb wird die Stärke zur Häufigkeit. Es wirkt nur, solange das Bild läuft. Bleibt der Client 5 s still, hört es auf.
-- **Lichii sendet nichts.** Sein DSU‑Treiber kennt beide Nachrichten nicht und erbt für `SetVibration` nur „nicht unterstützt“ ([input_engine.h][li-vibration]). (belegt) Die Änderung liegt als [Lichii#3733](https://github.com/zortos293/Lichii/pull/3733) bei Lichii: Der Treiber fragt alle 3 s nach den Motoren und schickt die Stärke bei jeder Änderung und alle 250 ms. Fragt das Spiel 2 s lang nicht neu an, endet die Vibration, wie beim SDL‑Treiber. Sonst liefe der Motor weiter, wenn der Stopp nicht ankommt, etwa bei pausiertem Spiel.
+- **Lichii sendete bis Dezember 2026 nichts.** Sein DSU‑Treiber kannte beide Nachrichten nicht und erbte für `SetVibration` nur „nicht unterstützt“ ([input_engine.h][li-vibration]). (belegt) Die Änderung ist mit [Lichii#3733](https://github.com/zortos293/Lichii/pull/3733) seit dem 2026‑12‑25 übernommen: Der Treiber fragt alle 3 s nach den Motoren und schickt die Stärke bei jeder Änderung und alle 250 ms. Fragt das Spiel 2 s lang nicht neu an, endet die Vibration, wie beim SDL‑Treiber. Sonst liefe der Motor weiter, wenn der Stopp nicht ankommt, etwa bei pausiertem Spiel.
 - **Der Rest des Wegs in Lichii steht.** Lichii nimmt Vibration von Spielen auch für den Handheld an ([hid_util.h][li-handle]). (belegt) Es reicht also der DSU‑Treiber. (Schluss)
 - **Grenze:** Die Switch kennt Frequenz und Stärke je Seite (HD Rumble). Der Motor des GamePads kann nur an oder aus. Stöße kommen an, feine Effekte nicht. (Schluss)
 
 ## Der Fork
 
-Der Branch [`lichii-gamepad`][fork] baut auf Toffee v0.2.2 auf:
+Der Branch [`lichii-gamepad`][fork] baut auf Toffee v0.2.2 auf. Er war der Testbuild vom 2026‑12‑22, seitdem baut `lichii-build` die Korrekturen täglich:
 
 | Commits | Inhalt | Bei Toffee |
 | --- | --- | --- |
 | `3027a85` | Tonblöcke in der richtigen Reihenfolge | [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16) |
 | `1529b44`, `c156211` | größerer Tonpuffer, µ‑law | [Toffee#17](https://github.com/Gavwalsh15/toffee_wiiu/pull/17) |
 | `43eea8b`, `43c6a44` | Blockfehler im Bild | [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) |
-| `6bec36f` | Bewegungsachsen für Lichii | – |
-| `51108cc` | Akku, Laden, Power‑Taste, Kopfhörer, Lautstärke | – |
-| `da5dded` | Rumble über DSU | – |
+| `6bec36f` | Bewegungsachsen für Lichii | [Toffee#20](https://github.com/Gavwalsh15/toffee_wiiu/pull/20) |
+| `51108cc` | Akku, Laden, Power‑Taste, Kopfhörer, Lautstärke | [Toffee#19](https://github.com/Gavwalsh15/toffee_wiiu/pull/19) |
+| `da5dded` | Rumble über DSU | [Toffee#19](https://github.com/Gavwalsh15/toffee_wiiu/pull/19) |
 
 - **Firmware:** Die letzten drei Commits ändern sie nicht. Wegen Toffee#17 braucht der Branch aber seine eigene (Protokoll 5). Die Antennenwahl aus [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18) fehlt.
 - **Bauen:** wie in [`toffee-local-build.md`](toffee-local-build.md).
 - **Wächter:** Er wertet aus `toffee-cli` nur `status` aus und übergeht `powerButton`. (belegt, `Start-LichiiGamepadWatcher.ps1`)
-- **ADR 0006:** Laut [ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md) bleibt Toffee unverändert. Der Fork ist deshalb nur ein Testbuild. Die Einrichtung nutzt weiter Toffees Release. Soll sich das ändern, braucht es ein neues ADR.
+- **ADR 0006:** Laut [ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md) bleibt Toffee unverändert. Der [Nachtrag vom 2026‑12‑23](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-23-eigene-builds-auf-zeit) erlaubt eigene Builds, bis Toffee die Korrekturen hat. Die Einrichtung lädt weiter Toffees Release.
 
 ## Geprüft und offen
 
@@ -113,7 +115,7 @@ Ein Stopp, der nicht ankommt, am 2026‑12‑23 (gemessen): Lichiis Vibrationste
 
 Akku und Rumble liegen als [Toffee#19](https://github.com/Gavwalsh15/toffee_wiiu/pull/19) bei Toffee, ohne die geänderten Bewegungsachsen (`6bec36f`).
 
-Offen: Lichii#3733 und Toffee#19.
+Offen (2026‑12‑25): Toffee#19 und Toffee#20.
 
 [tf-tag]: https://github.com/Gavwalsh15/toffee_wiiu/tree/c40fd9112cec1b5f525030b926c1054ae809d975
 [tf-forward]: https://github.com/Gavwalsh15/toffee_wiiu/blob/c40fd9112cec1b5f525030b926c1054ae809d975/firmware/src/gamepad/input_forwarder.cpp#L35-L43

@@ -1,42 +1,65 @@
 # Recherche
 
-Notizen und Spikes, die (noch) nicht in Code münden. Jede Datei nennt ihre Quellen. Neue Recherchen entstehen mit `/research`.
+Hier liegen Notizen, Messungen und Werkzeuge aus der Entwicklung. **Zum Spielen und Einrichten brauchst du nichts davon**, dafür gibt es die [Anleitung für Tester](../docs/tester.md).
 
-- `direct-mode.md`: Direktmodus ohne Konsole. Kopplung, Protokoll, Projekte und Lizenzen, Hardware, Plattform (Meilensteine M2 bis M4)
-- `audio-isolation.md`: Spielton isolieren. Wie Apollo, Toffee und Lichii Geräte wählen und aufnehmen, Wege unter Windows, stilles Gerät und offene Treiber dafür, nötige Upstream-PRs (Issues #15, #43)
-- `lichii-local-build.md`: Lichii unter Windows lokal bauen, um einen Fix vor dem Upstream-PR zu testen. Werkzeuge wie in Lichiis CI, portabler Start ohne die echten Daten, Nachstell-Test für hängende DSU-Eingaben (Issues #62, #68)
-- `toffee-local-build.md`: Toffee unter Windows lokal bauen, um eine Änderung vor dem Upstream-PR ohne Board zu prüfen. MinGW und statisches Qt wie in Toffees CI, Umweg über `subst` wegen der Leerzeichen im Pfad, Platzhalter statt Firmware, Messung mit `toffee-cli dsu --simulate`, eigene Firmware für das Mini und die externe Antenne, Testbuilds gegen die Blockfehler mit Anleitung für die Messung am GamePad (Issues #74, #110, #190)
-- `gamepad-mic-camera-nfc.md`: Mikrofon, Kamera und NFC des GamePads. Was die Brücken‑Projekte können, was Lichii annimmt, was zuerst lohnt (Issue #33)
-- `gamepad-funktionen.md`: Was das GamePad im Eingabebericht meldet und was davon in Lichii ankommt. Akku, Laden, Power‑Taste, Kopfhörer, Lautstärke und Rumble, was Toffee, DSU und Lichii davon durchlassen, der Fork‑Branch `lichii-gamepad` und das Ergebnis am GamePad (Issues #83, #19)
-- `dsu-release.md`: Eingaben eines weggefallenen DSU-Servers loslassen. Was das Protokoll sagt, wie andere DSU-Clients und Lichiis Treiber es lösen, der Vorschlag aus Lichii#2681, Wege im Vergleich ohne Empfehlung (Issue #68)
-- `gamepad-power-start.md`: GamePad einschalten startet Lichii, ausschalten beendet es. Was Toffee dafür meldet, ein Wächter unter Windows, Grenzen bei Power‑Taste und PC‑Schlaf, Entwurf für ein Ticket und einen Feature Request an Toffee (Issues #31, #19)
-- `nsp-titel-id-ohne-schluessel.md`: Basisspiel, Update oder DLC einer `.nsp` ohne Ticket erkennen, ohne mit `prod.keys` zu entschlüsseln. Was eine `.nsp` unverschlüsselt zeigt, was Dumper in Dateinamen und `.cnmt.xml` schreiben, was Lichii speichert, Datenbanken und Grauzonen, Hintergrund zu SignPath, §95a UrhG und Nintendos Meldungen, Empfehlung und Ticket-Entwurf (Issue #95)
-- `distribution.md`: Verbreitung der fertigen Lösung. Woraus sie besteht und was davon ins Release gehört, Kanäle (GitHub Releases, Spiegel auf GitLab, warum nicht Codeberg), Signatur über SignPath und ihre Bedingungen, Nintendos DMCA‑Wellen 2026, `header_key`, Tongerät samt Lizenzprüfung des Treibers von FxSound gegen SignPath, Anfrage an SignPath und Antwort, Fahrplan (ADR 0008, Issues #18, #46, #47, #174)
-- `funkregion-und-kanal.md`: Funkregion und 5‑GHz‑Kanal der Brücke. Wie Toffee den Kanal bei der Kopplung wählt und wie viel die Wahl ausmacht, was die feste Region Irland für Nutzer in und außerhalb Europas heißt, welche Länder ESP‑IDF kennt, wie der Host das Land aus Windows übernehmen kann, Entwurf eines Feature Requests an Toffee (Issues #30, #98)
-- `antenne-umschalten.md`: Antenne des C5‑Zero ohne eigenen Build umschalten. Schalter und Pegel laut Schaltplan, Antennen‑API von ESP‑IDF, Vorbilder, was Toffee an Records und NVS mitbringt, Wege im Vergleich, Test am Board (Umschalten bei laufendem WLAN blockiert manchmal das Senden), Stand der Umsetzung für Toffee (Issue #185)
-- `gamepad-bewegung-dsu.md`: Bewegung des GamePads über DSU in Lichii. Gemessene Achsen, die im Spiel geprüfte Zuordnung für Toffee v0.2.0, Ruhewert des Gyros und Lichiis Schwellwert, ein Drift durch den linken Stick (Issues #106, #121, #74)
-- `toffee-ton.md`: Ton über Toffee. Toffees Tonweg mit Belegen, wie andere den Ton zum GamePad bringen, Messungen an PC, Board und GamePad (vertauschte Tonblöcke, ADPCM, Aussetzer beim Spielen, Spiegelungen im GamePad, Anhebung), Wege im Vergleich, größerer Tonpuffer und µ‑law (Issues #129, #119)
-- `wechsel-wii-u-und-lichii.md`: Zwischen Wii U und Lichii wechseln. Warum das GamePad dabei neu koppeln muss und der Port des Wächters im Weg ist, was `toffee-cli pair` kann, Wege A (Koppeln über den Wächter) und B (Wächter weicht der App), warum C (eine Kopplung für beide) verworfen ist, Plan für den Vergleich (Issue #161)
-- `bildschirmtastatur.md`: Bildschirmtastatur in `eden-cli` am GamePad. Warum „Eden“ kommt, was die Tastatur der Firmware (LLE) an Firmware und Schlüsseln braucht, Test am GamePad und im normalen Lichii (Tastatur erscheint, Spiel hängt danach), Ursachen und Korrekturen für den Hänger (Lücken in den Touch‑Gesten) und für fehlende Buchstaben ab dem zweiten Aufruf, Wert in der GamePad‑Konfiguration, andere Wege, Meldung an Lichii (Issues #155, #179, Lichii#3532, PRs Lichii#3727 und Lichii#3728)
-- `blockfehler-bild.md`: Blockfehler im Bild über die Spielanzeige. Toffees Videoweg von der Aufnahme bis zum Funk, warum ein verlorenes Paket den Rest des Bildes kostet, dass es keinen periodischen Keyframe gibt und ein Fehler erst mit dem nächsten IDR heilt, die Begrenzung der Bitrate im Code und warum sie nirgends einstellbar ist, Hypothesen mit Tests und Wege im Vergleich ohne Empfehlung, die zwei Ursachen (Deblocking bei kleinem QP und abgesenkter Farb-QP), Varianten im Vergleich, Messungen am GamePad samt Latenz (Issues #110, #190)
-- `tools/`: Messwerkzeuge für Prüfungen am PC
-  - `Measure-ProcessLoopback.ps1`: nimmt einen Prozess per Prozess-Loopback auf und misst den Pegel, während er im Lautstärkemixer stumm und leise ist (Issue #15)
-  - `Measure-DeviceLoopback.ps1`: nimmt ein Wiedergabegerät per Geräte-Loopback auf, wie die Brücke, und zeigt das Standardgerät vorher und nachher (Issue #44)
-  - `LoopbackProbe.cs`: Core-Audio-Code, den beide Skripte laden
-  - `Start-DsuTestServer.ps1`: spielt den DSU-Server der Brücke nach (Cemuhook 1001, UDP `127.0.0.1:26760`) und sendet für Slot 0 Tasten, Sticks, Gyro, Beschleunigung und Touch aus einem Ablaufskript oder von der Tastatur. Damit lassen sich das Eingabeprofil und `eden-cli` ohne Brücke und GamePad prüfen. `-SelfTest` fragt den Server wie Lichii ab und prüft jede Antwort (Issue #60)
-  - `Measure-DsuSticks.ps1`: liest die Sticks eines DSU-Servers einige Sekunden mit und zeigt je Achse, welche Werte nahe der Mitte ankommen. So zeigt sich, ob der Server eine Deadzone anwendet (Issue #74)
-  - `Test-DsuRumble.ps1`: zeigt Akku und Zahl der Motoren eines DSU-Servers und lässt das GamePad kurz rumpeln. Lichii sendet über DSU kein Rumble, deshalb dieser Umweg (Issue #83)
-  - `DsuProbe.cs`: Protokoll, Server und Prüf-Client, die `Start-DsuTestServer.ps1`, `Measure-DsuSticks.ps1`, `Measure-DsuMotion.ps1` und `Test-DsuRumble.ps1` laden
-  - `Measure-DsuMotion.ps1`: führt durch drei Lagen und drei Drehungen des Pads, jeweils mit A gestartet, und zeigt die Achsen der Beschleunigung, die Felder der Drehungen und den Ruhewert des Gyros (Issue #106)
-  - `Start-DsuRelay.ps1`: stellt sich zwischen DSU-Server und Lichii und ordnet Beschleunigung und Gyro unterwegs neu, auf Wunsch abzüglich eines Ruhewerts des Gyros. So lässt sich eine Zuordnung im Spiel prüfen, ohne die Brücke zu ändern (Issue #106)
-  - `DsuRelay.cs`: der Relay, den `Start-DsuRelay.ps1` lädt
-  - `DsuTour.txt`: Standardablauf, ein Rundgang durch alle Eingaben mit der Switch-Taste, die Lichii daraus macht
-  - `toffee-audio-probe/`: baut Toffees eigene Tonaufnahme und ADPCM aus einem Toffee‑Checkout. Spielt ein Signal auf ein Gerät und nimmt dabei die Referenz, Toffees Aufnahme je Anhebung samt ADPCM und auf Wunsch ein Mikrofon auf. Kodiert Dateien mit Toffees Encoder oder mit Vorausschau (Issue #129)
-  - `toffee-queue-probe/`: baut Toffees eigene USB‑Warteschlange in eine simulierte Strecke und zeigt, in welcher Reihenfolge Tonblöcke neben den Bildern ankommen und wie oft der Tonpuffer der Firmware leer liefe (Issue #119)
-  - `toffee_audio_analysis.py`: erzeugt die Testsignale und wertet die Läufe aus: Stufen am PC, Aufnahme am GamePad per Kabel oder Mikrofon, Wege offline (Issue #129)
-  - `Measure-ToffeeSession.ps1`: fasst je Stream das Sitzungslog von Toffee zusammen: Datenrate, Anfragen und IDRs mit dem größten Abstand, QP, Halte-Bilder, abgelehnte Sendungen und Funk (Issues #110, #190)
-  - `Use-ToffeeBuild.ps1`: stellt den installierten Wächter für eine Messung auf ein anderes `toffee-cli` um und wieder zurück (Issue #190)
-  - `Show-LatencyFlash.ps1`: lässt auf Monitor und Spielanzeige gleichzeitig ein Feld umschalten, um die Latenz des GamePads zu filmen (Issue #190)
-  - `toffee_latency_video.py`: misst aus so einem Handyvideo, wie viel später das GamePad umschaltet, und vergleicht mehrere Videos (Issue #190)
-  - `toffee_refresh_probe.py`: füttert Toffees `encoder.exe` am PC wie `toffee-cli`, lässt auf Wunsch ein Funkpaket weg und dekodiert wie das GamePad. Zeigt, ob das Bild heilt, was es an Daten kostet und ob Encoder und Decoder dasselbe rechnen (Issue #190)
-  - `udp_release_repro.cpp`: Catch2-Test für Lichiis Testsuite. Prüft, ob Lichii die Eingaben eines DSU-Servers loslässt, der schweigt oder beim Neuladen entfällt (Issue #68)
+Jede Notiz nennt oben ihren Stand und ihre Quellen. Ältere Notizen beschreiben den Stand von damals. Neue Recherchen entstehen mit `/research`.
+
+## Bild, Ton und Eingabe über die Brücke
+
+| Notiz | Worum es geht | Issues |
+| --- | --- | --- |
+| [direct-mode.md](direct-mode.md) | Direktmodus ohne Konsole: Kopplung, Protokoll, Projekte und Lizenzen, Hardware | M2 bis M4 |
+| [toffee-ton.md](toffee-ton.md) | Woher das Kratzen im Ton kommt, Messungen und Korrekturen | #119, #129 |
+| [blockfehler-bild.md](blockfehler-bild.md) | Woher die Blockfehler im Bild kommen, Varianten im Vergleich, Latenz | #110, #190 |
+| [gamepad-bewegung-dsu.md](gamepad-bewegung-dsu.md) | Gyro und Beschleunigung: gemessene Achsen, Zuordnung für Lichii, Ruhewert | #106, #121 |
+| [gamepad-funktionen.md](gamepad-funktionen.md) | Akku, Power‑Taste, Kopfhörer, Lautstärke und Rumble: was in Lichii ankommt | #83, #19 |
+| [gamepad-mic-camera-nfc.md](gamepad-mic-camera-nfc.md) | Mikrofon, Kamera und NFC des GamePads | #33 |
+| [funkregion-und-kanal.md](funkregion-und-kanal.md) | Funkregion und 5‑GHz‑Kanal der Brücke | #30, #98 |
+| [antenne-umschalten.md](antenne-umschalten.md) | Antenne des C5‑Zero ohne eigenen Build umschalten | #185 |
+| [dsu-release.md](dsu-release.md) | Wie Lichii Eingaben loslässt, wenn der DSU‑Server wegfällt | #68 |
+
+## Lichii und Windows
+
+| Notiz | Worum es geht | Issues |
+| --- | --- | --- |
+| [audio-isolation.md](audio-isolation.md) | Spielton vom übrigen Ton des PCs trennen, stilles Gerät und offene Treiber | #15, #43 |
+| [gamepad-power-start.md](gamepad-power-start.md) | GamePad einschalten startet das Spiel, ausschalten beendet es | #31, #19 |
+| [wechsel-wii-u-und-lichii.md](wechsel-wii-u-und-lichii.md) | Zwischen Wii U und Lichii wechseln, ohne dass der Port im Weg ist | #161 |
+| [bildschirmtastatur.md](bildschirmtastatur.md) | Texteingabe am GamePad: warum „Eden“ kommt, Fehler in Lichii und ihre Korrekturen | #155, #179 |
+| [nsp-titel-id-ohne-schluessel.md](nsp-titel-id-ohne-schluessel.md) | Basisspiel, Update oder DLC erkennen, ohne Schlüssel zu lesen | #95 |
+
+## Bauen und Verbreiten
+
+| Notiz | Worum es geht | Issues |
+| --- | --- | --- |
+| [distribution.md](distribution.md) | Verbreitung über GitHub Releases, Signatur über SignPath, Lizenzen | #18, #46, #47, #174 |
+| [toffee-local-build.md](toffee-local-build.md) | Toffee lokal bauen, um eine Änderung vor dem PR zu testen | #74, #110, #190 |
+| [lichii-local-build.md](lichii-local-build.md) | Lichii lokal bauen, um einen Fix vor dem PR zu testen | #62, #68 |
+
+## Werkzeuge
+
+Alles in [`tools/`](tools/). Die PowerShell‑Skripte erklären sich mit `Get-Help <Skript> -Full`.
+
+| Werkzeug | Was es macht | Issue |
+| --- | --- | --- |
+| **Eingabe (DSU)** | | |
+| `Start-DsuTestServer.ps1` | Spielt den DSU‑Server der Brücke nach, mit einem Ablaufskript wie `DsuTour.txt` oder der Tastatur. So lassen sich Eingabeprofil und `eden-cli` ohne GamePad prüfen. `-SelfTest` prüft den Server selbst. | #60 |
+| `Measure-DsuSticks.ps1` | Zeigt, welche Stick‑Werte nahe der Mitte ankommen, und damit eine Deadzone der Brücke | #74 |
+| `Measure-DsuMotion.ps1` | Misst in drei Lagen und drei Drehungen die Achsen der Bewegung und den Ruhewert des Gyros | #106 |
+| `Start-DsuRelay.ps1` | Ordnet die Bewegungsachsen zwischen Brücke und Lichii um. Nur für das offizielle Toffee, nicht zusammen mit dem Toffee‑Build. | #106 |
+| `Test-DsuRumble.ps1` | Zeigt Akku und Motoren und lässt das GamePad kurz rumpeln | #83 |
+| `DsuProbe.cs`, `DsuRelay.cs` | Code, den diese Skripte laden | |
+| `udp_release_repro.cpp` | Test für Lichiis Testsuite: Lässt Lichii die Eingaben eines verstummten DSU‑Servers los? | #68 |
+| **Ton** | | |
+| `Measure-ProcessLoopback.ps1` | Nimmt den Ton eines Prozesses auf, während er im Lautstärkemixer stumm oder leise ist | #15 |
+| `Measure-DeviceLoopback.ps1` | Nimmt ein Wiedergabegerät auf, wie die Brücke | #44 |
+| `LoopbackProbe.cs` | Code, den beide Skripte laden | |
+| `toffee-audio-probe/` | Baut Toffees Tonaufnahme und ADPCM nach und nimmt Testsignale auf | #129 |
+| `toffee-queue-probe/` | Simuliert Toffees USB‑Warteschlange und zeigt Reihenfolge und Leerläufe | #119 |
+| `toffee_audio_analysis.py` | Erzeugt Testsignale und wertet die Aufnahmen aus | #129 |
+| **Bild und Sitzung** | | |
+| `Measure-ToffeeSession.ps1` | Fasst Toffees Sitzungslog je Stream zusammen: Datenrate, Bildfehler, Funk | #110, #190 |
+| `Use-ToffeeBuild.ps1` | Stellt den Wächter auf ein anderes `toffee-cli` um und wieder zurück | #190 |
+| `Show-LatencyFlash.ps1` | Schaltet auf Monitor und Spielanzeige gleichzeitig ein Feld um, um die Latenz zu filmen | #190 |
+| `toffee_latency_video.py` | Misst die Latenz aus so einem Handyvideo | #190 |
+| `toffee_refresh_probe.py` | Lässt Toffees Encoder ein Funkpaket verlieren und zeigt, ob das Bild heilt | #190 |

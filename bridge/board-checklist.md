@@ -1,5 +1,7 @@
 # Prüfliste: Das Board ist da
 
+> **Nur für die Entwicklung.** Das ist das Prüfprotokoll des Projekts, mit Ergebnissen aus vielen Sitzungen. Willst du dein GamePad einrichten, nimm die [Anleitung für Tester](../docs/tester.md).
+
 Für die Tests mit zwei ESP32‑C5‑Boards: dem Waveshare ESP32‑C5‑Zero, angekommen am 2026‑12‑04, und einem Mini, das noch unterwegs ist (Schritt 7). Die Liste sammelt, was die Tickets von M2 bis M5 am Board prüfen wollen, in einer Reihenfolge, in der jeder Schritt auf dem vorigen aufbaut. Ein Abschnitt pro Sitzung ist realistisch, nicht alles an einem Tag.
 
 Die Tickets behalten ihre Abnahme. Diese Liste sagt, wie man dahin kommt. Ergebnisse gehören als Kommentar in das Ticket, das am Ende jedes Abschnitts steht, Messwerte zusätzlich in die genannte Recherche. Was nicht klappt, ist auch ein Ergebnis.
@@ -278,7 +280,7 @@ Prüfen, Abnahme aus [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issu
 - [ ] Tasten, Sticks, Gyro und Touch kommen auch so richtig an. Der Touch‑Bereich passt zur Spielanzeige.
   - Stand 2026‑12‑05: Tasten und linker Stick in Let's Go wirken. World of Goo: Touch trifft, auch in den Ecken, eine Goo‑Kugel bleibt bis an jeden Rand unter dem Stift.
   - Stand 2026‑12‑10, Pokémon Legends: Arceus auf der Spielanzeige: Der rechte Stick wirkt ([Schritt 2](#2-eingabe-per-dsu-in-lichii)).
-  - Offen: Gyro hoch und runter ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106), Fix bei Toffee angekündigt).
+  - Offen: Gyro hoch und runter ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106), behoben mit [Toffee#20](https://github.com/Gavwalsh15/toffee_wiiu/pull/20), bisher nur im [Toffee‑Build](README.md#toffee-und-der-toffeebuild)).
 - [x] Am PC lässt sich parallel arbeiten: Maus, Tastatur, Hauptbildschirm. Stand 2026‑12‑05: Tippen und Maus am PC, das Spiel läuft weiter und bekommt nichts davon ab. Die Maus bleibt auf dem Hauptbildschirm, seit die Spielanzeige nur an der Ecke liegt.
 - [x] Lücken in Toffee als Liste in [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), je mit Vorschlag: eigener Fork oder PR upstream. Stand 2026‑12‑05: erste Liste nach Block D im Ticket, Ton, Helligkeit und Ein‑ und Ausschalten sind noch offen. Stand 2026‑12‑10: Die vollständige Liste mit dem Stand jeder Lücke steht im [Abschlusskommentar von #31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31#issuecomment-7592407935).
 
