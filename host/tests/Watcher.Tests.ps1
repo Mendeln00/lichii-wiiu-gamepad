@@ -1836,6 +1836,22 @@ Describe 'Watcher starter' {
         $process.ExitCode | Should -Be 7
         Get-Content -LiteralPath $file | Should -Be 'Desktop'
     }
+
+    It 'ends before Windows PowerShell does with --no-wait, so an open window does not lock it' {
+        $file = Join-Path $TestDrive 'starter\no wait.txt'
+
+        $process = Start-Process -FilePath $script:Starter -PassThru -ArgumentList (
+            "--no-wait -NoProfile -NonInteractive -Command `"while (-not (Test-Path -LiteralPath '$file.go')) { Start-Sleep -Milliseconds 50 }; Set-Content -LiteralPath '$file' -Value `$PSVersionTable.PSEdition; exit 7`"")
+
+        try {
+            $process.WaitForExit(20000) | Should -BeTrue
+            $process.ExitCode | Should -Be 0
+            $file | Should -Not -Exist
+        }
+        finally { $null = New-Item -ItemType File -Path "$file.go" }
+        for ($i = 0; $i -lt 100 -and -not (Get-Content -LiteralPath $file -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }
+        Get-Content -LiteralPath $file | Should -Be 'Desktop'
+    }
 }
 
 Describe 'Register-LichiiGamepadWatcher' {
@@ -1864,6 +1880,9 @@ Describe 'Register-LichiiGamepadWatcher' {
     BeforeEach {
         $script:Folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
         $script:Config = Join-Path $script:Folder 'watcher.json'
+        # Never the start menu of the account that runs the tests.
+        $script:Shortcut = Join-Path $script:Folder 'Startmenü\koppeln.lnk'
+        Mock -ModuleName LichiiGamepad Get-PairingShortcutPath { $script:Shortcut }
         Mock -ModuleName LichiiGamepad Register-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Get-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Start-ScheduledTask { }
@@ -1881,6 +1900,29 @@ Describe 'Register-LichiiGamepadWatcher' {
         $setting.GraceSeconds | Should -Be 90
         $setting.KillSeconds | Should -Be 20
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
+    }
+
+    It 'puts a shortcut into the start menu that opens the window to pair the GamePad (#161)' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+
+        $shell = New-Object -ComObject WScript.Shell
+        try { $link = $shell.CreateShortcut($script:Shortcut) }
+        finally { $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell) }
+        $link.TargetPath | Should -Be (Join-Path $script:Folder 'LichiiGamepadWatcher.exe')
+        $window = Join-Path (Split-Path -Parent (& (Get-Module LichiiGamepad) { Get-WatcherModulePath })) 'Start-SetupWindow.ps1'
+        $link.Arguments | Should -BeLike '--no-wait *-STA *'
+        $link.Arguments | Should -BeLike ('*' + (& $script:JoinArgument -Argument '-File', $window, '-Pair', '-WatcherConfigPath', $script:Config))
+        (Get-Command $window).Parameters.Keys | Should -Contain 'Pair'
+        (Get-Command $window).Parameters.Keys | Should -Contain 'WatcherConfigPath'
+    }
+
+    It 'sets up the watcher also when the shortcut fails' {
+        Mock -ModuleName LichiiGamepad Save-PairingShortcut { throw 'kein Startmenü' }
+
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WarningVariable warnings -WarningAction SilentlyContinue
+
+        "$warnings" | Should -BeLike '*Verknüpfung*kein Startmenü*'
+        Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly
     }
 
     It 'streams the game display with the game audio of the GamePad config by default' {
@@ -2021,6 +2063,7 @@ Describe 'Register-LichiiGamepadWatcher' {
         Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WhatIf
 
         $script:Config | Should -Not -Exist
+        $script:Shortcut | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
     }
 }
@@ -2036,16 +2079,21 @@ Describe 'Unregister-LichiiGamepadWatcher' {
         $script:Config = Join-Path $script:Folder 'watcher.json'
         Set-Content -LiteralPath $script:Config -Value '{}'
         $null = New-Item -ItemType File -Path (Join-Path $script:Folder 'LichiiGamepadWatcher.exe')
+        # Never the start menu of the account that runs the tests.
+        $script:Shortcut = Join-Path $script:Folder 'koppeln.lnk'
+        $null = New-Item -ItemType File -Path $script:Shortcut
+        Mock -ModuleName LichiiGamepad Get-PairingShortcutPath { $script:Shortcut }
         Mock -ModuleName LichiiGamepad Get-ScheduledTask { [pscustomobject]@{ TaskName = $TaskName; State = 'Ready' } } -ParameterFilter { $TaskName -eq $script:TaskName }
         Mock -ModuleName LichiiGamepad Get-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Unregister-ScheduledTask { }
     }
 
-    It 'removes the task of the own account and the starter, and keeps the settings' {
+    It 'removes the task of the own account, the starter and the shortcut, and keeps the settings' {
         Unregister-LichiiGamepadWatcher -ConfigPath $script:Config
 
         Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq $script:TaskName -and $TaskPath -eq '\' }
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Not -Exist
+        $script:Shortcut | Should -Not -Exist
         $script:Config | Should -Exist
     }
 
@@ -2085,6 +2133,7 @@ Describe 'Unregister-LichiiGamepadWatcher' {
 
         Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 0 -Exactly
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
+        $script:Shortcut | Should -Exist
     }
 }
 
@@ -2243,6 +2292,23 @@ print {"event":"status","message":"x","ready":false}
         (Wait-Trace $script:PairScenario 3)[2] | Should -Be 'run 3: stream --json --dsu'
         # Only the toffee-cli of the watcher is left.
         @(Get-Process -Name 'toffee-cli' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:FakeToffee }).Count | Should -Be 1
+    }
+
+    It 'names both steps for the window' {
+        Mock Invoke-ToffeePairing -ModuleName LichiiGamepad { [pscustomobject]@{ Status = 'Paired'; Message = '' } }
+        $steps = @(Start-LichiiGamepadPairing -ConfigPath $script:PairConfig -Confirm:$false 6>&1 | ForEach-Object {
+                & (Get-Module LichiiGamepad) { param($Text) ConvertFrom-SetupMessage -Text $Text } "$($_.MessageData)"
+            } | Where-Object { $_.Kind -eq 'Step' })
+        $steps.Number | Should -Be @(1, 2)
+        $steps.Title | Should -Be @(& (Get-Module LichiiGamepad) { Get-SetupStepTitle -Pairing })
+    }
+
+    It 'says that the game waits for Lichii at the PC to close' {
+        Mock Invoke-ToffeePairing -ModuleName LichiiGamepad { [pscustomobject]@{ Status = 'Paired'; Message = '' } }
+        Mock Request-BridgePort -ModuleName LichiiGamepad { [System.IO.MemoryStream]::new() }
+        Mock Test-WatcherRunning -ModuleName LichiiGamepad { $true }
+        Mock Get-WatcherBlocker -ModuleName LichiiGamepad { 'lichii.exe' }
+        "$(Start-LichiiGamepadPairing -ConfigPath $script:PairConfig -Confirm:$false 6>&1)" | Should -BeLike '*sobald Lichii geschlossen ist*'
     }
 
     It 'pairs without a watcher too, and says that no game starts' {

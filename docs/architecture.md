@@ -70,3 +70,4 @@ Jede größere Entscheidung hat ein eigenes Dokument (ADR) unter [adr/](adr/). D
 - [ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md): warum Toffee, und warum es den Toffee‑Build gibt
 - [ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md): wie der PC frei bleibt
 - [ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md): warum Lichii fürs GamePad eigene Einstellungen hat
+- [ADR 0011](adr/0011-koppeln-ueber-den-waechter.md): wie das GamePad nach der Wii U zurückkommt

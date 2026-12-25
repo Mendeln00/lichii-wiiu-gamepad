@@ -76,7 +76,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 
 | Wenn | Im Fenster | `-Redo` | Gut zu wissen |
 | --- | --- | --- | --- |
-| Das GamePad verbindet sich nicht, etwa nach der Wii U | GamePad neu koppeln | `Pair` | |
+| Das GamePad verbindet sich nicht | GamePad neu koppeln | `Pair` | Nach der Wii U geht es [schneller](#zwischen-wii-u-und-lichii-wechseln). |
 | Das Board reagiert nicht | Board neu flashen | `Flash` | Die Kopplung bleibt. |
 | Am GamePad kommt kein Ton an | Tongerät neu einrichten | `AudioDevice` | Zwei UAC‑Abfragen. Ein Gerät, das ein anderes Programm angelegt hat, bleibt. |
 | Das GamePad zeigt kein Bild | Anzeigetreiber neu installieren | `DisplayDriver` | Eine UAC‑Abfrage für Toffee. |
@@ -95,7 +95,7 @@ Alle anderen Schritte prüft der Lauf wie sonst. Den Wächter hält er selbst an
 Uninstall-LichiiGamepad            # -WhatIf zeigt nur die Liste
 ```
 
-- **Weg sind:** der Wächter, das Tongerät, der Anzeigetreiber mit der Spielanzeige und seinem Ordner `C:\VirtualDisplayDriver`, das Eingabeprofil `WiiU GamePad` in Lichii und in `%LOCALAPPDATA%\LichiiGamepad` alles, was das Host‑Modul dort abgelegt hat. Treiber entfernt sie nur, wenn sie von der Einrichtung stammen.
+- **Weg sind:** der Wächter mit der Verknüpfung „Wii U GamePad koppeln“, das Tongerät, der Anzeigetreiber mit der Spielanzeige und seinem Ordner `C:\VirtualDisplayDriver`, das Eingabeprofil `WiiU GamePad` in Lichii und in `%LOCALAPPDATA%\LichiiGamepad` alles, was das Host‑Modul dort abgelegt hat. Treiber entfernt sie nur, wenn sie von der Einrichtung stammen.
 - **Es bleiben:** Lichii mit seinen eigenen Einstellungen, deine Spiele, Toffees Daten in `%LOCALAPPDATA%\Toffee`, die Firmware auf dem Board, das Programm der Einrichtung und ein von Hand entpacktes ZIP.
 - **Für später behalten:** `-KeepSettings`, im Fenster ein Häkchen, behält Spielprofile und Einstellungen.
 
@@ -154,37 +154,27 @@ Das GamePad merkt sich nur eine Kopplung. Nach jedem Wechsel koppelst du es desh
 
 **Zur Wii U:** Das GamePad ausschalten. SYNC an der Konsole drücken, das GamePad einschalten und dort SYNC drücken. Bis zum Menü der Wii U vergehen etwa 30 Sekunden. Am PC ist nichts zu tun.
 
-**Zurück zu Lichii:** Wii U und GamePad ausschalten. Im Programm der Einrichtung „Reparieren“ und „GamePad neu koppeln“ wählen.
+**Zurück zu Lichii:**
 
-<details>
-<summary>Zurück zu Lichii von Hand, auch mit einem selbst gewählten Toffee</summary>
+1. Wii U und GamePad ausschalten.
+2. Am PC im Startmenü **Wii U GamePad koppeln** öffnen. Das Fenster zeigt nach wenigen Sekunden vier Symbole.
+3. Das GamePad einschalten, hinten SYNC drücken und die Symbole eingeben. Danach startet das Spiel von selbst.
 
-Hast du [Toffee von Hand eingestellt](#einen-toffeebuild-von-hand-einstellen), nimm diesen Weg. Die Einrichtung würde auf den neuesten Build gehen.
+Mit einem Rechtsklick lässt sich der Eintrag an die Taskleiste anheften. Dann reicht am PC ein Klick.
 
-1. Den Wächter anhalten, denn er belegt den Port des Boards:
+**Gut zu wissen:**
 
-   ```powershell
-   Stop-LichiiGamepadWatcher
-   ```
+- Die Brücke vergisst ihr GamePad, sobald das Koppeln beginnt. Hast du abgebrochen, koppelt „Erneut versuchen“ es neu.
+- Läuft noch ein Spiel am GamePad, fragt das Fenster vorher nach.
+- Den Eintrag gibt es erst in der Version nach v0.3.0. Fehlt er, im Programm der Einrichtung „Reparieren“ und „GamePad neu koppeln“ wählen.
 
-2. Die Kopplung starten. Nach gut einer Sekunde steht die Zeile `pairing` mit den vier Symbolen da:
+**In PowerShell** geht dasselbe mit [geladenem Modul](#modul-laden-und-pc-prüfen), in einem Fenster ohne Adminrechte:
 
-   ```powershell
-   & '<Toffee-Ordner>\toffee-cli.exe' pair --json
-   ```
+```powershell
+Start-LichiiGamepadPairing
+```
 
-3. Das GamePad einschalten, hinten SYNC drücken und die Symbole eingeben. Der Befehl meldet `paired`.
-4. Den Wächter wieder starten:
-
-   ```powershell
-   Start-ScheduledTask -TaskName "LichiiGamepadWatcher-$([Security.Principal.WindowsIdentity]::GetCurrent().User)"
-   ```
-
-Über die Toffee‑App geht es auch: „Connect“, dann „Pair new GamePad“. Danach die App schließen. Meldet sie „Cannot open COM3: Zugriff verweigert“, läuft der Wächter noch.
-
-</details>
-
-Ein Weg, bei dem der Wächter nicht mehr im Weg ist, entsteht in [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) ([Recherche](../research/wechsel-wii-u-und-lichii.md)).
+Den Wächter musst du dafür nicht anhalten: Er gibt den Port des Boards für die Kopplung frei und nimmt ihn danach zurück ([ADR 0011](adr/0011-koppeln-ueber-den-waechter.md)).
 
 ## Befehle in PowerShell
 
@@ -542,6 +532,8 @@ Was er tut und warum er etwas nicht tut, steht in `%LOCALAPPDATA%\LichiiGamepad\
 - `watcher.json`: die Einstellungen
 - `LichiiGamepadWatcher.exe`: ein kleiner Starter ohne Fenster, am PC gebaut mit dem C#‑Compiler von .NET Framework
 - `watcher.log`: das Log. Über 1 MB wandert es nach `watcher.log.1`.
+
+**Startmenü:** `Wii U GamePad koppeln` öffnet das Fenster zum [Koppeln](#zwischen-wii-u-und-lichii-wechseln). Der Eintrag startet denselben Starter.
 
 **Aufgabe:** Dazu kommt `LichiiGamepadWatcher-<SID>` in der Aufgabenplanung, eine je Windows‑Konto ([#170](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/170)). Sie lädt das Modul aus dem Ordner, in dem es beim Anmelden lag. Hast du den Ordner verschoben, das Modul von dort laden und `Install-LichiiGamepad` aufrufen. Das behält deine Einstellungen. Sind zwei Konten zugleich angemeldet, bekommt nur ein Wächter den Port des Boards.
 

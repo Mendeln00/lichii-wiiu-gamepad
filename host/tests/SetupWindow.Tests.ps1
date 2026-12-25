@@ -193,6 +193,7 @@ Describe 'The window of the setup' {
 
     It 'switches its buttons with the mode: <Mode>' -ForEach @(
         @{ Mode = 'Ready'; Primary = 'Einrichtung starten'; Secondary = 'Schließen' }
+        @{ Mode = 'Pair'; Primary = 'Trotzdem koppeln'; Secondary = 'Schließen' }
         @{ Mode = 'GameProfile'; Primary = 'Dieses Spiel nehmen'; Secondary = 'Abbrechen' }
         @{ Mode = 'Continue'; Primary = 'Weiter'; Secondary = 'Abbrechen' }
         @{ Mode = 'Failed'; Primary = 'Erneut versuchen'; Secondary = 'Schließen' }
@@ -475,6 +476,14 @@ Describe 'Get-SetupRunParameter' {
         $run.Command | Should -Be 'Invoke-StickCalibrationRun'
         $run.Parameter.Keys | Should -Be @('Confirm')
         (Invoke-InModule { Get-SetupRunParameter -Action Calibrate -ShowOnly }).Parameter.WhatIf | Should -BeTrue
+    }
+
+    It 'pairs the GamePad while the watcher runs, with the settings of the watcher' {
+        $run = Invoke-InModule { Get-SetupRunParameter -Action Pair -LichiiPath 'C:\Lichii\lichii.exe' -WatcherConfigPath 'C:\Daten\watcher.json' }
+        $run.Command | Should -Be 'Start-LichiiGamepadPairing'
+        @($run.Parameter.Keys | Sort-Object) | Should -Be @('ConfigPath', 'Confirm')
+        $run.Parameter.ConfigPath | Should -Be 'C:\Daten\watcher.json'
+        foreach ($name in $run.Parameter.Keys) { (Get-Command $run.Command).Parameters.Keys | Should -Contain $name }
     }
 }
 

@@ -1,7 +1,8 @@
 ﻿function Unregister-LichiiGamepadWatcher {
     <#
     .SYNOPSIS
-        Removes the watcher (Wächter): ends it, removes its scheduled task and its starter. Needs no admin.
+        Removes the watcher (Wächter): ends it, removes its scheduled task, its starter and the shortcut that pairs
+        the GamePad. Needs no admin.
     .DESCRIPTION
         A running game stays. watcher.json and watcher.log stay, so Register-LichiiGamepadWatcher can set it up
         again; delete the folder to remove them too. Removes the task of the own account, also the one from before
@@ -27,6 +28,10 @@
         if ($task -and $PSCmdlet.ShouldProcess($name, 'Aufgabe entfernen')) {
             Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false
         }
+    }
+    $shortcut = Get-PairingShortcutPath
+    if ((Test-Path -LiteralPath $shortcut) -and $PSCmdlet.ShouldProcess($shortcut, 'Verknüpfung zum Koppeln des GamePads löschen')) {
+        Remove-Item -LiteralPath $shortcut -Force -ErrorAction Stop
     }
     if ((Test-Path -LiteralPath $starter) -and $PSCmdlet.ShouldProcess($starter, 'Starter löschen')) {
         # The starter ends right after the watcher it waits for.
