@@ -61,6 +61,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 - **Spieleordner** liest sie aus Lichiis `qt-config.ini`. Unterordner durchsucht sie immer, auch wenn Lichii sie auslässt. Einen Ordner, den es nicht gibt, überspringt sie mit einer Warnung.
 - **Flashen und Koppeln** hinterlassen am PC keine Spur. Deshalb vermerkt die Einrichtung sie in `%LOCALAPPDATA%\LichiiGamepad\setup.json`.
 - **Neu flasht** ein zweiter Lauf nur, wenn der neueste Toffee‑Build eine andere Firmware hat oder der Wächter ein von Hand gewähltes `toffee-cli` startet. Die Kopplung bleibt dabei.
+- **Alte Toffee‑Builds** löscht sie, sobald der Wächter umgestellt ist. Der aktuelle und der vorige bleiben, ebenso Ordner mit anderen Dateien darin und der Ordner von `-ToffeePath`.
 - **Den Wächter** meldet ein zweiter Lauf nur neu an, wenn sich der Ordner von `toffee-cli`, das Tongerät oder der Ordner des Moduls geändert hat. Spiel, eigene Argumente und eigene Zeiten bleiben dabei.
 - **Board nicht gefunden:** Sie wartet drei Minuten. Erscheint das Board auch mit einem Datenkabel nicht im Geräte‑Manager unter „Anschlüsse (COM & LPT)“, BOOT halten, anstecken und BOOT loslassen.
 - **Unsigniert:** SmartScreen warnt beim ersten Start, Smart App Control blockiert das Programm ganz ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)). Dann bleibt der Weg in PowerShell.

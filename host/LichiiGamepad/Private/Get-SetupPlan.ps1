@@ -14,6 +14,8 @@
         same firmware key have the same firmware. It is also flashed when the watcher starts a toffee-cli that the
         setup does not know. Somebody chose it by hand and may have flashed its firmware, and with a firmware that
         does not fit the GamePad does not connect (ADR 0006, #209).
+        Old builds of Toffee are an entry of their own, Cleanup, between steps 9 and 10. It has no number and is
+        there only when a folder is to be deleted (#212).
     .PARAMETER State
         What the setup found on the PC:
         BridgeVersion, BridgeRepository, FirmwareKey, BridgeFolder, BridgeFromToffeePath, BridgeMissing (names of the
@@ -22,7 +24,8 @@
         the device), AudioName, AudioVersion, AudioHardwareId, LichiiConfigPath, LichiiConfigExists, InputProfilePath,
         GameFolder (paths), GameProfilePath, GameDisplayName ($null when the watcher streams a window), GameDisplayActive,
         DisplayDriverPresent, DisplayDriverName, DisplayDriverTag,
-        WatcherCurrent, WatcherGameProfile, WatcherTaskName and WatcherConfigPath.
+        WatcherCurrent, WatcherGameProfile, WatcherTaskName, WatcherConfigPath and OldBridge (the folders to delete,
+        as Select-OldBridgeFolder returns them).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -172,6 +175,13 @@
     $profiles
     $display
     $watcher
+    $old = @($State.OldBridge | Where-Object { $_ })
+    if ($old.Count -gt 0) {
+        [pscustomobject][ordered]@{
+            Number = $null; Id = 'Cleanup'; Title = 'Alte Toffee-Builds löschen'; Status = 'Pending'; Note = ''
+            Change = @($old | ForEach-Object { 'Toffee {0} ({1} MB), sobald der Wächter umgestellt ist: {2}' -f $_.Name, [math]::Round($_.Length / 1MB), $_.Path })
+        }
+    }
     & $step 10 'Diagnose' 'Diagnose' 'ReadOnly'
 }
 
