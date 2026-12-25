@@ -19,7 +19,7 @@ Das GamePad liegt nur herum? Hier zeigt es Bild und Ton vom Switch‑Emulator [L
 [So funktioniert's](#so-funktionierts) · [Schnellstart](#schnellstart) · [Stand](#stand) · [Mitmachen](#mitmachen) · [Doku](#doku)
 
 > [!NOTE]
-> **Spielen geht schon, mit [bekannten Haken](#stand).** Zum Ausprobieren gibt es die [Tester‑Vorschau v0.2.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.2.0). Die [Anleitung für Tester](docs/tester.md) führt vom Download bis zum Spiel am GamePad, ganz ohne Programmieren.
+> **Spielen geht schon, mit [bekannten Haken](#stand).** Zum Ausprobieren gibt es die [Tester‑Vorschau](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). Die [Anleitung für Tester](docs/tester.md) führt vom Download bis zum Spiel am GamePad, ganz ohne Programmieren.
 
 <!-- -->
 
@@ -77,21 +77,17 @@ Install-LichiiGamepad
 
 ### Stand
 
-**Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks und Touch, Start und Ende über das Einschalten, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
+**Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks, Touch und Gyro, Start und Ende über das Einschalten, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
 
-**Bekannte Haken:** Einige Fehler im offiziellen Toffee haben wir behoben und die Korrekturen dort eingereicht. Bis sie in einem Release von Toffee stecken, baut unser Fork täglich einen [Toffee‑Build](https://github.com/Mendeln00/toffee_wiiu/releases) mit ihnen. Ab der nächsten Vorschau lädt die Einrichtung immer den neuesten, aus dem Repo schon jetzt. Die Vorschau v0.2.0 lädt noch das offizielle Toffee v0.2.0.
+**Bekannte Haken:**
 
-| | Vorschau v0.2.0 (offizielles Toffee) | Ab der nächsten Vorschau (Toffee‑Build) |
-| --- | --- | --- |
-| **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | kratzt | sauber, selten ein leichter Kratzer |
-| **Bild** ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) | zeitweise Blockfehler | keine Blockfehler mehr |
-| **Gyro** ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) | hoch und runter vertauscht | stimmt |
-| **Akku und Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | fehlen | gehen, Rumble nur mit einem sehr neuen Lichii |
-| **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | fehlt, Namen werden „Eden“ | ebenso, das liegt an Lichii |
+- **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): Selten ist noch ein leichter Kratzer zu hören.
+- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): Das GamePad vibriert nur mit einem Lichii, das neuer ist als Build 797, zurzeit also mit der Nightly.
+- **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): Verlangt ein Spiel Text, erscheint keine Tastatur, und Namen werden „Eden“. Das liegt an Lichii.
 
-Du nutzt die Vorschau v0.2.0 und willst nicht warten? Dann stell den Toffee‑Build von Hand ein: [Toffee mit unseren Korrekturen](docs/setup.md#toffee-mit-unseren-korrekturen).
+**Welches Toffee läuft:** Einige Fehler im offiziellen Toffee haben wir behoben und die Korrekturen dort eingereicht. Bis sie in einem Release von Toffee stecken, baut unser Fork täglich einen [Toffee‑Build](https://github.com/Mendeln00/toffee_wiiu/releases) mit ihnen, und die Einrichtung lädt immer den neuesten. Das gilt ab der Vorschau v0.3.0. Mit älteren Vorschauen kratzt der Ton, das Bild zeigt Blockfehler, und beim Gyro sind hoch und runter vertauscht.
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 650, Toffee v0.2.2-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v0.2.2-lichii.1.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 797, Toffee v0.2.2-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v0.2.2-lichii.1.
 
 Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
@@ -133,7 +129,7 @@ Got a GamePad gathering dust? Here it shows video and audio from the Switch emul
 [How it works](#how-it-works) · [Quick start](#quick-start) · [Status](#status) · [Contribute](#contribute) · [Docs](#docs)
 
 > [!NOTE]
-> **You can already play, with [known issues](#status).** To try it, get the [tester preview v0.2.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.2.0). The [quick start](#quick-start) leads from the download to a game on the GamePad, no coding required.
+> **You can already play, with [known issues](#status).** To try it, get the [tester preview](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). The [quick start](#quick-start) leads from the download to a game on the GamePad, no coding required.
 
 <!-- -->
 
@@ -194,40 +190,17 @@ The messages are in German, but `Get-Help <command> -Full` explains each command
 
 ### Status
 
-**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks and touch, starting and ending the game by switching the GamePad on and off, using the PC as usual meanwhile, and setup, repair and removal by double-click.
+**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, using the PC as usual meanwhile, and setup, repair and removal by double-click.
 
-**Known issues:** We fixed some bugs of the official Toffee and sent the fixes there. Until a Toffee release has them, our fork builds a [patched Toffee](https://github.com/Mendeln00/toffee_wiiu/releases) with them every day. From the next preview on, the setup always loads the newest one, and from the repo already today. The preview v0.2.0 still loads the official Toffee v0.2.0.
+**Known issues:**
 
-| | Preview v0.2.0 (official Toffee) | From the next preview on (patched Toffee) |
-| --- | --- | --- |
-| **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | crackles | clean, a faint crackle now and then |
-| **Picture** ([#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110)) | block artifacts at times | no more block artifacts |
-| **Gyro** ([#106](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/106)) | up and down swapped | correct |
-| **Battery and rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | missing | work, rumble only with a very recent Lichii |
-| **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | missing, names become "Eden" | the same, the cause is in Lichii |
+- **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): a faint crackle now and then.
+- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): the GamePad only rumbles with a Lichii newer than build 797, for now the nightly.
+- **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
 
-You use the preview v0.2.0 and don't want to wait? Then switch to the patched Toffee by hand. Set everything up as above first, then:
+**Which Toffee it runs:** We fixed some bugs of the official Toffee and sent the fixes there. Until a Toffee release has them, our fork builds a [patched Toffee](https://github.com/Mendeln00/toffee_wiiu/releases) with them every day, and the setup always loads the newest one. This applies from the preview v0.3.0 on. With older previews, the audio crackles, the picture shows block artifacts, and the gyro swaps up and down.
 
-1. Download `toffee-<version>-windows-x64.exe` and `toffee-cli-<version>-windows-x64.exe` of the [newest build](https://github.com/Mendeln00/toffee_wiiu/releases) into a folder that stays. Compare them with `SHA256SUMS.txt`, then unblock them: `Get-ChildItem '<folder>\*.exe' | Unblock-File`.
-2. Load the module in PowerShell and stop the watcher, the background program that starts the game:
-
-   ```powershell
-   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-   $module = Get-ChildItem "$env:LOCALAPPDATA\LichiiGamepad\Modul" -Directory | Sort-Object LastWriteTime | Select-Object -Last 1
-   Import-Module (Join-Path $module.FullName 'LichiiGamepad')
-   Stop-LichiiGamepadWatcher
-   ```
-
-3. Start the Toffee app you downloaded, flash the board on the page "Flash ESP" and close the app. The GamePad stays paired.
-4. Let the watcher use the new `toffee-cli`. The Tab key completes the name of the game profile:
-
-   ```powershell
-   Register-LichiiGamepadWatcher -GameProfile '<game profile>' -ToffeeCliPath '<folder>\toffee-cli-<version>-windows-x64.exe' -Start
-   ```
-
-Each run of the setup program v0.2.0 switches the watcher back to Toffee v0.2.0, but not the board, and then the GamePad no longer connects. Repeat step 4 in that case. To go back for good, choose "Reparieren", then "Board neu flashen". Later previews flash the board themselves when it is needed.
-
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 650, Toffee v0.2.2-lichii.2, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v0.2.2-lichii.1.
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 797, Toffee v0.2.2-lichii.2, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v0.2.2-lichii.1.
 
 What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 

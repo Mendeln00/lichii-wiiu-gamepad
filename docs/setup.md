@@ -16,7 +16,7 @@ Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows�
 | Was | Mindestens | Warum |
 | --- | --- | --- |
 | Windows | 10 oder 11, 64 Bit | |
-| Lichii | Build 596, geprüft mit 650 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
+| Lichii | Build 596, geprüft mit 797 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
 | Toffee | v0.2.2-lichii.1, geprüft mit v0.2.2-lichii.2 | Das ist der [Toffee‑Build](#toffee-mit-unseren-korrekturen) aus unserem Fork. Ältere Versionen erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
 | Board | Waveshare ESP32‑C5‑Zero | Andere sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 
@@ -108,16 +108,13 @@ Im offiziellen Toffee kratzt der Ton, das Bild zeigt zeitweise Blockfehler, und 
 
 Die Builds entstehen automatisch, nicht jeder ist am GamePad geprüft. Welcher es zuletzt war, zeigt die Einrichtung an und steht in der [Stückliste](../host/LichiiGamepad/bill-of-materials.json). Diesen nimmt sie auch, wenn GitHub die Liste der Builds nicht hergibt und sie noch keinen neueren geladen hat.
 
-> [!NOTE]
-> Das gilt ab der nächsten Vorschau und aus dem Repo. Die Vorschau v0.2.0 lädt noch das offizielle Toffee v0.2.0. Willst du die Korrekturen dort schon haben, stell den Toffee‑Build von Hand ein.
-
 ### Einen Toffee‑Build von Hand einstellen
 
-Das brauchst du nur mit der Vorschau v0.2.0, oder wenn der neueste Build Probleme macht und du einen älteren willst.
+Das brauchst du nur, wenn der neueste Build Probleme macht und du einen älteren willst.
 
 Vorher muss die Einrichtung einmal durchgelaufen und das GamePad gekoppelt sein.
 
-1. Von der Seite [Releases des Forks](https://github.com/Mendeln00/toffee_wiiu/releases) aus dem gewünschten Build, sonst dem neuesten, diese drei Dateien in einen Ordner laden, der bleibt, denn der Wächter startet `toffee-cli` von dort:
+1. Von der Seite [Releases des Forks](https://github.com/Mendeln00/toffee_wiiu/releases) aus dem gewünschten Build diese drei Dateien in einen Ordner laden, der bleibt, denn der Wächter startet `toffee-cli` von dort:
    - `toffee-<Version>-windows-x64.exe`, die App mit der Firmware
    - `toffee-cli-<Version>-windows-x64.exe`
    - `SHA256SUMS.txt`
@@ -146,9 +143,8 @@ Vorher muss die Einrichtung einmal durchgelaufen und das GamePad gekoppelt sein.
 
 - **Flashen oder nicht?** Jeder Build nennt in seinem Text einen „Firmware key“. Ist er gleich wie beim bisherigen Build, lässt du Schritt 4 aus.
 - **Einrichtung danach noch einmal gestartet,** auch zum Reparieren? Sie geht zurück auf den neuesten Build und flasht das Board neu. Willst du deinen Build behalten, wiederhole die Schritte 3 bis 6.
-- **Mit der Vorschau v0.2.0** stellt ein weiterer Lauf nur den Wächter auf Toffee v0.2.0 zurück, das Board behält die neue Firmware. Beides passt nicht zusammen, das GamePad verbindet sich nicht. Dann reicht Schritt 5.
 - **Warnung in `Test-LichiiGamepadHost`:** Es meldet eine andere Version von `toffee-cli` als die geprüfte. Das ist hier richtig.
-- **Rumble** braucht zusätzlich ein Lichii mit [Lichii#3733](https://github.com/zortos293/Lichii/pull/3733). Das ist seit dem 2026‑12‑25 übernommen und in Lichii 2026.12.4 noch nicht enthalten.
+- **Rumble** braucht zusätzlich ein Lichii mit [Lichii#3733](https://github.com/zortos293/Lichii/pull/3733). Das steckt in der Nightly seit dem 2026‑12‑25, in Build 797 (Lichii 2026.12.4) noch nicht.
 - **Zurück zur Version der Einrichtung:** Im Programm der Einrichtung „Reparieren“ und „Board neu flashen“ wählen. Das stellt auch den Wächter zurück.
 
 ## Zwischen Wii U und Lichii wechseln

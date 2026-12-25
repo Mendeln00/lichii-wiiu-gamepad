@@ -1,6 +1,6 @@
 ﻿@{
     RootModule        = 'LichiiGamepad.psm1'
-    ModuleVersion     = '0.2.0'
+    ModuleVersion     = '0.3.0'
     GUID              = '5d1f0d8e-3f7a-4b8e-9a51-2c6f1b7f4a10'
     Author            = 'lichii-wiiu-gamepad contributors'
     Description       = 'Host-side helpers to play Lichii on a Wii U GamePad: checks, setup and game profiles.'
