@@ -62,7 +62,7 @@
                 switch ($runEvent.Kind) {
                     'StillRepeated' {
                         if (-not $stillNoticed) {
-                            Write-Information -MessageData '  Ein Stick hat sich bewegt. Schritt 1 beginnt neu, sobald beide Sticks ruhen.' -InformationAction Continue
+                            Write-Information -MessageData '  Ein Stick hat sich bewegt. Dieser Schritt beginnt neu, sobald beide Sticks ruhen.' -InformationAction Continue
                             $stillNoticed = $true
                         }
                     }

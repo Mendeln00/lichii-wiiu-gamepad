@@ -489,6 +489,26 @@ Describe 'Set-LichiiGamepadStickCalibration' {
         $shown | Should -Match '15[.,]0 %'
     }
 
+    It 'writes messages that the window of the setup can show: steps, arrows and the table' {
+        # In parts of 50 ms, as the bridge is read: longer ones hold several presses, and only the last arrow shows.
+        $samples = @(Get-RunSeries)
+        for ($i = 0; $i -lt $samples.Count; $i += 5) { $script:Queue.Enqueue(@($samples[$i..([Math]::Min($i + 4, $samples.Count - 1))])) }
+        $messages = @(Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>&1 | ForEach-Object {
+                InModuleScope LichiiGamepad -Parameters @{ Text = [string]$_ } { param($Text) ConvertFrom-SetupMessage -Text $Text }
+            })
+        @($messages | Where-Object { $_.Kind -eq 'Step' } | ForEach-Object { $_.Number }) | Should -Be @(2, 3, 4)
+        $arrows = @($messages | Where-Object { $_.Kind -eq 'Arrow' })
+        $arrows.Count | Should -Be 16
+        $arrows[2].Arrow | Should -Be ([string][char]0x2191)
+        $arrows[2].Progress | Should -Be 'Runde 1 von 2, Pfeil 3 von 8'
+        $arrows[15].Progress | Should -Be 'Runde 2 von 2, Pfeil 8 von 8'
+        $table = @($messages | Where-Object { $_.Kind -eq 'Result' })
+        $table.Count | Should -Be 1
+        # The label of the window shows no colours.
+        $table[0].Text | Should -Not -Match ([string][char]27)
+        $table[0].Text | Should -Match 'Links\s+Mitte'
+    }
+
     It 'goes back to Lichii''s defaults with -Reset, without measuring' {
         Use-Sample @(Get-RunSeries)
         Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null

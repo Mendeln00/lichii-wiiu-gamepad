@@ -97,7 +97,7 @@ Lichiis Controller‑Typ für die an der Konsole angesteckten Joy‑Cons. Am Gam
 _Avoid_: Pro Controller (manche Spiele melden ihn ab), Handheld‑Modus für den Controller‑Typ
 
 **Stick‑Kalibrierung**:
-Mitte, Deadzone und Bereich der beiden Sticks für genau ein GamePad, gemessen mit `Set-LichiiGamepadStickCalibration`. Sie steht an den Stick‑Einträgen des Eingabeprofils und von Spieler 1 in der GamePad‑Konfiguration, dort beim Handheld‑Controller. Ohne sie gilt Lichiis Standard. Die Deadzone setzt Lichii, nicht die Brücke.
+Mitte, Deadzone und Bereich der beiden Sticks für genau ein GamePad, gemessen mit `Set-LichiiGamepadStickCalibration` oder im Fenster der Einrichtung unter „Reparieren“. Sie steht an den Stick‑Einträgen des Eingabeprofils und von Spieler 1 in der GamePad‑Konfiguration, dort beim Handheld‑Controller. Ohne sie gilt Lichiis Standard. Die Deadzone setzt Lichii, nicht die Brücke.
 _Avoid_: Stick‑Profil, Deadzone der Brücke
 
 **Rückstellfehler**:

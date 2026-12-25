@@ -40,6 +40,41 @@ Describe 'ConvertFrom-SetupMessage' {
     }
 }
 
+Describe 'ConvertFrom-SetupMessage and the stick calibration' {
+    It 'reads the lines after the header of a step as what to do in it' {
+        $message = Invoke-InModule { ConvertFrom-SetupMessage -Text "== Schritt 1 von 4: GamePad verbinden ==`nDas GamePad einschalten." }
+        $message.Kind | Should -Be 'Step'
+        $message.Title | Should -Be 'GamePad verbinden'
+        $message.Detail | Should -Be 'Das GamePad einschalten.'
+        (Invoke-InModule { ConvertFrom-SetupMessage -Text '== Schritt 1 von 10: PC prüfen ==' }).Detail | Should -Be ''
+    }
+
+    It 'counts step <Number> of 3 of the measuring as step <Expected> of the window' -ForEach @(
+        @{ Number = 1; Expected = 2; Title = 'Sticks ruhen lassen' }
+        @{ Number = 2; Expected = 3; Title = 'Sticks messen' }
+        @{ Number = 3; Expected = 4; Title = 'Werte speichern' }
+    ) {
+        $message = Invoke-InModule { param($Text) ConvertFrom-SetupMessage -Text $Text } @{ Text = "Schritt $Number von 3: GamePad hinlegen, Sticks nicht berühren (3 s)." }
+        $message.Kind | Should -Be 'Step'
+        $message.Number | Should -Be $Expected
+        $message.Total | Should -Be 4
+        $message.Title | Should -Be $Title
+        $message.Detail | Should -Be 'GamePad hinlegen, Sticks nicht berühren (3 s).'
+        $message.Text | Should -Be "== Schritt $Expected von 4: $Title ==`nGamePad hinlegen, Sticks nicht berühren (3 s)."
+    }
+
+    It 'reads the arrow and what to do' {
+        $up = [string][char]0x2191
+        $message = Invoke-InModule { param($Text) ConvertFrom-SetupMessage -Text $Text } @{
+            Text = "  Runde 2 von 2, Pfeil 3 von 8:   $up   beide Sticks nach oben bis zum Anschlag drücken, dann loslassen."
+        }
+        $message.Kind | Should -Be 'Arrow'
+        $message.Arrow | Should -Be $up
+        $message.Progress | Should -Be 'Runde 2 von 2, Pfeil 3 von 8'
+        $message.Detail | Should -Be 'Beide Sticks nach oben bis zum Anschlag drücken, dann loslassen.'
+    }
+}
+
 Describe 'Get-SetupStepTitle, Format-SetupStepItem and Format-SetupCheckFailure' {
     It 'names the steps as the plan of the setup does' {
         $state = [pscustomobject]@{
@@ -234,7 +269,7 @@ Describe 'Repairing and removing from the window' {
     }
 
     It 'shows the options of <Action> unticked, with the way back' -ForEach @(
-        @{ Action = 'Repair'; Primary = 'Reparatur starten'; Count = 7 }
+        @{ Action = 'Repair'; Primary = 'Reparatur starten'; Count = 8 }
         @{ Action = 'Remove'; Primary = 'Jetzt deinstallieren'; Count = 1 }
     ) {
         Invoke-InModule {
@@ -261,7 +296,8 @@ Describe 'Repairing and removing from the window' {
     }
 
     It 'names in each option a value that Install-LichiiGamepad -Redo takes, with the step that does it' {
-        $options = @(Invoke-InModule { Get-SetupOption -Action Repair })
+        # The stick calibration is no part of the setup.
+        $options = @(Invoke-InModule { Get-SetupOption -Action Repair } | Where-Object { $_.Id -ne 'StickCalibration' })
         $values = (Get-Command Install-LichiiGamepad).Parameters['Redo'].Attributes | Where-Object { $_ -is [ValidateSet] } | ForEach-Object { $_.ValidValues }
         @($options.Id | Sort-Object) | Should -Be @($values | Sort-Object)
         $titles = @(Invoke-InModule { Get-SetupStepTitle })
@@ -274,6 +310,131 @@ Describe 'Repairing and removing from the window' {
         $left = Invoke-InModule { Select-SetupRedo -Redo 'Pair', 'DisplayDriver', 'Watcher' -StepStatus @{ 4 = 'Done'; 8 = 'Failed' } }
         $left | Should -Be @('DisplayDriver', 'Watcher')
         @(Invoke-InModule { Select-SetupRedo -Redo @() -StepStatus @{} }) | Should -HaveCount 0
+    }
+}
+
+Describe 'The stick calibration in the window' {
+    BeforeEach {
+        $script:Window = Invoke-InModule { New-SetupWindow }
+        # Visible reads false for every control of a window that is not shown, so the tests ask for the flag itself.
+        $script:GetState = [System.Windows.Forms.Control].GetMethod('GetState', [System.Reflection.BindingFlags]'NonPublic, Instance')
+        function Test-Offered {
+            param($Control)
+            $type = $script:GetState.GetParameters()[0].ParameterType
+            $flag = if ($type.IsEnum) { [Enum]::ToObject($type, 2) } else { 2 }
+            [bool]$script:GetState.Invoke($Control, @($flag))
+        }
+        function Send-Message {
+            param([string]$Text, [switch]$Warning)
+            Invoke-InModule { param($Window, $Text, $Warning) Add-SetupWindowMessage -Window $Window -Text $Text -Warning:$Warning } @{
+                Window = $Window; Text = $Text; Warning = [bool]$Warning
+            }
+        }
+        $script:Right = [string][char]0x2192
+        $script:Up = [string][char]0x2191
+        Invoke-InModule { param($Window) Set-SetupWindowStepList -Window $Window -Title (Get-SetupStepTitle -Calibration) } @{ Window = $Window }
+    }
+    AfterEach {
+        $Window.Form.Dispose()
+    }
+
+    It 'keeps what to do under the headline, and shows what happens as the hint' {
+        Send-Message "== Schritt 1 von 4: GamePad verbinden ==`nDas GamePad einschalten."
+        Test-Offered $Window.Hint | Should -BeFalse
+        Send-Message 'toffee-cli endete mit Exit-Code 3 (keine Brücke). Neuer Versuch in 2 s.'
+        $Window.Detail.Text | Should -Be 'Das GamePad einschalten.'
+        $Window.Hint.Text | Should -BeLike '*keine Brücke*'
+        Test-Offered $Window.Hint | Should -BeTrue
+
+        Send-Message 'Schritt 1 von 3: GamePad hinlegen, Sticks nicht berühren (3 s).'
+        $Window.Headline.Text | Should -Be 'Schritt 2 von 4: Sticks ruhen lassen'
+        $Window.Detail.Text | Should -Be 'GamePad hinlegen, Sticks nicht berühren (3 s).'
+        $Window.StepStatus[1] | Should -Be 'Done'
+        $Window.StepStatus[2] | Should -Be 'Running'
+        Test-Offered $Window.Hint | Should -BeFalse
+    }
+
+    It 'shows each arrow larger than the pairing symbols, and a hint until the arrow after the next' {
+        Send-Message 'Schritt 2 von 3: Rückstellung messen.'
+        Send-Message "  Runde 1 von 2, Pfeil 1 von 8:   $Right   beide Sticks nach rechts bis zum Anschlag drücken, dann loslassen."
+        Test-Offered $Window.Symbols | Should -BeTrue
+        $Window.Symbols.Text | Should -Be $Right
+        $Window.Symbols.Font.Size | Should -BeGreaterThan 80
+        $Window.Headline.Text | Should -Be 'Runde 1 von 2, Pfeil 1 von 8'
+
+        # A wrong press: a message for each stick, then the same arrow again.
+        Send-Message "  Am linken Stick kam $Up (oben) an. Noch einmal:"
+        Send-Message "  Am rechten Stick kam $Up (oben) an. Noch einmal:"
+        Test-Offered $Window.Symbols | Should -BeTrue
+        Send-Message "  Runde 1 von 2, Pfeil 1 von 8:   $Right   beide Sticks nach rechts bis zum Anschlag drücken, dann loslassen."
+        $Window.Hint.Text | Should -Be "Am linken Stick kam $Up (oben) an. Noch einmal:`nAm rechten Stick kam $Up (oben) an. Noch einmal:"
+        Test-Offered $Window.Hint | Should -BeTrue
+
+        Send-Message "  Runde 1 von 2, Pfeil 3 von 8:   $Up   beide Sticks nach oben bis zum Anschlag drücken, dann loslassen."
+        $Window.Symbols.Text | Should -Be $Up
+        Test-Offered $Window.Hint | Should -BeFalse
+        Send-Message '  Der linke Stick kam nur auf 60 %, nötig sind 70 %. Noch einmal, bis zum Anschlag:'
+        $Window.Hint.Text | Should -Be 'Der linke Stick kam nur auf 60 %, nötig sind 70 %. Noch einmal, bis zum Anschlag:'
+    }
+
+    It 'shows the old and new values as a table, then collects the last messages' {
+        Send-Message "  Runde 2 von 2, Pfeil 8 von 8:   $Right   beide Sticks nach rechts bis zum Anschlag drücken, dann loslassen."
+        Send-Message 'Schritt 3 von 3: Ergebnis, alte und neue Werte.'
+        Test-Offered $Window.Symbols | Should -BeFalse
+        Send-Message "`nStick  Wert     Alt    Neu`n-----  ----     ---    ---`nLinks  Deadzone 15,0 % 7,9 %"
+        Test-Offered $Window.Result | Should -BeTrue
+        $Window.Result.Text | Should -BeLike 'Stick*Deadzone 15,0 % 7,9 %'
+        Send-Message 'Linker Stick: Rückstellfehler 21 %.' -Warning
+        Send-Message 'Gespeichert: Stick-Kalibrierung für Spieler 1.'
+        Send-Message 'Der Wächter läuft wieder.'
+        $Window.Hint.Text | Should -Be "Warnung: Linker Stick: Rückstellfehler 21 %.`nGespeichert: Stick-Kalibrierung für Spieler 1.`nDer Wächter läuft wieder."
+        $Window.Detail.Text | Should -Be 'Ergebnis, alte und neue Werte.'
+    }
+
+    It 'leaves nothing of it on the next page' {
+        Send-Message 'Schritt 3 von 3: Ergebnis, alte und neue Werte.'
+        Send-Message "Stick  Wert     Alt    Neu`nLinks  Deadzone 15,0 % 7,9 %"
+        Send-Message 'Der Wächter läuft wieder.'
+        Invoke-InModule { param($Window) Clear-SetupWindowMessage -Window $Window } @{ Window = $Window }
+        foreach ($label in $Window.Symbols, $Window.Result, $Window.Hint) { Test-Offered $label | Should -BeFalse }
+        Send-Message 'Windows mit 64 Bit.'
+        $Window.Detail.Text | Should -Be 'Windows mit 64 Bit.'
+    }
+
+    It 'is ticked alone, and the button names it' {
+        Invoke-InModule {
+            param($Window)
+            Set-SetupWindowOption -Window $Window -Option @(Get-SetupOption -Action Repair)
+            Set-SetupWindowMode -Window $Window -Mode Repair
+        } @{ Window = $Window }
+        $ids = @(Invoke-InModule { Get-SetupOption -Action Repair } | ForEach-Object { $_.Id })
+        $tick = {
+            param($Id, $Checked)
+            $index = [array]::IndexOf($ids, $Id)
+            $Window.Option.SetItemChecked($index, $Checked)
+            Invoke-InModule { param($Window, $Index, $Checked) Set-SetupWindowTick -Window $Window -Option @(Get-SetupOption -Action Repair) -Index $Index -Checked:$Checked } @{
+                Window = $Window; Index = $index; Checked = $Checked
+            }
+        }
+        $ticked = { @($Window.Option.CheckedIndices | ForEach-Object { $ids[$_] }) }
+
+        & $tick 'Pair' $true
+        & $tick 'Watcher' $true
+        & $ticked | Should -Be @('Pair', 'Watcher')
+        $Window.Primary.Text | Should -Be 'Reparatur starten'
+        & $tick 'StickCalibration' $true
+        & $ticked | Should -Be @('StickCalibration')
+        $Window.Primary.Text | Should -Be 'Kalibrierung starten'
+        & $tick 'StickCalibration' $false
+        $Window.Primary.Text | Should -Be 'Reparatur starten'
+    }
+
+    It 'goes when a part of the setup is ticked after it' {
+        $options = @(Invoke-InModule { Get-SetupOption -Action Repair })
+        $calibration = [array]::IndexOf(@($options | ForEach-Object { $_.Id }), 'StickCalibration')
+        @(Invoke-InModule { param($Option) Get-SetupOptionConflict -Option $Option -Index 0 } @{ Option = $options }) | Should -Be @($calibration)
+        @(Invoke-InModule { param($Option, $Index) Get-SetupOptionConflict -Option $Option -Index $Index } @{ Option = $options; Index = $calibration }) |
+            Should -HaveCount ($options.Count - 1)
     }
 }
 
@@ -307,6 +468,13 @@ Describe 'Get-SetupRunParameter' {
         $run.Command | Should -Be 'Uninstall-LichiiGamepad'
         $run.Parameter.Keys | Should -Be @('Confirm')
         (Invoke-InModule { Get-SetupRunParameter -Action Remove -Option 'KeepSettings' }).Parameter.KeepSettings | Should -BeTrue
+    }
+
+    It 'calibrates the sticks as a run of its own, without the parameters of the setup' {
+        $run = Invoke-InModule { Get-SetupRunParameter -Action Calibrate -Option 'StickCalibration' -LichiiPath 'C:\Lichii\lichii.exe' }
+        $run.Command | Should -Be 'Invoke-StickCalibrationRun'
+        $run.Parameter.Keys | Should -Be @('Confirm')
+        (Invoke-InModule { Get-SetupRunParameter -Action Calibrate -ShowOnly }).Parameter.WhatIf | Should -BeTrue
     }
 }
 

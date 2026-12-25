@@ -11,7 +11,9 @@
         one stopped. Windows asks three times on a fresh PC: through UAC for the audio device and for the display driver,
         and then whether to install the device software of the display driver's publisher, SignPath Foundation.
         Once a setup ran, the window also offers "Reparieren", which does the ticked parts of the setup anew
-        (Install-LichiiGamepad -Redo), and "Deinstallieren" (Uninstall-LichiiGamepad).
+        (Install-LichiiGamepad -Redo), and "Deinstallieren" (Uninstall-LichiiGamepad). "Sticks kalibrieren" on the
+        page "Reparieren" is a run of its own: it ends the watcher, connects the GamePad, measures the sticks, shows
+        each arrow in large type and starts the watcher again, also after a stop or a failure.
         The log goes to %LOCALAPPDATA%\LichiiGamepad\setup.log. The four logs before it stay as setup.1.log to
         setup.4.log.
         Needs a thread in STA, as powershell.exe and pwsh run by default.
@@ -53,13 +55,13 @@
         $run.Action = 'Install'
         $run.Option = @()
         Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
-        $window.Symbols.Visible = $false
+        Clear-SetupWindowMessage -Window $window
         $window.Headline.Text = if ($whatIf) { 'Nur ansehen: Die Einrichtung zeigt ihre Änderungen und ändert nichts.' }
         elseif ($window.Present) { 'Auf diesem PC lief die Einrichtung schon' }
         else { 'Bereit' }
         $window.Detail.Text = if ($window.Present) {
             "$($bullet)Einrichtung starten: prüft alle Schritte und ergänzt, was fehlt. Auch für eine neue Version.`n" +
-            "$($bullet)Reparieren: macht einzelne Teile neu, wenn etwas nicht geht, oder wählt ein anderes Spiel.`n" +
+            "$($bullet)Reparieren: macht einzelne Teile neu, wenn etwas nicht geht, wählt ein anderes Spiel oder kalibriert die Sticks.`n" +
             "$($bullet)Deinstallieren: entfernt, was die Einrichtung angelegt hat."
         }
         else {
@@ -79,16 +81,16 @@
 
     $showRepair = {
         Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
-        $window.Symbols.Visible = $false
+        Clear-SetupWindowMessage -Window $window
         $window.Headline.Text = 'Reparieren'
-        $window.Detail.Text = 'Die Einrichtung prüft alle Schritte und ergänzt, was fehlt. Hier ankreuzen, was sie zusätzlich neu machen soll. Windows fragt über UAC nach, für das Tongerät zweimal, für den Anzeigetreiber einmal. Ein Spiel am GamePad vorher beenden.'
+        $window.Detail.Text = "Die Einrichtung prüft alle Schritte und ergänzt, was fehlt. Hier ankreuzen, was sie zusätzlich neu machen soll. Windows fragt über UAC nach, für das Tongerät zweimal, für den Anzeigetreiber einmal. Ein Spiel am GamePad vorher beenden. `"Sticks kalibrieren`" läuft für sich allein."
         Set-SetupWindowOption -Window $window -Option @(Get-SetupOption -Action Repair)
         Set-SetupWindowMode -Window $window -Mode Repair
     }
 
     $showRemove = {
         Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle -Removal)
-        $window.Symbols.Visible = $false
+        Clear-SetupWindowMessage -Window $window
         $window.Headline.Text = 'Deinstallieren'
         $window.Detail.Text = (
             "Das entfernt, was die Einrichtung auf diesem PC angelegt hat: Wächter, Tongerät, Anzeigetreiber mit der Spielanzeige, das Eingabeprofil in Lichii, " +
@@ -99,13 +101,13 @@
     }
 
     $startRun = {
-        Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle -Removal:($run.Action -eq 'Remove'))
+        Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle -Removal:($run.Action -eq 'Remove') -Calibration:($run.Action -eq 'Calibrate'))
         if ($window.Log.TextLength -gt 0) { $window.Log.AppendText("`r`n") }
-        $name = @{ Install = 'Einrichtung'; Repair = 'Reparatur'; Remove = 'Deinstallation' }[$run.Action]
+        $name = @{ Install = 'Einrichtung'; Repair = 'Reparatur'; Remove = 'Deinstallation'; Calibrate = 'Stick-Kalibrierung' }[$run.Action]
         $window.Log.AppendText("--- $name vom $(Get-Date -Format 'dd.MM.yyyy HH:mm:ss') ---`r`n")
         $window.Headline.Text = "Die $name läuft"
         $window.Detail.Text = ''
-        $window.Symbols.Visible = $false
+        Clear-SetupWindowMessage -Window $window
         $run.Sync = [hashtable]::Synchronized(@{ Request = $null; Answer = $null })
         $call = Get-SetupRunParameter -Action $run.Action -Option $run.Option -ShowOnly:$whatIf -LichiiPath $run.LichiiPath
         $powershell = [System.Management.Automation.PowerShell]::Create()
@@ -145,16 +147,21 @@
         $window.Present = Test-SetupPresent -Path $dataPath
         $endStep = { param($Status) foreach ($number in $current) { Set-SetupWindowStep -Window $window -Number $number -Status $Status } }
 
+        # Without the arrow. Of the stick calibration the hint stays: it says whether the watcher runs again.
+        $window.Symbols.Visible = $false
         if ($stopped) {
             & $endStep 'Failed'
             $window.Headline.Text = 'Abgebrochen'
-            $window.Detail.Text = 'Ein neuer Lauf macht dort weiter, wo dieser aufhörte.'
+            $window.Detail.Text = if ($run.Action -eq 'Calibrate') { 'Eine neue Kalibrierung beginnt von vorn.' } else { 'Ein neuer Lauf macht dort weiter, wo dieser aufhörte.' }
             $window.Log.AppendText("Abgebrochen.`r`n")
             Set-SetupWindowMode -Window $window -Mode Failed
         }
         elseif ($failure) {
             & $endStep 'Failed'
-            $window.Headline.Text = @{ Install = 'Die Einrichtung ist nicht fertig'; Repair = 'Die Reparatur ist nicht fertig'; Remove = 'Die Deinstallation ist nicht fertig' }[$run.Action]
+            $window.Headline.Text = @{
+                Install = 'Die Einrichtung ist nicht fertig'; Repair = 'Die Reparatur ist nicht fertig'
+                Remove = 'Die Deinstallation ist nicht fertig'; Calibrate = 'Die Sticks sind nicht kalibriert'
+            }[$run.Action]
             $window.Detail.Text = $failure
             $window.Log.AppendText("Fehler: $($failure -replace '\r?\n', "`r`n")`r`n")
             Set-SetupWindowMode -Window $window -Mode Failed
@@ -170,6 +177,12 @@
             & $endStep 'Done'
             $window.Headline.Text = 'Deinstalliert'
             Set-SetupWindowMode -Window $window -Mode Removed
+        }
+        elseif ($run.Action -eq 'Calibrate') {
+            # The table and the last messages still stand there: saved with a backup, and the watcher runs again.
+            & $endStep 'Done'
+            $window.Headline.Text = 'Die Sticks sind kalibriert'
+            Set-SetupWindowMode -Window $window -Mode Done
         }
         else {
             & $endStep 'Done'
@@ -201,6 +214,8 @@
     $timer.Add_Tick({
             $powershell = $run.PowerShell
             if (-not $powershell) { return }
+            # Before the messages are read: one that comes in between would otherwise be lost at the end of the run.
+            $completed = $run.Handle.IsCompleted
             $records = $powershell.Streams.Information
             while ($run.Information -lt $records.Count) {
                 Add-SetupWindowMessage -Window $window -Text ([string]$records[$run.Information].MessageData)
@@ -247,7 +262,7 @@
                 }
             }
 
-            if ($run.Handle.IsCompleted) {
+            if ($completed) {
                 $timer.Stop()
                 & $finishRun
             }
@@ -270,6 +285,7 @@
                     $options = @(Get-SetupOption -Action $window.Mode)
                     $run.Action = $window.Mode
                     $run.Option = @($window.Option.CheckedIndices | ForEach-Object { $options[$_].Id })
+                    if ($run.Option -contains 'StickCalibration') { $run.Action = 'Calibrate' }
                     & $startRun
                 }
                 default { & $startRun }
@@ -278,9 +294,15 @@
     $window.Repair.Add_Click({ & $showRepair })
     $window.Remove.Add_Click({ & $showRemove })
     $window.Choice.Add_DoubleClick({ $window.Primary.PerformClick() })
+    $window.Option.Add_ItemCheck({
+            if ($window.Mode -ne 'Repair') { return }
+            Set-SetupWindowTick -Window $window -Option @(Get-SetupOption -Action Repair) -Index $_.Index -Checked:($_.NewValue -eq [System.Windows.Forms.CheckState]::Checked)
+        })
 
     $confirmStop = {
-        $answer = [System.Windows.Forms.MessageBox]::Show($window.Form, 'Der Lauf ist noch nicht fertig. Abbrechen? Ein neuer Lauf macht später dort weiter.',
+        $text = if ($run.Action -eq 'Calibrate') { 'Die Kalibrierung ist noch nicht fertig. Abbrechen? Eine neue beginnt später von vorn.' }
+        else { 'Der Lauf ist noch nicht fertig. Abbrechen? Ein neuer Lauf macht später dort weiter.' }
+        $answer = [System.Windows.Forms.MessageBox]::Show($window.Form, $text,
             'Abbrechen', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
         $answer -eq [System.Windows.Forms.DialogResult]::Yes
     }

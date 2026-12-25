@@ -172,7 +172,7 @@ The bridge is a board with an ESP32-C5 plus the software [Toffee](https://github
 4. **Say yes three times:** Windows asks for permission for PowerShell (audio device) and for Toffee (display driver), then whether to install the display driver from "SignPath Foundation".
 5. **Play:** switch the GamePad on. The game starts after a few seconds.
 
-Keep the program: "Reparieren" repairs single parts or picks another game, "Deinstallieren" removes everything again.
+Keep the program: "Reparieren" repairs single parts, picks another game or calibrates the sticks, "Deinstallieren" removes everything again.
 
 From the repo, the same works in PowerShell, as a normal user:
 
