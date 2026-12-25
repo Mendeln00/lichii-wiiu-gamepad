@@ -38,7 +38,7 @@
             BridgeVersion = '0.2.2-lichii.2'; BridgeRepository = 'Mendeln00/toffee_wiiu'; FirmwareKey = '25e24925750bfe37'
             BridgeFolder = 'C:\Daten\Toffee\0.2.2-lichii.2'; BridgeFromToffeePath = $false
             BridgeMissing = @('toffee-v0.2.2-lichii.2-windows-x64.exe', 'toffee-cli-v0.2.2-lichii.2-windows-x64.exe', 'toffee-v0.2.2-lichii.2-firmware.zip')
-            FlashedVersion = $null; FlashedFirmware = $null; WatcherToffee = $null; KnownToffee = @(); Paired = $false; Redo = @(); WatcherRunning = $false
+            FlashedVersion = $null; FlashedFirmware = $null; WatcherToffee = $null; KnownToffee = @(); Paired = $false; Redo = @(); WatcherRunning = $false; OldBridge = @()
             AudioAction = 'Install'; AudioCreated = $false; AudioName = 'FxSound Audio Enhancer'; AudioVersion = '14.1.0.0'; AudioHardwareId = 'Root\FXVAD'
             LichiiConfigPath = 'C:\Daten\lichii-gamepad.ini'; LichiiConfigExists = $false; InputProfilePath = 'C:\Lichii\config\input\WiiU GamePad.ini'
             GameFolder = @('D:\Spiele', 'E:\Switch')
@@ -306,6 +306,141 @@ Describe 'Get-BridgeFolderState and Save-BridgeRelease' {
     }
 }
 
+Describe 'Old builds of Toffee (#212)' {
+    BeforeAll {
+        # A folder as Get-BridgeFolder reads it, by default with the three files of its build.
+        function New-FolderState {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+            param([string]$Name, [string[]]$Entry = @("toffee-v$Name-windows-x64.exe", "toffee-cli-v$Name-windows-x64.exe", "toffee-v$Name-firmware.zip"))
+            [pscustomobject]@{ Name = $Name; Path = "C:\Daten\Toffee\$Name"; Entry = $Entry; Length = 185MB }
+        }
+
+        # The names of the folders to delete.
+        function Get-OldName {
+            param([object[]]$Folder, [string]$Version = '0.2.2-lichii.3', [string]$Previous = '0.2.2-lichii.2', [string]$Cli = 'C:\Daten\Toffee\0.2.2-lichii.3\toffee-cli-v0.2.2-lichii.3-windows-x64.exe')
+            @(Invoke-InModule { param($Folder, $Version, $Previous, $Cli) Select-OldBridgeFolder -Folder $Folder -Version $Version -PreviousVersion $Previous -ToffeeCliPath $Cli } @{
+                    Folder = $Folder; Version = $Version; Previous = $Previous; Cli = $Cli
+                } | ForEach-Object { $_.Name })
+        }
+
+        # A folder on the disk, with the three files of its build and what else is named.
+        function New-BridgeFolder {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+            param([string]$Root, [string]$Version, [string[]]$Extra = @())
+            $folder = Join-Path $Root $Version
+            $null = New-Item -ItemType Directory -Path $folder -Force
+            foreach ($name in @("toffee-v$Version-windows-x64.exe", "toffee-cli-v$Version-windows-x64.exe", "toffee-v$Version-firmware.zip") + $Extra) {
+                [System.IO.File]::WriteAllText((Join-Path $folder $name), 'Inhalt')
+            }
+            $folder
+        }
+    }
+
+    It 'keeps the current build and the previous one, and takes the rest, oldest first' {
+        $folders = '0.2.2-lichii.3', '0.2.2-lichii.10', '0.2.2-lichii.2', '0.2.0', '0.2.2-lichii.1' | ForEach-Object { New-FolderState $_ }
+        Get-OldName -Folder $folders | Should -Be @('0.2.0', '0.2.2-lichii.1', '0.2.2-lichii.10')
+    }
+
+    It 'keeps the newest of the others when the previous build is not known or has no folder: <Previous>' -ForEach @(
+        @{ Previous = '' }
+        @{ Previous = '0.2.1' }
+        @{ Previous = '0.2.2-lichii.3' }
+    ) {
+        $folders = '0.2.2-lichii.3', '0.2.0', '0.2.2-lichii.1' | ForEach-Object { New-FolderState $_ }
+        Get-OldName -Folder $folders -Previous $Previous | Should -Be @('0.2.0')
+    }
+
+    It 'does not take the rest of a stopped download for the previous build' {
+        $folders = @(New-FolderState '0.2.2-lichii.3'; New-FolderState '0.2.2-lichii.1'; New-FolderState '0.2.2-lichii.2' -Entry @('toffee-v0.2.2-lichii.2-firmware.zip'))
+        Get-OldName -Folder $folders -Previous '' | Should -Be @('0.2.2-lichii.2')
+    }
+
+    It 'keeps the folder the watcher starts toffee-cli from, whatever its version' {
+        $folders = '0.2.2-lichii.3', '0.2.2-lichii.2', '0.2.0', '0.2.2-lichii.1' | ForEach-Object { New-FolderState $_ }
+        Get-OldName -Folder $folders -Cli 'c:\daten\toffee\0.2.0\toffee-cli.exe' | Should -Be @('0.2.2-lichii.1')
+    }
+
+    It 'leaves a folder that is not one of its own: <Case>' -ForEach @(
+        @{ Case = 'another name'; Name = 'Sicherung'; Entry = @() }
+        @{ Case = 'a version with "v"'; Name = 'v0.2.0'; Entry = @('toffee-v0.2.0-windows-x64.exe') }
+        @{ Case = 'an own build'; Name = '0.2.0-dev'; Entry = @('toffee-v0.2.0-dev-windows-x64.exe') }
+        @{ Case = 'a file more'; Name = '0.2.0'; Entry = @('toffee-v0.2.0-windows-x64.exe', 'Notizen.txt') }
+        @{ Case = 'a folder in it'; Name = '0.2.0'; Entry = @('toffee-v0.2.0-windows-x64.exe', 'config\') }
+        @{ Case = 'files of another version'; Name = '0.2.0'; Entry = @('toffee-v0.2.1-windows-x64.exe') }
+    ) {
+        $folders = @(New-FolderState '0.2.2-lichii.3'; New-FolderState '0.2.2-lichii.2'; New-FolderState $Name -Entry $Entry)
+        Get-OldName -Folder $folders | Should -BeNullOrEmpty
+    }
+
+    It 'takes nothing when there is nothing, or only the current build' {
+        Get-OldName -Folder @() | Should -BeNullOrEmpty
+        Get-OldName -Folder @(New-FolderState '0.2.2-lichii.3') -Previous '' | Should -BeNullOrEmpty
+    }
+
+    It 'finds the previous build: <Case>' -ForEach @(
+        @{ Case = 'the one the watcher starts before the run'; Cli = @('C:\Daten\Toffee\0.2.2-lichii.1\toffee-cli.exe', 'C:\Daten\Toffee\0.2.0\toffee-cli.exe'); Noted = '0.2.0'; Expected = '0.2.2-lichii.1' }
+        @{ Case = 'the one of the last run when the watcher has one chosen by hand'; Cli = @('D:\neu\toffee-cli.exe', 'C:\Daten\Toffee\0.2.2-lichii.1\toffee-cli.exe'); Noted = $null; Expected = '0.2.2-lichii.1' }
+        @{ Case = 'the noted one when the watcher has the current build already'; Cli = @('C:\Daten\Toffee\0.2.2-lichii.2\toffee-cli.exe', $null); Noted = '0.2.2-lichii.1'; Expected = '0.2.2-lichii.1' }
+        @{ Case = 'none on a fresh PC'; Cli = @($null, $null); Noted = $null; Expected = $null }
+        @{ Case = 'none when the noted one is the current build again'; Cli = @(); Noted = '0.2.2-lichii.2'; Expected = $null }
+        @{ Case = 'no folder that is not named after a version'; Cli = @('C:\Daten\Toffee\mein\toffee-cli.exe'); Noted = $null; Expected = $null }
+    ) {
+        Invoke-InModule { param($Cli, $Noted) Get-PreviousBridgeVersion -Root 'C:\Daten\Toffee' -Version '0.2.2-lichii.2' -ToffeeCliPath $Cli -Noted $Noted } @{ Cli = $Cli; Noted = $Noted } |
+            Should -Be $Expected
+    }
+
+    It 'reads the folders with names and size, leaves out links and finds nothing without the folder' {
+        $root = Join-Path $TestDrive ([guid]::NewGuid())
+        @(Invoke-InModule { param($Root) Get-BridgeFolder -Path $Root } @{ Root = $root }).Count | Should -Be 0
+        $folder = New-BridgeFolder -Root $root -Version '0.2.0' -Extra 'Notizen.txt'
+        $null = New-Item -ItemType Directory -Path (Join-Path $folder 'config')
+        [System.IO.File]::WriteAllText((Join-Path $root 'liesmich.txt'), '')
+        $target = New-BridgeFolder -Root (Join-Path $TestDrive ([guid]::NewGuid())) -Version '0.2.1'
+        $null = New-Item -ItemType Junction -Path (Join-Path $root '0.2.1') -Target $target
+        $read = @(Invoke-InModule { param($Root) Get-BridgeFolder -Path $Root } @{ Root = $root })
+        $read.Name | Should -Be @('0.2.0')
+        $read[0].Path | Should -Be $folder
+        $read[0].Entry | Sort-Object | Should -Be @('config\', 'Notizen.txt', 'toffee-cli-v0.2.0-windows-x64.exe', 'toffee-v0.2.0-firmware.zip', 'toffee-v0.2.0-windows-x64.exe')
+        $read[0].Length | Should -Be 24
+    }
+
+    It 'deletes a folder and says so, and with -WhatIf nothing' {
+        $root = Join-Path $TestDrive ([guid]::NewGuid())
+        $folder = New-BridgeFolder -Root $root -Version '0.2.0'
+        $state = @(Invoke-InModule { param($Root) Get-BridgeFolder -Path $Root } @{ Root = $root })
+        Invoke-InModule { param($Folder) Remove-BridgeFolder -Folder $Folder -WhatIf } @{ Folder = $state } 6>$null
+        Test-Path -LiteralPath $folder | Should -BeTrue
+        $text = @(Invoke-InModule { param($Folder) Remove-BridgeFolder -Folder $Folder -Confirm:$false 6>&1 } @{ Folder = $state }) -join "`n"
+        $text | Should -BeLike "*0.2.0*gelöscht*$folder*"
+        Test-Path -LiteralPath $folder | Should -BeFalse
+        Test-Path -LiteralPath $root | Should -BeTrue
+    }
+
+    It 'leaves a folder in use complete, warns and goes on with the next one' {
+        $root = Join-Path $TestDrive ([guid]::NewGuid())
+        $busy = New-BridgeFolder -Root $root -Version '0.2.0'
+        $free = New-BridgeFolder -Root $root -Version '0.2.1'
+        $state = @(Invoke-InModule { param($Root) Get-BridgeFolder -Path $Root } @{ Root = $root })
+        # As Windows holds the file of a running program: others may read it, not write or delete it.
+        $lock = [System.IO.File]::Open((Join-Path $busy 'toffee-v0.2.0-windows-x64.exe'), 'Open', 'Read', 'Read')
+        try { $warning = @(Invoke-InModule { param($Folder) Remove-BridgeFolder -Folder $Folder -Confirm:$false 3>&1 6>$null } @{ Folder = $state }) -join "`n" }
+        finally { $lock.Dispose() }
+        $warning | Should -BeLike "*0.2.0*bleibt*$busy*"
+        @(Get-ChildItem -LiteralPath $busy).Count | Should -Be 3
+        Test-Path -LiteralPath $free | Should -BeFalse
+    }
+
+    It 'leaves a folder that got another file since it was read' {
+        $root = Join-Path $TestDrive ([guid]::NewGuid())
+        $folder = New-BridgeFolder -Root $root -Version '0.2.0'
+        $state = @(Invoke-InModule { param($Root) Get-BridgeFolder -Path $Root } @{ Root = $root })
+        [System.IO.File]::WriteAllText((Join-Path $folder 'Notizen.txt'), '')
+        $warning = @(Invoke-InModule { param($Folder) Remove-BridgeFolder -Folder $Folder -Confirm:$false 3>&1 6>$null } @{ Folder = $state }) -join "`n"
+        $warning | Should -BeLike '*0.2.0*bleibt*'
+        @(Get-ChildItem -LiteralPath $folder).Count | Should -Be 4
+    }
+}
+
 Describe 'ConvertTo-PairingCode' {
     It 'shows the symbols of the GamePad with their German names' {
         Invoke-InModule { ConvertTo-PairingCode -Code 'spade heart diamond club' } |
@@ -395,6 +530,7 @@ Describe 'ConvertFrom-SetupNote' {
         $note.FlashedFirmware | Should -BeNullOrEmpty
         $note.ToffeeCliPath | Should -BeNullOrEmpty
         $note.Build | Should -BeNullOrEmpty
+        $note.PreviousVersion | Should -BeNullOrEmpty
         $note.Paired | Should -BeFalse
     }
 
@@ -412,9 +548,10 @@ Describe 'ConvertFrom-SetupNote' {
                 'toffee-v0.2.3-lichii.1-windows-x64.exe' = 'a' * 64; 'toffee-cli-v0.2.3-lichii.1-windows-x64.exe' = 'b' * 64; 'toffee-v0.2.3-lichii.1-firmware.zip' = 'c' * 64
             }
             ConvertFrom-SetupNote -Json (ConvertTo-SetupNote -Note ([pscustomobject]@{
-                        FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; ToffeeCliPath = "D:\Lisa's Toffee\toffee-cli.exe"; Build = $build; Paired = $true
+                        FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; ToffeeCliPath = "D:\Lisa's Toffee\toffee-cli.exe"; Build = $build; PreviousVersion = '0.2.2-lichii.1'; Paired = $true
                     }))
         }
+        $note.PreviousVersion | Should -Be '0.2.2-lichii.1'
         $note.Build.Repository | Should -Be 'Mendeln00/toffee_wiiu'
         $note.Build.Version | Should -Be '0.2.3-lichii.1'
         $note.Build.FirmwareKey | Should -Be 'cafe'
@@ -443,7 +580,7 @@ Describe 'ConvertFrom-SetupNote' {
 
     It 'writes the note as UTF-8 without BOM, creating its folder' {
         $path = Join-Path $TestDrive 'neu\setup.json'
-        Invoke-InModule { param($Path) Save-SetupNote -Path $Path -Note ([pscustomobject]@{ FlashedVersion = '0.2.0'; FlashedFirmware = $null; ToffeeCliPath = $null; Build = $null; Paired = $false }) } @{ Path = $path }
+        Invoke-InModule { param($Path) Save-SetupNote -Path $Path -Note ([pscustomobject]@{ FlashedVersion = '0.2.0'; FlashedFirmware = $null; ToffeeCliPath = $null; Build = $null; PreviousVersion = $null; Paired = $false }) } @{ Path = $path }
         [System.IO.File]::ReadAllBytes($path)[0] | Should -Be ([byte][char]'{')
         (Invoke-InModule { param($Path) Read-SetupNote -Path $Path } @{ Path = $path }).FlashedVersion | Should -Be '0.2.0'
     }
@@ -595,6 +732,20 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         $plan = Get-Plan (New-SetupState -Override @{ AudioAction = 'Reuse'; AudioCreated = $false; Redo = @('AudioDevice') })
         (Get-PlanStep $plan 'AudioDevice').Status | Should -Be 'Done'
         (Get-PlanStep $plan 'AudioDevice').Note | Should -BeLike '*anderes Programm*'
+    }
+
+    It 'lists the old builds of Toffee it deletes, after the watcher, and nothing without any (#212)' {
+        $old = @(
+            [pscustomobject]@{ Name = '0.2.0'; Path = 'C:\Daten\Toffee\0.2.0'; Entry = @(); Length = 185MB }
+            [pscustomobject]@{ Name = '0.2.2-lichii.1'; Path = 'C:\Daten\Toffee\0.2.2-lichii.1'; Entry = @(); Length = 177MB }
+        )
+        $plan = Get-Plan (New-SetupState -Override @{ OldBridge = $old })
+        $plan.Id[-3..-1] | Should -Be @('Watcher', 'Cleanup', 'Diagnose')
+        (Get-PlanStep $plan 'Cleanup').Change.Count | Should -Be 2
+        $text = Invoke-InModule { param($Step) Format-SetupPlan -Step $Step } @{ Step = $plan }
+        $text | Should -Match '(?m)^      Alte Toffee-Builds löschen$'
+        $text | Should -Match '(?m)^      - Toffee 0\.2\.0 \(185 MB\).*C:\\Daten\\Toffee\\0\.2\.0$'
+        (Get-Plan (New-SetupState)).Id | Should -Not -Contain 'Cleanup'
     }
 
     It 'writes the changes first, each on its own line, then what is done' {
@@ -991,6 +1142,76 @@ Describe 'Install-LichiiGamepad' {
         Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 0 -Exactly
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ToffeeCliPath -eq $script:Cli }
+    }
+
+    Context 'Old builds of Toffee (#212)' {
+        BeforeEach {
+            # Real folders, as the runs before left them.
+            function New-ToffeeFolder {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+                param([string]$Name)
+                $folder = Join-Path $script:Data "Toffee\$Name"
+                $null = New-Item -ItemType Directory -Path $folder -Force
+                foreach ($file in "toffee-v$Name-windows-x64.exe", "toffee-cli-v$Name-windows-x64.exe", "toffee-v$Name-firmware.zip") {
+                    [System.IO.File]::WriteAllText((Join-Path $folder $file), '')
+                }
+            }
+            function Get-ToffeeFolder { @(Get-ChildItem -LiteralPath (Join-Path $script:Data 'Toffee') -Directory | ForEach-Object { $_.Name } | Sort-Object) }
+
+            Set-DoneState
+            foreach ($name in '0.1.1', '0.1.2', $Version, 'Sicherung') { New-ToffeeFolder $name }
+            $script:OnlyValid = $Version
+            $script:Releases += New-ForkRelease -Version $NewVersion -Key 'cafe'
+            Mock Save-BridgeRelease -ModuleName LichiiGamepad { New-ToffeeFolder $script:NewVersion; $script:OnlyValid = $null }
+            Mock Register-LichiiGamepadWatcher -ModuleName LichiiGamepad { Set-WatcherToffee -Path $ToffeeCliPath; $script:WatcherRunning = $true }
+        }
+
+        It 'deletes them after a new build, keeps that one and the one before, and still knows both at the next run' {
+            $text = Get-RecordText -Output (Invoke-Setup 6>&1) -Type ([System.Management.Automation.InformationRecord])
+            $text | Should -BeLike '*Alte Toffee-Builds löschen*0.1.1*0.1.2*'
+            Get-ToffeeFolder | Should -Be (@($Version, $NewVersion, 'Sicherung') | Sort-Object)
+            (Read-TestNote).previousVersion | Should -Be $Version
+            # A folder with a higher number that no run finished with is not the way back.
+            New-ToffeeFolder '98.0.0-lichii.1'
+            $null = Invoke-Setup 6>$null
+            Get-ToffeeFolder | Should -Be (@($Version, $NewVersion, 'Sicherung') | Sort-Object)
+        }
+
+        It 'names them with -WhatIf and deletes nothing' {
+            $text = Get-RecordText -Output (Invoke-Setup -Extra @{ WhatIf = $true } 6>&1) -Type ([System.Management.Automation.InformationRecord])
+            $text | Should -BeLike '*Alte Toffee-Builds löschen*0.1.1*0.1.2*'
+            $text | Should -Not -BeLike "*- Toffee $Version (*"
+            (Get-ToffeeFolder).Count | Should -Be 4
+        }
+
+        It 'deletes nothing when the run stops before the watcher has the new build: <Command>' -ForEach @(
+            @{ Command = 'Write-BridgeFirmware' }
+            @{ Command = 'Register-LichiiGamepadWatcher' }
+        ) {
+            Mock $Command -ModuleName LichiiGamepad { throw 'Geht nicht.' }
+            { Invoke-Setup 6>$null } | Should -Throw '*Geht nicht*'
+            (Get-ToffeeFolder).Count | Should -Be 5
+        }
+
+        It 'goes on to the diagnosis when a folder is in use' {
+            $lock = [System.IO.File]::Open((Join-Path $Data 'Toffee\0.1.1\toffee-v0.1.1-windows-x64.exe'), 'Open', 'Read', 'Read')
+            try { $output = @(Invoke-Setup 3>&1 6>$null) } finally { $lock.Dispose() }
+            Get-RecordText -Output $output -Type ([System.Management.Automation.WarningRecord]) | Should -BeLike '*0.1.1*bleibt*'
+            Should -Invoke Test-LichiiGamepadHost -ModuleName LichiiGamepad -Times 1 -Exactly
+            Get-ToffeeFolder | Should -Be (@('0.1.1', $Version, $NewVersion, 'Sicherung') | Sort-Object)
+        }
+
+        It 'never touches the folder of -ToffeePath, also when it lies between its own: <Given>' -ForEach @(
+            @{ Given = 'eigener Ordner' }
+            @{ Given = '0.1.1' }
+        ) {
+            New-ToffeeFolder $Given
+            $path = Join-Path $Data "Toffee\$Given"
+            $null = Invoke-Setup -Extra @{ ToffeePath = $path } 6>$null
+            @(Get-ChildItem -LiteralPath $path).Count | Should -Be 3
+            Get-ToffeeFolder | Should -Contain $Version
+            Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 0 -Exactly
+        }
     }
 
     It 'does not flash a second time when a run stopped after flashing' {

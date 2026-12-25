@@ -11,6 +11,7 @@
           watcher's settings was chosen by hand.
         - Build, the build of Toffee it loaded last, as New-BridgeBuild describes it. The setup stays with it when
           GitHub does not list the builds. An incomplete one counts as none.
+        - PreviousVersion, the version of Toffee before that build. Its folder stays as the way back (#212).
         - Paired.
         An empty text is a note with nothing done. Throws on a text that is no JSON object.
     .PARAMETER Json
@@ -20,14 +21,14 @@
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Json)
 
-    $note = [pscustomobject][ordered]@{ FlashedVersion = $null; FlashedFirmware = $null; ToffeeCliPath = $null; Build = $null; Paired = $false }
+    $note = [pscustomobject][ordered]@{ FlashedVersion = $null; FlashedFirmware = $null; ToffeeCliPath = $null; Build = $null; PreviousVersion = $null; Paired = $false }
     if ([string]::IsNullOrWhiteSpace($Json)) { return $note }
     try { $data = ConvertFrom-Json -InputObject $Json -ErrorAction Stop }
     catch { $data = $null }
     if ($data -isnot [System.Management.Automation.PSCustomObject]) {
         throw 'Die Notiz der Einrichtung ist kein JSON-Objekt.'
     }
-    foreach ($name in 'FlashedVersion', 'FlashedFirmware', 'ToffeeCliPath') {
+    foreach ($name in 'FlashedVersion', 'FlashedFirmware', 'ToffeeCliPath', 'PreviousVersion') {
         $property = $data.PSObject.Properties[$name]
         if ($null -ne $property -and $property.Value -is [string] -and $property.Value) { $note.$name = $property.Value }
     }
@@ -74,6 +75,7 @@ function ConvertTo-SetupNote {
         flashedFirmware = $Note.FlashedFirmware
         toffeeCliPath   = $Note.ToffeeCliPath
         build           = $build
+        previousVersion = $Note.PreviousVersion
         paired          = [bool]$Note.Paired
     } | ConvertTo-Json -Depth 4
 }

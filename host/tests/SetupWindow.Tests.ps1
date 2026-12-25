@@ -52,7 +52,7 @@ Describe 'Get-SetupStepTitle, Format-SetupStepItem and Format-SetupCheckFailure'
             GameFolder = @('D:\Spiele'); GameProfilePath = 'C:\z.json'
             GameDisplayName = 'VDD by MTT'; GameDisplayActive = $false
             DisplayDriverPresent = $false; DisplayDriverName = 'Virtual Display Driver'; DisplayDriverTag = '25.7.23'
-            WatcherCurrent = $false; WatcherGameProfile = $null; WatcherTaskName = 'T'; WatcherConfigPath = 'C:\w.json'
+            WatcherCurrent = $false; WatcherGameProfile = $null; WatcherTaskName = 'T'; WatcherConfigPath = 'C:\w.json'; OldBridge = @()
         }
         $plan = @(Invoke-InModule { param($State) Get-SetupPlan -State $State } @{ State = $state })
         @(Invoke-InModule { Get-SetupStepTitle }) | Should -Be @($plan | Sort-Object Number | ForEach-Object { $_.Title })

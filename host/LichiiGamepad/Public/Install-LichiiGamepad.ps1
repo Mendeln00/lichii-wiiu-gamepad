@@ -24,6 +24,8 @@
         9. Wächter: lists the game profiles with numbers, asks for one and runs Register-LichiiGamepadWatcher with the
            loaded toffee-cli and -Start.
         10. Diagnose: Test-LichiiGamepadHost -Detailed, whose checks it returns.
+        Between steps 9 and 10 it deletes the folders of old builds of Toffee that nobody needs any more. The current
+        build, the one the watcher starts and the previous one stay (#212).
         Before step 2 it shows the list of changes to the PC and asks. -WhatIf shows the list only.
         A second run skips what is done and says so: bridge loaded and checked, audio device there, watcher
         registered for this module and this toffee-cli. Lichii's settings, game profiles and game display are compared,
@@ -38,7 +40,7 @@
         Path to lichii.exe. Without it the setup takes Lichii from the game profiles, else it asks.
     .PARAMETER ToffeePath
         Folder with Toffee loaded before: the three files of the release, toffee-cli also as toffee-cli.exe. The
-        setup then loads nothing, but still checks the checksums.
+        setup then loads nothing, but still checks the checksums. It never deletes anything in that folder.
     .PARAMETER GameProfile
         The game profile the watcher starts, instead of the question in step 9.
     .PARAMETER Redo
@@ -254,6 +256,12 @@
         if (-not $note.ToffeeCliPath -and $note.FlashedVersion) {
             $knownToffee += Join-Path $DataPath "Toffee\$($note.FlashedVersion)\toffee-cli-v$($note.FlashedVersion)-windows-x64.exe"
         }
+
+        # Old builds nobody needs once this run is through. Only in the folder of the setup itself.
+        $toffeeRoot = Join-Path $DataPath 'Toffee'
+        $previousVersion = Get-PreviousBridgeVersion -Root $toffeeRoot -Version $version -ToffeeCliPath (@($watcherToffee) + $knownToffee) -Noted $note.PreviousVersion
+        $selectOldBridge = { Select-OldBridgeFolder -Folder @(Get-BridgeFolder -Path $toffeeRoot) -Version $version -PreviousVersion $previousVersion -ToffeeCliPath $cli }
+        $oldBridge = @(& $selectOldBridge)
     }
     catch {
         throw "$($_.Exception.Message) Die Einrichtung hat nichts geändert."
@@ -297,6 +305,7 @@
                 WatcherGameProfile   = $watcherState.GameProfile
                 WatcherTaskName      = $script:WatcherTaskName
                 WatcherConfigPath    = $WatcherConfigPath
+                OldBridge            = $oldBridge
             }))
     $step = @{}
     foreach ($item in $plan) { $step[$item.Id] = $item }
@@ -334,6 +343,7 @@
         }
         $before = ConvertTo-SetupNote -Note $note
         $note.Build = $build
+        $note.PreviousVersion = $previousVersion
         if ((ConvertTo-SetupNote -Note $note) -ne $before) { Save-SetupNote -Path $notePath -Note $note }
 
         # --- Step 3: flash the board -----------------------------------------------------------------------------
@@ -545,6 +555,11 @@
             catch { Write-Warning "Der Wächter ließ sich nicht wieder starten: $($_.Exception.Message)" }
         }
     }
+
+    # --- Old builds of Toffee: only now that board and watcher have the new one, and only what the list named. ---------
+    $listedPath = @($oldBridge | ForEach-Object { $_.Path })
+    $oldBridge = @(& $selectOldBridge | Where-Object { $listedPath -contains $_.Path })
+    if ($oldBridge.Count -gt 0) { Remove-BridgeFolder -Folder $oldBridge -Confirm:$false }
 
     # --- Step 10: diagnose -------------------------------------------------------------------------------------------
     & $header $step.Diagnose
