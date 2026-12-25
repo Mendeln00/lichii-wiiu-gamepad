@@ -6,11 +6,12 @@
         Leads through ten steps (#18) and calls the commands of the module, carrying names from one to the next:
         1. PC prüfen: asks for lichii.exe and checks Windows 64-bit, qt-config.ini, the games folders in Lichii and,
            when something is to be loaded, the internet. Changes nothing; on a failure it stops with a hint.
-        2. Brücke laden: app, toffee-cli and firmware of Toffee in the version of the bill of materials, from its
-           GitHub release, checked against the SHA-256 of the bill of materials. They go to
+        2. Brücke laden: app, toffee-cli and firmware of Toffee in the version of the bill of materials, checked
+           against the SHA-256 there. It is a build of our fork: a release of Toffee with fixes that Toffee has not
+           taken over yet (ADR 0006). The files go to
            %LOCALAPPDATA%\LichiiGamepad\Toffee\<version>. -ToffeePath takes a folder loaded before, checked the same way.
-        3. Board flashen: waits for the board on a USB port and flashes the firmware of Toffee's release with the
-           esptool packed with it, as the Toffee app does (Write-BridgeFirmware).
+        3. Board flashen: waits for the board on a USB port and flashes the firmware of that Toffee with the esptool
+           packed with it, as the Toffee app does (Write-BridgeFirmware).
         4. GamePad koppeln: toffee-cli pair, with the four symbols in this window and a time limit of its own.
         5. Tongerät: Install-LichiiGamepadAudioDevice (one UAC prompt), and takes the name of the device.
         6. Lichii einstellen: Set-LichiiGamepadLichiiConfig with that name, and Set-LichiiGamepadInputProfile.
@@ -26,7 +27,8 @@
         A second run skips what is done and says so: bridge loaded and checked, audio device there, watcher
         registered for this module and this toffee-cli. Lichii's settings, game profiles and game display are compared,
         and only what differs changes. A watcher whose task imports the module from another folder is registered anew.
-        Flashing and pairing leave nothing on the PC to check, so the setup notes them in setup.json. -Redo does a
+        Flashing and pairing leave nothing on the PC to check, so the setup notes them in setup.json. It flashes again
+        when the firmware changes, and when somebody gave the watcher another toffee-cli by hand. -Redo does a
         step anew that counts as done, to repair it. When a step fails, the setup stops, says what is missing, and a
         new run goes on from there.
         Needs no admin rights; only the audio device and the display driver ask through UAC. Lichii and Toffee are only called and
@@ -230,6 +232,12 @@
             -ProfileName @($profiles | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { $_.Name }) `
             -AudioDevice (Get-GamepadAudioDevice -LichiiConfig (& $readText $LichiiConfigPath))
 
+        # The toffee-cli the watcher has from the setup. The preview v0.2.0 did not note it, but had only one place for it.
+        $watcherToffee = if ($null -ne $watcherSetting) { [string]$watcherSetting.ToffeeCliPath }
+        $knownToffee = @($cli, $note.ToffeeCliPath)
+        if (-not $note.ToffeeCliPath -and $note.FlashedVersion) {
+            $knownToffee += Join-Path $DataPath "Toffee\$($note.FlashedVersion)\toffee-cli-v$($note.FlashedVersion)-windows-x64.exe"
+        }
     }
     catch {
         throw "$($_.Exception.Message) Die Einrichtung hat nichts geändert."
@@ -238,10 +246,15 @@
 
     $plan = @(Get-SetupPlan -State ([pscustomobject]@{
                 BridgeVersion        = $version
+                BridgeRepository     = $bridge.Repository
+                FirmwareKey          = $bridge.FirmwareKey
                 BridgeFolder         = $bridgeFolder
                 BridgeFromToffeePath = [bool]$ToffeePath
                 BridgeMissing        = $missing
                 FlashedVersion       = $note.FlashedVersion
+                FlashedFirmware      = $note.FlashedFirmware
+                WatcherToffee        = $watcherToffee
+                KnownToffee          = $knownToffee
                 Paired               = $note.Paired
                 Redo                 = $Redo
                 WatcherRunning       = $watcherRunning
@@ -315,6 +328,9 @@
             & $say "Flashe die Firmware von Toffee $version auf das Board an $port. Das dauert etwa eine halbe Minute."
             Write-BridgeFirmware -ZipPath $firmware -Port $port -Confirm:$false
             $note.FlashedVersion = $version
+            $note.FlashedFirmware = $bridge.FirmwareKey
+            # Now the board does not have the firmware of a toffee-cli chosen by hand any more. Step 9 replaces that one.
+            $note.ToffeeCliPath = $watcherToffee
             Save-SetupNote -Path $notePath -Note $note
             & $say 'Das Board ist geflasht.'
         }
@@ -487,6 +503,10 @@
             }
             Register-LichiiGamepadWatcher @register
             & $say "Der Wächter ist angemeldet und läuft. Er startet `"$choice`", sobald das GamePad angeht."
+        }
+        if ($note.ToffeeCliPath -ne $cli) {
+            $note.ToffeeCliPath = $cli
+            Save-SetupNote -Path $notePath -Note $note
         }
         $finished = $true
     }

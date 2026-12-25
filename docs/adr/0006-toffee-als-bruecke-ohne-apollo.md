@@ -1,6 +1,6 @@
 # 0006: Toffee mit ESP32‑C5 als Brücke, ohne Apollo
 
-- Status: angenommen. „Toffee bleibt unverändert“ schränkt der [Nachtrag 2026‑12‑23](#nachtrag-2026-12-23-eigene-builds-auf-zeit) ein: Bis Toffee unsere Korrekturen hat, baut der Fork sie auf das neueste Release.
+- Status: angenommen. „Toffee bleibt unverändert“ schränkt der [Nachtrag 2026‑12‑23](#nachtrag-2026-12-23-eigene-builds-auf-zeit) ein: Bis Toffee unsere Korrekturen hat, baut der Fork sie auf das neueste Release. Welches Toffee die Einrichtung lädt, legt der [Nachtrag 2026‑12‑25](#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild) fest: einen festen Toffee‑Build aus dem Fork.
 - Datum: 2026-12-05
 
 ## Kontext
@@ -60,6 +60,31 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 **Folgen:**
 
 - Übernommen wird ein Build von Hand: laden, bei geänderter Firmware das Board flashen, am GamePad prüfen. Der Sitzungsstart nennt die Befehle. Ein automatischer Wechsel könnte das GamePad ohne passende Firmware stehen lassen.
-- Die Stückliste nennt weiter nur das offizielle Release. Tester bekommen die Korrekturen erst, wenn sie auf den Fork zeigt. Das ist eine eigene Entscheidung.
+- Die Stückliste nennt weiter nur das offizielle Release. Tester bekommen die Korrekturen erst, wenn sie auf den Fork zeigt. Das ist eine eigene Entscheidung. Sie fiel am 2026‑12‑25, siehe den [Nachtrag](#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild).
 - In dieses Repo kommt weiterhin kein Code von Toffee ([ADR 0005](0005-direktmodus-als-ziel.md)).
 - Enthält ein Release alles aus `stack.txt`, schlägt der Lauf mit genau dieser Meldung fehl. Dann geht es zurück zum offiziellen Release, und der Lauf wird abgeschaltet.
+
+## Nachtrag 2026-12-25: Die Einrichtung lädt den Toffee‑Build
+
+**Anlass:** Tester bekommen mit der Einrichtung Toffee v0.2.0, also kratzenden Ton, Blockfehler im Bild und ein vertauschtes Gyro. Alles drei ist im Toffee‑Build behoben. Ihn von Hand einzustellen, verlangt PowerShell und das Flashen in der Toffee‑App. Dazu kam eine Falle: Ein späterer Lauf der Einrichtung stellte den Wächter auf v0.2.0 zurück, flashte das Board aber nicht. Beide sprachen dann verschiedene Protokolle, und das GamePad verband sich nicht ([#209](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/209)).
+
+**Entscheidung:**
+
+- **Die Stückliste nennt einen festen Toffee‑Build** aus [`Mendeln00/toffee_wiiu`](https://github.com/Mendeln00/toffee_wiiu/releases), zuerst `v0.2.2-lichii.2`, mit den Prüfsummen aus dessen `SHA256SUMS.txt`. Alle Tester nutzen damit dieselben Dateien.
+- **Ein neuer Build kommt nur per PR in die Stückliste**, nachdem er am GamePad gelaufen ist. Die Einrichtung nimmt nie von selbst den neuesten.
+- **Mindestens `v0.2.2-lichii.1`.** Ab diesem Build spricht Toffee Protokoll 5 mit dem Board. Das offizielle Toffee v0.2.0 bis v0.2.2 spricht Protokoll 4 und erreicht die Firmware nicht, die die Einrichtung flasht.
+- **Der Zusatz `-lichii.N` zählt nach dem Release, auf dem er aufbaut:** v0.2.2 < v0.2.2-lichii.1 < v0.2.2-lichii.2 < v0.2.3. Semantic Versioning würde ihn als Vorabversion vor v0.2.2 einordnen. Hier ist es umgekehrt, denn der Build ist das Release plus Korrekturen.
+- **Geflasht wird nach der Firmware, nicht nach der Version.** Jeder Build nennt in seinem Text einen Firmware‑Schlüssel (`Firmware key`), gleicher Schlüssel heißt gleiche Firmware. Die Stückliste führt ihn mit, die Einrichtung merkt ihn sich beim Flashen.
+- **Im Zweifel flashen.** Startet der Wächter ein anderes `toffee-cli`, als die Einrichtung ihm zuletzt gab, hat jemand Toffee von Hand gewechselt, vielleicht samt Firmware. Dann flasht die Einrichtung das Board neu. Das dauert eine halbe Minute, und die Kopplung bleibt.
+
+**Verworfen:**
+
+- **Immer den neuesten Build laden:** Er entsteht automatisch, und nicht jeder läuft vorher am GamePad. Prüfsummen ließen sich nur aus demselben Release lesen und würden nichts belegen.
+- **Das offizielle v0.2.2:** Ton, Bild und Gyro haben dort dieselben Fehler wie in v0.2.0.
+- **Einen von Hand gewählten Build im Wächter stehen lassen:** Dann prüft die Einrichtung etwas, das sie nicht kennt. Wer einen anderen Build nutzen will, stellt ihn nach dem Lauf wieder ein.
+
+**Folgen:**
+
+- Toffee kommt damit nicht mehr aus der offiziellen Quelle, wie es [ADR 0008](0008-verbreitung-ueber-github-releases.md) für fremde Teile vorsieht, sondern aus unserem Fork. Verteiler im Sinne der GPL‑3.0 ist der Fork: Der Quellcode jedes Builds liegt dort unter seinem Tag.
+- Umsteiger von der Vorschau v0.2.0 flasht die Einrichtung einmal neu.
+- Enthält ein Release von Toffee alle Korrekturen, zeigt die Stückliste wieder dorthin. Fehlt dem Release dann der Firmware‑Schlüssel, vergibt ihn der PR selbst, etwa aus der Prüfsumme von `firmware.bin`.
