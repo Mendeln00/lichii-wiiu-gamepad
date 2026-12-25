@@ -64,7 +64,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 - **Alte Toffee‑Builds** löscht sie, sobald der Wächter umgestellt ist. Der aktuelle und der vorige bleiben, ebenso Ordner mit anderen Dateien darin und der Ordner von `-ToffeePath`.
 - **Den Wächter** meldet ein zweiter Lauf nur neu an, wenn sich der Ordner von `toffee-cli`, das Tongerät oder der Ordner des Moduls geändert hat. Spiel, eigene Argumente und eigene Zeiten bleiben dabei.
 - **Board nicht gefunden:** Sie wartet drei Minuten. Erscheint das Board auch mit einem Datenkabel nicht im Geräte‑Manager unter „Anschlüsse (COM & LPT)“, BOOT halten, anstecken und BOOT loslassen.
-- **Unsigniert:** SmartScreen warnt beim ersten Start, Smart App Control blockiert das Programm ganz ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)). Dann bleibt der Weg in PowerShell.
+- **Unsigniert:** SmartScreen warnt beim ersten Start, wenn die Datei die Markierung „aus dem Internet“ trägt. Auf einem Laufwerk mit exFAT oder FAT32 geht sie verloren, dann fehlt die Warnung. Smart App Control blockiert das Programm ganz ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)). Dann bleibt der Weg in PowerShell.
 
 `Get-Help Install-LichiiGamepad -Full` nennt alle Parameter.
 

@@ -60,7 +60,7 @@ gh attestation verify LichiiGamepad-Einrichtung-<Version>.exe --repo Mendeln00/l
 ## Einrichten
 
 1. Das Board mit dem USB‑Datenkabel am PC anstecken und das GamePad bereitlegen.
-2. `LichiiGamepad-Einrichtung-<Version>.exe` doppelklicken. Windows zeigt „Der Computer wurde durch Windows geschützt“, weil das Programm noch unsigniert ist. „Weitere Informationen“ und dann „Trotzdem ausführen“ wählen.
+2. `LichiiGamepad-Einrichtung-<Version>.exe` doppelklicken. Meist zeigt Windows „Der Computer wurde durch Windows geschützt“, weil das Programm noch unsigniert ist. Dann „Weitere Informationen“ und „Trotzdem ausführen“ wählen. Kommt keine Warnung, ist das auch in Ordnung: Windows warnt zum Beispiel nicht, wenn die Datei auf einem Laufwerk mit exFAT liegt, etwa auf einem USB‑Stick.
 3. Im Fenster „Einrichtung starten“ klicken. Links stehen die zehn Schritte, rechts, was gerade passiert.
 4. **Koppeln:** Sobald das Fenster vier Symbole zeigt, das GamePad einschalten, SYNC hinten am GamePad drücken und die Symbole am GamePad eingeben.
 5. **Windows fragt dreimal nach.** Jedes Mal zustimmen:
