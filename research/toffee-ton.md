@@ -4,6 +4,8 @@ Stand 2026‑12‑08. Gemessen mit Toffee v0.2.0 (Commit [`94de3c6`](https://git
 
 **Nachtrag 2026‑12‑22:** Beim Spielen kommen Tonblöcke in vertauschter Reihenfolge am Board an. Das ist die größte bisher gemessene Störung und war beim ersten Bericht nicht bekannt, siehe [Vertauschte Tonblöcke](#vertauschte-tonblöcke-nachtrag-2026-12-22). Der Fix dafür klingt am GamePad deutlich besser. Mit einem [größeren Tonpuffer](#größerer-tonpuffer-in-der-firmware) und [µ‑law](#µlaw-statt-adpcm) dazu ist er sauber.
 
+**Nachtrag 2026‑12‑25:** Ein Rest an Kratzen kam von Szenenwechseln. Ein Bild ist danach bis zu 64 KB groß und belegt USB bis zu 97 ms, so lange kommt kein Ton durch. Der Encoder kodiert solche Bilder jetzt schon ab 32 KB kleiner neu, ohne neue Firmware ([Toffee#23](https://github.com/Gavwalsh15/toffee_wiiu/pull/23)). Am GamePad lief der Tonpuffer damit 2‑mal in 162 s leer, vorher 15‑mal in 104 s (gemessen). Etwa ein Leerlauf in 80 s bleibt, die Ursache ist offen. Ein größerer Vorrat beim Start brachte nichts Messbares. Alle Ton‑Korrekturen (Toffee#16, #17 und #23) stecken im [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild).
+
 Links auf Toffee zeigen auf diesen Commit. Der Tonweg ist seit v0.1.2 ([`26c483c`](https://github.com/Gavwalsh15/toffee_wiiu/commit/26c483c2778201d7a8b50eb85a46291dea05092c)) unverändert.
 
 ## Kurzfassung

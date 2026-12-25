@@ -25,7 +25,7 @@ Begriffe hier: Die **eingebaute Tastatur** (HLE) ist Lichiis eigener Ersatz. Die
 | 4. Wie kommt der Wert in die GamePad‑Konfiguration? | Heute gar nicht. Sind beide Fehler in Lichii behoben, wird er ein eigener Wert der GamePad‑Konfiguration wie `use_docked_mode=0`. (Schluss, [unten](#4-der-wert-in-der-gamepad-konfiguration)) |
 | 5. Andere Wege? | Gesammelt [unten](#5-andere-wege). Zuerst die Meldung an Lichii. |
 
-**Nachtrag 2026‑12‑22:** Die Ursache des Hängers ist gefunden: Er kommt von Touch‑Eingaben auf der Tastatur. Dazu zeigte sich ein zweiter Fehler: Ab dem zweiten Aufruf in einer Sitzung fehlen auf der Tastatur fast alle Buchstaben, und der Rest flackert. Beide Fehler liegen in Lichii, für beide ist eine Korrektur gebaut, am GamePad bestätigt und als PR eingereicht: [Lichii#3728](https://github.com/zortos293/Lichii/pull/3728) (Hänger) und [Lichii#3727](https://github.com/zortos293/Lichii/pull/3727) (Buchstaben). An der Entscheidung ändert das noch nichts: Die GamePad‑Konfiguration bleibt bei „Eden“, bis Lichii beide Fehler behoben hat. Einzelheiten: [Nachtest am PC](#nachtest-am-pc-2026-12-22).
+**Nachtrag 2026‑12‑22:** Die Ursache des Hängers ist gefunden: Er kommt von Touch‑Eingaben auf der Tastatur. Dazu zeigte sich ein zweiter Fehler: Ab dem zweiten Aufruf in einer Sitzung fehlen auf der Tastatur fast alle Buchstaben, und der Rest flackert. Beide Fehler liegen in Lichii, für beide ist eine Korrektur gebaut, am GamePad bestätigt und als PR eingereicht: [Lichii#3728](https://github.com/zortos293/Lichii/pull/3728) (Hänger) und [Lichii#3727](https://github.com/zortos293/Lichii/pull/3727) (Buchstaben). An der Entscheidung ändert das noch nichts: Die GamePad‑Konfiguration bleibt bei „Eden“, bis Lichii beide Fehler behoben hat. Stand 2026‑12‑25: Lichii#3728 ist übernommen und in der Nightly vom selben Tag, Lichii#3727 ist noch offen. Einzelheiten: [Nachtest am PC](#nachtest-am-pc-2026-12-22).
 
 ## Warum „Eden“
 
@@ -166,7 +166,7 @@ LLE trägt heute nicht, und selbst behoben braucht es Firmware und Schlüssel au
 - **C** ist klein. `DefaultSoftwareKeyboardApplet` nimmt heute einen festen Text ([software_keyboard.cpp L66-L106][li-eden]). Eine Option dafür reicht für Spielernamen. Für Suchfelder oder Passwörter reicht sie nicht. (Schluss)
 - **D** bringt die Probleme zurück, die ADR 0007 löst: Die Einstellungen fürs GamePad stünden wieder in der globalen `qt-config.ini` oder in einer zweiten Installation. Dazu käme der Dialog als eigenes Fenster, nicht im Spielbild. (Schluss)
 
-Für A liegen die Korrekturen bei Lichii ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728), [Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)). Über B oder C entscheidet der Maintainer, wenn klar ist, ob und wann A kommt.
+Für A ist [Lichii#3728](https://github.com/zortos293/Lichii/pull/3728) seit dem 2026‑12‑25 übernommen, [Lichii#3727](https://github.com/zortos293/Lichii/pull/3727) liegt noch bei Lichii. Über B oder C entscheidet der Maintainer, wenn klar ist, ob und wann A kommt.
 
 ## Testablauf
 

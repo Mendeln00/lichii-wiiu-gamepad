@@ -20,6 +20,10 @@ _Avoid_: Bridge, Relay, Dongle
 Die ESP32‑C5‑Platine der Brücke am USB des Hosts. Sie koppelt das GamePad und funkt mit ihm.
 _Avoid_: Dongle (das ist der WLAN‑Stick im Linux‑Weg), Stick, ESP
 
+**Toffee‑Build**:
+Toffees neuestes Release mit unseren Korrekturen, die Toffee noch nicht übernommen hat. GitHub baut ihn täglich in unserem Fork, etwa `v0.2.2-lichii.2`. Er überbrückt nur die Zeit, bis Toffee sie übernimmt. Die Einrichtung lädt ihn nicht, man stellt ihn von Hand ein.
+_Avoid_: eigenes Toffee, Patch‑Version, Fork (das ist das Repo, aus dem er kommt)
+
 **Konsole**:
 Die Wii U selbst. Sie wird nur im Relay gebraucht.
 _Avoid_: WiiU‑Box
