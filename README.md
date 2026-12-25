@@ -167,7 +167,7 @@ The bridge is a board with an ESP32-C5 plus the software [Toffee](https://github
 **Set it up.** The window of the setup is in German, so the buttons are given in quotes:
 
 1. **Download** `LichiiGamepad-Einrichtung-<version>.exe` from the [releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). To check it, compare the result of `Get-FileHash` with `SHA256SUMS.txt`.
-2. **Start it:** plug in the board and double-click the program. SmartScreen warns, since the preview is unsigned: "More info", then "Run anyway". Then choose "Einrichtung starten" (start setup). It downloads what it needs and sets up board and PC.
+2. **Start it:** plug in the board and double-click the program. SmartScreen usually warns, since the preview is unsigned: "More info", then "Run anyway". Then choose "Einrichtung starten" (start setup). It downloads what it needs and sets up board and PC.
 3. **Pair:** when four symbols appear, switch the GamePad on, press SYNC on its back and enter the symbols.
 4. **Say yes three times:** Windows asks for permission for PowerShell (audio device) and for Toffee (display driver), then whether to install the display driver from "SignPath Foundation".
 5. **Play:** switch the GamePad on. The game starts after a few seconds.
