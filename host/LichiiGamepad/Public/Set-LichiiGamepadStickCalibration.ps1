@@ -104,7 +104,7 @@
     }
 
     # Old and new values, each stick with Lichii's defaults for what it does not set.
-    Write-Information -MessageData 'Schritt 3 von 3: Ergebnis' -InformationAction Continue
+    Write-Information -MessageData 'Schritt 3 von 3: Ergebnis, alte und neue Werte.' -InformationAction Continue
     $percent = { param([double]$Value) '{0:N1} %' -f ($Value * 100) }
     $centre = { param($Calibration) 'x {0:+0.0;-0.0;0.0} %, y {1:+0.0;-0.0;0.0} %' -f (-100 * $Calibration.OffsetX), (-100 * $Calibration.OffsetY) }
     $rows = foreach ($key in $sticks.Keys) {

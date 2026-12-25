@@ -83,6 +83,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 | Spiele fehlen oder liegen woanders | Spielprofile neu anlegen | `GameProfiles` | Die alte Liste bleibt als Backup. |
 | Grafik oder Steuerung sind verstellt | Lichii am GamePad zurücksetzen | `LichiiConfig` | Die alten Dateien bleiben als Backup, die [Stick‑Kalibrierung](#sticks-kalibrieren) bleibt gültig. |
 | Das Spiel startet nicht, oder es soll ein anderes sein | Wächter neu anmelden | `Watcher` | Fragt nach dem Spiel. |
+| Ein Stick wandert, oder die Figur rennt in eine Richtung nicht | Sticks kalibrieren | [eigener Befehl](#sticks-kalibrieren) | Läuft für sich allein, ohne die anderen Schritte. |
 
 Alle anderen Schritte prüft der Lauf wie sonst. Den Wächter hält er selbst an und startet ihn danach wieder.
 
@@ -378,7 +379,20 @@ Das hilft, wenn
 - ein Stick von selbst wandert, oder
 - die Figur in eine Richtung nur geht und nicht rennt, obwohl du den Stick bis zum Anschlag drückst.
 
-Beides kommt bei älteren GamePads vor: Der Stick federt nicht genau in die Mitte zurück, und auf einer Seite fehlt ihm dann der Weg. Der Befehl misst deine Sticks und stellt Mitte, Deadzone und Bereich dafür ein.
+Beides kommt bei älteren GamePads vor: Der Stick federt nicht genau in die Mitte zurück, und auf einer Seite fehlt ihm dann der Weg. Die Kalibrierung misst deine Sticks und stellt Mitte, Deadzone und Bereich dafür ein.
+
+**Im Fenster der Einrichtung**, ohne PowerShell:
+
+1. Läuft am GamePad ein Spiel, dort speichern und das GamePad ausschalten. Nach etwa einer Minute ist das Spiel beendet. Auch Lichii am PC schließen.
+2. Das Programm der Einrichtung starten, „Reparieren“ klicken, „Sticks kalibrieren“ ankreuzen und „Kalibrierung starten“ klicken.
+3. Das GamePad einschalten. Sobald es verbunden ist, geht es von selbst weiter. Ein Spiel startet dabei nicht.
+4. Das GamePad hinlegen und die Sticks 3 Sekunden nicht berühren.
+5. Das Fenster zeigt groß einen Pfeil. Beide Sticks in diese Richtung bis zum Anschlag drücken und loslassen, dann kommt der nächste: → ↗ ↑ ↖ ← ↙ ↓ ↘, zwei Runden.
+6. Das Fenster zeigt alte und neue Werte und speichert mit Backup. Danach startet das Spiel mit den neuen Werten.
+
+Den Wächter hält das Fenster dafür an und startet ihn danach immer wieder, auch nach „Abbrechen“ oder einem Fehler. Läuft Lichii oder ein Spiel noch, nennt es das und ändert nichts. Ist das GamePad nach fünf Minuten nicht verbunden, bricht es ab.
+
+**In PowerShell** geht dasselbe von Hand:
 
 1. Das GamePad einschalten und warten, bis das Spiel erscheint.
 2. Am PC das [Modul laden](#modul-laden-und-pc-prüfen) und das Spiel beenden. Der Wächter startet es erst wieder, wenn das GamePad einmal aus war:
