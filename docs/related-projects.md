@@ -14,8 +14,8 @@ Lizenzen laut Lizenzdatei, Stand 2026-11-25. Details und Belege stehen in [resea
 
 | Projekt | Lizenz | Was es macht | Nutzen für uns |
 | --- | --- | --- | --- |
-| [Gavwalsh15/toffee_wiiu](https://github.com/Gavwalsh15/toffee_wiiu) | GPL‑3.0‑only | Windows‑App und ESP32‑C5‑Firmware: Desktop auf das GamePad, Kopplung ohne Wii U, DSU‑Server | Die Brücke ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). Die Einrichtung lädt das offizielle Release. Verbesserungen gehen als Issue oder PR an Toffee. |
-| [Mendeln00/toffee_wiiu](https://github.com/Mendeln00/toffee_wiiu) | GPL‑3.0‑only | Unser Fork von Toffee. Baut täglich den [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild) | Unsere Korrekturen, bis Toffee sie übernimmt |
+| [Gavwalsh15/toffee_wiiu](https://github.com/Gavwalsh15/toffee_wiiu) | GPL‑3.0‑only | Windows‑App und ESP32‑C5‑Firmware: Desktop auf das GamePad, Kopplung ohne Wii U, DSU‑Server | Die Brücke ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). Verbesserungen gehen als Issue oder PR an Toffee. Die Einrichtung lädt den Build aus unserem Fork, nächste Zeile. |
+| [Mendeln00/toffee_wiiu](https://github.com/Mendeln00/toffee_wiiu) | GPL‑3.0‑only | Unser Fork von Toffee. Baut täglich den [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild) | Unsere Korrekturen, bis Toffee sie übernimmt. Von hier lädt die Einrichtung einen festen Build ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild)). |
 | [BetaZay/Barista](https://github.com/BetaZay/Barista) | GPL‑2.0 (Version offen) | Komplette Linux‑Brücke: Kopplung, Bild, Ton, Eingabe | Rückfall, falls Toffee scheitert. Als eigenes Programm nutzen, Code nicht einmischen. |
 | [wozt/rtw88_TSF](https://github.com/wozt/rtw88_TSF) | GPL‑2.0 OR BSD‑3‑Clause (Dateiköpfe) | RTL8821CU‑Treiber mit TSF, Anleitung mit Messwerten | Treiber und Protokoll‑Stolpersteine |
 | [libdrc](https://bitbucket.org/memahaxx/libdrc), Spiegel [opencma/libdrc](https://github.com/opencma/libdrc) | BSD‑2‑Clause | GamePad‑Protokoll mit Doku | Protokollwissen, Code übernehmbar |

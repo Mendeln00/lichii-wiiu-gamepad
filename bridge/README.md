@@ -14,8 +14,8 @@ Toffee gibt es für dieses Projekt in zwei Ausgaben:
 | --- | --- | --- |
 | Woher | [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) | [Releases unseres Forks](https://github.com/Mendeln00/toffee_wiiu/releases), etwa `v0.2.2-lichii.2` |
 | Inhalt | was Toffee veröffentlicht | das neueste Release von Toffee plus unsere Korrekturen |
-| Einrichten | macht die Einrichtung, Version laut [Stückliste](../host/LichiiGamepad/bill-of-materials.json) | [von Hand umstellen](../docs/setup.md#toffee-mit-unseren-korrekturen) |
-| Geprüft | die Version der Stückliste am GamePad | jeder Build mit Toffees Tests, nicht jeder am GamePad |
+| Einrichten | macht nur noch die Vorschau v0.2.0 | macht die Einrichtung, Version laut [Stückliste](../host/LichiiGamepad/bill-of-materials.json). Einen anderen [stellst du von Hand ein](../docs/setup.md#einen-toffeebuild-von-hand-einstellen). |
+| Geprüft | v0.2.0 am GamePad | jeder Build mit Toffees Tests, am GamePad nur ausgewählte |
 | Protokoll zwischen PC und Board | 4 (v0.2.0 bis v0.2.2) | 5 |
 
 **App, `toffee-cli` und Firmware müssen zusammenpassen.** Mit verschiedenen Protokollen verbindet sich das GamePad nicht.
@@ -37,6 +37,18 @@ Maßgeblich ist [`stack.txt`](https://github.com/Mendeln00/toffee_wiiu/blob/lich
 
 Der Toffee‑Build überbrückt nur die Zeit, bis Toffee die Korrekturen übernimmt ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-23-eigene-builds-auf-zeit)). Neue Korrekturen gehen als Issue oder PR an Toffee. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo.
 
+### Einen neuen Build in die Stückliste aufnehmen
+
+Die Einrichtung lädt immer genau den Build, den [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json) unter `bridge` nennt. Ein neuer kommt per PR hinein:
+
+1. **Am GamePad prüfen:** Den Build [von Hand einstellen](../docs/setup.md#einen-toffeebuild-von-hand-einstellen), mit seiner eigenen Firmware auf dem Board. Bild, Ton, Tasten und Bewegung prüfen.
+2. **`testedVersion`** auf den Build setzen, ohne `v`.
+3. **`sha256`:** Namen und Prüfsummen von App, `toffee-cli` und Firmware‑Paket aus `SHA256SUMS.txt` übernehmen und mit `Get-FileHash` an den geladenen Dateien nachrechnen.
+4. **`firmwareKey`:** Der Text des Builds nennt ihn als „Firmware key“. Bleibt er gleich, flasht die Einrichtung nicht neu.
+5. **`minVersion`** nur anheben, wenn ältere Versionen nicht mehr mit der Firmware sprechen, also bei einem neuen „bridge protocol“.
+6. **Doku:** „Getestet mit“ und „Tested with“ im [README](../README.md) und die Version in [setup.md](../docs/setup.md) nachziehen. Der Test `BillOfMaterials.Tests.ps1` vergleicht das README mit der Stückliste.
+7. **Anzeigetreiber:** Baut Toffee eine neuere Version ein (`cmake/DisplayDriver.cmake`), auch `displayDriver` anpassen.
+
 ## Tasten
 
 Welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und was HOME und TV auslösen, steht in [docs/input-mapping.md](../docs/input-mapping.md).
@@ -45,7 +57,7 @@ Welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und was HOME 
 
 Die Brücke gibt die Eingaben allein per DSU an Lichii. In Toffee heißt das:
 
-- Toffee ist mindestens v0.2.0. Ältere Versionen senden die Sticks mit eigener Deadzone ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)), bis v0.1.1 vertauschen sie zudem acht Tasten ([input-mapping.md](../docs/input-mapping.md#fehler-in-toffee-bis-011)). App, `toffee-cli` und Firmware müssen [zusammenpassen](#toffee-und-der-toffeebuild), denn v0.2.0 hebt das Protokoll zwischen PC und Brücke auf Version 4 ([bridge_record.h L6](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/common/bridge_record.h#L6)).
+- Toffee ist mindestens v0.2.2-lichii.1, sonst erreicht `toffee-cli` die Firmware der Einrichtung nicht. Versionen vor v0.2.0 senden zudem die Sticks mit eigener Deadzone ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)), bis v0.1.1 vertauschen sie acht Tasten ([input-mapping.md](../docs/input-mapping.md#fehler-in-toffee-bis-011)). App, `toffee-cli` und Firmware müssen [zusammenpassen](#toffee-und-der-toffeebuild).
 - Unter „Settings“ → „Input sharing“ ist DSU **an** ([framework.md](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/docs/framework.md?plain=1#L69-L75)).
 - Auf der Seite „Inputs“ ist „Show the GamePad to Windows as an Xbox 360 controller“ **aus**, und `toffee-cli` läuft ohne `--virtual-pad`. Ab Werk ist die Option aus, Toffee merkt sie sich aber ([Main.qml](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/ui/qml/Main.qml#L30-L38), [main.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/cli/main.cpp#L258)).
 
