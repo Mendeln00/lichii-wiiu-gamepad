@@ -103,7 +103,7 @@ Für die meisten Fälle reicht das Programm der Einrichtung. Starte es, klicke �
 | Das Spiel startet nicht | Ist Lichii am PC noch offen? Dann schließen und das GamePad aus‑ und wieder einschalten. Sonst „Wächter neu anmelden“. |
 | Ein Spiel fehlt | „Spielprofile neu anlegen“ |
 | Grafik oder Steuerung sind verstellt | „Lichii am GamePad zurücksetzen“ |
-| Ein Stick wandert von selbst | [Sticks kalibrieren](setup.md#sticks-kalibrieren) |
+| Ein Stick wandert von selbst, oder die Figur rennt in eine Richtung nicht | [Sticks kalibrieren](setup.md#sticks-kalibrieren), dauert etwa eine Minute |
 | Windows blockiert das Programm ganz | Smart App Control ist an. Dann gilt der [Weg in PowerShell](setup.md#befehle-in-powershell). |
 
 Hilft das nicht, [melde es](#rückmeldung).
