@@ -82,7 +82,7 @@ Install-LichiiGamepad
 **Bekannte Haken:**
 
 - **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): Selten ist noch ein leichter Kratzer zu hören.
-- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): Das GamePad vibriert nur mit einem Lichii, das neuer ist als Build 797, zurzeit also mit der Nightly.
+- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht.
 - **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): Verlangt ein Spiel Text, erscheint keine Tastatur, und Namen werden „Eden“. Das liegt an Lichii.
 
 **Welches Toffee läuft:** Einige Fehler im offiziellen Toffee haben wir behoben und die Korrekturen dort eingereicht. Bis sie in einem Release von Toffee stecken, baut unser Fork täglich einen [Toffee‑Build](https://github.com/Mendeln00/toffee_wiiu/releases) mit ihnen, und die Einrichtung lädt immer den neuesten. Das gilt ab der Vorschau v0.3.0. Mit älteren Vorschauen kratzt der Ton, das Bild zeigt Blockfehler, und beim Gyro sind hoch und runter vertauscht.
@@ -195,7 +195,7 @@ The messages are in German, but `Get-Help <command> -Full` explains each command
 **Known issues:**
 
 - **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): a faint crackle now and then.
-- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): the GamePad only rumbles with a Lichii newer than build 797, for now the nightly.
+- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): for now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet.
 - **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
 
 **Which Toffee it runs:** We fixed some bugs of the official Toffee and sent the fixes there. Until a Toffee release has them, our fork builds a [patched Toffee](https://github.com/Mendeln00/toffee_wiiu/releases) with them every day, and the setup always loads the newest one. This applies from the preview v0.3.0 on. With older previews, the audio crackles, the picture shows block artifacts, and the gyro swaps up and down.

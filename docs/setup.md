@@ -145,7 +145,7 @@ Vorher muss die Einrichtung einmal durchgelaufen und das GamePad gekoppelt sein.
 - **Flashen oder nicht?** Jeder Build nennt in seinem Text einen „Firmware key“. Ist er gleich wie beim bisherigen Build, lässt du Schritt 4 aus.
 - **Einrichtung danach noch einmal gestartet,** auch zum Reparieren? Sie geht zurück auf den neuesten Build und flasht das Board neu. Willst du deinen Build behalten, wiederhole die Schritte 3 bis 6.
 - **Warnung in `Test-LichiiGamepadHost`:** Es meldet eine andere Version von `toffee-cli` als die geprüfte. Das ist hier richtig.
-- **Rumble** braucht zusätzlich ein Lichii mit [Lichii#3733](https://github.com/zortos293/Lichii/pull/3733). Das steckt in der Nightly seit dem 2026‑12‑25, in Build 797 (Lichii 2026.12.4) noch nicht.
+- **Rumble** braucht zusätzlich ein Lichii mit [Lichii#3733](https://github.com/zortos293/Lichii/pull/3733). Das steckt in der Nightly seit dem 2026‑12‑25, in Build 817 (Lichii 2026.12.5) und älteren noch nicht.
 - **Zurück zur Version der Einrichtung:** Im Programm der Einrichtung „Reparieren“ und „Board neu flashen“ wählen. Das stellt auch den Wächter zurück.
 
 ## Zwischen Wii U und Lichii wechseln
@@ -166,7 +166,7 @@ Mit einem Rechtsklick lässt sich der Eintrag an die Taskleiste anheften. Dann r
 
 - Die Brücke vergisst ihr GamePad, sobald das Koppeln beginnt. Hast du abgebrochen, koppelt „Erneut versuchen“ es neu.
 - Läuft noch ein Spiel am GamePad, fragt das Fenster vorher nach.
-- Den Eintrag gibt es erst in der Version nach v0.3.0. Fehlt er, im Programm der Einrichtung „Reparieren“ und „GamePad neu koppeln“ wählen.
+- Fehlt der Eintrag, stammt die Einrichtung noch aus der Vorschau v0.3.0 oder einer älteren. Das neue Programm starten und „Einrichtung starten“ klicken, das legt ihn an.
 
 **In PowerShell** geht dasselbe mit [geladenem Modul](#modul-laden-und-pc-prüfen), in einem Fenster ohne Adminrechte:
 
