@@ -1,0 +1,40 @@
+# 0012: Die Spielauswahl am GamePad sitzt im Host‑Modul
+
+- Status: angenommen
+- Datum: 2026-12-26
+
+## Kontext
+
+Bisher startete der Wächter nach dem Einschalten immer dasselbe Spiel. Ein anderes gab es nur am PC, über „Reparieren“ im Programm der Einrichtung. Das GamePad soll seine Spiele selbst zeigen ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19)).
+
+Ursprünglich war dafür ein Menü der Brücke geplant, geöffnet mit der TV‑Taste ([input-mapping.md](../input-mapping.md#tv)). Das geht nicht: Das GamePad öffnet bei TV immer seine eigene Fernbedienung über dem Bild.
+
+Zu rechnen ist mit etwa 40 Spielen, auch mit deutlich mehr.
+
+## Entscheidung
+
+Entschieden vom Maintainer am 2026‑12‑26.
+
+- **Ein Fenster des Wächters auf der Spielanzeige.** Toffee streamt es wie ein Spiel. Toffee und Lichii bleiben unverändert ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md)).
+- **Eine Liste rechts, das Titelbild des gewählten Spiels groß links.** Sie lässt sich mit dem Finger ziehen und mit den Tasten bedienen. Gewählt aus drei Entwürfen (Raster, große Karten, Liste), sie liegen auf dem Branch `prototype/19-spiel-anhalten` unter `host/prototype-19`.
+- **Sie erscheint bei jedem Einschalten.** Das zuletzt gespielte Spiel ist vorgewählt und startet nach 5 s ohne Eingabe. Wer immer dasselbe spielt, muss also nichts tun.
+- **Reihenfolge:** die sechs zuletzt gespielten Spiele, dann alle weiteren von A bis Z.
+- **Das GamePad liest das Fenster per DSU**, als zweiter Client neben Lichii. So bekommt der PC keine Eingaben ab ([ADR 0003](0003-eingabe-ueber-dsu.md)).
+- **Zeichnen und Lesen laufen in einem eigenen Thread in C#.** Die Schleife des Wächters schaut nur etwa viermal je Sekunde nach, damit würde das Ziehen ruckeln.
+- **Namen und Titelbilder** kommen aus dem Zwischenspeicher von Lichiis Spieleliste (`scan.v1`).
+
+HOME im Spiel soll später zur Auswahl führen, das Spiel friert so lange ein. Das folgt als eigener Schritt in #19.
+
+## Verworfene Wege
+
+- **Menü in der Brücke (Toffee):** Toffee kennt weder die Spiele noch Lichii. Es bräuchte einen eigenen Patch und einen Rückweg zum Wächter.
+- **Titelbilder selbst aus den Spieldateien lesen:** Dafür bräuchte das Host‑Modul die Schlüssel der Konsole, und die fasst es nicht an ([ADR 0009](0009-host-modul-ohne-schluessel.md)).
+- **Titelbilder aus dem Internet laden:** Das verriete einem fremden Dienst, welche Spiele jemand hat.
+- **Raster oder große Karten statt der Liste:** Bei 40 Spielen zeigt die Liste den ganzen Namen und das Bild zugleich, und sie blättert am schnellsten.
+
+## Folgen
+
+- **Abhängigkeit von einem Format, das Lichii nicht zusagt.** `scan.v1` trägt eine Version, der Leser kennt nur Version 6 (Build 817). Ändert Lichii sie, zeigt die Auswahl die Namen der Spielprofile ohne Bilder, und der Grund steht im Log. Spielen geht weiter.
+- **Der Wächter merkt sich, was zuletzt lief**, in `last-played.json`. Dazu zählt er, was Lichii selbst am PC gestartet hat (`launched.json`).
+- **Das Spiel in `watcher.json` ist nur noch der Rückfall:** Es ist vorgewählt, solange noch nichts gespielt wurde, und startet, wenn es nichts zu wählen gibt oder das Fenster nicht aufgeht.
+- **Ohne `--dsu` oder ohne `--display` in den Argumenten für `toffee-cli`** gibt es keine Auswahl.

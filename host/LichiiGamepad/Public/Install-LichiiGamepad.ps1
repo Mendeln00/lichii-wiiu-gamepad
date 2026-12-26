@@ -492,7 +492,7 @@
         $watcherState = Get-WatcherSetupState -Setting $watcherSetting -TaskArgument (Get-WatcherTaskArgument) -ModulePath (Get-WatcherModulePath) -ToffeeCliPath $cli `
             -ProfileName $names -AudioDevice $audioDevice
         if ($watcherState.Current -and $Redo -notcontains 'Watcher' -and (-not $GameProfile -or $GameProfile -ceq $watcherState.GameProfile)) {
-            & $say "Erledigt: Der Wächter ist angemeldet und startet `"$($watcherState.GameProfile)`"."
+            & $say "Erledigt: Der Wächter ist angemeldet. Vorgewählt ist `"$($watcherState.GameProfile)`", bis du etwas anderes spielst."
             if (-not (Test-WatcherRunning)) {
                 Start-WatcherTask -Confirm:$false
                 & $say 'Der Wächter läuft wieder.'
@@ -508,14 +508,14 @@
             }
             elseif ($watcherState.GameProfile -and $Redo -notcontains 'Watcher') {
                 $choice = $watcherState.GameProfile
-                & $say "Der Wächter startet weiter `"$choice`". Ein anderes Spiel wählst du über `"Reparieren`" (-Redo Watcher)."
+                & $say "Vorgewählt bleibt `"$choice`". Welches Spiel startet, wählst du am GamePad."
             }
             elseif ($names.Count -eq 1) {
                 $choice = $names[0]
                 & $say "Es gibt ein Spielprofil, der Wächter startet es: `"$choice`"."
             }
             else {
-                & $say ("Welches Spiel startet der Wächter, wenn das GamePad angeht?`n" + (Format-GameProfileMenu -Name $names))
+                & $say ("Welches Spiel ist am GamePad vorgewählt, bis du etwas anderes spielst?`n" + (Format-GameProfileMenu -Name $names))
                 while (-not $choice) {
                     $choice = Resolve-GameProfileChoice -Name $names -Answer (Read-SetupAnswer -Prompt "Nummer (1 bis $($names.Count))" -Kind GameProfile -Choice $names)
                 }
@@ -535,7 +535,7 @@
                 }
             }
             Register-LichiiGamepadWatcher @register
-            & $say "Der Wächter ist angemeldet und läuft. Er startet `"$choice`", sobald das GamePad angeht."
+            & $say 'Der Wächter ist angemeldet und läuft.'
         }
         if ($note.ToffeeCliPath -ne $cli) {
             $note.ToffeeCliPath = $cli
@@ -570,7 +570,7 @@
         Write-Warning "Die Diagnose meldet $failed Fehler. Fix nennt je Befund, was zu tun ist. Danach die Einrichtung erneut starten."
     }
     else {
-        & $say 'Die Einrichtung ist fertig. Das GamePad einschalten: Nach einigen Sekunden startet das Spiel und erscheint am GamePad.'
+        & $say 'Die Einrichtung ist fertig. Das GamePad einschalten: Nach einigen Sekunden erscheinen deine Spiele. Tipp eins an, sonst startet nach 5 s das vorgewählte.'
     }
     $checks
 }

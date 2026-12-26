@@ -2,6 +2,8 @@
 $script:WatcherDefault = [ordered]@{
     # Status lines with ready in a row before the game starts. toffee-cli writes one per second.
     StartLines        = 2
+    # How long the game picker waits for an input before the selected game starts (#19).
+    ChooseSeconds     = 5
     # How long the GamePad may stay away before the game closes.
     GraceSeconds      = 60
     # How long the game may take to close before it is ended hard.
@@ -14,6 +16,9 @@ $script:WatcherDefault = [ordered]@{
 
 # How long the watcher waits for the window of the game before it gives up checking its display (#120).
 $script:WatcherWindowSeconds = 30
+# How long the game picker stays at most after the choice, in front of a game that does not get pinned (#19). A game may
+# take 72 s before its window answers and can be pinned (#204).
+$script:WatcherPickerSeconds = 90
 # How long the watcher keeps restoring a minimized game before it gives up until the game was back once (#16).
 $script:WatcherRestoreSeconds = 5
 # How long the watcher waits for the fullscreen style of a game started with -f before it pins it anyway (#178).
@@ -31,15 +36,20 @@ function New-WatcherState {
     .SYNOPSIS
         Returns the start state of the watcher (Wächter) for Step-Watcher.
     .DESCRIPTION
-        Pure function. Phases: Waiting (no game), Playing, Grace (GamePad gone, the game still runs) and
-        Closing (the game was asked to close).
+        Pure function. Phases: Waiting (no game), Choosing (the game picker is open), Playing, Grace (GamePad gone,
+        the game still runs) and Closing (the game was asked to close).
     .PARAMETER Setting
         Times of the watcher; missing keys take the defaults of Get-WatcherSetting.
+    .PARAMETER Choose
+        Open the game picker (Spielauswahl) before a game starts (Test-GamePickerSetting).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object only.')]
     [CmdletBinding()]
     [OutputType([hashtable])]
-    param([System.Collections.IDictionary]$Setting = @{})
+    param(
+        [System.Collections.IDictionary]$Setting = @{},
+        [switch]$Choose
+    )
 
     $merged = @{}
     foreach ($key in $script:WatcherDefault.Keys) {
@@ -48,6 +58,11 @@ function New-WatcherState {
     @{
         Setting       = $merged
         Phase         = 'Waiting'
+        Choose        = [bool]$Choose
+        # True while the window of the game picker is there. It stays from the choice until the game covers it, so the
+        # GamePad does not show the desktop in between.
+        PickerOpen    = $false
+        ChosenAt      = $null
         Actions       = @()
         ToffeeRunning = $false
         RestartAt     = 0.0
@@ -156,6 +171,9 @@ function Step-Watcher {
           Blocker (lichii.exe or eden-cli that runs, or '').
         - ToffeeExited: toffee-cli ended by itself, with ExitCode.
         - GameExited: eden-cli ended, by itself or after CloseGame or KillGame.
+        - GameChosen: the game picker has a result, with GameProfile (its name, or nothing for the game of the
+          settings), ByTime (nobody chose, the time ran out) and Blocker as with Status.
+        - PickerFailed: the game picker did not open or ended by itself, with Message.
         - GameStarted: StartGame started eden-cli, with Display (the GDI name of the game display it was
           started on) and Index (its --display), both missing when the watcher knows no game display, and
           Fullscreen (it started with -f).
@@ -171,8 +189,9 @@ function Step-Watcher {
         State.Actions holds what the caller does next, in order: StartToffee, RestartToffee (stop the
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
         LendPort (tell the pairing that the port is free), StopPairing (end a toffee-cli pair that a closed window left),
-        StartGame, CloseGame, KillGame, RestoreGame (show its minimized window again without activating it),
-        PinGame and UnpinGame (pin its window to its display, or let it go, without activating it) and Log
+        OpenPicker (show the game picker; GameChosen or PickerFailed follows), ClosePicker,
+        StartGame (with GameProfile, or nothing for the game of the settings), CloseGame, KillGame,
+        RestoreGame (show its minimized window again without activating it), PinGame and UnpinGame (pin its window to its display, or let it go, without activating it) and Log
         (with Message).
     #>
     [CmdletBinding()]
@@ -185,6 +204,8 @@ function Step-Watcher {
     $actions = [System.Collections.Generic.List[hashtable]]::new()
     $setting = $State.Setting
     $now = [double]$WatcherEvent.Time
+    # True when the watcher stops waiting for a window of the game in this step.
+    $gaveUpWindow = $false
 
     switch ($WatcherEvent.Kind) {
         'Status' {
@@ -206,6 +227,13 @@ function Step-Watcher {
                         break
                     }
                     $State.Blocker = ''
+                    if ($State.Choose) {
+                        $State.Phase = 'Choosing'
+                        $State.PickerOpen = $true
+                        $actions.Add(@{ Kind = 'Log'; Message = 'GamePad bereit.' })
+                        $actions.Add(@{ Kind = 'OpenPicker' })
+                        break
+                    }
                     $State.Phase = 'Playing'
                     $actions.Add(@{ Kind = 'Log'; Message = 'GamePad bereit. Das Spiel startet.' })
                     $actions.Add(@{ Kind = 'StartGame' })
@@ -242,7 +270,11 @@ function Step-Watcher {
             }
             $State.RunReady = $null
             $message = 'GamePad weg. toffee-cli startet neu, damit das Bild zurückkommt.'
-            if ($State.Phase -eq 'Playing') {
+            if ($State.Phase -eq 'Choosing') {
+                $State.Phase = 'Waiting'
+                $message += ' Die Spielauswahl schließt.'
+            }
+            elseif ($State.Phase -eq 'Playing') {
                 $State.Phase = 'Grace'
                 $State.GraceSince = $now
                 $message += " Nachlauf $($setting.GraceSeconds) s."
@@ -273,7 +305,11 @@ function Step-Watcher {
             $message += " Neuer Versuch in $($State.RestartPause / 1000) s."
             $State.RestartPause = [Math]::Min($State.RestartPause * 2, $setting.RestartMaxSeconds * 1000)
             # Without toffee-cli no picture reaches the GamePad: as if it went away.
-            if ($State.Phase -eq 'Playing') {
+            if ($State.Phase -eq 'Choosing') {
+                $State.Phase = 'Waiting'
+                $message += ' Die Spielauswahl schließt.'
+            }
+            elseif ($State.Phase -eq 'Playing') {
                 $State.Phase = 'Grace'
                 $State.GraceSince = $now
                 $message += " Nachlauf $($setting.GraceSeconds) s."
@@ -287,7 +323,8 @@ function Step-Watcher {
             $State.RunReady = $null
             $message = 'Eine Kopplung braucht den Port der Brücke. Der Wächter gibt ihn frei.'
             # As when toffee-cli ends: without it no picture reaches the GamePad.
-            if ($State.Phase -eq 'Playing') {
+            if ($State.Phase -eq 'Choosing') { $State.Phase = 'Waiting' }
+            elseif ($State.Phase -eq 'Playing') {
                 $State.Phase = 'Grace'
                 $message += ' Das Spiel läuft so lange weiter.'
             }
@@ -308,10 +345,42 @@ function Step-Watcher {
             $actions.Add(@{ Kind = 'Log'; Message = $message })
             $actions.Add(@{ Kind = 'StopPairing' })
         }
+        'GameChosen' {
+            # The GamePad may have gone away in the same moment.
+            if ($State.Phase -ne 'Choosing') { break }
+            # Lichii may have been opened on the PC while the picker was there. The picker comes back once it is closed.
+            if ($WatcherEvent['Blocker']) {
+                $State.Phase = 'Waiting'
+                $State.Blocker = [string]$WatcherEvent.Blocker
+                $actions.Add(@{ Kind = 'Log'; Message = "Spiel gewählt, aber $($WatcherEvent.Blocker) läuft inzwischen. Kein Spiel gestartet." })
+                break
+            }
+            $State.Phase = 'Playing'
+            $State.ChosenAt = $now
+            $gameProfile = [string]$WatcherEvent['GameProfile']
+            $message = if (-not $gameProfile) { 'Das Spiel startet.' }
+            elseif ($WatcherEvent['ByTime']) { "Keine Eingabe in $($setting.ChooseSeconds) s. `"$gameProfile`" startet." }
+            else { "`"$gameProfile`" ist gewählt und startet." }
+            $actions.Add(@{ Kind = 'Log'; Message = $message })
+            $actions.Add(@{ Kind = 'StartGame'; GameProfile = $gameProfile })
+        }
+        'PickerFailed' {
+            if ($State.Phase -ne 'Choosing') { break }
+            # Better the game of the settings than none.
+            $State.Phase = 'Playing'
+            $State.ChosenAt = $now
+            $actions.Add(@{ Kind = 'Log'; Message = "Die Spielauswahl geht nicht: $($WatcherEvent.Message) Das Spiel aus den Einstellungen startet." })
+            $actions.Add(@{ Kind = 'StartGame'; GameProfile = '' })
+        }
         'GameStarted' {
             if ($WatcherEvent['Display']) {
                 $State.Window = New-WatcherWindow -Display ([string]$WatcherEvent.Display) -Since $now -Fullscreen ([bool]$WatcherEvent['Fullscreen'])
                 $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel startet auf der Spielanzeige $($WatcherEvent.Display) (--display $($WatcherEvent.Index))." })
+            }
+            elseif ($State.PickerOpen) {
+                # Nobody watches the window of the game, so nothing would say when it covers the picker.
+                $State.PickerOpen = $false
+                $actions.Add(@{ Kind = 'ClosePicker' })
             }
         }
         'GameFailed' {
@@ -328,6 +397,7 @@ function Step-Watcher {
                 if (-not $display) {
                     if ($now - $window.Since -ge $script:WatcherWindowSeconds * 1000) {
                         $State.Window = $null
+                        $gaveUpWindow = $true
                         $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel zeigte nach $script:WatcherWindowSeconds s kein Fenster. Ob es auf der Spielanzeige liegt, ist nicht geprüft, und minimiert holt der Wächter es nicht zurück." })
                     }
                     break
@@ -472,6 +542,17 @@ function Step-Watcher {
                 $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel schloss sich nicht in $($setting.KillSeconds) s und wird hart beendet." })
                 $actions.Add(@{ Kind = 'KillGame' })
             }
+        }
+    }
+
+    # The picker says that the game starts, until the game lies above it. Without a game there is nothing to wait for.
+    if ($State.PickerOpen) {
+        $covered = $State.Window -and $State.Window.Held
+        # A window that never lets itself be pinned would stay hidden below the picker.
+        $late = $State.Phase -eq 'Playing' -and $now - $State.ChosenAt -ge $script:WatcherPickerSeconds * 1000
+        if ($State.Phase -notin 'Choosing', 'Playing' -or $covered -or $gaveUpWindow -or $late) {
+            $State.PickerOpen = $false
+            $actions.Add(@{ Kind = 'ClosePicker' })
         }
     }
 

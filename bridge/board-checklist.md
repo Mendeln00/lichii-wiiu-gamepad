@@ -344,6 +344,19 @@ Für [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), den Feat
 
 Ergebnis nach [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) und [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), Messwerte in die Recherche.
 
+### Spielauswahl nach dem Einschalten
+
+Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), [ADR 0012](../docs/adr/0012-spielauswahl-im-host-modul.md). Am PC geprüft am 2026‑12‑26 mit einem nachgestellten GamePad. Am GamePad:
+
+- [ ] Nach dem Einschalten erscheint die Liste mit Titelbildern, kein Desktop davor. Schrift und Bilder sind gut zu lesen.
+- [ ] Ziehen mit dem Finger: Die Liste folgt ohne Ruckeln, läuft nach und startet dabei nichts.
+- [ ] Antippen startet genau das getroffene Spiel, auch ganz oben und ganz unten.
+- [ ] Steuerkreuz, linker Stick, L und R blättern, gehalten läuft es weiter. A startet.
+- [ ] Ohne Eingabe startet nach 5 s das vorgewählte Spiel. Eine Eingabe hält den Countdown an.
+- [ ] „startet …“ bleibt stehen, bis das Spiel zu sehen ist, ohne Desktop dazwischen.
+- [ ] Aus und im Nachlauf wieder an: Das Spiel läuft ohne Auswahl weiter. Nach dem Nachlauf kommt die Auswahl, das eben gespielte Spiel steht oben.
+- [ ] Am PC bleibt der Fokus, wo er war, während die Auswahl erscheint und ein Spiel startet.
+
 ## 6. Abnahme: Isolation und GamePad‑Konfiguration
 
 Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom` festhalten, etwa mit `Get-FileHash`. Stand 2026‑12‑05: Hashes nicht festgehalten. Stattdessen die Zeiten der letzten Änderung: `qt-config.ini` 2026‑12‑04 13:53, `config\input` zuletzt 2026‑12‑04 21:43, `config\custom` zuletzt 2026‑12‑03. Alle liegen vor dem ersten Start von `eden-cli` am 2026‑12‑05 und waren nach Block E unverändert.

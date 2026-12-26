@@ -140,13 +140,13 @@
     # 9: the watcher. A step that stopped it makes step 9 start it again.
     $stops = $flashPending -or $pairPending -or ($audioAgain -and $State.AudioCreated) -or $driverAgain
     if ($State.WatcherCurrent -and $redo -notcontains 'Watcher' -and ($State.WatcherRunning -or $stops)) {
-        $watcher = & $step 9 'Watcher' 'Wächter' 'Done' -Note "Der Wächter ist angemeldet und startet `"$($State.WatcherGameProfile)`"."
+        $watcher = & $step 9 'Watcher' 'Wächter' 'Done' -Note "Der Wächter ist angemeldet. Vorgewählt ist `"$($State.WatcherGameProfile)`", bis du etwas anderes spielst."
     }
     elseif ($State.WatcherCurrent -and $redo -notcontains 'Watcher') {
-        $watcher = & $step 9 'Watcher' 'Wächter' 'Pending' -Change @("Den angemeldeten Wächter starten. Er startet `"$($State.WatcherGameProfile)`".")
+        $watcher = & $step 9 'Watcher' 'Wächter' 'Pending' -Change @("Den angemeldeten Wächter starten. Vorgewählt ist `"$($State.WatcherGameProfile)`", bis du etwas anderes spielst.")
     }
     else {
-        $which = if ($State.WatcherGameProfile -and $redo -notcontains 'Watcher') { " Er startet weiter `"$($State.WatcherGameProfile)`"." } else { ' Welches Spiel er startet, fragt die Einrichtung.' }
+        $which = if ($State.WatcherGameProfile -and $redo -notcontains 'Watcher') { " Vorgewählt bleibt `"$($State.WatcherGameProfile)`"." } else { ' Welches Spiel zuerst vorgewählt ist, fragt die Einrichtung.' }
         if ($byHand) { $which += " Er nutzt dann wieder toffee-cli aus Toffee $version." }
         $watcher = & $step 9 'Watcher' 'Wächter' 'Pending' -Change @(
             ("Wächter anmelden: Einstellungen $($State.WatcherConfigPath), daneben den Starter LichiiGamepadWatcher.exe bauen, " +

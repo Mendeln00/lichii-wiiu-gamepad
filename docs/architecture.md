@@ -15,7 +15,7 @@ Begriffe wie **Brücke** oder **Wächter** erklärt das [Glossar](../GLOSSARY.md
 | Baustein | Läuft auf | Aufgabe | Basis |
 | --- | --- | --- | --- |
 | Lichii | Host | Emulator. Liest Eingaben per DSU. Fürs GamePad starten die Spielprofile `eden-cli.exe` mit der **GamePad‑Konfiguration** ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). | upstream, unverändert |
-| `host/LichiiGamepad` | Host | PowerShell‑Modul: prüft Voraussetzungen, richtet Lichii und die Spielprofile ein. Sein **Wächter** startet `toffee-cli` und Lichii, sobald das GamePad eingeschaltet ist. | eigen |
+| `host/LichiiGamepad` | Host | PowerShell‑Modul: prüft Voraussetzungen, richtet Lichii und die Spielprofile ein. Sein **Wächter** startet `toffee-cli`, zeigt nach dem Einschalten des GamePads die **Spielauswahl** und startet Lichii mit dem gewählten Spiel ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)). | eigen |
 | **Brücke** | Board mit ESP32‑C5 am USB des Hosts, dazu `toffee-cli` auf dem Host | Gibt sich dem GamePad gegenüber als Konsole aus: Kopplung, eigener Access Point, GamePad‑Protokoll für Bild, Ton und Eingabe. `toffee-cli` nimmt Spielanzeige und Spielton auf, kodiert das Bild für das GamePad und stellt den DSU‑Server bereit. | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu), upstream, nur konfiguriert ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). Bis Toffee unsere Korrekturen übernimmt, lädt die Einrichtung den [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild) aus dem Fork. |
 | Apollo, Client für die Konsole | Host bzw. Wii U | Nur Plan B (Relay) | Apollo upstream, Fork von [moonlight‑wiiu](https://github.com/GaryOderNichts/moonlight-wiiu) |
 
@@ -34,7 +34,9 @@ sequenceDiagram
   W->>T: starten
   GP->>B: verbindet sich mit dem Access Point des Boards
   T-->>W: GamePad bereit
-  W->>L: eden-cli mit dem Spiel auf der Spielanzeige starten
+  W->>T: Spielauswahl auf der Spielanzeige
+  T-->>W: Tasten und Touch (DSU)
+  W->>L: eden-cli mit dem gewählten Spiel auf der Spielanzeige starten
   loop jedes Frame
     L-->>T: Bild (Spielanzeige) + Ton (Spielton)
     T->>B: Bild und Ton im GamePad‑Format (USB)
@@ -71,3 +73,4 @@ Jede größere Entscheidung hat ein eigenes Dokument (ADR) unter [adr/](adr/). D
 - [ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md): wie der PC frei bleibt
 - [ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md): warum Lichii fürs GamePad eigene Einstellungen hat
 - [ADR 0011](adr/0011-koppeln-ueber-den-waechter.md): wie das GamePad nach der Wii U zurückkommt
+- [ADR 0012](adr/0012-spielauswahl-im-host-modul.md): warum die Spielauswahl im Host‑Modul sitzt

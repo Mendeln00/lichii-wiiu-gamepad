@@ -39,13 +39,13 @@ Describe 'Get-DisplayDriverRemovalPlan' {
 Describe 'Select-SetupDataItem' {
     BeforeAll {
         $script:Names = 'Toffee', 'audio-driver', 'display-driver', 'Modul', 'LichiiGamepadWatcher.exe', 'setup.log', 'setup.1.log', 'watcher.log', 'watcher.log.1',
-        'game-profiles.json', 'game-profiles.json.20261218-181759.bak', 'lichii-gamepad.ini', 'lichii-gamepad.ini.20261218-181759.bak', 'watcher.json', 'setup.json',
+        'game-profiles.json', 'game-profiles.json.20261218-181759.bak', 'lichii-gamepad.ini', 'lichii-gamepad.ini.20261218-181759.bak', 'watcher.json', 'last-played.json', 'setup.json',
         'audio-device.json', 'Meine Notizen.txt', 'Toffee alt'
     }
 
     It 'deletes only what the module writes itself' {
         $data = Invoke-InModule { param($Name) Select-SetupDataItem -Name $Name } @{ Name = $Names }
-        $data.Remove | Should -Be $Names[0..14]
+        $data.Remove | Should -Be $Names[0..15]
         $data.Keep | Should -HaveCount 0
         $data.Other | Should -Be @('Meine Notizen.txt', 'Toffee alt')
     }
@@ -53,7 +53,7 @@ Describe 'Select-SetupDataItem' {
     It 'keeps the settings with KeepSettings' {
         $data = Invoke-InModule { param($Name) Select-SetupDataItem -Name $Name -KeepSettings } @{ Name = $Names }
         $data.Remove | Should -Be $Names[0..8]
-        $data.Keep | Should -Be $Names[9..14]
+        $data.Keep | Should -Be $Names[9..15]
     }
 }
 
@@ -121,7 +121,7 @@ Describe 'Uninstall-LichiiGamepad' {
         foreach ($folder in $InputFolder, $Module, $VddFolder, (Join-Path $Data 'Toffee\0.2.0'), (Join-Path $Data 'audio-driver\14.1.0.0')) {
             $null = New-Item -ItemType Directory -Path $folder -Force
         }
-        foreach ($name in 'game-profiles.json', 'lichii-gamepad.ini', 'lichii-gamepad.ini.20261218-181759.bak', 'watcher.json', 'watcher.log', 'setup.json', 'setup.log', 'LichiiGamepadWatcher.exe') {
+        foreach ($name in 'game-profiles.json', 'lichii-gamepad.ini', 'lichii-gamepad.ini.20261218-181759.bak', 'watcher.json', 'last-played.json', 'watcher.log', 'setup.json', 'setup.log', 'LichiiGamepadWatcher.exe') {
             [System.IO.File]::WriteAllText((Join-Path $Data $name), '{}')
         }
         [System.IO.File]::WriteAllText((Join-Path $Data 'Modul\0.1.0-abc\.complete'), '0.1.0')
@@ -191,7 +191,7 @@ Describe 'Uninstall-LichiiGamepad' {
     It 'keeps settings, input profile and the note of the setup with -KeepSettings' {
         $text = Get-MessageText (Invoke-Removal -Extra @{ KeepSettings = $true } 6>&1)
         @(Get-ChildItem -LiteralPath $Data | Sort-Object Name | ForEach-Object { $_.Name }) |
-            Should -Be @('game-profiles.json', 'lichii-gamepad.ini', 'lichii-gamepad.ini.20261218-181759.bak', 'setup.json', 'watcher.json')
+            Should -Be @('game-profiles.json', 'last-played.json', 'lichii-gamepad.ini', 'lichii-gamepad.ini.20261218-181759.bak', 'setup.json', 'watcher.json')
         Test-Path -LiteralPath (Join-Path $InputFolder 'WiiU GamePad.ini') | Should -BeTrue
         $text | Should -BeLike '*Deinstalliert. Deine Spielprofile und Einstellungen bleiben*'
     }

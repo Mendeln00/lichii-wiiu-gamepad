@@ -46,7 +46,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 | 6. Lichii einstellen | Schaltet DSU ein, legt den Spielton auf das Tongerät und Spieler 1 aufs GamePad. | `Set-LichiiGamepadLichiiConfig`, `Set-LichiiGamepadInputProfile` |
 | 7. Spielprofile | Für jeden Spieleordner aus Lichii, mit Unterordnern. | `New-LichiiGamepadGameProfile -Recurse` |
 | 8. Spielanzeige | Installiert den Anzeigetreiber, falls er fehlt, schaltet die Spielanzeige ein und legt sie an eine Ecke. Windows fragt über UAC nach (Toffee) und dann nach dem Herausgeber „SignPath Foundation“. | `Set-LichiiGamepadGameDisplay` |
-| 9. Wächter | Fragt nach dem Spiel und meldet den Wächter an. | `Register-LichiiGamepadWatcher` |
+| 9. Wächter | Fragt, welches Spiel zuerst vorgewählt ist, und meldet den Wächter an. | `Register-LichiiGamepadWatcher` |
 | 10. Diagnose | Prüft den PC und nennt zu jedem Befund die Reparatur. | `Test-LichiiGamepadHost -Detailed` |
 
 **Ein zweiter Lauf** überspringt, was erledigt ist, und ergänzt, was fehlt, etwa Profile für neue Spiele. Bricht ein Schritt ab, macht ein neuer Lauf dort weiter. Ausnahme ist das Koppeln: Die Brücke vergisst ihr bisheriges GamePad schon zu Beginn, nach einem Abbruch koppelst du also neu.
@@ -82,7 +82,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 | Das GamePad zeigt kein Bild | Anzeigetreiber neu installieren | `DisplayDriver` | Eine UAC‑Abfrage für Toffee. |
 | Spiele fehlen oder liegen woanders | Spielprofile neu anlegen | `GameProfiles` | Die alte Liste bleibt als Backup. |
 | Grafik oder Steuerung sind verstellt | Lichii am GamePad zurücksetzen | `LichiiConfig` | Die alten Dateien bleiben als Backup, die [Stick‑Kalibrierung](#sticks-kalibrieren) bleibt gültig. |
-| Das Spiel startet nicht, oder es soll ein anderes sein | Wächter neu anmelden | `Watcher` | Fragt nach dem Spiel. |
+| Am GamePad erscheinen keine Spiele, oder das gewählte startet nicht | Wächter neu anmelden | `Watcher` | Fragt, welches Spiel zuerst vorgewählt ist. |
 | Ein Stick wandert, oder die Figur rennt in eine Richtung nicht | Sticks kalibrieren | [eigener Befehl](#sticks-kalibrieren) | Läuft für sich allein, ohne die anderen Schritte. |
 
 Alle anderen Schritte prüft der Lauf wie sonst. Den Wächter hält er selbst an und startet ihn danach wieder.
@@ -502,7 +502,8 @@ Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeCliPath '<Toff
 ```
 
 - **Spielprofil:** Nach `-GameProfile` und einem Leerzeichen setzt die Tab‑Taste den Namen samt Anführungszeichen ein. Tippst du vorher den Anfang, kommen nur passende Namen.
-- **Anderes Spiel oder anderes Toffee:** Den Befehl erneut aufrufen. Er ersetzt alle Einstellungen des Wächters.
+- **Anderes Spiel:** Das wählst du [am GamePad](#spiel-am-gamepad-auswählen). Das Spielprofil im Befehl ist nur vorgewählt, bis du etwas anderes spielst.
+- **Anderes Toffee:** Den Befehl erneut aufrufen. Er ersetzt alle Einstellungen des Wächters.
 - **Ohne `-Start`** läuft er erst ab der nächsten Anmeldung.
 - **Voraussetzungen:** ein [Spielprofil](#spielprofile-anlegen), die [Spielanzeige](#spielanzeige-einrichten) und ein [eigenes Tongerät](#spielton-auf-ein-eigenes-gerät-legen). Die Toffee‑App darf nicht gleichzeitig laufen, denn den Port des Boards kann nur ein Programm öffnen.
 
@@ -515,9 +516,29 @@ Unregister-LichiiGamepadWatcher
 
 Zum Zusehen läuft er auch im Vordergrund: `Start-LichiiGamepadWatcher -InformationAction Continue`
 
+### Spiel am GamePad auswählen
+
+Nach dem Einschalten zeigt das GamePad deine Spiele, die **Spielauswahl**. Oben stehen die sechs zuletzt gespielten, darunter alle weiteren von A bis Z. Das zuletzt gespielte ist vorgewählt und startet nach 5 Sekunden von selbst, wenn du nichts drückst oder berührst.
+
+![Spielauswahl am GamePad: links das Titelbild des gewählten Spiels und der Startknopf mit Countdown, rechts die Liste der Spiele (Beispiel mit erfundenen Spielen)](assets/spielauswahl.png)
+
+| Am GamePad | Wirkung |
+| --- | --- |
+| Liste mit dem Finger ziehen | blättert, mit Schwung läuft sie weiter |
+| Spiel antippen | startet es |
+| Steuerkreuz oder linker Stick hoch und runter | ein Spiel weiter, gehalten läuft es weiter |
+| L und R, links und rechts | sechs Spiele weiter |
+| A oder „Starten“ antippen | startet das gewählte Spiel |
+
+Jede andere Eingabe hält nur den Countdown an. Kommt das GamePad im Nachlauf zurück, läuft das Spiel ohne Auswahl weiter.
+
+**Namen und Titelbilder** kommen aus Lichiis Spieleliste. Fehlt ein Spiel dort, steht der Name des Spielprofils da, ohne Bild. Neue Spiele brauchen ein [Spielprofil](#spielprofile-anlegen), dann erscheinen sie beim nächsten Einschalten.
+
+**Keine Auswahl** gibt es bei nur einem Spielprofil, und wenn `toffee-cli` ohne `--dsu` oder ohne `--display` läuft. Dann startet gleich das Spiel aus den Einstellungen des Wächters.
+
 ### So arbeitet der Wächter
 
-- **Einschalten:** Er lässt `toffee-cli` laufen. Meldet es das GamePad als bereit, startet er das Spiel auf der Spielanzeige.
+- **Einschalten:** Er lässt `toffee-cli` laufen. Meldet es das GamePad als bereit, zeigt er die Spielauswahl auf der Spielanzeige und startet dort das gewählte Spiel.
 - **Ausschalten:** Er wartet 60 Sekunden, den **Nachlauf**. Kommt das GamePad in dieser Zeit zurück, läuft das Spiel weiter. Sonst schließt er es, und wenn es nach 20 Sekunden noch da ist, beendet er es hart.
 - **Kein Spiel startet er**, solange Lichii schon läuft, die Spielanzeige fehlt oder das Tongerät fehlt. Sonst landeten Bild oder Ton am PC. Beendest du ein Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
 - **„Desktop anzeigen“ am PC** stört das Spiel nicht: Er hält es auf der Spielanzeige immer im Vordergrund, ohne dir den Fokus zu nehmen.
@@ -530,6 +551,7 @@ Was er tut und warum er etwas nicht tut, steht in `%LOCALAPPDATA%\LichiiGamepad\
 **Dateien** in `%LOCALAPPDATA%\LichiiGamepad`:
 
 - `watcher.json`: die Einstellungen
+- `last-played.json`: wann welches Spiel am GamePad zuletzt startete, für die Reihenfolge der Spielauswahl
 - `LichiiGamepadWatcher.exe`: ein kleiner Starter ohne Fenster, am PC gebaut mit dem C#‑Compiler von .NET Framework
 - `watcher.log`: das Log. Über 1 MB wandert es nach `watcher.log.1`.
 
@@ -537,13 +559,15 @@ Was er tut und warum er etwas nicht tut, steht in `%LOCALAPPDATA%\LichiiGamepad\
 
 **Aufgabe:** Dazu kommt `LichiiGamepadWatcher-<SID>` in der Aufgabenplanung, eine je Windows‑Konto ([#170](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/170)). Sie lädt das Modul aus dem Ordner, in dem es beim Anmelden lag. Hast du den Ordner verschoben, das Modul von dort laden und `Install-LichiiGamepad` aufrufen. Das behält deine Einstellungen. Sind zwei Konten zugleich angemeldet, bekommt nur ein Wächter den Port des Boards.
 
-**Zeiten:** Ändern lassen sie sich mit `-StartLines`, `-GraceSeconds` (Nachlauf), `-KillSeconds`, `-RestartMinSeconds` und `-RestartMaxSeconds`.
+**Zeiten:** Ändern lassen sie sich mit `-StartLines`, `-ChooseSeconds` (Countdown der Spielauswahl), `-GraceSeconds` (Nachlauf), `-KillSeconds`, `-RestartMinSeconds` und `-RestartMaxSeconds`.
 
 **GamePad bereit:** `toffee-cli stream --json` meldet jede Sekunde den Stand. Das GamePad zählt als da, sobald `ready` in zwei Zeilen hintereinander stimmt. Das Ausschalten meldet die Brücke nach höchstens etwa 4 s.
 
 **`toffee-cli` endet:** Der Wächter startet es wieder, erst nach 2 s, dann mit doppelter Pause bis höchstens 60 s. Lief es mindestens 60 s, beginnt die Pause wieder bei 2 s. So geht es nach Standby oder Sperren des PCs schnell weiter. Meldet ein Lauf `Disconnected`, ohne je bereit gewesen zu sein, hat er die Brücke beim Hochfahren erwischt. Den startet der Wächter nach 2 s neu.
 
 **Spielanzeige:** Er sucht vor jedem Start die aktive Anzeige, deren Name die Angabe nach `--display` in den [Argumenten für toffee-cli](#argumente-für-toffee-cli) enthält. Passen mehrere oder ist sie die Hauptanzeige, startet er kein Spiel. Öffnet das Spiel trotzdem woanders, beendet er es sofort.
+
+**Spielauswahl:** Sie ist ein Fenster des Wächters auf der Spielanzeige und liest das GamePad per DSU, neben Lichii. Nach der Wahl zeigt sie „startet …“, bis das Spiel im Vordergrund angeheftet ist, höchstens 90 s. Lässt sie sich nicht öffnen, startet das Spiel aus den Einstellungen, und der Grund steht im Log. Titelbilder und Namen liest sie aus `cache\game_list\scan.v1` in Lichiis Ordner, das letzte Spielen am PC aus `cache\launched.json`. Das Format gehört Lichii. Ändert es sich, zeigt die Auswahl nur Namen ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)).
 
 **Im Vordergrund halten:** Er schaut mindestens viermal je Sekunde nach. Wird das Spiel minimiert, holt er es zurück, und nach 5 s ohne Erfolg gibt er auf, bis es wieder zu sehen war. Verschiebt Windows es auf eine andere Anzeige, minimiert er es dort. Antwortet das Fenster gerade nicht, etwa weil das Spiel lädt, arbeitet er weiter und heftet es danach an ([#204](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/204)). Hatte das Spiel nach 30 s kein Fenster, lässt er es in Ruhe.
 
