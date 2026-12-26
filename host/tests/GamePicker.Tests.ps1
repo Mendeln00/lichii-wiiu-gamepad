@@ -785,6 +785,12 @@ Describe 'PickerPainter' {
         Get-Pixel $model 40 100 $Width $Height | Should -Not -Be '255,0,0'
     }
 
+    It 'moves the list by whole pixels of the GamePad on <Height> lines: <Step>' -ForEach @(
+        @{ Height = 480; Step = 1 }, @{ Height = 720; Step = 3 }, @{ Height = 960; Step = 2 }, @{ Height = 1440; Step = 3 }, @{ Height = 1080; Step = 1 }
+    ) {
+        [LichiiGamepad.PickerPainter]::ScrollStep($Height) | Should -Be $Step
+    }
+
     It 'shows a game without a cover, with a broken one and without a title' {
         foreach ($row in 1..3) { Get-Pixel (Get-Picker -Count 4 -Recent 0 -Selected $row) 40 100 | Should -Not -Be '15,42,51' }
     }
@@ -869,5 +875,106 @@ Describe 'Show-GamePickerWindow' {
         $window.Close()
         $window.Error | Should -BeNullOrEmpty
         $window.Chosen | Should -Be -1
+    }
+}
+
+Describe 'Open-DisplayCurtain' {
+    BeforeAll {
+        # Whether a window of this process with that title is there. The watcher of this PC has windows of the same title.
+        if (-not ('PickerTestWindow' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+public static class PickerTestWindow
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Edges { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string title);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr first, IntPtr second);
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr window, out Edges edges);
+
+    private static IntPtr Find(string title)
+    {
+        uint own = (uint)Process.GetCurrentProcess().Id, owner;
+        IntPtr window = IntPtr.Zero;
+        while ((window = FindWindowEx(IntPtr.Zero, window, null, title)) != IntPtr.Zero)
+        {
+            GetWindowThreadProcessId(window, out owner);
+            if (owner == own) { return window; }
+        }
+        return IntPtr.Zero;
+    }
+
+    public static bool IsThere(string title) { return Find(title) != IntPtr.Zero; }
+
+    public static void Send(string title, uint message) { SendMessage(Find(title), message, IntPtr.Zero, IntPtr.Zero); }
+
+    public static void Move(string title, int x, int y)
+    {
+        SetWindowPos(Find(title), IntPtr.Zero, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010); // NOSIZE | NOZORDER | NOACTIVATE
+    }
+
+    public static string Where(string title)
+    {
+        Edges edges;
+        GetWindowRect(Find(title), out edges);
+        return edges.Left + ", " + edges.Top;
+    }
+}
+'@
+        }
+        # Where no real display is, so the window covers nothing on this PC.
+        Mock -ModuleName LichiiGamepad Get-DisplayLayout {
+            [pscustomobject]@{ GdiName = '\\.\DISPLAY5'; Name = 'Dell'; Primary = $true; X = 0; Y = 0; Width = 2048; Height = 1152 }
+            [pscustomobject]@{ GdiName = '\\.\DISPLAY19'; Name = 'VDD by MTT'; Primary = $false; X = 20000; Y = 14000; Width = 1280; Height = 720 }
+        }
+        function Open-TestCurtain([string]$Name) { InModuleScope LichiiGamepad -Parameters @{ Name = $Name } { Open-DisplayCurtain -Name $Name } }
+    }
+
+    It 'covers the display until it is closed' {
+        $curtain = Open-TestCurtain 'VDD'
+        try {
+            $curtain.Error | Should -BeNullOrEmpty
+            [PickerTestWindow]::IsThere('Spielanzeige') | Should -BeTrue
+        }
+        finally { $curtain.Close() }
+        [PickerTestWindow]::IsThere('Spielanzeige') | Should -BeFalse
+        $curtain.Error | Should -BeNullOrEmpty
+    }
+
+    It 'never covers the primary display, and says when the game display is missing' {
+        { Open-TestCurtain 'Dell' } | Should -Throw '*Hauptanzeige*'
+        { Open-TestCurtain 'Weg' } | Should -Throw '*nicht aktiv*'
+        [PickerTestWindow]::IsThere('Spielanzeige') | Should -BeFalse
+    }
+
+    It 'closes by itself when its display is gone, and says so' {
+        # Windows sends WM_DISPLAYCHANGE to every window then. No display lies at 20000, 14000.
+        $curtain = Open-TestCurtain 'VDD'
+        try {
+            [PickerTestWindow]::Send('Spielanzeige', 0x007E)
+            for ($i = 0; $i -lt 100 -and -not $curtain.Error; $i++) { Start-Sleep -Milliseconds 20 }
+            $curtain.Error | Should -BeLike 'Die Spielanzeige ist weg*'
+            [PickerTestWindow]::IsThere('Spielanzeige') | Should -BeFalse
+        }
+        finally { $curtain.Close() }
+    }
+
+    It 'stays where it is when Windows moves it' {
+        $curtain = Open-TestCurtain 'VDD'
+        try {
+            $before = [PickerTestWindow]::Where('Spielanzeige')
+            [PickerTestWindow]::Move('Spielanzeige', 10, 10)
+            [PickerTestWindow]::Where('Spielanzeige') | Should -Be $before
+        }
+        finally { $curtain.Close() }
     }
 }

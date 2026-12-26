@@ -90,6 +90,23 @@ function Get-WindowStyle {
     [LichiiGamepad.DisplayNative]::GetWindowStyle($Handle)
 }
 
+function Get-WindowTitle {
+    <#
+    .SYNOPSIS
+        Returns the title of a window, '' for one without a title or one that is gone.
+    .DESCRIPTION
+        Thin wrapper around GetWindowText. Does not wait for a program that does not answer.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    [LichiiGamepad.DisplayNative]::GetWindowTitle($Handle)
+}
+
 function Restore-WindowInBackground {
     <#
     .SYNOPSIS

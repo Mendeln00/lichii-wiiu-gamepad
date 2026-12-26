@@ -4,7 +4,7 @@ $script:ToffeeDsuPort = 26760
 function Initialize-GamePickerNative {
     <#
     .SYNOPSIS
-        Loads the C# part of the game picker (Spielauswahl) once per session.
+        Loads the C# part of the game picker (Spielauswahl) and the curtain once per session.
     #>
     [CmdletBinding()]
     param()
@@ -20,7 +20,7 @@ function Initialize-GamePickerNative {
             'System.Private.Windows.Core', 'System.Private.Windows.GdiPlus') |
             Where-Object { (Test-Path (Join-Path $PSHOME "$_.dll")) -or (Test-Path (Join-Path $PSHOME "ref\$_.dll")) }
     }
-    $source = 'GamePickerModel.cs', 'GamePickerWindow.cs', 'LichiiGameList.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
+    $source = 'DisplayWindow.cs', 'GamePickerModel.cs', 'GamePickerWindow.cs', 'LichiiGameList.cs' | ForEach-Object { Join-Path $PSScriptRoot $_ }
     Add-Type -Path $source -ReferencedAssemblies $reference
 }
 
@@ -111,4 +111,24 @@ function Show-GamePickerWindow {
         })
     [LichiiGamepad.GamePicker]::Open($games, $Choice.Recent, $Choice.Selected, $Seconds,
         $Display.X, $Display.Y, $Display.Width, $Display.Height, $DsuPort)
+}
+
+function Open-DisplayCurtain {
+    <#
+    .SYNOPSIS
+        Covers the game display with a plain colour and returns the window (LichiiGamepad.DisplayCurtain).
+    .DESCRIPTION
+        Thin wrapper around DisplayWindow.cs. The GamePad then shows no desktop while no game runs. Throws when the
+        game display is missing, and never covers the primary display (Select-GameDisplay). The window closes by itself
+        when the display goes away or moves; its Error says so.
+    .PARAMETER Name
+        Part of the name of the game display.
+    #>
+    [CmdletBinding()]
+    [OutputType([object])]
+    param([Parameter(Mandatory)][string]$Name)
+
+    $display = Select-GameDisplay -Display @(Get-DisplayLayout) -Name $Name
+    Initialize-GamePickerNative
+    [LichiiGamepad.DisplayCurtain]::Open($display.X, $display.Y, $display.Width, $display.Height)
 }

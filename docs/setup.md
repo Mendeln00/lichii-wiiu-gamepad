@@ -539,6 +539,7 @@ Jede andere Eingabe hält nur den Countdown an. Kommt das GamePad im Nachlauf zu
 ### So arbeitet der Wächter
 
 - **Einschalten:** Er lässt `toffee-cli` laufen. Meldet es das GamePad als bereit, zeigt er die Spielauswahl auf der Spielanzeige und startet dort das gewählte Spiel.
+- **Kein Desktop am GamePad:** Solange kein Spiel läuft, verdeckt er die Spielanzeige mit einer dunklen Fläche, dem **Vorhang**.
 - **Ausschalten:** Er wartet 60 Sekunden, den **Nachlauf**. Kommt das GamePad in dieser Zeit zurück, läuft das Spiel weiter. Sonst schließt er es, und wenn es nach 20 Sekunden noch da ist, beendet er es hart.
 - **Kein Spiel startet er**, solange Lichii schon läuft, die Spielanzeige fehlt oder das Tongerät fehlt. Sonst landeten Bild oder Ton am PC. Beendest du ein Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
 - **„Desktop anzeigen“ am PC** stört das Spiel nicht: Er hält es auf der Spielanzeige immer im Vordergrund, ohne dir den Fokus zu nehmen.
@@ -567,7 +568,9 @@ Was er tut und warum er etwas nicht tut, steht in `%LOCALAPPDATA%\LichiiGamepad\
 
 **Spielanzeige:** Er sucht vor jedem Start die aktive Anzeige, deren Name die Angabe nach `--display` in den [Argumenten für toffee-cli](#argumente-für-toffee-cli) enthält. Passen mehrere oder ist sie die Hauptanzeige, startet er kein Spiel. Öffnet das Spiel trotzdem woanders, beendet er es sofort.
 
-**Spielauswahl:** Sie ist ein Fenster des Wächters auf der Spielanzeige und liest das GamePad per DSU, neben Lichii. Nach der Wahl zeigt sie „startet …“, bis das Spiel im Vordergrund angeheftet ist, höchstens 90 s. Lässt sie sich nicht öffnen, startet das Spiel aus den Einstellungen, und der Grund steht im Log. Titelbilder und Namen liest sie aus `cache\game_list\scan.v1` in Lichiis Ordner, das letzte Spielen am PC aus `cache\launched.json`. Das Format gehört Lichii. Ändert es sich, zeigt die Auswahl nur Namen ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)).
+**Spielauswahl:** Sie ist ein Fenster des Wächters auf der Spielanzeige und liest das GamePad per DSU, neben Lichii. Nach der Wahl zeigt sie „startet …“, bis das Spiel sein erstes Bild zeichnet, höchstens 90 s. Das erkennt der Wächter an der Bildrate in Lichiis Fenstertitel. Steht dort nach 10 s keine, legt er das Spiel trotzdem nach vorn. Lässt sie sich nicht öffnen, startet das Spiel aus den Einstellungen, und der Grund steht im Log. Titelbilder und Namen liest sie aus `cache\game_list\scan.v1` in Lichiis Ordner, das letzte Spielen am PC aus `cache\launched.json`. Das Format gehört Lichii. Ändert es sich, zeigt die Auswahl nur Namen ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)).
+
+**Vorhang:** Er liegt auf der Spielanzeige, sobald `toffee-cli` die Brücke hat, und verschwindet mit dem ersten Bild des Spiels. Er fehlt, wenn die Toffee‑App die Brücke hat, wenn Lichii schon am PC läuft und beim Koppeln. Beendest du ein Spiel selbst, siehst du am GamePad den Desktop, bis es einmal aus war. Ohne `--display` gibt es keinen Vorhang.
 
 **Im Vordergrund halten:** Er schaut mindestens viermal je Sekunde nach. Wird das Spiel minimiert, holt er es zurück, und nach 5 s ohne Erfolg gibt er auf, bis es wieder zu sehen war. Verschiebt Windows es auf eine andere Anzeige, minimiert er es dort. Antwortet das Fenster gerade nicht, etwa weil das Spiel lädt, arbeitet er weiter und heftet es danach an ([#204](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/204)). Hatte das Spiel nach 30 s kein Fenster, lässt er es in Ruhe.
 

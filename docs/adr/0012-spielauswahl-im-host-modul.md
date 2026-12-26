@@ -21,6 +21,9 @@ Entschieden vom Maintainer am 2026‑12‑26.
 - **Reihenfolge:** die sechs zuletzt gespielten Spiele, dann alle weiteren von A bis Z.
 - **Das GamePad liest das Fenster per DSU**, als zweiter Client neben Lichii. So bekommt der PC keine Eingaben ab ([ADR 0003](0003-eingabe-ueber-dsu.md)).
 - **Zeichnen und Lesen laufen in einem eigenen Thread in C#.** Die Schleife des Wächters schaut nur etwa viermal je Sekunde nach, damit würde das Ziehen ruckeln.
+- **Ein Vorhang verdeckt die Spielanzeige, solange kein Spiel läuft.** Der Stream beginnt etwa 2 s, bevor das GamePad als bereit zählt, und zeigte so lange den Desktop. Der Vorhang liegt deshalb schon vor dem Einschalten da.
+- **Auswahl und Vorhang bleiben vorn, bis das Spiel sein erstes Bild zeichnet.** Vorher zeigt Lichiis Fenster Schwarz und oben und links einen hellen Rest seines Rahmens, gemessen etwa 9 s lang. Woran es zu erkennen ist: Die Bildrate im Fenstertitel ist dann nicht mehr 0.
+- **Die Liste rollt in ganzen Pixeln des GamePads.** Dazwischen liegende Schritte machten die Bilder so groß, dass der Funk sie beim ersten Ziehen verwarf. Mit ganzen Pixeln braucht dieselbe Bewegung etwa ein Achtel der Daten (gemessen mit x264, 199 statt 1699 KB).
 - **Namen und Titelbilder** kommen aus dem Zwischenspeicher von Lichiis Spieleliste (`scan.v1`).
 
 HOME im Spiel soll später zur Auswahl führen, das Spiel friert so lange ein. Das folgt als eigener Schritt in #19.
@@ -36,5 +39,6 @@ HOME im Spiel soll später zur Auswahl führen, das Spiel friert so lange ein. D
 
 - **Abhängigkeit von einem Format, das Lichii nicht zusagt.** `scan.v1` trägt eine Version, der Leser kennt nur Version 6 (Build 817). Ändert Lichii sie, zeigt die Auswahl die Namen der Spielprofile ohne Bilder, und der Grund steht im Log. Spielen geht weiter.
 - **Der Wächter merkt sich, was zuletzt lief**, in `last-played.json`. Dazu zählt er, was Lichii selbst am PC gestartet hat (`launched.json`).
+- **Der Wächter liest Lichiis Fenstertitel** (`FPS: 32`, Build 817). Ändert Lichii ihn, wartet er 10 s und legt das Spiel dann nach vorn, wie vorher mit hellem Rand.
 - **Das Spiel in `watcher.json` ist nur noch der Rückfall:** Es ist vorgewählt, solange noch nichts gespielt wurde, und startet, wenn es nichts zu wählen gibt oder das Fenster nicht aufgeht.
 - **Ohne `--dsu` oder ohne `--display` in den Argumenten für `toffee-cli`** gibt es keine Auswahl.

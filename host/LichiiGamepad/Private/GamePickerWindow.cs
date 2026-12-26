@@ -1,7 +1,6 @@
 // The window of the game picker (Spielauswahl, issue #19) on the game display. toffee-cli streams it to the GamePad like
-// a game. It reads the GamePad as a second DSU client next to Lichii, and it runs on a thread of its own: the watcher
-// looks at it only a few times per second, and a dragged list has to follow the finger.
-// GamePickerModel.cs decides what an input does.
+// a game. It reads the GamePad as a second DSU client next to Lichii.
+// GamePickerModel.cs decides what an input does, DisplayWindow.cs keeps the window on the display.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Concurrent;
@@ -30,7 +29,7 @@ namespace LichiiGamepad
     // Draws the model. Kept apart from the window, so a test can draw into a bitmap.
     public sealed class PickerPainter : IDisposable
     {
-        private static readonly Color Back = Color.FromArgb(15, 42, 51);
+        public static readonly Color Back = Color.FromArgb(15, 42, 51);
         private static readonly Color Deep = Color.FromArgb(7, 22, 27);
         private static readonly Color Panel = Color.FromArgb(27, 63, 75);
         private static readonly Color Line = Color.FromArgb(51, 96, 109);
@@ -49,7 +48,7 @@ namespace LichiiGamepad
 
         private readonly PickerGame[] games;
         private readonly double unit, left, top;
-        private readonly int width, height;
+        private readonly int width, height, step;
         private readonly Bitmap[] thumbs;
         private readonly Dictionary<int, Bitmap> covers = new Dictionary<int, Bitmap>();
         private readonly Font textFont, boldFont, smallFont, keyFont, titleFont, thumbFont;
@@ -63,6 +62,7 @@ namespace LichiiGamepad
             unit = Math.Min(width / PickerModel.Width, height / PickerModel.Height);
             left = (width - PickerModel.Width * unit) / 2;
             top = (height - PickerModel.Height * unit) / 2;
+            step = ScrollStep(height);
             textFont = NewFont(20, FontStyle.Regular);
             boldFont = NewFont(20, FontStyle.Bold);
             smallFont = NewFont(16, FontStyle.Regular);
@@ -79,10 +79,21 @@ namespace LichiiGamepad
             thumbs = new Bitmap[games.Length];
         }
 
+        // The list moves in steps of this many pixels, so that each is a whole number of pixels on the 480 lines of the
+        // GamePad: 3 pixels of 720 lines are 2 there. The encoder of toffee-cli then finds the list again as it was. In
+        // between every letter looks new, the pictures get big when a still list starts to move, and the bridge loses some.
+        public static int ScrollStep(int height)
+        {
+            for (int step = 1; step <= 3; step++) { if (step * 480 % height == 0) { return step; } }
+            return 1;
+        }
+
+        private int ScrollPixels(PickerModel model) { return (int)Math.Round(model.Scroll * unit / step) * step; }
+
         // Changes with everything Paint shows, so an unchanged picture is not drawn again.
         public string Signature(PickerModel model)
         {
-            return string.Join("|", model.Selected, model.Chosen, model.Pressed, Length(model.Scroll),
+            return string.Join("|", model.Selected, model.Chosen, model.Pressed, ScrollPixels(model),
                 Length(PickerModel.CoverSize * model.AutoStartShare), Seconds(model));
         }
 
@@ -161,8 +172,7 @@ namespace LichiiGamepad
             using (Brush panel = new SolidBrush(Panel))
             using (Brush line = new SolidBrush(Line))
             {
-                // Whole pixels, or the rows would shake against each other while the list moves.
-                double scroll = Length(model.Scroll) / unit;
+                double scroll = ScrollPixels(model) / unit;
                 for (int row = 0; row < games.Length; row++)
                 {
                     double y = model.RowTop(row) - scroll;
@@ -188,7 +198,7 @@ namespace LichiiGamepad
                 {
                     double track = PickerModel.Height - 16;
                     double size = Math.Max(40, track * PickerModel.Height / (PickerModel.Height + model.MaxScroll));
-                    RectangleF thumb = Area(841, 8 + (track - size) * model.Scroll / model.MaxScroll, 6, size);
+                    RectangleF thumb = Area(841, 8 + (track - size) * scroll / model.MaxScroll, 6, size);
                     using (GraphicsPath shape = Round(thumb, thumb.Width / 2)) { graphics.FillPath(line, shape); }
                 }
             }
@@ -331,7 +341,7 @@ namespace LichiiGamepad
     }
 
     // The open picker, as the watcher sees it. All members are safe to call from its thread.
-    public sealed class GamePicker
+    public sealed class GamePicker : DisplayWindow
     {
         private readonly PickerGame[] games;
         private readonly int recent, selected, dsuPort;
@@ -339,30 +349,21 @@ namespace LichiiGamepad
         private readonly Rectangle area;
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly ConcurrentQueue<KeyValuePair<double, PadSample>> samples = new ConcurrentQueue<KeyValuePair<double, PadSample>>();
-        private readonly Thread thread;
-        private volatile PickerForm form;
         private volatile bool stop;
         private volatile int chosen = -1;
         private volatile bool byTime;
-        private volatile string error;
 
         // The number of the chosen game, -1 while the list is open. The window then says that the game starts.
         public int Chosen { get { return chosen; } }
         // Nobody chose, the time ran out.
         public bool ChosenByTime { get { return byTime; } }
-        // Why the window ended by itself, null while all is well.
-        public string Error { get { return error; } }
 
         // Shows the picker on a display, in physical pixels, and returns once it is there.
         public static GamePicker Open(PickerGame[] games, int recent, int selected, double autoStartSeconds,
             int x, int y, int width, int height, int dsuPort)
         {
             GamePicker picker = new GamePicker(games, recent, selected, autoStartSeconds, new Rectangle(x, y, width, height), dsuPort);
-            using (ManualResetEvent ready = new ManualResetEvent(false))
-            {
-                picker.Start(ready);
-                ready.WaitOne();
-            }
+            picker.Open();
             return picker;
         }
 
@@ -374,57 +375,9 @@ namespace LichiiGamepad
             this.autoStartSeconds = autoStartSeconds;
             this.area = area;
             this.dsuPort = dsuPort;
-            thread = new Thread(Run);
         }
 
-        private void Start(ManualResetEvent ready)
-        {
-            thread.SetApartmentState(ApartmentState.STA);
-            // The watcher may end at any time; no window keeps it alive.
-            thread.IsBackground = true;
-            thread.Start(ready);
-        }
-
-        private void Run(object ready)
-        {
-            Thread receiver = null;
-            try
-            {
-                // Physical pixels on a display with another scaling than the primary one, or Windows blurs the window.
-                SetThreadDpiAwarenessContext(new IntPtr(-4)); // PER_MONITOR_AWARE_V2
-                Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException, true);
-                using (PickerForm window = new PickerForm(this))
-                {
-                    form = window;
-                    receiver = new Thread(Receive);
-                    receiver.IsBackground = true;
-                    receiver.Start();
-                    window.ShowOnTop();
-                    ((ManualResetEvent)ready).Set();
-                    ready = null;
-                    Application.Run(window);
-                }
-            }
-            catch (Exception exception) { error = exception.Message; }
-            finally
-            {
-                stop = true;
-                form = null;
-                if (receiver != null) { receiver.Join(1000); }
-                if (ready != null) { ((ManualResetEvent)ready).Set(); }
-            }
-        }
-
-        public void Close()
-        {
-            PickerForm window = form;
-            if (window != null)
-            {
-                try { window.BeginInvoke((Action)window.Close); }
-                catch (InvalidOperationException) { } // It is just closing by itself.
-            }
-            thread.Join(3000);
-        }
+        protected override CoverForm NewForm() { return new PickerForm(this); }
 
         // Toffee listens on this PC only.
         private void Receive()
@@ -457,55 +410,32 @@ namespace LichiiGamepad
             }
         }
 
-        [DllImport("user32.dll")]
-        private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
-        [DllImport("user32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
-
-        private sealed class PickerForm : Form
+        private sealed class PickerForm : CoverForm
         {
             private readonly GamePicker owner;
             private readonly PickerModel model;
             private readonly PickerPainter painter;
+            private readonly Thread receiver;
             private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
             private string shown = "";
 
-            public PickerForm(GamePicker owner)
+            public PickerForm(GamePicker owner) : base(owner.area)
             {
                 this.owner = owner;
                 model = new PickerModel(owner.games.Length, owner.recent, owner.selected, owner.autoStartSeconds);
                 painter = new PickerPainter(owner.games, owner.area.Width, owner.area.Height);
                 Text = "Spielauswahl";
-                FormBorderStyle = FormBorderStyle.None;
-                StartPosition = FormStartPosition.Manual;
-                AutoScaleMode = AutoScaleMode.None;
-                ShowInTaskbar = false;
-                Bounds = owner.area;
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
                 timer.Interval = 15;
                 timer.Tick += delegate { Advance(); };
+                receiver = new Thread(owner.Receive);
+                receiver.IsBackground = true;
+                receiver.Start();
             }
 
-            // The keyboard stays with whatever is used on the PC.
-            protected override bool ShowWithoutActivation { get { return true; } }
-
-            protected override CreateParams CreateParams
+            public override void ShowOnTop()
             {
-                get
-                {
-                    CreateParams parameters = base.CreateParams;
-                    parameters.ExStyle |= 0x08000000 | 0x00000008 | 0x00000080; // WS_EX_NOACTIVATE | WS_EX_TOPMOST | WS_EX_TOOLWINDOW
-                    return parameters;
-                }
-            }
-
-            public void ShowOnTop()
-            {
-                Show();
-                // Again with physical pixels: Windows may have scaled the bounds while the window was created. The flags also
-                // show it when the watcher itself was started hidden.
-                SetWindowPos(Handle, new IntPtr(-1), owner.area.X, owner.area.Y, owner.area.Width, owner.area.Height, 0x0010 | 0x0040); // NOACTIVATE | SHOWWINDOW
+                base.ShowOnTop();
                 Advance();
                 Update();
                 timer.Start();
@@ -542,6 +472,8 @@ namespace LichiiGamepad
                 if (disposing)
                 {
                     timer.Dispose();
+                    owner.stop = true;
+                    receiver.Join(1000);
                     painter.Dispose();
                 }
                 base.Dispose(disposing);

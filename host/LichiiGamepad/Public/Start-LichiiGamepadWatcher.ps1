@@ -12,6 +12,8 @@ function Start-LichiiGamepadWatcher {
         starts the chosen game profile (Spielprofil), or after 5 s without input the one played last (#19). It starts
         the game profile from watcher.json at once when there is only one, or when toffee-cli runs without --dsu or
         without --display. It notes in last-played.json, next to watcher.json, when each game started last.
+        While no game runs, a dark curtain (Vorhang) covers the game display, so the GamePad never shows the desktop.
+        The curtain and the picker stay in front until the game draws its first picture.
         When ready stays false for the grace time (60 s), it closes the game like its window, and ends it
         hard after another 20 s. When ready falls it starts toffee-cli again, because toffee-cli streams
         only once per run. When a run that never was ready says Disconnected, it ends toffee-cli and starts
@@ -68,12 +70,13 @@ function Start-LichiiGamepadWatcher {
     $toffee = $null
     $game = $null
     $picker = $null
+    $curtain = $null
     $gameWindow = [IntPtr]::Zero
     try {
         $setting = Get-WatcherSetting -Path $ConfigPath
         Write-WatcherLog -Path $LogPath -Message ("Wächter gestartet. Spielprofil `"$($setting.GameProfile)`", " +
             "toffee-cli: $($setting.ToffeeCliPath) $(Join-CommandLineArgument -Argument (@('stream', '--json') + $setting.ToffeeArguments))")
-        $state = New-WatcherState -Setting $setting -Choose:(Test-GamePickerSetting -Setting $setting)
+        $state = New-WatcherState -Setting $setting -Choose:(Test-GamePickerSetting -Setting $setting) -Curtain:([bool]$setting.GameDisplay)
         $clock = [System.Diagnostics.Stopwatch]::StartNew()
         $queue = [System.Collections.Generic.Queue[hashtable]]::new()
 
@@ -134,7 +137,7 @@ function Start-LichiiGamepadWatcher {
                 $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
             }
             elseif ($game -and $state.Window) {
-                $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null }
+                $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null; Drawing = $null }
                 try {
                     $game.Refresh()
                     $gameWindow = $game.MainWindowHandle
@@ -145,14 +148,19 @@ function Start-LichiiGamepadWatcher {
                         # Only pinning needs an answer from the window.
                         $windowEvent.Responding = $windowEvent.Pinned -or (Test-WindowResponding -Handle $gameWindow)
                         $windowEvent.Style = Get-WindowStyle -Handle $gameWindow
+                        $windowEvent.Drawing = Test-GameDrawing -Title (Get-WindowTitle -Handle $gameWindow)
                     }
                 }
                 catch {
                     $gameWindow = [IntPtr]::Zero
-                    $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null }
+                    $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null; Drawing = $null }
                 }
                 $windowEvent.Time = $clock.Elapsed.TotalMilliseconds
                 $queue.Enqueue($windowEvent)
+            }
+            if ($curtain -and $curtain.Error) {
+                $queue.Enqueue(@{ Kind = 'CurtainLost'; Time = $clock.Elapsed.TotalMilliseconds; Message = $curtain.Error })
+                $curtain = $null
             }
             if ($picker -and $state.Phase -eq 'Choosing') {
                 $time = $clock.Elapsed.TotalMilliseconds
@@ -227,6 +235,14 @@ function Start-LichiiGamepadWatcher {
                             if ($picker) { $picker.Window.Close() }
                             $picker = $null
                         }
+                        'OpenCurtain' {
+                            try { $curtain = Open-DisplayCurtain -Name $setting.GameDisplay }
+                            catch { $queue.Enqueue(@{ Kind = 'CurtainLost'; Time = $clock.Elapsed.TotalMilliseconds; Message = $_.Exception.Message }) }
+                        }
+                        'CloseCurtain' {
+                            if ($curtain) { $curtain.Close() }
+                            $curtain = $null
+                        }
                         'StartGame' {
                             try {
                                 $gameProfile = if ($action['GameProfile']) { $action.GameProfile } else { $setting.GameProfile }
@@ -286,6 +302,7 @@ function Start-LichiiGamepadWatcher {
     }
     finally {
         if ($picker) { $picker.Window.Close() }
+        if ($curtain) { $curtain.Close() }
         if ($toffee) { $null = Close-ToffeeCli -Toffee $toffee }
         # A running game stays: whoever stops the watcher may still be playing.
         if ($game) { $game.Dispose() }

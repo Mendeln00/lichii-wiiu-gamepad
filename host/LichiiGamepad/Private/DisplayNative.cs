@@ -407,6 +407,17 @@ namespace LichiiGamepad
             return GetMonitorInfo(monitor, ref info) ? info.Device : null;
         }
 
+        // The title Windows keeps for a window. Asks its program nothing, so it does not wait for one that does not answer.
+        public static string GetWindowTitle(IntPtr window)
+        {
+            System.Text.StringBuilder title = new System.Text.StringBuilder(512);
+            GetWindowText(window, title, title.Capacity);
+            return title.ToString();
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder title, int length);
+
         public static bool IsWindowMinimized(IntPtr window)
         {
             return IsIconic(window);

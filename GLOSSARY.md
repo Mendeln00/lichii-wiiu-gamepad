@@ -92,6 +92,10 @@ _Avoid_: Watcher, Launcher, Autostart
 Die Liste der Spiele, die der Wächter nach dem Einschalten am GamePad zeigt. Ein Spiel startet durch Antippen oder A, ohne Eingabe nach 5 s das zuletzt gespielte.
 _Avoid_: Menü (das ist das Menü im Spiel, [#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)), Launcher, Startbildschirm
 
+**Vorhang**:
+Die dunkle Fläche, mit der der Wächter die Spielanzeige verdeckt, solange kein Spiel läuft, damit am GamePad nie der Desktop zu sehen ist.
+_Avoid_: Overlay, Abdeckung
+
 **Eingabeprofil**:
 Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an, die Belegung des DSU‑Pads der Brücke, und belegt damit Spieler 1 in der GamePad‑Konfiguration als Handheld.
 _Avoid_: Spielprofil (das startet ein Spiel), Controller‑Profil
