@@ -1,6 +1,6 @@
 # Wechsel zwischen Wii U und Lichii
 
-Stand: 2026-12-14. Am 2026‑12‑15 nachgetragen: F3 aus dem Code der Toffee‑App, was der Code für F1 und F2 erwarten lässt, und die Prüfliste fürs Board. Am 2026‑12‑22 nachgetragen: die Messungen vom Board zu F2 und der neue Schritt F4. Am 2026‑12‑25 entschieden: Weg A ([ADR 0011](../docs/adr/0011-koppeln-ueber-den-waechter.md)). Frage: Wie kommt das GamePad nach dem Spielen an der Wii U ohne Umweg zurück zu Lichii? Heute steht dabei der belegte COM‑Port der Brücke im Weg.
+Stand: 2026-12-14. Am 2026‑12‑15 nachgetragen: F3 aus dem Code der Toffee‑App, was der Code für F1 und F2 erwarten lässt, und die Prüfliste fürs Board. Am 2026‑12‑22 nachgetragen: die Messungen vom Board zu F2 und der neue Schritt F4. Am 2026‑12‑25 entschieden: Weg A ([ADR 0011](../docs/adr/0011-koppeln-ueber-den-waechter.md)), am 2026‑12‑26 [am GamePad geprüft](#weg-a-am-board-am-2026-12-26). Frage: Wie kommt das GamePad nach dem Spielen an der Wii U ohne Umweg zurück zu Lichii? Heute steht dabei der belegte COM‑Port der Brücke im Weg.
 
 Bezug: [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) (dieses Vorhaben), [#82](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/82) (Wächter), [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) (Upstream an Toffee: Ein‑ und Ausschalten verfolgbar machen).
 
@@ -204,7 +204,7 @@ Grenzen für beide Wege: Toffee wird nur konfiguriert ([ADR 0006](../docs/adr/00
 | Kriterium | A | B |
 | --- | --- | --- |
 | K1 Schritte am PC | ein Klick auf die Verknüpfung, kein Terminal | 4 Handgriffe in der App, kein Terminal |
-| K2 Dauer | nicht gemessen | nicht gemessen |
+| K2 Dauer | 33 und 40 s vom Beginn der Kopplung bis zum fertigen Koppeln, das Spiel startet 2 s danach ([Messung](#weg-a-am-board-am-2026-12-26)) | nicht gemessen |
 | K3 Fehlbedienung | Nach einem Abbruch läuft der Wächter von selbst weiter. Ein versehentlicher Klick vergisst die Kopplung, nur bei laufendem Spiel fragt das Fenster nach | Eine offen gelassene App verhindert jeden Spielstart, nur das Log nennt den Grund |
 | K4 Abhängigkeit von Toffee | `toffee-cli pair --json` | Prozessname und Verhalten der App |
 | K5 Aufwand im Host‑Modul | rund 220 neue Zeilen im Entwurf, dazu Fenster, Verknüpfung und Tests | rund 40 neue Zeilen im Entwurf, dazu Tests |
@@ -212,6 +212,18 @@ Grenzen für beide Wege: Toffee wird nur konfiguriert ([ADR 0006](../docs/adr/00
 Den Vergleich am GamePad (Schritt 4) hat der Maintainer am 2026‑12‑25 gestrichen und sich für A entschieden. K2 unterscheidet die Wege kaum: Fast die ganze Zeit entfällt auf die Handgriffe am GamePad ([F1](#f1-am-board)). (Schluss)
 
 Ausgangswerte, am 2026‑12‑22 gemessen. **K1:** fünf Schritte, drei davon Befehle in PowerShell. **K2:** die Kopplung selbst braucht 50,8 s ([F1](#f1-am-board)), davon 49,4 s am GamePad. Beide Wege müssen sich daran messen.
+
+### Weg A am Board am 2026-12-26
+
+Mit der Verknüpfung „Wii U GamePad koppeln“, C5‑Zero, Toffee v0.2.2‑lichii.2, ohne Wii U. Zeiten aus `watcher.log`, auf die Sekunde. (am PC)
+
+| Lauf | Port verliehen | Port zurück | Danach |
+| --- | --- | --- | --- |
+| Koppeln | 14:26:00 | 14:26:40 | `ready` um 14:26:41, das Spiel startet um 14:26:42 |
+| Koppeln, nach den Symbolen „Abbrechen“ | 14:27:27 | 14:27:46 | `stream` läuft wieder und meldet die Symbole der wartenden Brücke |
+| „Erneut versuchen“ | 14:27:49 | 14:28:22 | `ready` um 14:28:22, das Spiel startet um 14:28:24 |
+
+Den Wächter hat dabei niemand angehalten oder neu gestartet.
 
 ## Prüfliste fürs Board
 
@@ -306,7 +318,6 @@ Erwartung: ohne die wartende Brücke kein Rückfall und ein kürzerer Weg. Dauer
 ## Offene Fragen
 
 - F2, F3, F1 und F4 sind am 2026‑12‑22 gemessen ([oben](#am-board-am-2026-12-22)). Ablauf: [Prüfliste](#prüfliste-fürs-board).
-- Weg A ist gebaut, aber noch nicht am GamePad geprüft. Der Befehl erreicht den Wächter über ein benanntes Windows‑Ereignis, und die Symbole erscheinen im Fenster des Befehls ([ADR 0011](../docs/adr/0011-koppeln-ueber-den-waechter.md)).
 - Ob sich die Brücke still stellen lässt, ohne ihr den Strom zu nehmen. Sie nimmt das GamePad auch dann an, wenn am PC nichts läuft ([F4](#f4-am-board)).
 
 ## Quellen

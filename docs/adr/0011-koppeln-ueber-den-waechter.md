@@ -18,6 +18,8 @@ Weg A der Recherche, entschieden vom Maintainer am 2026‑12‑25.
 - **Nur bei laufendem Spiel fragt das Fenster nach.** Dann ist das GamePad schon gekoppelt, und der Klick war vermutlich ein Versehen.
 - **Angelegt wird sie mit dem Wächter**, von `Register-LichiiGamepadWatcher`, und mit ihm entfernt. Sie startet über denselben kleinen Starter wie der Wächter, damit kein Konsolenfenster aufblitzt. Scheitert das Anlegen, warnt der Befehl nur.
 
+Am 2026‑12‑26 am GamePad geprüft: Koppeln, Abbrechen und „Erneut versuchen“ klappen, und das Spiel startet danach von selbst ([Messung](../../research/wechsel-wii-u-und-lichii.md#weg-a-am-board-am-2026-12-26)).
+
 ## Verworfene Wege
 
 - **Weg B, der Wächter weicht der Toffee‑App:** Vier Handgriffe in der App statt einem Klick. Eine offen gelassene App verhindert jeden Spielstart, und die Erkennung hängt am Prozessnamen, der mit jeder Version wechselt. Der Entwurf war kleiner (rund 40 statt 220 Zeilen).
