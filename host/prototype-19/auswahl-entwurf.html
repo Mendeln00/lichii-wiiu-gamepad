@@ -1,0 +1,226 @@
+<!doctype html>
+<!-- PROTOTYPE for issue 19, throwaway. Question: what should the game picker on the GamePad look like?
+     Three variants (?variant=A|B|C), drawn on an 854 x 480 canvas, the size of the GamePad screen.
+     build_entwurf.py fills in the local games; without it, invented names are shown. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entwurf: Spielauswahl am GamePad</title>
+<style>
+:root{--ink:#0f2a33;--panel:#1b3f4b;--line:#33606d;--text:#f3f8f7;--soft:#b3ccd1;--focus:#ffd24a;--on-focus:#2b2100;
+--page:#e6ecee;--page-text:#17282d;--page-soft:#4d6369;--shell:#20272a;--key:#394448}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--page-text);font:16px/1.45 "Segoe UI",system-ui,sans-serif;padding:20px 16px 96px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #0b6bcb;outline-offset:2px}
+.bar{max-width:1134px;margin:0 auto 16px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:6px}
+.grp button,.switch button{background:#fff;border:1px solid #b9c7cb;border-radius:8px;padding:8px 14px;min-height:40px}
+.grp button[aria-pressed=true]{background:var(--page-text);color:#fff;border-color:var(--page-text)}
+.state{max-width:1134px;margin:14px auto 0;color:var(--page-soft)}
+.switch{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;background:var(--page-text);padding:8px;border-radius:14px;max-width:calc(100vw - 16px)}
+.switch button{background:transparent;color:#fff;border-color:transparent;white-space:nowrap}
+.switch button[aria-pressed=true]{background:#fff;color:var(--page-text)}
+
+.pad{margin:0 auto;background:var(--shell);display:grid;align-items:center;justify-items:center;width:1134px;height:584px;border-radius:72px;grid-template:32px 480px 72px/140px 854px 140px}
+.pad .left{grid-area:2/1}.pad .screen{grid-area:2/2}.pad .right{grid-area:2/3}.pad .mid{grid-area:3/2}
+.pad.narrow{width:886px;height:700px;border-radius:40px;grid-template:16px 480px 204px/16px 280px 294px 280px 16px}
+.pad.narrow .screen{grid-area:2/2/3/5}.pad.narrow .left{grid-area:3/2}.pad.narrow .mid{grid-area:3/3}.pad.narrow .right{grid-area:3/4}
+.dpad{display:grid;grid-template:repeat(3,40px)/repeat(3,40px)}
+.k{background:var(--key);color:#fff;display:grid;place-items:center;font-size:18px}
+.k:active{background:#5a686d}
+.dpad .u{grid-area:1/2;border-radius:8px 8px 0 0}.dpad .l{grid-area:2/1;border-radius:8px 0 0 8px}.dpad .r{grid-area:2/3;border-radius:0 8px 8px 0}.dpad .d{grid-area:3/2;border-radius:0 0 8px 8px}.dpad i{grid-area:2/2;background:var(--key)}
+.ab{position:relative;width:120px;height:112px}.ab .k{position:absolute;width:56px;height:56px;border-radius:50%;font-weight:600}
+.ab .ka{right:0;top:8px}.ab .kb{left:0;bottom:4px}
+.left,.right{display:grid;justify-items:center;gap:20px}.sh{width:96px;height:40px;border-radius:10px;font-weight:600}
+.home{width:auto;padding:0 18px;height:44px;border-radius:22px}
+
+.screen{position:relative;width:854px;height:480px;overflow:hidden;background:var(--ink);color:var(--text);user-select:none;font-size:18px}
+.screen button{background:none;padding:0;text-align:left}
+.cover{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.ph{display:grid;place-items:center;width:100%;height:100%;padding:8px;text-align:center;font-weight:600;line-height:1.15;color:#fff;overflow:hidden;overflow-wrap:anywhere;hyphens:auto}
+.act{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:12px;height:56px;padding:0 24px 0 14px!important;border-radius:28px;background:var(--panel)!important;color:var(--text);font-size:20px;font-weight:600;white-space:nowrap}
+.act .fill{position:absolute;inset:0 auto 0 0;background:var(--line)}
+.act>*{position:relative}.act .fill{position:absolute}
+.key{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--focus);color:var(--on-focus);font-weight:700;font-size:18px;flex:none}
+.key.b{background:var(--soft);color:var(--ink)}
+.back{display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 8px!important;color:var(--soft);font-size:18px;white-space:nowrap}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{background:var(--focus);color:var(--on-focus);font-weight:700;font-size:15px;line-height:24px;padding:0 8px}
+
+.sec{font-size:16px;line-height:24px;color:var(--soft)}
+.thumb{position:absolute;right:8px;width:6px;border-radius:3px;background:var(--line)}
+
+/* A: one large cover in the middle, the others to the sides */
+.a-top{position:absolute;left:28px;right:28px;top:18px;display:flex;justify-content:space-between;color:var(--soft)}
+.a-tile{position:absolute;left:0;top:60px;width:236px;height:236px;border-radius:14px;overflow:hidden;transition:transform .16s ease-out}
+.a-tile.on{box-shadow:0 0 0 4px var(--ink),0 0 0 9px var(--focus);z-index:2}
+.a-tile .ph{font-size:30px}
+.a-tile .tag{position:absolute;left:0;bottom:0}
+.a-name{position:absolute;left:40px;right:40px;top:322px;text-align:center;font-size:30px;font-weight:600;line-height:40px}
+.a-track{position:absolute;left:227px;right:227px;bottom:10px;height:6px;border-radius:3px;background:var(--panel)}.a-track i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--soft)}
+.a-act{position:absolute;left:0;right:0;top:384px;display:flex;justify-content:center;gap:20px}
+
+/* B: every game at once */
+.b-head{position:absolute;left:28px;right:28px;top:8px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.b-title{min-width:0;font-size:26px;font-weight:600;line-height:32px}
+.b-title small{display:block;font-size:16px;font-weight:400;line-height:20px;color:var(--soft)}
+.b-act{display:flex;gap:12px;flex:none}
+.b-act .act,.b-act .back{height:52px}
+.b-view{position:absolute;left:0;right:0;top:78px;bottom:0;overflow-y:auto;scrollbar-width:none;padding:6px 28px 10px}
+.b-grid .sec{grid-column:1/-1}
+.b-grid{display:grid;grid-template-columns:repeat(6,123px);gap:12px}
+.b-tile{position:relative;width:123px;height:123px;border-radius:10px;overflow:hidden}
+.b-tile.on{box-shadow:0 0 0 3px var(--ink),0 0 0 7px var(--focus);z-index:2}
+.b-tile .ph{font-size:15px;padding:6px}
+.b-tile .tag{position:absolute;left:0;bottom:0}
+
+/* C: names as a list, details of the chosen game on the left */
+.c-side{position:absolute;left:28px;top:28px;bottom:28px;width:276px;display:flex;flex-direction:column}
+.c-cover{width:276px;height:276px;border-radius:14px;overflow:hidden}
+.c-cover .ph{font-size:32px}
+.c-side .act{margin-top:20px;justify-content:center;width:276px}
+.c-side .back{justify-content:center}
+.c-list{position:absolute;left:332px;right:0;top:0;bottom:0;overflow-y:auto;scrollbar-width:none;padding:22px 28px 22px 0}
+.c-list .sec{padding:8px 0 4px 8px}
+.c-row{display:flex;align-items:center;gap:14px;width:100%;height:62px;padding:0 14px 0 8px!important;border-radius:10px;font-size:20px;color:var(--text)}
+.c-row .th{width:46px;height:46px;border-radius:6px;overflow:hidden;flex:none}
+.c-row .th .ph{font-size:16px;padding:0}
+.c-row .cut{flex:1}
+.c-row.on{background:var(--focus)!important;color:var(--on-focus);font-weight:600}
+.c-row.on .tag{background:var(--on-focus);color:var(--focus)}
+.b-view::-webkit-scrollbar,.c-list::-webkit-scrollbar{display:none}
+
+/* shared pages */
+.over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(6,20,25,.82);z-index:5}
+.dlg{width:620px;background:var(--panel);border-radius:18px;padding:28px 32px}
+.dlg h2{margin:0 0 10px;font-size:28px;line-height:36px}
+.dlg p{margin:0 0 24px;font-size:20px;line-height:30px}
+.dlg div{display:flex;gap:14px}
+.dlg button{flex:1;height:60px;border-radius:12px;background:var(--ink);text-align:center;font-size:20px;font-weight:600}
+.dlg button.on{background:var(--focus);color:var(--on-focus)}
+.full{position:absolute;inset:0;background:#07161b;z-index:6;display:grid;place-content:center;justify-items:center;gap:20px;text-align:center;padding:40px}
+.full .pic{width:200px;height:200px;border-radius:14px;overflow:hidden}
+.full .ph{font-size:26px}
+.full p{margin:0;font-size:24px;font-weight:600;max-width:700px}
+.full small{font-size:18px;color:var(--soft)}
+@media (prefers-reduced-motion:reduce){.a-tile{transition:none}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="grp" role="group" aria-label="Situation">
+    <button data-sit="power">Nach dem Einschalten</button>
+    <button data-sit="game">HOME im Spiel</button>
+  </div>
+  <div class="grp" role="group" aria-label="Anzahl der Spiele">
+    <button data-n="5">5 Spiele</button><button data-n="17">17</button><button data-n="40">40</button>
+  </div>
+  <div class="grp" role="group" aria-label="Anzeige">
+    <button data-play>Autostart abspielen</button>
+    <button data-pics>Ohne Bilder</button>
+  </div>
+</div>
+<div class="pad" id="pad">
+  <div class="left"><button class="k sh" data-key="l">L</button><div class="dpad"><button class="k u" data-key="up" aria-label="Steuerkreuz hoch">▲</button><button class="k l" data-key="left" aria-label="Steuerkreuz links">◀</button><i></i><button class="k r" data-key="right" aria-label="Steuerkreuz rechts">▶</button><button class="k d" data-key="down" aria-label="Steuerkreuz runter">▼</button></div></div>
+  <div class="screen" id="screen"></div>
+  <div class="right"><button class="k sh" data-key="r">R</button><div class="ab"><button class="k ka" data-key="a">A</button><button class="k kb" data-key="b">B</button></div></div>
+  <div class="mid"><button class="k home" data-key="home">HOME</button></div>
+</div>
+<p class="state" id="state" aria-live="polite"></p>
+<div class="switch" role="group" aria-label="Entwurf"><button data-v="A">A Bühne</button><button data-v="B">B Raster</button><button data-v="C">C Liste</button></div>
+
+<script>
+const DATA = /*DATA*/null;
+const INVENTED = ["Sternenhafen","Das Geheimnis der siebten Insel: Erweiterte Fassung","Kartoffelkönig","Nebelwald","Rallye Nord","Die kleine Werkstatt","Turm der Uhren","Papierdrachen","Unterwasserstadt 2","Kreidezeit","Mondgärtner","Schachclub","Leuchtturm","Zwölf Brücken","Bergbahn DX","Wolkenfischer","Tintenreise ans Ende der Welt","Ameisenstaat","Brotzeit","Citybus 88","Dachbodenkinder","Eiszapfen","Fährmann","Gewitterflug","Hafenmeister","Igel im Garten","Jahrmarkt","Kellerkatzen","Lawine","Murmelbahn","Nachtzug","Orgelpfeifen","Pinselstrich","Quellwasser","Ritter Rost und die lange Brücke","Seifenkiste","Teestube","Uhu","Vulkaninsel","Zirkuszelt"].map(n=>({name:n}));
+const COLORS = ["#8a4b2f","#2f6f8a","#6b4a8c","#3d7a4d","#a0762a","#a23f57","#3f58a0"];
+const base = [...(DATA || []), ...INVENTED].map((g,i)=>({...g,color:COLORS[i%COLORS.length]}));
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const screen = $("#screen");
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const S = {v:"A",sit:"power",pics:true,count:40,order:[],games:[],sel:0,left:5,live:false,why:"",dialog:null,page:"pick",timer:0};
+try { const q = new URLSearchParams(location.search).get("variant"); if ("ABC".includes(q) && q) S.v = q; } catch (e) {}
+
+// The six games played last come first, the rest follows from A to Z.
+const RECENT = 6;
+function sortGames(){ S.games = [...S.order.slice(0,RECENT), ...S.order.slice(RECENT).sort((a,b)=>a.name.localeCompare(b.name,"de"))]; }
+function fill(n){ S.count = n; S.order = base.slice(0,n); sortGames(); }
+const label = i => S.games.length>RECENT && (i===0||i===RECENT) ? `<div class="sec">${i?"Alle weiteren, A bis Z":"Zuletzt gespielt"}</div>` : "";
+function thumb(v){ const t=$(".thumb"), h=v.clientHeight-16; if(!t) return; t.style.display=v.scrollHeight>v.clientHeight+2?"":"none"; const l=Math.max(40,h*v.clientHeight/v.scrollHeight); t.style.height=l+"px"; t.style.top=v.offsetTop+8+(h-l)*v.scrollTop/Math.max(1,v.scrollHeight-v.clientHeight)+"px"; }
+function reveal(v,t,first){ const top=first?0:t.offsetTop-14, end=t.offsetTop+t.offsetHeight+14; if(top<v.scrollTop) v.scrollTop=top; else if(end>v.scrollTop+v.clientHeight) v.scrollTop=end-v.clientHeight; thumb(v); }
+const initials = n => n.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+const pic = (g,short) => S.pics && g.img ? `<img class="cover" src="${g.img}" alt="">` : `<span class="ph" style="background:${g.color}">${esc(short?initials(g.name):g.name)}</span>`;
+const paused = i => S.sit==="game" && i===0;
+function action(){
+  const p = S.sit==="game" ? (S.sel===0?"Weiterspielen":"Spiel wechseln") : S.left!==null ? `Startet in ${Math.ceil(S.left)} s` : "Starten";
+  const fill = S.sit==="power" && S.left!==null ? `<span class="fill" style="width:${S.left/5*100}%"></span>` : "";
+  return `<button class="act" data-tap="go">${fill}<span class="key">A</span><span>${p}</span></button>`;
+}
+const back = () => S.sit==="game" && S.sel ? `<button class="back" data-tap="back"><span class="key b">B</span>Zurück</button>` : "";
+
+const V = {
+  A:{ name:"Bühne", mount(){ screen.innerHTML = `<div class="a-top"><span class="t"></span><span class="n"></span></div>`+S.games.map((g,i)=>`<button class="a-tile" tabindex="-1" data-i="${i}" aria-label="${esc(g.name)}">${pic(g)}${paused(i)?'<span class="tag" style="font-size:18px;line-height:30px">Angehalten</span>':""}</button>`).join("")+`<div class="a-name cut"></div><div class="a-act"></div><div class="a-track"><i></i></div>`; },
+    paint(){ $$(".a-tile").forEach((t,i)=>{ const d=i-S.sel, a=Math.abs(d), cx=427+Math.sign(d)*(a?224+(a-1)*166:0); t.style.transform=`translateX(${cx-118}px) scale(${d?.627:1})`; t.style.visibility=a>4?"hidden":"visible"; t.classList.toggle("on",!d); });
+      $(".a-top .t").textContent=paused(S.sel)?"Angehalten":S.sel<RECENT?"Zuletzt gespielt":"Alle weiteren, A bis Z"; $(".a-top .n").textContent=`${S.sel+1} von ${S.games.length}`;
+      $(".a-name").textContent=S.games[S.sel].name; $(".a-act").innerHTML=action()+back(); const n=S.games.length; $(".a-track i").style.cssText=`width:${Math.max(5,100/n)}%;left:${n>1?S.sel/(n-1)*(100-Math.max(5,100/n)):0}%`; },
+    move:{left:-1,right:1,l:-5,r:5} },
+  B:{ name:"Raster", mount(){ screen.innerHTML = `<div class="b-head"><div class="b-title"><div class="cut"></div><small></small></div><div class="b-act"></div></div><div class="b-view"><div class="b-grid">`+S.games.map((g,i)=>label(i)+`<button class="b-tile" tabindex="-1" data-i="${i}" aria-label="${esc(g.name)}">${pic(g)}${paused(i)?'<span class="tag">Angehalten</span>':""}</button>`).join("")+`</div></div><i class="thumb"></i>`; $(".b-view").onscroll=e=>thumb(e.target); },
+    paint(){ $$(".b-tile").forEach((t,i)=>t.classList.toggle("on",i===S.sel)); $(".b-title .cut").textContent=S.games[S.sel].name;
+      $(".b-title small").textContent=`${S.sel+1} von ${S.games.length}`; $(".b-act").innerHTML=back()+action();
+      reveal($(".b-view"),$$(".b-tile")[S.sel],S.sel<6); },
+    move:{left:-1,right:1,up:-6,down:6,l:-18,r:18} },
+  C:{ name:"Liste", mount(){ screen.innerHTML = `<div class="c-side"><div class="c-cover"></div><div class="c-act"></div></div><div class="c-list">`+S.games.map((g,i)=>label(i)+`<button class="c-row" tabindex="-1" data-i="${i}"><span class="th">${pic(g,true)}</span><span class="cut">${esc(g.name)}</span>${paused(i)?'<span class="tag">Angehalten</span>':""}</button>`).join("")+`</div><i class="thumb"></i>`; $(".c-list").onscroll=e=>thumb(e.target); },
+    paint(){ $$(".c-row").forEach((t,i)=>t.classList.toggle("on",i===S.sel)); if($(".c-cover").dataset.s!=S.sel){$(".c-cover").innerHTML=pic(S.games[S.sel]);$(".c-cover").dataset.s=S.sel;} $(".c-act").innerHTML=action()+back();
+      reveal($(".c-list"),$$(".c-row")[S.sel],S.sel===0); },
+    move:{up:-1,down:1,left:-6,right:6,l:-6,r:6} }
+};
+
+function layer(){
+  $$(".over,.full").forEach(e=>e.remove());
+  if (S.dialog) screen.insertAdjacentHTML("beforeend",`<div class="over"><div class="dlg" role="alertdialog" aria-label="Spiel wechseln?"><h2>Spiel wechseln?</h2><p>Was du in „${esc(S.games[0].name)}“ nicht gespeichert hast, geht verloren.</p><div><button data-d="0" class="${S.dialog.focus?"":"on"}">Nicht wechseln</button><button data-d="1" class="${S.dialog.focus?"on":""}">Wechseln</button></div></div></div>`);
+  if (S.page!=="pick") screen.insertAdjacentHTML("beforeend",`<div class="full"><div class="pic">${pic(S.games[0])}</div><p>${esc(S.games[0].name)}</p><small>${S.page==="start"?"startet …":"Hier läuft das Spiel. HOME öffnet die Auswahl."}</small></div>`);
+}
+function draw(remount){
+  if (remount) V[S.v].mount();
+  V[S.v].paint(); layer();
+  $$("[data-v]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===S.v));
+  $$("[data-n]").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.n===S.count));
+  $$("[data-sit]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.sit===S.sit));
+  $("[data-pics]").setAttribute("aria-pressed",!S.pics);
+  $("#state").textContent = S.page==="start" ? "Das Spiel startet." : S.page==="play" ? "Das Spiel läuft." : S.dialog ? "Warnung vor dem Wechsel. Vorgewählt ist die sichere Antwort." :
+    S.sit==="game" ? "Das Spiel ist angehalten. Nichts startet von selbst." : S.left===null ? "Autostart gestoppt, weil du eine Taste gedrückt hast." : S.live ? "Der Autostart läuft." : "Autostart steht hier still, damit du in Ruhe schauen kannst.";
+}
+function reset(sit){ clearTimeout(S.timer); Object.assign(S,{sit,sel:0,left:sit==="power"?5:null,live:false,dialog:null,page:"pick"}); draw(true); }
+function run(i){ const g=S.games[i]; S.order=[g,...S.order.filter(x=>x!==g)]; sortGames(); Object.assign(S,{sel:0,left:null,live:false,dialog:null,page:"start"}); draw(true); S.timer=setTimeout(()=>{S.page="play";draw();},1400); }
+function resume(){ Object.assign(S,{sel:0,dialog:null,page:"play"}); draw(); }
+function choose(i){ S.sel=i; if (S.sit==="power") return run(i); if (i===0) return resume(); S.dialog={to:i,focus:0}; draw(); }
+function answer(n){ const to=S.dialog.to; S.dialog=null; n?run(to):draw(); }
+function key(k){
+  if (S.page==="start") return;
+  if (S.page==="play") { if (k==="home") reset("game"); return; }
+  if (S.dialog) { if (k==="left") S.dialog.focus=0; if (k==="right") S.dialog.focus=1; if (k==="a") return answer(S.dialog.focus); if (k==="b"||k==="home") return answer(0); return draw(); }
+  if (k==="a") return choose(S.sel);
+  if ((k==="b"||k==="home") && S.sit==="game") return resume();
+  if (S.sit==="power") { S.left=null; S.live=false; }
+  const m=V[S.v].move[k]; if (m) S.sel=Math.max(0,Math.min(S.games.length-1,S.sel+m));
+  draw();
+}
+const HOLD=["up","down","left","right","l","r"]; let hold=0;
+$("#pad").addEventListener("pointerdown",e=>{ const k=e.target.dataset?.key; if(!HOLD.includes(k)) return; key(k); hold=setTimeout(function again(){ key(k); hold=setTimeout(again,110); },400); });
+["pointerup","pointercancel","blur"].forEach(n=>addEventListener(n,()=>clearTimeout(hold)));
+let drag=null, moved=false;
+screen.addEventListener("pointerdown",e=>{ drag=e.clientX; moved=false; });
+addEventListener("pointermove",e=>{ if (drag===null||S.v!=="A"||S.dialog||S.page!=="pick") return; const d=e.clientX-drag; if (Math.abs(d)>70) { moved=true; drag=e.clientX; key(d<0?"right":"left"); } });
+addEventListener("pointerup",()=>{ drag=null; });
+screen.addEventListener("click",e=>{ if (moved) { moved=false; return; } const t=e.target.closest("button"); if (!t) return; if (t.dataset.i) choose(+t.dataset.i); else if (t.dataset.d) answer(+t.dataset.d); else if (t.dataset.tap==="go") choose(S.sel); else if (t.dataset.tap==="back") resume(); });
+document.addEventListener("click",e=>{ const b=e.target.closest("button"); if (!b||screen.contains(b)) return; const d=b.dataset;
+  if (d.key && !(e.detail && HOLD.includes(d.key))) key(d.key); if (d.sit) reset(d.sit); if (d.v) { S.v=d.v; try{history.replaceState(null,"","?variant="+d.v)}catch(x){} reset(S.sit); } if ("pics" in d) { S.pics=!S.pics; draw(true); } if (d.n) { fill(+d.n); reset(S.sit); } if ("play" in d) { reset("power"); S.live=true; draw(); } });
+addEventListener("keydown",e=>{ const m={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right",a:"a",b:"b",Escape:"b",h:"home",l:"l",r:"r",PageUp:"l",PageDown:"r"}; let k=m[e.key];
+  if (e.key==="Enter" && !(document.activeElement instanceof HTMLButtonElement)) k="a"; if ("123".includes(e.key)) $(`[data-v="${"ABC"[e.key-1]}"]`).click(); if (k&&!e.ctrlKey&&!e.metaKey) { e.preventDefault(); key(k); } });
+setInterval(()=>{ if (S.live && S.page==="pick" && S.left!==null) { S.left-=.1; if (S.left<=0) run(S.sel); else V[S.v].paint(); } },100);
+function fit(){ const w=document.documentElement.clientWidth-32, n=w<980; $("#pad").classList.toggle("narrow",n); $("#pad").style.zoom=Math.min(1,w/(n?886:1134)); }
+addEventListener("resize",fit); fit(); fill(40); draw(true);
+</script>
+</body>
+</html>
