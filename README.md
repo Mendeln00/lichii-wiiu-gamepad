@@ -87,7 +87,7 @@ Install-LichiiGamepad
 
 **Welches Toffee läuft:** Einige Fehler im offiziellen Toffee haben wir behoben und die Korrekturen dort eingereicht. Bis sie in einem Release von Toffee stecken, baut unser Fork täglich einen [Toffee‑Build](https://github.com/Mendeln00/toffee_wiiu/releases) mit ihnen, und die Einrichtung lädt immer den neuesten. Das gilt ab der Vorschau v0.3.0. Mit älteren Vorschauen kratzt der Ton, das Bild zeigt Blockfehler, und beim Gyro sind hoch und runter vertauscht.
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 797, Toffee v0.2.2-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v0.2.2-lichii.1.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 817, Toffee v0.2.2-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v0.2.2-lichii.1.
 
 Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
@@ -200,7 +200,7 @@ The messages are in German, but `Get-Help <command> -Full` explains each command
 
 **Which Toffee it runs:** We fixed some bugs of the official Toffee and sent the fixes there. Until a Toffee release has them, our fork builds a [patched Toffee](https://github.com/Mendeln00/toffee_wiiu/releases) with them every day, and the setup always loads the newest one. This applies from the preview v0.3.0 on. With older previews, the audio crackles, the picture shows block artifacts, and the gyro swaps up and down.
 
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 797, Toffee v0.2.2-lichii.2, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v0.2.2-lichii.1.
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 817, Toffee v0.2.2-lichii.2, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v0.2.2-lichii.1.
 
 What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 

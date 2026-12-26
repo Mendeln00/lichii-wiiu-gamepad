@@ -17,7 +17,7 @@ Danach helfen [Wenn etwas nicht geht](#wenn-etwas-nicht-geht), [Rückmeldung](#r
 | Board Waveshare ESP32‑C5‑Zero | das einzige geprüfte Board. Andere ESP32‑C5‑Boards sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 | USB‑**Daten**kabel für das Board | Manche Kabel laden nur und übertragen keine Daten. |
 | PC mit Windows 10 oder 11, 64 Bit | mit freiem USB‑Port und Internet. Du brauchst Adminrechte oder das Kennwort eines Admins. |
-| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 797. Du installierst es selbst, aus seiner offiziellen Quelle. |
+| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 817. Du installierst es selbst, aus seiner offiziellen Quelle. |
 
 Vor der Einrichtung Lichii einmal starten und dort mindestens einen Spieleordner eintragen.
 

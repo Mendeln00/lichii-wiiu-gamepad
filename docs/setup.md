@@ -16,7 +16,7 @@ Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows�
 | Was | Mindestens | Warum |
 | --- | --- | --- |
 | Windows | 10 oder 11, 64 Bit | |
-| Lichii | Build 596, geprüft mit 797 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
+| Lichii | Build 596, geprüft mit 817 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
 | Toffee | v0.2.2-lichii.1, geprüft mit v0.2.2-lichii.2 | Das ist der [Toffee‑Build](#toffee-mit-unseren-korrekturen) aus unserem Fork. Ältere Versionen erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
 | Board | Waveshare ESP32‑C5‑Zero | Andere sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 
