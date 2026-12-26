@@ -87,7 +87,7 @@ Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ ma
 - **Anderes Spiel:** Das Programm der Einrichtung starten, „Reparieren“ wählen und dort „Wächter neu anmelden“. Der Wächter ist das Hintergrundprogramm, das dein Spiel startet.
 - **Neue Spiele:** Lege sie in deinen Spieleordner und starte „Einrichtung starten“ noch einmal.
 - **Helligkeit:** HOME halten und Plus oder Minus drücken ([mehr](setup.md#helligkeit-des-gamepads)).
-- **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu. Zurück zu Lichii geht das mit „Wii U GamePad koppeln“ im Startmenü, in v0.3.0 noch über „Reparieren“ und „GamePad neu koppeln“ ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
+- **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu. Zurück zu Lichii geht das mit „Wii U GamePad koppeln“ im Startmenü ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
 
 ## Wenn etwas nicht geht
 
@@ -113,7 +113,7 @@ Hilft das nicht, [melde es](#rückmeldung).
 | Haken | Was du merkst |
 | --- | --- |
 | **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | Selten ist noch ein leichter Kratzer zu hören. |
-| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | Das GamePad vibriert nur mit einem Lichii, das neuer ist als Build 797 (2026.12.4), zurzeit also mit der Nightly. |
+| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht. |
 | **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | Verlangt ein Spiel Text, erscheint keine Tastatur. Lichii gibt ohne Rückfrage „Eden“ ein. |
 
 **Kratzt der Ton ständig, zeigt das Bild Blockfehler oder sind beim Gyro hoch und runter vertauscht?** Dann läuft noch das Toffee einer älteren Vorschau. Das neue Programm starten und „Einrichtung starten“ klicken.
