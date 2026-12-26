@@ -15,7 +15,8 @@
     $id = [guid]::NewGuid().ToString('n')
     $script:TestMutexName = "Local\LichiiGamepadWatcherTest-$id"
     $script:TestStopName = "Local\LichiiGamepadWatcherTestStop-$id"
-    & $module { param($Mutex, $Stop) $script:WatcherMutexName = $Mutex; $script:WatcherStopName = $Stop } $script:TestMutexName $script:TestStopName
+    $script:TestPortName = "Local\LichiiGamepadPortRequestTest-$id"
+    & $module { param($Mutex, $Stop, $Port) $script:WatcherMutexName = $Mutex; $script:WatcherStopName = $Stop; $script:PortRequestName = $Port } $script:TestMutexName $script:TestStopName $script:TestPortName
     # Opens the stop signal of the session's watcher, or creates it. The last Describe checks nobody set it.
     $script:SessionStop = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $script:SessionStopName)
 
@@ -33,6 +34,9 @@
     }
     function Get-Tick([double]$At) { @{ Kind = 'Tick'; Time = $At * 1000 } }
     function Get-ToffeeExit([double]$At, [int]$Code) { @{ Kind = 'ToffeeExited'; Time = $At * 1000; ExitCode = $Code } }
+    # A pairing asks for the port of the bridge, and gives it back (#161).
+    function Get-PortRequest([double]$At) { @{ Kind = 'PortRequested'; Time = $At * 1000 } }
+    function Get-PortReturn([double]$At) { @{ Kind = 'PortReturned'; Time = $At * 1000 } }
     function Get-GameExit([double]$At) { @{ Kind = 'GameExited'; Time = $At * 1000 } }
     # The game started, meant for the game display Display (a GDI name) as Lichii's display number Index.
     # Fullscreen: its profile starts eden-cli with -f.
@@ -479,6 +483,76 @@ Describe 'Step-Watcher' {
             ) | Should -Be @(
                 'toffee-cli bekommt den Port der Brücke nicht. Meist hält ihn ein anderes Programm, etwa die Toffee-App. Neuer Versuch in 2 s.'
                 'toffee-cli bekommt den Port der Brücke nicht. Meist hält ihn ein anderes Programm, etwa die Toffee-App. Neuer Versuch in 4 s.'
+            )
+        }
+    }
+
+    Context 'a pairing needs the port (#161)' {
+        It 'ends toffee-cli before it lends the port, and starts it only once the port is back' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-Status 1 $false
+                Get-PortRequest 2
+                Get-Tick 2
+                Get-Tick 60
+                Get-PortReturn 61
+                Get-Tick 61
+            ) | Should -Be @('2 StopToffee', '2 LendPort', '61 StopPairing', '61 StartToffee')
+        }
+
+        It 'lends the port also while toffee-cli pauses, and starts it right after, not after the grown pause' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-ToffeeExit 1 3
+                Get-Tick 3
+                Get-ToffeeExit 4 3
+                Get-PortRequest 5
+                Get-Tick 30
+                Get-PortReturn 31
+                Get-Tick 31
+                Get-ToffeeExit 32 3
+                Get-Tick 33.9
+                Get-Tick 34
+            ) | Should -Be @('3 StartToffee', '5 StopToffee', '5 LendPort', '31 StopPairing', '31 StartToffee', '34 StartToffee')
+        }
+
+        It 'starts the game once the paired GamePad is ready' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-PortRequest 1
+                Get-PortReturn 50
+                Get-Tick 50
+                Get-Status 51 $true
+                Get-Status 52 $true
+            ) | Should -Be @('1 StopToffee', '1 LendPort', '50 StopPairing', '50 StartToffee', '52 StartGame')
+        }
+
+        It 'keeps a running game during the pairing, and starts the grace time only after it' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-PortRequest 10
+                Get-Tick 200
+                Get-PortReturn 201
+                Get-Tick 201
+                Get-Tick 260
+                Get-Tick 261
+            ) | Should -Be @('2 StartGame', '10 StopToffee', '10 LendPort', '201 StopPairing', '201 StartToffee', '261 CloseGame')
+        }
+
+        It 'lets the game go on when the GamePad is ready again after the pairing' {
+            Invoke-Watcher -State (Get-RunningWatcher) -EventList @(
+                Get-Status 1 $true
+                Get-Status 2 $true
+                Get-PortRequest 10
+                Get-PortReturn 100
+                Get-Tick 100
+                Get-Status 105 $true
+                Get-Tick 300
+            ) | Should -Be @('2 StartGame', '10 StopToffee', '10 LendPort', '100 StopPairing', '100 StartToffee')
+        }
+
+        It 'says in the log when it lends the port and when it takes it back' {
+            Get-WatcherLog -State (Get-RunningWatcher) -EventList @(Get-PortRequest 1; Get-PortReturn 50) | Should -Be @(
+                'Eine Kopplung braucht den Port der Brücke. Der Wächter gibt ihn frei.'
+                'Die Kopplung ist vorbei. toffee-cli startet wieder.'
             )
         }
     }
@@ -1762,6 +1836,22 @@ Describe 'Watcher starter' {
         $process.ExitCode | Should -Be 7
         Get-Content -LiteralPath $file | Should -Be 'Desktop'
     }
+
+    It 'ends before Windows PowerShell does with --no-wait, so an open window does not lock it' {
+        $file = Join-Path $TestDrive 'starter\no wait.txt'
+
+        $process = Start-Process -FilePath $script:Starter -PassThru -ArgumentList (
+            "--no-wait -NoProfile -NonInteractive -Command `"while (-not (Test-Path -LiteralPath '$file.go')) { Start-Sleep -Milliseconds 50 }; Set-Content -LiteralPath '$file' -Value `$PSVersionTable.PSEdition; exit 7`"")
+
+        try {
+            $process.WaitForExit(20000) | Should -BeTrue
+            $process.ExitCode | Should -Be 0
+            $file | Should -Not -Exist
+        }
+        finally { $null = New-Item -ItemType File -Path "$file.go" }
+        for ($i = 0; $i -lt 100 -and -not (Get-Content -LiteralPath $file -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }
+        Get-Content -LiteralPath $file | Should -Be 'Desktop'
+    }
 }
 
 Describe 'Register-LichiiGamepadWatcher' {
@@ -1790,6 +1880,9 @@ Describe 'Register-LichiiGamepadWatcher' {
     BeforeEach {
         $script:Folder = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
         $script:Config = Join-Path $script:Folder 'watcher.json'
+        # Never the start menu of the account that runs the tests.
+        $script:Shortcut = Join-Path $script:Folder 'Startmenü\koppeln.lnk'
+        Mock -ModuleName LichiiGamepad Get-PairingShortcutPath { $script:Shortcut }
         Mock -ModuleName LichiiGamepad Register-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Get-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Start-ScheduledTask { }
@@ -1807,6 +1900,29 @@ Describe 'Register-LichiiGamepadWatcher' {
         $setting.GraceSeconds | Should -Be 90
         $setting.KillSeconds | Should -Be 20
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
+    }
+
+    It 'puts a shortcut into the start menu that opens the window to pair the GamePad (#161)' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+
+        $shell = New-Object -ComObject WScript.Shell
+        try { $link = $shell.CreateShortcut($script:Shortcut) }
+        finally { $null = [System.Runtime.InteropServices.Marshal]::ReleaseComObject($shell) }
+        $link.TargetPath | Should -Be (Join-Path $script:Folder 'LichiiGamepadWatcher.exe')
+        $window = Join-Path (Split-Path -Parent (& (Get-Module LichiiGamepad) { Get-WatcherModulePath })) 'Start-SetupWindow.ps1'
+        $link.Arguments | Should -BeLike '--no-wait *-STA *'
+        $link.Arguments | Should -BeLike ('*' + (& $script:JoinArgument -Argument '-File', $window, '-Pair', '-WatcherConfigPath', $script:Config))
+        (Get-Command $window).Parameters.Keys | Should -Contain 'Pair'
+        (Get-Command $window).Parameters.Keys | Should -Contain 'WatcherConfigPath'
+    }
+
+    It 'sets up the watcher also when the shortcut fails' {
+        Mock -ModuleName LichiiGamepad Save-PairingShortcut { throw 'kein Startmenü' }
+
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WarningVariable warnings -WarningAction SilentlyContinue
+
+        "$warnings" | Should -BeLike '*Verknüpfung*kein Startmenü*'
+        Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly
     }
 
     It 'streams the game display with the game audio of the GamePad config by default' {
@@ -1947,6 +2063,7 @@ Describe 'Register-LichiiGamepadWatcher' {
         Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config -WhatIf
 
         $script:Config | Should -Not -Exist
+        $script:Shortcut | Should -Not -Exist
         Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 0 -Exactly
     }
 }
@@ -1962,16 +2079,21 @@ Describe 'Unregister-LichiiGamepadWatcher' {
         $script:Config = Join-Path $script:Folder 'watcher.json'
         Set-Content -LiteralPath $script:Config -Value '{}'
         $null = New-Item -ItemType File -Path (Join-Path $script:Folder 'LichiiGamepadWatcher.exe')
+        # Never the start menu of the account that runs the tests.
+        $script:Shortcut = Join-Path $script:Folder 'koppeln.lnk'
+        $null = New-Item -ItemType File -Path $script:Shortcut
+        Mock -ModuleName LichiiGamepad Get-PairingShortcutPath { $script:Shortcut }
         Mock -ModuleName LichiiGamepad Get-ScheduledTask { [pscustomobject]@{ TaskName = $TaskName; State = 'Ready' } } -ParameterFilter { $TaskName -eq $script:TaskName }
         Mock -ModuleName LichiiGamepad Get-ScheduledTask { }
         Mock -ModuleName LichiiGamepad Unregister-ScheduledTask { }
     }
 
-    It 'removes the task of the own account and the starter, and keeps the settings' {
+    It 'removes the task of the own account, the starter and the shortcut, and keeps the settings' {
         Unregister-LichiiGamepadWatcher -ConfigPath $script:Config
 
         Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 1 -Exactly -ParameterFilter { $TaskName -eq $script:TaskName -and $TaskPath -eq '\' }
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Not -Exist
+        $script:Shortcut | Should -Not -Exist
         $script:Config | Should -Exist
     }
 
@@ -2011,6 +2133,7 @@ Describe 'Unregister-LichiiGamepadWatcher' {
 
         Should -Invoke -ModuleName LichiiGamepad Unregister-ScheduledTask -Times 0 -Exactly
         Join-Path $script:Folder 'LichiiGamepadWatcher.exe' | Should -Exist
+        $script:Shortcut | Should -Exist
     }
 }
 
@@ -2035,7 +2158,7 @@ Describe 'Stop-LichiiGamepadWatcher' {
         try {
             # The watcher in its own process takes the names of the tests too.
             $command = "Import-Module '$module'; " +
-            "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName' }; " +
+            "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName'; `$script:PortRequestName = '$script:TestPortName' }; " +
             "Start-LichiiGamepadWatcher -ConfigPath '$config'"
             $watcher = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
                 '-NoProfile', '-NonInteractive', '-Command', "`"$command`"")
@@ -2059,6 +2182,172 @@ Describe 'Stop-LichiiGamepadWatcher' {
         Stop-LichiiGamepadWatcher -InformationVariable info -InformationAction SilentlyContinue
 
         "$info" | Should -BeLike '*läuft nicht*'
+    }
+}
+
+Describe 'Start-LichiiGamepadPairing' {
+    BeforeAll {
+        $compile = & (Get-Module LichiiGamepad) { Get-Command Invoke-CSharpCompiler }
+        $script:PairFolder = Join-Path $TestDrive 'pair'
+        $null = New-Item -ItemType Directory -Path $script:PairFolder
+        $script:FakeToffee = Join-Path $script:PairFolder 'toffee-cli.exe'
+        & $compile -SourcePath (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
+        $script:PairConfig = Join-Path $script:PairFolder 'watcher.json'
+        @{ GameProfile = '<Spiel>'; ToffeeCliPath = $script:FakeToffee } |
+            ConvertTo-Json | Set-Content -LiteralPath $script:PairConfig -Encoding UTF8
+        $script:Pairing = '{"code":"spade heart diamond club","event":"pairing","message":"Pair the GamePad"}'
+
+        # Starts a watcher in a process of its own, with the names of the tests, and waits for its first toffee-cli.
+        function Invoke-TestWatcher([string]$ScenarioFile) {
+            $module = Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1'
+            $command = "Import-Module '$module'; " +
+            "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName'; `$script:PortRequestName = '$script:TestPortName' }; " +
+            "Start-LichiiGamepadWatcher -ConfigPath '$script:PairConfig'"
+            $watcher = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
+                '-NoProfile', '-NonInteractive', '-Command', "`"$command`"")
+            Wait-Trace $ScenarioFile 1
+            $watcher
+        }
+        # Waits until toffee-cli started Count times and returns its starts.
+        function Wait-Trace([string]$ScenarioFile, [int]$Count) {
+            for ($i = 0; $i -lt 150; $i++) {
+                $trace = @(Get-Content -LiteralPath "$ScenarioFile.trace" -ErrorAction SilentlyContinue)
+                if ($trace.Count -ge $Count) { break }
+                Start-Sleep -Milliseconds 100
+            }
+            if ($Count -gt 1) { $trace }
+        }
+    }
+
+    BeforeEach {
+        $script:PairScenario = Join-Path $script:PairFolder "$([guid]::NewGuid().ToString('n')).txt"
+        $env:LICHII_FAKE_TOFFEE_SCENARIO = $script:PairScenario
+        $script:PairWatcher = $null
+    }
+
+    AfterEach {
+        Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO -ErrorAction SilentlyContinue
+        if ($script:PairWatcher -and -not $script:PairWatcher.HasExited) {
+            Stop-Process -Id $script:PairWatcher.Id -Force
+            $null = $script:PairWatcher.WaitForExit(5000)
+        }
+        Get-Process -Name 'toffee-cli' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:FakeToffee } | Stop-Process -Force
+    }
+
+    It 'borrows the port from the running watcher, shows the symbols and gives the port back' {
+        Set-Content -LiteralPath $script:PairScenario -Encoding ASCII -Value @"
+print {"event":"status","message":"x","ready":false}
+---
+print {"event":"pair","message":"restarting"}
+print $script:Pairing
+print {"event":"paired","message":"GamePad paired"}
+exit 0
+---
+print {"event":"status","message":"x","ready":false}
+"@
+        $script:PairWatcher = Invoke-TestWatcher $script:PairScenario
+
+        $info = Start-LichiiGamepadPairing -ConfigPath $script:PairConfig -TimeoutSeconds 20 -Confirm:$false 6>&1
+
+        "$info" | Should -BeLike "*$([char]0x2660) $([char]0x2665)*gekoppelt*Wächter übernimmt wieder*"
+        Wait-Trace $script:PairScenario 3 | Should -Be @('run 1: stream --json --dsu', 'run 2: pair --json', 'run 3: stream --json --dsu')
+        $script:PairWatcher.HasExited | Should -BeFalse
+    }
+
+    It 'gives the port back when the pairing runs into its time limit, and says how to pair anew' {
+        Set-Content -LiteralPath $script:PairScenario -Encoding ASCII -Value @"
+print {"event":"status","message":"x","ready":false}
+---
+print {"event":"pair","message":"restarting"}
+---
+print {"event":"status","message":"x","ready":false}
+"@
+        $script:PairWatcher = Invoke-TestWatcher $script:PairScenario
+
+        { Start-LichiiGamepadPairing -ConfigPath $script:PairConfig -TimeoutSeconds 2 -Confirm:$false 6>$null } |
+            Should -Throw '*2 s nicht gekoppelt*vergessen*Start-LichiiGamepadPairing erneut*'
+
+        (Wait-Trace $script:PairScenario 3)[2] | Should -Be 'run 3: stream --json --dsu'
+    }
+
+    It 'takes the port back when the window of the pairing is closed, and ends its toffee-cli' {
+        Set-Content -LiteralPath $script:PairScenario -Encoding ASCII -Value @"
+print {"event":"status","message":"x","ready":false}
+---
+print $script:Pairing
+---
+print {"event":"status","message":"x","ready":false}
+"@
+        $script:PairWatcher = Invoke-TestWatcher $script:PairScenario
+        $module = Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1'
+        $command = "Import-Module '$module'; " +
+        "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:PortRequestName = '$script:TestPortName' }; " +
+        "Start-LichiiGamepadPairing -ConfigPath '$script:PairConfig' -Confirm:`$false"
+        $window = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
+            '-NoProfile', '-NonInteractive', '-Command', "`"$command`"")
+        (Wait-Trace $script:PairScenario 2)[1] | Should -Be 'run 2: pair --json'
+
+        Stop-Process -Id $window.Id -Force
+
+        (Wait-Trace $script:PairScenario 3)[2] | Should -Be 'run 3: stream --json --dsu'
+        # Only the toffee-cli of the watcher is left.
+        @(Get-Process -Name 'toffee-cli' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $script:FakeToffee }).Count | Should -Be 1
+    }
+
+    It 'names both steps for the window' {
+        Mock Invoke-ToffeePairing -ModuleName LichiiGamepad { [pscustomobject]@{ Status = 'Paired'; Message = '' } }
+        $steps = @(Start-LichiiGamepadPairing -ConfigPath $script:PairConfig -Confirm:$false 6>&1 | ForEach-Object {
+                & (Get-Module LichiiGamepad) { param($Text) ConvertFrom-SetupMessage -Text $Text } "$($_.MessageData)"
+            } | Where-Object { $_.Kind -eq 'Step' })
+        $steps.Number | Should -Be @(1, 2)
+        $steps.Title | Should -Be @(& (Get-Module LichiiGamepad) { Get-SetupStepTitle -Pairing })
+    }
+
+    It 'says that the game waits for Lichii at the PC to close' {
+        Mock Invoke-ToffeePairing -ModuleName LichiiGamepad { [pscustomobject]@{ Status = 'Paired'; Message = '' } }
+        Mock Request-BridgePort -ModuleName LichiiGamepad { [System.IO.MemoryStream]::new() }
+        Mock Test-WatcherRunning -ModuleName LichiiGamepad { $true }
+        Mock Get-WatcherBlocker -ModuleName LichiiGamepad { 'lichii.exe' }
+        "$(Start-LichiiGamepadPairing -ConfigPath $script:PairConfig -Confirm:$false 6>&1)" | Should -BeLike '*sobald Lichii geschlossen ist*'
+    }
+
+    It 'pairs without a watcher too, and says that no game starts' {
+        Set-Content -LiteralPath $script:PairScenario -Encoding ASCII -Value @('print {"event":"paired","message":"GamePad paired"}', 'exit 0')
+
+        $info = Start-LichiiGamepadPairing -ConfigPath $script:PairConfig -TimeoutSeconds 20 -Confirm:$false 6>&1
+
+        "$info" | Should -BeLike '*Wächter läuft nicht*'
+    }
+
+    It 'pairs nothing with -WhatIf' {
+        Mock Invoke-ToffeePairing -ModuleName LichiiGamepad { }
+        Start-LichiiGamepadPairing -ConfigPath $script:PairConfig -WhatIf
+        Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+
+    It 'pairs nothing when the watcher does not free the port, as one with an older module' {
+        Mock Test-WatcherRunning -ModuleName LichiiGamepad { $true }
+        { & (Get-Module LichiiGamepad) { Request-BridgePort -TimeoutSeconds 1 } } | Should -Throw '*nicht freigegeben*Gekoppelt wurde nichts*'
+        & (Get-Module LichiiGamepad) { Test-PortRequest } | Should -BeFalse -Because 'the request must not stay'
+    }
+
+    It 'waits no longer once the watcher has ended meanwhile' {
+        $script:Asked = 0
+        Mock Test-WatcherRunning -ModuleName LichiiGamepad { $script:Asked++; $script:Asked -le 2 }
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $request = & (Get-Module LichiiGamepad) { $script:Asked = 0; Request-BridgePort -TimeoutSeconds 20 }
+        $request.Dispose()
+        $clock.Elapsed.TotalSeconds | Should -BeLessThan 10
+    }
+
+    It 'refuses a second pairing at the same time' {
+        $first = & (Get-Module LichiiGamepad) { Request-BridgePort }
+        try {
+            { & (Get-Module LichiiGamepad) { Request-BridgePort } } | Should -Throw '*schon eine Kopplung*'
+            & (Get-Module LichiiGamepad) { Test-PortRequest } | Should -BeTrue
+        }
+        finally { $first.Dispose() }
+        & (Get-Module LichiiGamepad) { Test-PortRequest } | Should -BeFalse
     }
 }
 

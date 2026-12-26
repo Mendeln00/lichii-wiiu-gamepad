@@ -1,6 +1,6 @@
 # Wechsel zwischen Wii U und Lichii
 
-Stand: 2026-12-14. Am 2026‑12‑15 nachgetragen: F3 aus dem Code der Toffee‑App, was der Code für F1 und F2 erwarten lässt, und die Prüfliste fürs Board. Am 2026‑12‑22 nachgetragen: die Messungen vom Board zu F2 und der neue Schritt F4. Frage: Wie kommt das GamePad nach dem Spielen an der Wii U ohne Umweg zurück zu Lichii? Heute steht dabei der belegte COM‑Port der Brücke im Weg.
+Stand: 2026-12-14. Am 2026‑12‑15 nachgetragen: F3 aus dem Code der Toffee‑App, was der Code für F1 und F2 erwarten lässt, und die Prüfliste fürs Board. Am 2026‑12‑22 nachgetragen: die Messungen vom Board zu F2 und der neue Schritt F4. Am 2026‑12‑25 entschieden: Weg A ([ADR 0011](../docs/adr/0011-koppeln-ueber-den-waechter.md)), am 2026‑12‑26 [am GamePad geprüft](#weg-a-am-board-am-2026-12-26). Frage: Wie kommt das GamePad nach dem Spielen an der Wii U ohne Umweg zurück zu Lichii? Heute steht dabei der belegte COM‑Port der Brücke im Weg.
 
 Bezug: [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) (dieses Vorhaben), [#82](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/82) (Wächter), [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) (Upstream an Toffee: Ein‑ und Ausschalten verfolgbar machen).
 
@@ -22,7 +22,7 @@ Toffee‑Stand: v0.2.0, Tag bei [`94de3c6`][tf-tag]. Die Links auf `main.cpp` ze
 | Koppelt die Brücke nach einem abgebrochenen `pair` weiter? | **Ja**, mit denselben Symbolen; jeder Befehl am Port meldet sie. (am PC, [F1](#f1-am-board)) |
 | Stört die wartende Brücke den Wechsel zur Wii U? | **Die Brücke ja, das Programm am PC nicht.** Der ESP nimmt das GamePad auch ohne `toffee-cli`; die Zeit zur Wii U ist gleich. (am PC, [F4](#f4-am-board)) |
 | Weg C, eine Kopplung für Wii U und Brücke | **Verworfen**, siehe [unten](#weg-c-verworfen). |
-| Weg A oder B? | **offen.** Der Vergleich folgt dem [Plan](#plan-für-den-vergleich). |
+| Weg A oder B? | **A**, entschieden am 2026‑12‑25 ([ADR 0011](../docs/adr/0011-koppeln-ueber-den-waechter.md), [Vergleich](#ergebnis)). |
 
 ## Am Board am 2026-12-22
 
@@ -97,7 +97,7 @@ Für [#161](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/161) heißt 
 - **Eine Kopplung je GamePad.** Am 2026‑12‑05 kannte die Wii U das GamePad nach der Kopplung mit der Brücke nicht mehr ([Prüfliste, Schritt 1](../bridge/board-checklist.md#1-board-flashen-und-gamepad-koppeln)). Am 2026‑12‑14 ging es umgekehrt: Nach dem Koppeln an der Wii U fand die Brücke das GamePad nicht mehr. Erst „Pair new GamePad“ holte es zurück. (am PC)
 - **Der Wächter hält den Port.** Er startet bei der Anmeldung und führt `toffee-cli stream` aus. Auch während das GamePad an der Wii U gekoppelt ist, wartet `toffee-cli` mit offenem Port („Connecting to COM3“, danach nichts mehr bis zum Anhalten). Die Toffee‑App meldet dann „Cannot open COM3: Zugriff verweigert“. (am PC)
 - **„Pair new GamePad“** ist in der App nur aktiv, wenn das Board verbunden ist und kein Stream läuft ([ConnectPage.qml L172-L176][tf-connectpage], Stand `26c483c`). (belegt)
-- **Ablauf heute**, seit dem 2026‑12‑22: Wächter anhalten (`Stop-LichiiGamepadWatcher`), Wii U und GamePad ausschalten, `toffee-cli pair --json`, SYNC am GamePad und die vier Symbole, Wächter starten (`Start-ScheduledTask LichiiGamepadWatcher`). Das sind **fünf Schritte**, drei davon Befehle in PowerShell. Beschrieben in [setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln). Bis dahin lief es über die Toffee‑App, mit zwei Schritten mehr: verbinden, „Pair new GamePad“, App wieder schließen. (am PC)
+- **Ablauf vom 2026‑12‑22** bis zu [ADR 0011](../docs/adr/0011-koppeln-ueber-den-waechter.md): Wächter anhalten (`Stop-LichiiGamepadWatcher`), Wii U und GamePad ausschalten, `toffee-cli pair --json`, SYNC am GamePad und die vier Symbole, Wächter starten (`Start-ScheduledTask LichiiGamepadWatcher`). Das sind **fünf Schritte**, drei davon Befehle in PowerShell. Davor lief es über die Toffee‑App, mit zwei Schritten mehr: verbinden, „Pair new GamePad“, App wieder schließen. (am PC)
 
 ## Was toffee-cli v0.2.0 kann
 
@@ -203,13 +203,27 @@ Grenzen für beide Wege: Toffee wird nur konfiguriert ([ADR 0006](../docs/adr/00
 
 | Kriterium | A | B |
 | --- | --- | --- |
-| K1 Schritte am PC | offen | offen |
-| K2 Dauer | offen | offen |
-| K3 Fehlbedienung | offen | offen |
-| K4 Abhängigkeit von Toffee | offen | offen |
-| K5 Aufwand im Host‑Modul | offen | offen |
+| K1 Schritte am PC | ein Klick auf die Verknüpfung, kein Terminal | 4 Handgriffe in der App, kein Terminal |
+| K2 Dauer | 33 und 40 s vom Beginn der Kopplung bis zum fertigen Koppeln, das Spiel startet 2 s danach ([Messung](#weg-a-am-board-am-2026-12-26)) | nicht gemessen |
+| K3 Fehlbedienung | Nach einem Abbruch läuft der Wächter von selbst weiter. Ein versehentlicher Klick vergisst die Kopplung, nur bei laufendem Spiel fragt das Fenster nach | Eine offen gelassene App verhindert jeden Spielstart, nur das Log nennt den Grund |
+| K4 Abhängigkeit von Toffee | `toffee-cli pair --json` | Prozessname und Verhalten der App |
+| K5 Aufwand im Host‑Modul | rund 220 neue Zeilen im Entwurf, dazu Fenster, Verknüpfung und Tests | rund 40 neue Zeilen im Entwurf, dazu Tests |
 
-Ausgangswerte, am 2026‑12‑22 gemessen. **K1:** fünf Schritte, drei davon Befehle in PowerShell ([setup.md](../docs/setup.md#zwischen-wii-u-und-lichii-wechseln)). **K2:** die Kopplung selbst braucht 50,8 s ([F1](#f1-am-board)), davon 49,4 s am GamePad. Beide Wege müssen sich daran messen.
+Den Vergleich am GamePad (Schritt 4) hat der Maintainer am 2026‑12‑25 gestrichen und sich für A entschieden. K2 unterscheidet die Wege kaum: Fast die ganze Zeit entfällt auf die Handgriffe am GamePad ([F1](#f1-am-board)). (Schluss)
+
+Ausgangswerte, am 2026‑12‑22 gemessen. **K1:** fünf Schritte, drei davon Befehle in PowerShell. **K2:** die Kopplung selbst braucht 50,8 s ([F1](#f1-am-board)), davon 49,4 s am GamePad. Beide Wege müssen sich daran messen.
+
+### Weg A am Board am 2026-12-26
+
+Mit der Verknüpfung „Wii U GamePad koppeln“, C5‑Zero, Toffee v0.2.2‑lichii.2, ohne Wii U. Zeiten aus `watcher.log`, auf die Sekunde. (am PC)
+
+| Lauf | Port verliehen | Port zurück | Danach |
+| --- | --- | --- | --- |
+| Koppeln | 14:26:00 | 14:26:40 | `ready` um 14:26:41, das Spiel startet um 14:26:42 |
+| Koppeln, nach den Symbolen „Abbrechen“ | 14:27:27 | 14:27:46 | `stream` läuft wieder und meldet die Symbole der wartenden Brücke |
+| „Erneut versuchen“ | 14:27:49 | 14:28:22 | `ready` um 14:28:22, das Spiel startet um 14:28:24 |
+
+Den Wächter hat dabei niemand angehalten oder neu gestartet.
 
 ## Prüfliste fürs Board
 
@@ -304,7 +318,6 @@ Erwartung: ohne die wartende Brücke kein Rückfall und ein kürzerer Weg. Dauer
 ## Offene Fragen
 
 - F2, F3, F1 und F4 sind am 2026‑12‑22 gemessen ([oben](#am-board-am-2026-12-22)). Ablauf: [Prüfliste](#prüfliste-fürs-board).
-- Weg A: Wie erreicht ein Befehl den laufenden Wächter? Wo die Symbole erscheinen, ist geklärt — der Wächter sieht sie selbst, solange die Brücke koppelt.
 - Ob sich die Brücke still stellen lässt, ohne ihr den Strom zu nehmen. Sie nimmt das GamePad auch dann an, wenn am PC nichts läuft ([F4](#f4-am-board)).
 
 ## Quellen

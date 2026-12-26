@@ -15,6 +15,8 @@ function Start-LichiiGamepadWatcher {
         it again after the shortest pause: such a run met the bridge while it started, and toffee-cli does not
         try again. When such a run says Connection stopped, it did not get the port, mostly because the Toffee
         app holds it: the watcher ends it too and starts it again after a pause that grows with each try (#194).
+        While Start-LichiiGamepadPairing asks for the port of the bridge, it ends toffee-cli and starts it again
+        once the pairing is over; a running game stays meanwhile (#161).
         It starts no game while lichii.exe or eden-cli runs.
         When toffee-cli streams a display by its name (--display), that is the game display (Spielanzeige):
         before each start the watcher looks it up among the active displays and gives eden-cli its number
@@ -147,6 +149,15 @@ function Start-LichiiGamepadWatcher {
                 $windowEvent.Time = $clock.Elapsed.TotalMilliseconds
                 $queue.Enqueue($windowEvent)
             }
+            $portRequested = Test-PortRequest
+            if ($portRequested -and $state.PortLent) {
+                # Again on each round: a second pairing may have followed the first between two rounds.
+                Grant-PortRequest
+            }
+            elseif ($portRequested -ne $state.PortLent) {
+                $kind = if ($portRequested) { 'PortRequested' } else { 'PortReturned' }
+                $queue.Enqueue(@{ Kind = $kind; Time = $clock.Elapsed.TotalMilliseconds })
+            }
             $queue.Enqueue(@{ Kind = 'Tick'; Time = $clock.Elapsed.TotalMilliseconds })
 
             while ($queue.Count -gt 0) {
@@ -154,6 +165,12 @@ function Start-LichiiGamepadWatcher {
                 foreach ($action in $state.Actions) {
                     switch ($action.Kind) {
                         'Log' { Write-WatcherLog -Path $LogPath -Message $action.Message }
+                        'LendPort' { Grant-PortRequest }
+                        'StopPairing' {
+                            if (Stop-AbandonedPairing -FilePath $setting.ToffeeCliPath) {
+                                Write-WatcherLog -Path $LogPath -Message 'Das Fenster der Kopplung wurde geschlossen, toffee-cli pair lief noch. Es ist beendet.'
+                            }
+                        }
                         { $_ -in 'StopToffee', 'StartToffee', 'RestartToffee' } {
                             if ($toffee) {
                                 if (-not (Close-ToffeeCli -Toffee $toffee)) {

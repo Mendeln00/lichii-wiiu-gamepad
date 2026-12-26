@@ -1,5 +1,6 @@
-﻿# What Show-LichiiGamepadSetup runs in a runspace of its own: Install-LichiiGamepad, Uninstall-LichiiGamepad or
-# Invoke-StickCalibrationRun, which the module does not export, with the questions sent to the window.
+﻿# What Show-LichiiGamepadSetup runs in a runspace of its own: Install-LichiiGamepad, Uninstall-LichiiGamepad,
+# Start-LichiiGamepadPairing or Invoke-StickCalibrationRun, which the module does not export, with the questions sent to
+# the window.
 # A string, not a script block, so it belongs to that runspace and not to the one of the window.
 $script:SetupEngineScript = @'
 param($ModulePath, $Sync, $Command, $Parameters)
@@ -24,7 +25,7 @@ function New-SetupWindow {
     .SYNOPSIS
         Builds the window of the setup without showing it.
     .DESCRIPTION
-        Returns a hashtable with its controls, Form, Steps, Headline, Detail, Symbols, Result, Hint, Choice, Option,
+        Returns a hashtable with its controls, Form, Title, Steps, Headline, Detail, Symbols, Result, Hint, Choice, Option,
         Log, Primary, Secondary, Repair and Remove, and its state, Mode, StepTitle, StepStatus, Present (something of
         the setup is on this PC), Guided (Detail says what to do in the whole step, so messages go to Hint) and
         HintIsNew (no arrow came after the hint). Show-LichiiGamepadSetup gives them their behaviour.
@@ -246,7 +247,7 @@ function New-SetupWindow {
     $remove.Margin = & $padding 0 0 24 0
 
     $window = @{
-        Form = $form; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Result = $result; Hint = $hint
+        Form = $form; Title = $title; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Result = $result; Hint = $hint
         Choice = $choice; Option = $option; Log = $log; Primary = $primary; Secondary = $secondary; Repair = $repair; Remove = $remove
         Mode = 'Ready'; StepTitle = $stepTitle; StepStatus = $stepStatus; Present = $false; Guided = $false; HintIsNew = $false
         SymbolFont = $symbolFont
@@ -351,8 +352,8 @@ function Set-SetupWindowMode {
     .SYNOPSIS
         Switches the buttons and the lists of the window of the setup to a mode.
     .DESCRIPTION
-        Ready: before the first run. Repair and Remove: the page to choose what to repair, or to keep. Running: a run
-        goes on. Continue: it waits for "Weiter". GameProfile: it waits for the game of the watcher. Failed: it
+        Ready: before the first run. Pair: before a pairing that has to ask first. Repair and Remove: the page to
+        choose what to repair, or to keep. Running: a run goes on. Continue: it waits for "Weiter". GameProfile: it waits for the game of the watcher. Failed: it
         stopped, a new run goes on. Done: it is finished. Stopping: it stops. Removed: the setup is gone from this
         PC, and with it the module the next run would need, so only closing is left.
     .PARAMETER Window
@@ -364,14 +365,14 @@ function Set-SetupWindowMode {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][hashtable]$Window,
-        [Parameter(Mandatory)][ValidateSet('Ready', 'Repair', 'Remove', 'Running', 'Continue', 'GameProfile', 'Failed', 'Done', 'Stopping', 'Removed')][string]$Mode
+        [Parameter(Mandatory)][ValidateSet('Ready', 'Pair', 'Repair', 'Remove', 'Running', 'Continue', 'GameProfile', 'Failed', 'Done', 'Stopping', 'Removed')][string]$Mode
     )
 
     $Window.Mode = $Mode
     $Window.Choice.Visible = $Mode -eq 'GameProfile'
     $Window.Option.Visible = $Mode -in 'Repair', 'Remove'
     foreach ($button in $Window.Repair, $Window.Remove) { $button.Visible = $Window.Present -and $Mode -in 'Ready', 'Failed', 'Done' }
-    $label = @{ Ready = 'Einrichtung starten'; Repair = 'Reparatur starten'; Remove = 'Jetzt deinstallieren'; Continue = 'Weiter'; GameProfile = 'Dieses Spiel nehmen'; Failed = 'Erneut versuchen' }
+    $label = @{ Ready = 'Einrichtung starten'; Pair = 'Trotzdem koppeln'; Repair = 'Reparatur starten'; Remove = 'Jetzt deinstallieren'; Continue = 'Weiter'; GameProfile = 'Dieses Spiel nehmen'; Failed = 'Erneut versuchen' }
     $Window.Primary.Visible = $label.ContainsKey($Mode)
     if ($label.ContainsKey($Mode)) { $Window.Primary.Text = $label[$Mode] }
     $Window.Secondary.Text = if ($Mode -in 'Running', 'Continue', 'GameProfile', 'Stopping') { 'Abbrechen' }
@@ -467,7 +468,8 @@ function Add-SetupWindowMessage {
             $Window.Symbols.Text = $message.Symbols
             $Window.Symbols.Visible = $true
             $names = if ($message.Names) { " ($($message.Names))" } else { '' }
-            $Window.Detail.Text = "Jetzt SYNC hinten am GamePad drücken und diese Symbole$names am GamePad eingeben."
+            # SYNC works only on a GamePad that was just switched on (research/wechsel-wii-u-und-lichii.md, F4).
+            $Window.Detail.Text = "Das GamePad einschalten. Ist es schon an, aus- und wieder einschalten. Dann hinten SYNC drücken und diese Symbole$names eingeben."
         }
         default {
             $text = if ($Warning) { "Warnung: $($message.Text)" } else { $message.Text }
@@ -493,24 +495,31 @@ function Get-SetupRunParameter {
         With -ShowOnly the run only shows its changes (WhatIf). Otherwise the click on "Einrichtung starten" stands
         for the confirmation. A lichii.exe chosen in an earlier run of the same window goes along: until step 7 has
         made game profiles, nothing else names Lichii, and "Erneut versuchen" would ask again.
-        The stick calibration takes neither.
+        The stick calibration takes neither. The pairing takes only the watcher's settings.
         Returns Command and Parameter.
     .PARAMETER Action
-        Install, Repair (Install-LichiiGamepad -Redo), Remove (Uninstall-LichiiGamepad) or Calibrate
-        (Invoke-StickCalibrationRun).
+        Install, Repair (Install-LichiiGamepad -Redo), Remove (Uninstall-LichiiGamepad), Calibrate
+        (Invoke-StickCalibrationRun) or Pair (Start-LichiiGamepadPairing).
     .PARAMETER Option
         The ticked options (Id of Get-SetupOption).
+    .PARAMETER WatcherConfigPath
+        The watcher.json for the pairing.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [ValidateSet('Install', 'Repair', 'Remove', 'Calibrate')][string]$Action = 'Install',
+        [ValidateSet('Install', 'Repair', 'Remove', 'Calibrate', 'Pair')][string]$Action = 'Install',
         [AllowEmptyCollection()][string[]]$Option = @(),
         [switch]$ShowOnly,
-        [string]$LichiiPath
+        [string]$LichiiPath,
+        [string]$WatcherConfigPath
     )
     $parameters = if ($ShowOnly) { @{ WhatIf = $true } } else { @{ Confirm = $false } }
     if ($Action -eq 'Calibrate') { return [pscustomobject]@{ Command = 'Invoke-StickCalibrationRun'; Parameter = $parameters } }
+    if ($Action -eq 'Pair') {
+        if ($WatcherConfigPath) { $parameters.ConfigPath = $WatcherConfigPath }
+        return [pscustomobject]@{ Command = 'Start-LichiiGamepadPairing'; Parameter = $parameters }
+    }
     if ($Action -eq 'Remove') {
         if ($Option -contains 'KeepSettings') { $parameters.KeepSettings = $true }
         return [pscustomobject]@{ Command = 'Uninstall-LichiiGamepad'; Parameter = $parameters }

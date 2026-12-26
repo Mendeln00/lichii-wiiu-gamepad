@@ -10,12 +10,15 @@
         Path to toffee-cli.
     .PARAMETER TimeoutSeconds
         How long to wait for the GamePad.
+    .PARAMETER RetryHint
+        How to pair anew, for the message of a pairing that failed. Defaults to the way of the setup.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$FilePath,
-        [Parameter(Mandatory)][ValidateRange(1, 86400)][int]$TimeoutSeconds
+        [Parameter(Mandatory)][ValidateRange(1, 86400)][int]$TimeoutSeconds,
+        [string]$RetryHint
     )
 
     $toffee = Invoke-ToffeeCli -FilePath $FilePath -Command pair
@@ -76,5 +79,7 @@
         $toffee.Process.Dispose()
     }
 
-    Get-PairingResult -EventName $events.ToArray() -ExitCode $exitCode -ErrorText $errorText -TimedOut:$timedOut -TimeoutSeconds $TimeoutSeconds
+    $hint = @{}
+    if ($RetryHint) { $hint.RetryHint = $RetryHint }
+    Get-PairingResult @hint -EventName $events.ToArray() -ExitCode $exitCode -ErrorText $errorText -TimedOut:$timedOut -TimeoutSeconds $TimeoutSeconds
 }

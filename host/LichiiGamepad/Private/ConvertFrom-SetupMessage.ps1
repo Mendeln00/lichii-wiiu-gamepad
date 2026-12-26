@@ -1,8 +1,8 @@
 ﻿function Get-SetupStepTitle {
     <#
     .SYNOPSIS
-        Returns the titles of the ten steps of the setup, of the five of the removal or of the four of the stick
-        calibration (Stick-Kalibrierung), in their order.
+        Returns the titles of the ten steps of the setup, of the five of the removal, of the four of the stick
+        calibration (Stick-Kalibrierung) or of the two of the pairing (Kopplung), in their order.
     .DESCRIPTION
         Pure function. The window of the setup lists them before the run starts; Get-SetupPlan names the steps
         the same way.
@@ -10,14 +10,18 @@
         The steps of Uninstall-LichiiGamepad.
     .PARAMETER Calibration
         The steps of Invoke-StickCalibrationRun: connecting, then the three of Set-LichiiGamepadStickCalibration.
+    .PARAMETER Pairing
+        The steps of Start-LichiiGamepadPairing.
     #>
     [CmdletBinding()]
     [OutputType([string])]
     param(
         [switch]$Removal,
-        [switch]$Calibration
+        [switch]$Calibration,
+        [switch]$Pairing
     )
 
+    if ($Pairing) { return 'Port freigeben', 'GamePad koppeln' }
     if ($Calibration) { return 'GamePad verbinden', 'Sticks ruhen lassen', 'Sticks messen', 'Werte speichern' }
     if ($Removal) { return 'PC prüfen', 'Wächter', 'Treiber', 'Eingabeprofil', 'Dateien' }
     'PC prüfen', 'Brücke laden', 'Board flashen', 'GamePad koppeln', 'Tongerät', 'Lichii einstellen', 'Spielprofile', 'Spielanzeige', 'Wächter', 'Diagnose'

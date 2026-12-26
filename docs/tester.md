@@ -87,7 +87,7 @@ Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ ma
 - **Anderes Spiel:** Das Programm der Einrichtung starten, „Reparieren“ wählen und dort „Wächter neu anmelden“. Der Wächter ist das Hintergrundprogramm, das dein Spiel startet.
 - **Neue Spiele:** Lege sie in deinen Spieleordner und starte „Einrichtung starten“ noch einmal.
 - **Helligkeit:** HOME halten und Plus oder Minus drücken ([mehr](setup.md#helligkeit-des-gamepads)).
-- **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
+- **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu. Zurück zu Lichii geht das mit „Wii U GamePad koppeln“ im Startmenü, in v0.3.0 noch über „Reparieren“ und „GamePad neu koppeln“ ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
 
 ## Wenn etwas nicht geht
 

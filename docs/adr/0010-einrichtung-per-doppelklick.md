@@ -37,7 +37,7 @@ Gerade das Erweitern scheiterte. Windows stellt nach 15 Sekunden zurück, wenn d
 - **SignPath als vertrauenswürdigen Herausgeber eintragen,** damit die dritte Abfrage entfällt: Das gälte danach für jeden Treiber mit diesem Zertifikat, und SignPath signiert für viele Projekte.
 - **Eintrag unter „Installierte Apps“:** gehört zum Setup mit Startmenü (unten). Ohne ihn braucht die Deinstallation das Programm oder den Befehl.
 - **Fragen in der Konsole:** Das war die Ausgangslage. Vor dem ersten Befehl stehen zu viele Handgriffe.
-- **Installer mit Startmenü** (MSI, Inno Setup): Der kommt mit der Signatur und der Deinstallation, die [ADR 0008](0008-verbreitung-ueber-github-releases.md) für das Setup verlangt. Das Programm hier legt nichts im Startmenü an.
+- **Installer mit Startmenü** (MSI, Inno Setup): Der kommt mit der Signatur und der Deinstallation, die [ADR 0008](0008-verbreitung-ueber-github-releases.md) für das Setup verlangt. Das Programm hier legt nichts im Startmenü an. Nachtrag 2026‑12‑25: Eine Ausnahme ist die Verknüpfung „Wii U GamePad koppeln“ ([ADR 0011](0011-koppeln-ueber-den-waechter.md)).
 - **PS2EXE:** Es macht aus einem Skript eine `.exe`, und Virenscanner melden solche Programme oft. Der Wächter bräuchte das Modul trotzdem als Dateien.
 - **Starten mit `-EncodedCommand`:** fällt Virenscannern auf. Der Starter ruft stattdessen eine Skriptdatei mit `-File` auf.
 

@@ -99,7 +99,7 @@ function Get-SetupRemovalPlan {
     $check.Status = 'ReadOnly'
     $check
 
-    $watcher = if ($State.WatcherPresent) { 'Den Wächter beenden, seine Aufgabe und seinen Starter entfernen.' } else { '' }
+    $watcher = if ($State.WatcherPresent) { 'Den Wächter beenden, seine Aufgabe, seinen Starter und die Verknüpfung "Wii U GamePad koppeln" im Startmenü entfernen.' } else { '' }
     & $step 2 'Watcher' @($watcher) 'Es ist kein Wächter angemeldet.'
 
     $driver = @()

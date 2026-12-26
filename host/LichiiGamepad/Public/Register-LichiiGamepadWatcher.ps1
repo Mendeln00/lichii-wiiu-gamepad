@@ -18,6 +18,8 @@ function Register-LichiiGamepadWatcher {
         imports this module from where it is now and runs Start-LichiiGamepadWatcher. Run this command again
         after moving the module. Running it again replaces the settings; times not given take the defaults.
         A running watcher ends and starts again with the new settings.
+        The start menu gets the shortcut "Wii U GamePad koppeln". It opens the window that pairs the GamePad while the
+        watcher runs, for example after playing on the Wii U (#161).
     .PARAMETER GameProfile
         Name of the game profile (Spielprofil) that the watcher starts. It has to start eden-cli
         with the GamePad config (New-LichiiGamepadGameProfile). Tab completes the name from the list of game
@@ -125,6 +127,14 @@ function Register-LichiiGamepadWatcher {
     }
 
     $module = Get-WatcherModulePath
+    $shortcut = Get-PairingShortcutPath
+    if ($PSCmdlet.ShouldProcess($shortcut, 'Verknüpfung zum Koppeln des GamePads anlegen')) {
+        $argument = Get-PairingShortcutArgument -ScriptPath (Join-Path (Split-Path -Parent $module) 'Start-SetupWindow.ps1') -WatcherConfigPath $ConfigPath
+        # Only a convenience: without it the watcher still works, and Start-LichiiGamepadPairing does the same.
+        try { Save-PairingShortcut -Path $shortcut -StarterPath $starter -Argument $argument }
+        catch { Write-Warning "Die Verknüpfung zum Koppeln ließ sich nicht anlegen ($shortcut): $($_.Exception.Message)" }
+    }
+
     $command = "Import-Module '{0}' -ErrorAction Stop; Start-LichiiGamepadWatcher -ConfigPath '{1}'" -f
     ($module -replace "'", "''"), ($ConfigPath -replace "'", "''")
     $arguments = Join-CommandLineArgument -Argument @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', $command)

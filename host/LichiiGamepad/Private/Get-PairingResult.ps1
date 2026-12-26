@@ -57,6 +57,8 @@ function Get-PairingResult {
         The setup ended it after its time limit.
     .PARAMETER TimeoutSeconds
         The time limit, for the message.
+    .PARAMETER RetryHint
+        How to pair anew, for the message. Defaults to the way of the setup.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -65,14 +67,14 @@ function Get-PairingResult {
         [AllowNull()][Nullable[int]]$ExitCode,
         [AllowEmptyString()][string]$ErrorText = '',
         [switch]$TimedOut,
-        [int]$TimeoutSeconds = 0
+        [int]$TimeoutSeconds = 0,
+        [string]$RetryHint = 'Neu koppeln: die Einrichtung erneut starten, sie macht beim Koppeln weiter.'
     )
 
     if ($EventName -contains 'paired') {
         return [pscustomobject][ordered]@{ Status = 'Paired'; Message = '' }
     }
 
-    $again = 'Neu koppeln: die Einrichtung erneut starten, sie macht beim Koppeln weiter.'
     $forgotten = ''
     if ($EventName -contains 'pair') {
         $forgotten = ' Die Brücke hat ihr bisheriges GamePad schon vergessen.'
@@ -82,21 +84,21 @@ function Get-PairingResult {
 
     if ($TimedOut) {
         $status = 'Timeout'
-        $message = "Das GamePad hat sich in $TimeoutSeconds s nicht gekoppelt.$forgotten $again " +
+        $message = "Das GamePad hat sich in $TimeoutSeconds s nicht gekoppelt.$forgotten $RetryHint " +
         'Vorher das GamePad einschalten und SYNC erst drücken, wenn die Symbole dastehen.'
     }
     elseif ($ExitCode -eq 3) {
         $status = 'NoBridge'
-        $message = "toffee-cli findet das Board nicht.$detail Das Board am nativen USB-Port einstecken, mit einem Datenkabel. $again"
+        $message = "toffee-cli findet das Board nicht.$detail Das Board am nativen USB-Port einstecken, mit einem Datenkabel. $RetryHint"
     }
     elseif ($ErrorText -like "*Could not open the bridge's port*") {
         $status = 'PortBusy'
-        $message = "Den Port des Boards hält ein anderes Programm, etwa die Toffee-App oder der Wächter. Die Toffee-App schließen. $again"
+        $message = "Den Port des Boards hält ein anderes Programm, etwa die Toffee-App oder der Wächter. Die Toffee-App schließen. $RetryHint"
     }
     else {
         $status = 'Failed'
         $code = if ($null -eq $ExitCode) { 'ohne Exit-Code' } else { "mit $ExitCode" }
-        $message = "toffee-cli pair endete $code, ohne dass das GamePad gekoppelt war.$detail$forgotten $again"
+        $message = "toffee-cli pair endete $code, ohne dass das GamePad gekoppelt war.$detail$forgotten $RetryHint"
     }
     [pscustomobject][ordered]@{ Status = $status; Message = $message }
 }
