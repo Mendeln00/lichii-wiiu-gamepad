@@ -361,12 +361,14 @@ Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), [ADR 0012
 
 Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), [ADR 0012](../docs/adr/0012-spielauswahl-im-host-modul.md#home-im-spiel). Am PC geprüft am 2026‑12‑27 mit Lichii und einem nachgestellten GamePad: dreimal angehalten, zweimal weiter, einmal gewechselt. Am GamePad:
 
-- [ ] Kurz HOME: Bild und Ton des Spiels stehen, die Liste erscheint mit „Weiterspielen“, kein Desktop dazwischen.
-- [ ] „Weiterspielen“, HOME und B führen an dieselbe Stelle zurück. Ton und Bild laufen sauber weiter, auch nach einigen Minuten Pause.
-- [ ] Was in der Auswahl gedrückt oder berührt wird, bewirkt im Spiel nichts.
-- [ ] Ein anderes Spiel antippen: Die Warnung erscheint. „Nicht wechseln“ führt zur Liste, „Wechseln“ startet das andere Spiel. Stand 2026‑12‑27: Beim ersten Wechsel kam wieder die Liste und startete nach 5 s das alte Spiel, beim zweiten klappte es. Der Wächter hielt das alte Spiel, das gerade endete, für ein anderes Lichii. Das ist behoben und noch zu prüfen.
-- [ ] HOME halten mit Plus oder Minus ändert nur die Helligkeit und hält nichts an.
-- [ ] In der Pause aus und im Nachlauf wieder an: Die Auswahl ist noch da, das Spiel geht weiter. Bleibt das GamePad aus, endet das Spiel nach dem Nachlauf.
+- [x] Kurz HOME: Bild und Ton des Spiels stehen, die Liste erscheint mit „Weiterspielen“, kein Desktop dazwischen.
+- [x] „Weiterspielen“, HOME und B führen an dieselbe Stelle zurück. Ton und Bild laufen sauber weiter, auch nach einigen Minuten Pause.
+- [x] Was in der Auswahl gedrückt oder berührt wird, bewirkt im Spiel nichts.
+- [x] Ein anderes Spiel antippen: Die Warnung erscheint. „Nicht wechseln“ führt zur Liste, „Wechseln“ startet das andere Spiel. Stand 2026‑12‑27: Beim ersten Wechsel kam wieder die Liste und startete nach 5 s das alte Spiel, beim zweiten klappte es. Der Wächter hielt das alte Spiel, das gerade endete, für ein anderes Lichii. Das ist behoben, danach starteten drei Wechsel sofort das richtige Spiel.
+- [x] HOME halten mit Plus oder Minus ändert nur die Helligkeit und hält nichts an.
+- [x] In der Pause aus und im Nachlauf wieder an: Die Auswahl ist noch da, das Spiel geht weiter. Bleibt das GamePad aus, endet das Spiel nach dem Nachlauf.
+
+Bestanden am 2026‑12‑27, die längste Pause dauerte 163 s. Im Test kam es zu Ton‑Aussetzern und dünnen waagerechten Linien im Bild. Am schlechtesten lief es laut Log in den 15 Sekunden nach der langen Pause, bis hinunter auf 16 Bilder pro Sekunde. In dieser Zeit übersetzte der PC nebenher Lichii, meist mit 7 bis 9 Übersetzern auf 8 Kernen. Vom Anhalten kommt es nicht: In einer Messung ohne Übersetzung brauchte Lichii nach 163 s Pause nur eine Sekunde lang mehr Rechenzeit, danach so viel wie vorher. Woher die Linien kommen, ist nicht belegt. Beim Prüfen am GamePad deshalb nebenher nichts übersetzen und keine Tests laufen lassen.
 
 ## 6. Abnahme: Isolation und GamePad‑Konfiguration
 
