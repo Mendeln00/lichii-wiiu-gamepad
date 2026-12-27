@@ -1210,7 +1210,14 @@ Describe 'Suspend-WatcherGame' {
         $frozen.Dispose()
     }
 
-    It 'keeps what the GamePad sends meanwhile away from the game' {
+    It 'keeps what the GamePad sends meanwhile away from the game<Name>' -ForEach @(@{ Name = ''; Queue = 0 }, @{ Name = ', also with a queue of 128 KB'; Queue = 131072 }) {
+        if ($Queue) {
+            $script:Process.Kill()
+            $script:Trace = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).txt"
+            $script:Process = Start-Process -FilePath $script:Runner -ArgumentList "`"$script:Trace`" $Queue" -PassThru -WindowStyle Hidden
+            for ($i = 0; $i -lt 100 -and -not (Test-Path -LiteralPath $script:Trace); $i++) { Start-Sleep -Milliseconds 50 }
+            Test-Running | Should -BeTrue
+        }
         $port = [int](@(Read-Trace)[0] -replace 'port ')
         $socket = [System.Net.Sockets.UdpClient]::new([System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 0))
         $game = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, $port)

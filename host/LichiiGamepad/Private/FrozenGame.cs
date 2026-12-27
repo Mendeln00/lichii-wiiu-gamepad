@@ -110,16 +110,14 @@ namespace LichiiGamepad
     }
 
     // Keeps the buttons pressed in the picker away from the game. A frozen process reads nothing, so Windows queues what
-    // the bridge sends (about 64 KB, the first 3.7 s of a pause), and the game would get it all at once afterwards.
+    // the bridge sends (64 KB on Windows 11, the first 3.7 s of a pause), and the game would get it all at once afterwards.
     // Worthless messages right after freezing fill that queue, and Windows drops the rest. Lichii takes messages from any
     // sender and throws away those without the magic of DSU (udp_protocol.cpp, Validate).
     public static class PadQueue
     {
         private const int InterNetwork = 2, OwnerPid = 1; // AF_INET, UDP_TABLE_OWNER_PID
         private const int RowSize = 12;
-        // Windows takes messages until the queue holds 65536 bytes or more: two of the longest fill it. The first may go past
-        // the queue, straight to a program that was waiting for one.
-        private const int LongestMessage = 65507, Messages = 3;
+        private const int LongestMessage = 65507;
 
         // The UDP ports on which a process listens on all addresses, as Lichii's DSU client does (udp_client.cpp, Socket).
         public static int[] Ports(int processId)
@@ -148,14 +146,21 @@ namespace LichiiGamepad
             finally { Marshal.FreeHGlobal(table); }
         }
 
+        // How many of the longest messages fill a queue of this size. Windows takes messages until the queue holds that much
+        // or more, and the first may go past it, straight to a program that was waiting for one. Twice as many, because the
+        // rest costs nothing: Windows drops it. The size is the default of this Windows (131072 on Windows Server 2025),
+        // Lichii sets none of its own.
+        public static int MessagesToFill(int queueSize) { return 2 * (queueSize / LongestMessage + 2); }
+
         public static void Fill(int[] ports)
         {
             byte[] worthless = new byte[LongestMessage];
             using (UdpClient udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0)))
             {
+                int messages = MessagesToFill(udp.Client.ReceiveBufferSize);
                 foreach (int port in ports)
                 {
-                    for (int i = 0; i < Messages; i++) { udp.Send(worthless, worthless.Length, new IPEndPoint(IPAddress.Loopback, port)); }
+                    for (int i = 0; i < messages; i++) { udp.Send(worthless, worthless.Length, new IPEndPoint(IPAddress.Loopback, port)); }
                 }
             }
         }
