@@ -141,11 +141,13 @@ function Start-LichiiGamepadWatcher {
             else {
                 $null = $stop.WaitOne(250)
             }
-            if ($game -and $game.HasExited) {
+            # Not HasExited: that is true while Windows still takes the memory of the game down and holds its files.
+            if ($game -and $game.WaitForExit(0)) {
+                $endedId = $game.Id
                 $game.Dispose()
                 $game = $null
                 $gameWindow = [IntPtr]::Zero
-                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds; Blocker = Get-WatcherBlocker })
+                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds; Blocker = Get-WatcherBlocker -Except $endedId })
             }
             elseif ($game -and $state.Window -and -not $state.Frozen) {
                 $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null; Drawing = $null }

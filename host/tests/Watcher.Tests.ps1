@@ -1706,6 +1706,20 @@ Describe 'Game audio before each game' {
     }
 }
 
+Describe 'Get-WatcherBlocker' {
+    It 'names <Expected> when <Running> runs and <Except> has just ended' -ForEach @(
+        @{ Running = 'nothing'; Processes = @(); Except = 0; Expected = '' }
+        @{ Running = 'eden-cli 41'; Processes = @(@{ Name = 'eden-cli'; Id = 41 }); Except = 0; Expected = 'eden-cli' }
+        @{ Running = 'eden-cli 41'; Processes = @(@{ Name = 'eden-cli'; Id = 41 }); Except = 41; Expected = '' }
+        @{ Running = 'eden-cli 41 and 42'; Processes = @(@{ Name = 'eden-cli'; Id = 41 }, @{ Name = 'eden-cli'; Id = 42 }); Except = 41; Expected = 'eden-cli' }
+        @{ Running = 'lichii 43 and eden-cli 41'; Processes = @(@{ Name = 'lichii'; Id = 43 }, @{ Name = 'eden-cli'; Id = 41 }); Except = 41; Expected = 'lichii.exe' }
+    ) {
+        $script:Listed = @($Processes | ForEach-Object { [pscustomobject]$_ })
+        Mock -ModuleName LichiiGamepad Get-Process { $wanted = "$Name"; $script:Listed | Where-Object { $_.Name -eq $wanted } }
+        InModuleScope LichiiGamepad -Parameters @{ Except = $Except } { Get-WatcherBlocker -Except $Except } | Should -Be $Expected
+    }
+}
+
 Describe 'Close-ToffeeCli' {
     BeforeAll {
         # Stands in for the process: Kill may fail, as for a process that is ending already.
@@ -2041,6 +2055,11 @@ print $script:On
         It 'pauses the game with HOME, lets it go on, and changes to another one (#19)' {
             Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
             Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            # Windows still lists a game that has just ended. It must not count as another Lichii.
+            Mock -ModuleName LichiiGamepad Get-WatcherBlocker {
+                $trace = "$script:FakeGame.trace"
+                if (-not $Except -and (Test-Path -LiteralPath $trace) -and @(Get-Content -LiteralPath $trace)[-1] -eq 'closed') { 'eden-cli' } else { '' }
+            }
             $result = Invoke-WatcherRun -TwoGames -GamePad -ToffeeArgument $script:ToGameDisplay -Scenario @"
 $script:Ready
 wait-log Das Spiel liegt jetzt vor allen Fenstern
