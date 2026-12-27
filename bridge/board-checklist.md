@@ -364,7 +364,7 @@ Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), [ADR 0012
 - [ ] Kurz HOME: Bild und Ton des Spiels stehen, die Liste erscheint mit „Weiterspielen“, kein Desktop dazwischen.
 - [ ] „Weiterspielen“, HOME und B führen an dieselbe Stelle zurück. Ton und Bild laufen sauber weiter, auch nach einigen Minuten Pause.
 - [ ] Was in der Auswahl gedrückt oder berührt wird, bewirkt im Spiel nichts.
-- [ ] Ein anderes Spiel antippen: Die Warnung erscheint. „Nicht wechseln“ führt zur Liste, „Wechseln“ startet das andere Spiel.
+- [ ] Ein anderes Spiel antippen: Die Warnung erscheint. „Nicht wechseln“ führt zur Liste, „Wechseln“ startet das andere Spiel. Stand 2026‑12‑27: Beim ersten Wechsel kam wieder die Liste und startete nach 5 s das alte Spiel, beim zweiten klappte es. Der Wächter hielt das alte Spiel, das gerade endete, für ein anderes Lichii. Das ist behoben und noch zu prüfen.
 - [ ] HOME halten mit Plus oder Minus ändert nur die Helligkeit und hält nichts an.
 - [ ] In der Pause aus und im Nachlauf wieder an: Die Auswahl ist noch da, das Spiel geht weiter. Bleibt das GamePad aus, endet das Spiel nach dem Nachlauf.
 

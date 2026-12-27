@@ -34,7 +34,8 @@ Ergänzt am 2026‑12‑27.
 - **HOME zählt beim Loslassen, bis 700 ms und ohne Plus oder Minus.** HOME mit Plus oder Minus bleibt die Helligkeit.
 - **„Weiterspielen“ ist vorgewählt, ohne Countdown.** HOME und B führen auch zurück. Vor einem Wechsel fragt die Auswahl nach, vorgewählt ist „Nicht wechseln“.
 - **Eingefroren wird der ganze Prozess, über `NtChangeProcessState`.** Windows 11 hebt das von selbst auf, wenn der Wächter endet, auch bei einem Absturz. Windows 10 kennt die Funktion nicht. Dort nimmt der Wächter `NtSuspendProcess`, und nach einem Absturz des Wächters bliebe das Spiel stehen.
-- **Was in der Pause gedrückt wird, erreicht das Spiel nicht.** Windows hebt für das eingefrorene Lichii bis zu 64 KB DSU‑Daten auf, gemessen die ersten 3,7 s der Pause. Danach bekäme das Spiel sie auf einmal. Der Wächter füllt diesen Speicher deshalb gleich nach dem Einfrieren mit wertlosen Paketen, die Lichii verwirft.
+- **Was in der Pause gedrückt wird, erreicht das Spiel nicht.** Windows hebt für das eingefrorene Lichii DSU‑Daten auf: unter Windows 11 bis zu 64 KB, gemessen die ersten 3,7 s der Pause, unter Windows Server 2025 das Doppelte. Danach bekäme das Spiel sie auf einmal. Der Wächter füllt diesen Speicher deshalb gleich nach dem Einfrieren mit wertlosen Paketen, die Lichii verwirft.
+- **Das nächste Spiel startet erst, wenn das alte ganz beendet ist.** Beide nutzen dieselben Spielstände. Windows meldet ein Programm schon als beendet, während es noch etwa 50 ms lang Speicher und Dateien freigibt. Der Wächter wartet das ab.
 - **Fällt das GamePad in der Pause aus, bleibt das Spiel im Nachlauf eingefroren.** Kommt es zurück, ist die Auswahl noch offen.
 
 ## Verworfene Wege
