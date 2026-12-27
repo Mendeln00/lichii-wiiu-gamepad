@@ -167,7 +167,7 @@ function Get-SetupOption {
     & $option 'DisplayDriver' 8 'Anzeigetreiber neu installieren: Das GamePad zeigt kein Bild'
     & $option 'GameProfiles' 7 'Spielprofile neu anlegen: Spiele fehlen oder liegen jetzt woanders'
     & $option 'LichiiConfig' 6 'Lichii am GamePad zurücksetzen: Grafik oder Steuerung sind verstellt'
-    & $option 'Watcher' 9 'Wächter neu anmelden: Das Spiel startet nicht, oder es soll ein anderes sein'
+    & $option 'Watcher' 9 'Wächter neu anmelden: Am GamePad erscheinen keine Spiele, oder das gewählte startet nicht'
     & $option 'StickCalibration' 0 'Sticks kalibrieren: Ein Stick wandert, oder die Figur rennt in eine Richtung nicht'
 }
 

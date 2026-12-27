@@ -1233,7 +1233,7 @@ Describe 'Install-LichiiGamepad' {
         }
         $text = Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord])
         $text | Should -BeLike '*Schon erledigt*Brücke laden*Board flashen*GamePad koppeln*Tongerät*Wächter*'
-        $text | Should -BeLike '*Erledigt: Der Wächter ist angemeldet und startet "Spiel A"*'
+        $text | Should -BeLike '*Erledigt: Der Wächter ist angemeldet. Vorgewählt ist "Spiel A"*'
         # The audio device is there; the command only reads its name.
         Should -Invoke Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 1 -Exactly
     }
@@ -1403,7 +1403,7 @@ Describe 'Install-LichiiGamepad' {
         Set-DoneState
         $script:TaskArgument = New-TaskArgument -Module 'D:\Alt\lichii-wiiu-gamepad\LichiiGamepad\LichiiGamepad.psd1'
         $output = Invoke-Setup 6>&1
-        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*Diese Änderungen*Wächter anmelden*Er startet weiter "Spiel A"*'
+        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*Diese Änderungen*Wächter anmelden*Vorgewählt bleibt "Spiel A"*'
         Should -Invoke Read-SetupAnswer -ModuleName LichiiGamepad -Times 0 -Exactly
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $GameProfile -eq 'Spiel A' -and $Start }
     }

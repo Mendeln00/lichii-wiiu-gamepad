@@ -344,6 +344,19 @@ Für [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), den Feat
 
 Ergebnis nach [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) und [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), Messwerte in die Recherche.
 
+### Spielauswahl nach dem Einschalten
+
+Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), [ADR 0012](../docs/adr/0012-spielauswahl-im-host-modul.md). Am PC geprüft am 2026‑12‑26 mit einem nachgestellten GamePad. Am GamePad, erster Durchgang am 2026‑12‑26:
+
+- [x] Nach dem Einschalten erscheint die Liste mit Titelbildern, kein Desktop davor. Schrift und Bilder sind gut zu lesen. Stand 2026‑12‑26: Liste ja, davor war kurz der Desktop zu sehen. Mit dem Vorhang nicht mehr.
+- [x] Ziehen mit dem Finger: Die Liste folgt ohne Ruckeln, läuft nach und startet dabei nichts. Stand 2026‑12‑26: ja, nur die ersten beiden Züge ruckelten. In diesen Sekunden meldete die Brücke `PC_TX_FAILURE`, danach nicht mehr. Seit die Liste in ganzen Pixeln des GamePads rollt, ruckelt nichts mehr.
+- [ ] Antippen startet genau das getroffene Spiel, auch ganz oben und ganz unten. Stand 2026‑12‑27: am GamePad ohne Befund. Ein Start von ganz unten steht aber nicht im Log.
+- [x] Steuerkreuz, linker Stick, L und R blättern, gehalten läuft es weiter. A startet. Stand 2026‑12‑26: ja.
+- [x] Ohne Eingabe startet nach 5 s das vorgewählte Spiel. Eine Eingabe hält den Countdown an. Stand 2026‑12‑26: ja, auch laut Log.
+- [x] „startet …“ bleibt stehen, bis das Spiel zu sehen ist, ohne Desktop dazwischen. Stand 2026‑12‑26: nur bis Lichiis Fenster vorn lag. Bis zum ersten Bild war es schwarz mit hellem Rand oben und links. Seit „startet …“ bis zum ersten Bild bleibt, ist der Rand weg (2026‑12‑27, zwei Spiele).
+- [x] Aus und im Nachlauf wieder an: Das Spiel läuft ohne Auswahl weiter. Nach dem Nachlauf kommt die Auswahl, das eben gespielte Spiel steht oben. Stand 2026‑12‑26: ja. Beim zweiten Start blieb ein Spiel schwarz, mit Ton. Das liegt am Spielstand, den dieses Spiel beim allerersten Start anlegt: Mit einer Kopie davon blieb es auch ohne Wächter schwarz, beim Start danach war das Bild da.
+- [x] Am PC bleibt der Fokus, wo er war, während die Auswahl erscheint und ein Spiel startet. Stand 2026‑12‑26: Im Probelauf am PC nahm `eden-cli` beim Start den Fokus. Über den Wächter bleibt er, wo er war (2026‑12‑27).
+
 ## 6. Abnahme: Isolation und GamePad‑Konfiguration
 
 Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom` festhalten, etwa mit `Get-FileHash`. Stand 2026‑12‑05: Hashes nicht festgehalten. Stattdessen die Zeiten der letzten Änderung: `qt-config.ini` 2026‑12‑04 13:53, `config\input` zuletzt 2026‑12‑04 21:43, `config\custom` zuletzt 2026‑12‑03. Alle liegen vor dem ersten Start von `eden-cli` am 2026‑12‑05 und waren nach Block E unverändert.

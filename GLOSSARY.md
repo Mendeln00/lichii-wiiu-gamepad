@@ -85,8 +85,16 @@ _Avoid_: sdl2‑config, zweites Profil
 Ein Eintrag, der Lichii mit einem bestimmten Spiel am GamePad startet.
 
 **Wächter**:
-Ein Hintergrundprogramm auf dem Host, das Lichii am GamePad startet, sobald das GamePad eingeschaltet ist, und es beendet, wenn das GamePad nach einem Nachlauf aus bleibt.
+Ein Hintergrundprogramm auf dem Host, das nach dem Einschalten des GamePads die Spielauswahl zeigt, Lichii mit dem gewählten Spiel startet und es beendet, wenn das GamePad nach einem Nachlauf aus bleibt.
 _Avoid_: Watcher, Launcher, Autostart
+
+**Spielauswahl**:
+Die Liste der Spiele, die der Wächter nach dem Einschalten am GamePad zeigt. Ein Spiel startet durch Antippen oder A, ohne Eingabe nach 5 s das zuletzt gespielte.
+_Avoid_: Menü (das ist das Menü im Spiel, [#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)), Launcher, Startbildschirm
+
+**Vorhang**:
+Die dunkle Fläche, mit der der Wächter die Spielanzeige verdeckt, solange kein Spiel läuft, damit am GamePad nie der Desktop zu sehen ist.
+_Avoid_: Overlay, Abdeckung
 
 **Eingabeprofil**:
 Eine gespeicherte Tastenbelegung in Lichii (`config/input/<Name>.ini`). Das Host‑Modul legt `WiiU GamePad` an, die Belegung des DSU‑Pads der Brücke, und belegt damit Spieler 1 in der GamePad‑Konfiguration als Handheld.

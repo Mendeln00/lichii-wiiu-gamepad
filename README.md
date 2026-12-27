@@ -39,7 +39,7 @@ flowchart TD
   B -- "DSU" --> L
 ```
 
-- 🎮 **Einschalten und spielen.** Schaltest du das GamePad ein, startet das Spiel. Schaltest du es aus, endet das Spiel nach etwa einer Minute.
+- 🎮 **Einschalten und spielen.** Schaltest du das GamePad ein, wählst du dort dein Spiel. Schaltest du es aus, endet das Spiel nach etwa einer Minute.
 - 🖥️ **Dein PC bleibt frei.** Lichii läuft auf einer eigenen, unsichtbaren Anzeige mit eigenem Ton. Maus, Tastatur und Musik am PC stört es nicht.
 - 🕹️ **Alles dran.** Tasten, Sticks, Touch und Gyro steuern Lichii, und nur Lichii.
 
