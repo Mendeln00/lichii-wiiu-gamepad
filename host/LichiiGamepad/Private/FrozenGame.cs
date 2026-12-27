@@ -40,7 +40,12 @@ namespace LichiiGamepad
                 game.CloseHandles();
                 throw;
             }
-            try { PadQueue.Fill(PadQueue.Ports(processId)); }
+            try
+            {
+                int[] ports = PadQueue.Ports(processId);
+                PadQueue.Fill(ports);
+                if (ports.Length == 0) { game.Problem = "Es lauscht auf keinem UDP-Port."; }
+            }
             catch (Exception exception) { game.Problem = exception.Message; }
             return game;
         }

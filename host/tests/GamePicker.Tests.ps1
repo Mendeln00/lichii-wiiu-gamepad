@@ -1088,7 +1088,7 @@ Describe 'Show-GamePickerWindow' {
                 Start-Sleep -Milliseconds 40
             }
         }
-        function New-Bridge {
+        function Open-Bridge {
             $socket = [System.Net.Sockets.UdpClient]::new([System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 0))
             $socket.Client.ReceiveTimeout = 5000
             $socket
@@ -1107,7 +1107,7 @@ Describe 'Show-GamePickerWindow' {
     }
 
     It 'follows the input of the GamePad' {
-        $socket = New-Bridge
+        $socket = Open-Bridge
         $window = $null
         try {
             $window = Open-TestPicker -Seconds 30 -Port $socket.Client.LocalEndPoint.Port
@@ -1125,7 +1125,7 @@ Describe 'Show-GamePickerWindow' {
     }
 
     It 'says when the player goes back into the paused game' {
-        $socket = New-Bridge
+        $socket = Open-Bridge
         $window = $null
         try {
             $window = Open-TestPicker -Seconds 0.1 -Port $socket.Client.LocalEndPoint.Port -Paused
@@ -1142,7 +1142,7 @@ Describe 'Show-GamePickerWindow' {
     }
 
     It 'hears HOME while a game runs' {
-        $socket = New-Bridge
+        $socket = Open-Bridge
         $key = InModuleScope LichiiGamepad -Parameters @{ Port = $socket.Client.LocalEndPoint.Port } { Open-HomeKey -DsuPort $Port }
         try {
             Send-Button $socket 'None', 'A', 'None'

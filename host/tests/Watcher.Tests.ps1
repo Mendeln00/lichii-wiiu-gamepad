@@ -20,6 +20,9 @@
     # Opens the stop signal of the session's watcher, or creates it. The last Describe checks nobody set it.
     $script:SessionStop = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $script:SessionStopName)
 
+    # The stand-in for toffee-cli, and what lets it play the GamePad.
+    $script:FakeToffeeSource = (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs'), (Join-Path $PSScriptRoot '..\..\research\tools\DsuProbe.cs')
+
     # Times in the tests are seconds since the watcher started; the state machine takes milliseconds.
     function Get-Status([double]$At, [bool]$Ready, [string]$Blocker = '') {
         @{ Kind = 'Status'; Time = $At * 1000; Ready = $Ready; Blocker = $Blocker }
@@ -1834,7 +1837,7 @@ public static class WatcherTestWindow
         $script:FakeToffee = Join-Path $script:Bin 'toffee-cli.exe'
         $script:FakeGame = Join-Path $script:LichiiDir 'eden-cli.exe'
         $script:FakeLichii = Join-Path $script:OtherDir 'lichii.exe'
-        & $compile -SourcePath (Join-Path $fixtures 'FakeToffee.cs'), (Join-Path $PSScriptRoot '..\..\research\tools\DsuProbe.cs') -OutputPath $script:FakeToffee -Target exe
+        & $compile -SourcePath $script:FakeToffeeSource -OutputPath $script:FakeToffee -Target exe
         & $compile -SourcePath (Join-Path $fixtures 'FakeGame.cs') -OutputPath $script:FakeGame -Target winexe -Reference 'System.Windows.Forms.dll', 'System.Drawing.dll'
         Copy-Item -LiteralPath $script:FakeGame -Destination $script:FakeLichii
 
@@ -2647,7 +2650,7 @@ Describe 'Stop-LichiiGamepadWatcher' {
         $script:Folder = Join-Path $TestDrive 'stop'
         $null = New-Item -ItemType Directory -Path $script:Folder
         $script:FakeToffee = Join-Path $script:Folder 'toffee-cli.exe'
-        & $compile -SourcePath (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
+        & $compile -SourcePath $script:FakeToffeeSource -OutputPath $script:FakeToffee -Target exe
     }
 
     It 'ends a running watcher, which ends its toffee-cli' {
@@ -2695,7 +2698,7 @@ Describe 'Start-LichiiGamepadPairing' {
         $script:PairFolder = Join-Path $TestDrive 'pair'
         $null = New-Item -ItemType Directory -Path $script:PairFolder
         $script:FakeToffee = Join-Path $script:PairFolder 'toffee-cli.exe'
-        & $compile -SourcePath (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
+        & $compile -SourcePath $script:FakeToffeeSource -OutputPath $script:FakeToffee -Target exe
         $script:PairConfig = Join-Path $script:PairFolder 'watcher.json'
         @{ GameProfile = '<Spiel>'; ToffeeCliPath = $script:FakeToffee } |
             ConvertTo-Json | Set-Content -LiteralPath $script:PairConfig -Encoding UTF8
