@@ -97,12 +97,53 @@ namespace LichiiGamepad
         }
     }
 
+    // A short press on HOME, counted when it is released: with Plus or Minus HOME sets the brightness of the GamePad
+    // (toffee-cli), and a long press stays free for a menu.
+    public sealed class HomePress
+    {
+        private const double Longest = 700;
+        // After a gap in the pad data this long nobody knows what HOME did meanwhile.
+        private const double SilenceLimit = 500;
+
+        // HOME that was down before the first pad data does not count until it was released.
+        private bool primed, down, spoiled;
+        private double since, last;
+
+        // Takes what the GamePad reports and returns whether a short press just ended.
+        public bool Input(PadSample sample, double time)
+        {
+            if (!sample.Connected || time - last > SilenceLimit) { primed = false; }
+            last = time;
+            bool home = sample.Connected && (sample.Buttons & PadButtons.Home) != 0;
+            if (!primed)
+            {
+                primed = sample.Connected && !home;
+                down = false;
+                return false;
+            }
+            if (home && !down)
+            {
+                since = time;
+                spoiled = false;
+            }
+            bool ended = down && !home;
+            down = home;
+            if (home && (sample.Buttons & (PadButtons.Plus | PadButtons.Minus)) != 0) { spoiled = true; }
+            return ended && !spoiled && time - since <= Longest;
+        }
+    }
+
     // The list and its input. Lengths count in points of the GamePad's screen, 854 x 480, times in milliseconds.
     public sealed class PickerModel
     {
         public const double Width = 854, Height = 480;
         public const double CoverLeft = 28, CoverTop = 28, CoverSize = 276;
         public const double ButtonTop = 324, ButtonHeight = 56;
+        // Below it the button B, back into the paused game.
+        public const double BackTop = 388;
+        // The question before another game replaces the paused one: a panel with two buttons.
+        public const double QuestionLeft = 117, QuestionTop = 119, QuestionWidth = 620, QuestionHeight = 242;
+        public const double AnswerLeft = 149, AnswerTop = 273, AnswerWidth = 271, AnswerHeight = 60, AnswerGap = 14;
         public const double ListLeft = 324, ListRight = 834;
         public const double RowHeight = 62, HeadHeight = 36, ListPadding = 20;
 
@@ -134,6 +175,8 @@ namespace LichiiGamepad
         private PadButtons repeat;
         private double repeatAt;
 
+        // fingerDown is what the GamePad reports, touching a finger that counts.
+        private bool fingerDown;
         private bool touching;
         private bool ignoreTouch;
         private bool canTap;
@@ -143,18 +186,30 @@ namespace LichiiGamepad
         private readonly List<double[]> trail = new List<double[]>();
         private double swing;
         private double target;
+        private bool onBack;
+        private readonly HomePress home = new HomePress();
+        // The row the player left the paused list with, -1 before. It counts once every button and the finger are up: the
+        // game that goes on then would take a button that is still down as a new press.
+        private int leaving = -1;
 
         public PickerModel(int count, int recent, int selected, double autoStartSeconds)
+            : this(count, recent, selected, autoStartSeconds, false) { }
+
+        // paused: HOME opened the list over a running game. That game waits in the first row, and nothing starts by itself.
+        public PickerModel(int count, int recent, int selected, double autoStartSeconds, bool paused)
         {
             if (count < 1) { throw new ArgumentOutOfRangeException("count"); }
             if (selected < 0 || selected >= count) { throw new ArgumentOutOfRangeException("selected"); }
             Count = count;
             Recent = Math.Max(0, Math.Min(recent, count));
             Selected = selected;
+            Paused = paused;
             autoStart = autoStartSeconds * 1000;
-            AutoStartLeft = autoStart;
+            AutoStartLeft = paused ? -1 : autoStart;
             Chosen = -1;
             Pressed = -1;
+            Asking = -1;
+            PressedAnswer = -1;
             Reveal();
             Scroll = target;
         }
@@ -165,6 +220,16 @@ namespace LichiiGamepad
         public int Selected { get; private set; }
         // The game to start, -1 until it is clear.
         public int Chosen { get; private set; }
+        public bool Paused { get; private set; }
+        // True once the player goes back into the paused game.
+        public bool Continued { get; private set; }
+        // The row of the game that would replace the paused one while the question is open, otherwise -1.
+        public int Asking { get; private set; }
+        // Which answer has the focus: false "Nicht wechseln", true "Wechseln".
+        public bool SwitchFocused { get; private set; }
+        // The answer under the finger, 0 or 1, -1 for none.
+        public int PressedAnswer { get; private set; }
+        public bool ShowsBack { get { return Paused && Selected != 0; } }
         // True when nobody chose and the time ran out.
         public bool ChosenByTime { get; private set; }
         // The row under the finger, -1 for none.
@@ -211,7 +276,7 @@ namespace LichiiGamepad
             }
             double step = Math.Max(0, time - now);
             now = time;
-            if (Chosen >= 0) { return; }
+            if (Chosen >= 0 || Continued) { return; }
 
             if (time - lastSample > SilenceLimit) { Release(); }
             if (AutoStartLeft >= 0)
@@ -247,13 +312,20 @@ namespace LichiiGamepad
         // What the GamePad reports. Call Tick with the same time first.
         public void Input(PadSample sample, double time)
         {
-            if (Chosen >= 0) { return; }
+            if (Chosen >= 0 || Continued) { return; }
+            bool homePressed = home.Input(sample, time);
             if (!sample.Connected)
             {
                 Release();
                 return;
             }
             lastSample = time;
+            fingerDown = sample.Touched;
+            if (leaving >= 0)
+            {
+                if (sample.Buttons == PadButtons.None && !sample.Touched) { FinishLeaving(); }
+                return;
+            }
             PadButtons down = sample.Buttons | ReadStick(sample);
             if (!primed)
             {
@@ -265,9 +337,21 @@ namespace LichiiGamepad
 
             PadButtons pressed = down & ~held;
             held = down;
+            if (Paused && (homePressed || (pressed & PadButtons.B) != 0))
+            {
+                if (Asking >= 0) { CloseQuestion(); }
+                else { Leave(0); }
+                return;
+            }
+            if (!sample.Touched) { ignoreTouch = false; }
+            if (Asking >= 0)
+            {
+                InputQuestion(sample, pressed);
+                return;
+            }
             if ((pressed & PadButtons.A) != 0)
             {
-                Choose(Selected);
+                Pick(Selected);
                 return;
             }
             if (pressed != PadButtons.None) { AutoStartLeft = -1; }
@@ -281,7 +365,6 @@ namespace LichiiGamepad
             }
             if ((repeat & down) == 0) { repeat = PadButtons.None; }
 
-            if (!sample.Touched) { ignoreTouch = false; }
             if (ignoreTouch) { return; }
             if (sample.Touched) { Touch(sample.TouchX * Width, sample.TouchY * Height, time); }
             else if (touching) { Lift(); }
@@ -303,6 +386,7 @@ namespace LichiiGamepad
                 startScroll = Scroll;
                 inList = x >= ListLeft;
                 onButton = canTap && IsButton(x, y);
+                onBack = canTap && IsBack(x, y);
                 Pressed = canTap ? RowAt(x, y) : -1;
                 trail.Clear();
             }
@@ -353,8 +437,99 @@ namespace LichiiGamepad
             int row = Pressed;
             Pressed = -1;
             if (!canTap) { return; }
-            if (row >= 0) { Choose(row); }
-            else if (onButton && IsButton(touchX, touchY)) { Choose(Selected); }
+            if (row >= 0) { Pick(row); }
+            else if (onButton && IsButton(touchX, touchY)) { Pick(Selected); }
+            else if (onBack && IsBack(touchX, touchY)) { Leave(0); }
+        }
+
+        private void InputQuestion(PadSample sample, PadButtons pressed)
+        {
+            if ((pressed & PadButtons.A) != 0)
+            {
+                Answer(SwitchFocused);
+                return;
+            }
+            if ((pressed & (PadButtons.Left | PadButtons.L)) != 0) { SwitchFocused = false; }
+            else if ((pressed & (PadButtons.Right | PadButtons.R)) != 0) { SwitchFocused = true; }
+
+            if (ignoreTouch) { return; }
+            if (sample.Touched)
+            {
+                touchX = sample.TouchX * Width;
+                touchY = sample.TouchY * Height;
+                int under = AnswerAt(touchX, touchY);
+                if (!touching)
+                {
+                    touching = true;
+                    PressedAnswer = under;
+                }
+                // A finger that leaves the button answers nothing.
+                else if (under != PressedAnswer) { PressedAnswer = -1; }
+            }
+            else if (touching)
+            {
+                int answer = PressedAnswer;
+                touching = false;
+                PressedAnswer = -1;
+                if (answer >= 0) { Answer(answer == 1); }
+            }
+        }
+
+        private void Answer(bool change)
+        {
+            if (change) { Leave(Asking); }
+            else { CloseQuestion(); }
+        }
+
+        private void CloseQuestion()
+        {
+            Asking = -1;
+            SwitchFocused = false;
+            DropTouch();
+        }
+
+        // A finger that is still down belongs to what was on the screen before.
+        private void DropTouch()
+        {
+            ignoreTouch = fingerDown;
+            touching = false;
+            Dragging = false;
+            Pressed = -1;
+            PressedAnswer = -1;
+            repeat = PadButtons.None;
+            swing = 0;
+            target = Scroll;
+        }
+
+        // The button A or a tap on a row.
+        private void Pick(int row)
+        {
+            if (!Paused)
+            {
+                Choose(row);
+                return;
+            }
+            Selected = row;
+            DropTouch();
+            if (row == 0)
+            {
+                Leave(0);
+                return;
+            }
+            // "Nicht wechseln" has the focus: whoever presses A twice loses nothing.
+            Asking = row;
+        }
+
+        private void Leave(int row)
+        {
+            DropTouch();
+            leaving = row;
+        }
+
+        private void FinishLeaving()
+        {
+            if (leaving == 0) { Continued = true; }
+            else { Choose(leaving); }
         }
 
         // The GamePad went silent: an open tap starts nothing, and what is still down afterwards is no new input.
@@ -364,8 +539,10 @@ namespace LichiiGamepad
             touching = false;
             Dragging = false;
             Pressed = -1;
+            PressedAnswer = -1;
             stick = PadButtons.None;
             repeat = PadButtons.None;
+            if (leaving >= 0) { FinishLeaving(); }
         }
 
         private void Choose(int row)
@@ -426,6 +603,20 @@ namespace LichiiGamepad
         private static bool IsButton(double x, double y)
         {
             return x >= CoverLeft && x <= CoverLeft + CoverSize && y >= ButtonTop && y <= ButtonTop + ButtonHeight;
+        }
+
+        private bool IsBack(double x, double y)
+        {
+            return ShowsBack && x >= CoverLeft && x <= CoverLeft + CoverSize && y >= BackTop && y <= BackTop + ButtonHeight;
+        }
+
+        // The answer at a point of the screen: 0 "Nicht wechseln", 1 "Wechseln", -1 for none.
+        private static int AnswerAt(double x, double y)
+        {
+            if (y < AnswerTop || y > AnswerTop + AnswerHeight) { return -1; }
+            if (x >= AnswerLeft && x <= AnswerLeft + AnswerWidth) { return 0; }
+            double second = AnswerLeft + AnswerWidth + AnswerGap;
+            return x >= second && x <= second + AnswerWidth ? 1 : -1;
         }
 
         private PadButtons ReadStick(PadSample sample)

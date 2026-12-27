@@ -23,14 +23,14 @@
         $info.State = $State
         $pad = [DsuProbe.PadState]::new()
         $pad.LeftX = $LeftX; $pad.LeftY = $LeftY; $pad.RightX = 128; $pad.RightY = 128
-        $pad.Home = $HomeButton
+        $bits = [int][LichiiGamepad.PadButtons]$Buttons
+        $pad.Home = $HomeButton -or ($bits -band 0x10000)
         if ($Touch) {
             $pad.Touch1Active = $true
             $pad.Touch1X = [Math]::Round($Touch[0] / 854 * 1919)
             $pad.Touch1Y = [Math]::Round($Touch[1] / 480 * 941)
         }
         $packet = [DsuProbe.Protocol]::BuildPadDataResponse(7, $info, 42, 0, $pad)
-        $bits = [int][LichiiGamepad.PadButtons]$Buttons
         $packet[36] = $bits -band 0xFF
         $packet[37] = ($bits -shr 8) -band 0xFF
         [byte[]]::new(4).CopyTo($packet, 8)
@@ -40,8 +40,9 @@
 
     # A list that is open since second 0, with nothing pressed so far. The GamePad sends all the time; a gap of more
     # than 500 ms would count as lost.
-    function Get-Picker([int]$Count = 40, [int]$Recent = 6, [int]$Selected = 0, [double]$Seconds = 5) {
-        $picker = [LichiiGamepad.PickerModel]::new($Count, $Recent, $Selected, $Seconds)
+    # Paused: opened with HOME over a game that stands still.
+    function Get-Picker([int]$Count = 40, [int]$Recent = 6, [int]$Selected = 0, [double]$Seconds = 5, [switch]$Paused) {
+        $picker = [LichiiGamepad.PickerModel]::new($Count, $Recent, $Selected, $Seconds, $Paused)
         foreach ($t in 0, 300, 600, 900) { Send $picker $t }
         $picker
     }
@@ -179,11 +180,7 @@ Describe 'PickerModel' {
             @{ Name = 'a direction'; Buttons = 'Down' }, @{ Name = 'HOME'; Buttons = 'Home' }, @{ Name = 'B'; Buttons = 'B' }, @{ Name = 'Plus'; Buttons = 'Plus' }
         ) {
             $picker = Get-Picker
-            if ($Buttons -eq 'Home') {
-                $picker.Tick(1000)
-                $picker.Input([LichiiGamepad.PadSample]::Parse((Get-PadPacket -HomeButton), 0), 1000)
-            }
-            else { Push $picker 1000 $Buttons }
+            Push $picker 1000 $Buttons
             $picker.AutoStartLeft | Should -Be -1
             Rest $picker 1100 7000
             $picker.Chosen | Should -Be -1
@@ -511,6 +508,142 @@ Describe 'PickerModel' {
         }
     }
 
+    Context 'opened with HOME over a game' {
+        It 'has the paused game selected and never starts anything by itself' {
+            $picker = Get-Picker -Paused
+            $picker.AutoStartLeft | Should -Be -1
+            Rest $picker 910 9000
+            $picker.Chosen, $picker.Selected | Should -Be -1, 0
+            $picker.Continued | Should -BeFalse
+        }
+
+        It 'goes back into the game with <Name>, once everything is released' -ForEach @(
+            @{ Name = 'A'; Buttons = 'A'; Down = 0; Touch = $null }, @{ Name = 'B'; Buttons = 'B'; Down = 0; Touch = $null }
+            @{ Name = 'B from another row'; Buttons = 'B'; Down = 3; Touch = $null }
+            @{ Name = 'a tap on its row'; Buttons = 'None'; Down = 0; Touch = 500, 87 }
+            @{ Name = 'a tap on the button'; Buttons = 'None'; Down = 0; Touch = 160, 350 }
+            @{ Name = 'a tap on the button back'; Buttons = 'None'; Down = 2; Touch = 160, 410 }
+        ) {
+            $picker = Get-Picker -Paused
+            for ($i = 0; $i -lt $Down; $i++) { Push $picker (1000 + $i * 100) 'Down' }
+            Send $picker 1300 $Buttons -Touch $Touch
+            $picker.Continued | Should -BeFalse
+            Send $picker 1350
+            # After a tap the game goes on with the next pad data.
+            Send $picker 1360
+            $picker.Continued | Should -BeTrue
+            $picker.Chosen | Should -Be -1
+        }
+
+        It 'goes back into the game with HOME' {
+            $picker = Get-Picker -Paused
+            Push $picker 1000 'Home'
+            Send $picker 1060
+            $picker.Continued | Should -BeTrue
+        }
+
+        It 'does not go back while a button is still down, which the game would take as pressed' {
+            $picker = Get-Picker -Paused
+            Send $picker 1000 'A, ZR'
+            Send $picker 1100 'ZR'
+            $picker.Continued | Should -BeFalse
+            Send $picker 1200
+            $picker.Continued | Should -BeTrue
+        }
+
+        It 'goes back when the GamePad goes silent with the button down' {
+            $picker = Get-Picker -Paused
+            Send $picker 1000 'B'
+            $picker.Tick(1600)
+            $picker.Continued | Should -BeTrue
+        }
+
+        It 'does not count the HOME that opened it, nor HOME with Plus, nor a long one' {
+            $picker = [LichiiGamepad.PickerModel]::new(5, 0, 0, 5, $true)
+            foreach ($t in 0, 50) { Send $picker $t 'Home' }
+            Send $picker 100
+            Send $picker 200 'Home'
+            Send $picker 250 'Home, Plus'
+            Send $picker 300 'Home'
+            Send $picker 350
+            for ($t = 400; $t -le 1200; $t += 100) { Send $picker $t 'Home' }
+            Rest $picker 1300 1400
+            $picker.Continued | Should -BeFalse
+        }
+
+        It 'asks before another game replaces it, with <Name>' -ForEach @(
+            @{ Name = 'A'; Tap = $false }, @{ Name = 'a tap'; Tap = $true }
+        ) {
+            $picker = Get-Picker -Paused
+            if ($Tap) { Send $picker 1000 -Touch (Get-RowPoint $picker 2) }
+            else {
+                Push $picker 1000 'Down'
+                Push $picker 1100 'Down'
+                Send $picker 1200 'A'
+            }
+            Send $picker 1250
+            Rest $picker 1260 1500
+            $picker.Asking, $picker.Selected, $picker.Chosen | Should -Be 2, 2, -1
+            $picker.SwitchFocused | Should -BeFalse
+        }
+
+        It 'keeps the game when A is pressed twice' {
+            $picker = Get-Picker -Paused
+            foreach ($step in 'Down', 'A', 'A') { Push $picker ([double]($time = 100 + [Math]::Max(900, $time))) $step }
+            $picker.Asking, $picker.Chosen | Should -Be -1, -1
+            $picker.Continued | Should -BeFalse
+            $picker.Selected | Should -Be 1
+        }
+
+        It 'answers the question with <Name>' -ForEach @(
+            @{ Name = 'Right and A'; Steps = 'Right', 'A'; Chosen = 1 }, @{ Name = 'R and A'; Steps = 'R', 'A'; Chosen = 1 }
+            @{ Name = 'Right, Left and A'; Steps = 'Right', 'Left', 'A'; Chosen = -1 }
+            @{ Name = 'B'; Steps = 'Right', 'B'; Chosen = -1 }, @{ Name = 'HOME'; Steps = 'Right', 'Home'; Chosen = -1 }
+        ) {
+            $picker = Get-Picker -Paused
+            $time = 1000
+            foreach ($step in @('Down', 'A') + $Steps) { Push $picker $time $step; $time += 100 }
+            Send $picker $time
+            $picker.Chosen | Should -Be $Chosen
+            $picker.Continued | Should -BeFalse
+            if ($Chosen -lt 0) { $picker.Asking | Should -Be -1 }
+        }
+
+        It 'answers the question with a tap on <Name>' -ForEach @(
+            @{ Name = 'Wechseln'; X = 560; Asking = 1; Chosen = 1 }, @{ Name = 'Nicht wechseln'; X = 280; Asking = -1; Chosen = -1 }
+            @{ Name = 'neither'; X = 60; Asking = 1; Chosen = -1 }
+        ) {
+            $picker = Get-Picker -Paused
+            Push $picker 1000 'Down'
+            Push $picker 1100 'A'
+            Send $picker 1200 -Touch $X, 300
+            Send $picker 1250
+            Send $picker 1260
+            $picker.Asking, $picker.Chosen | Should -Be $Asking, $Chosen
+        }
+
+        It 'does not answer with the finger that opened the question, nor with one that slides off' {
+            $picker = Get-Picker -Paused
+            Push $picker 1000 'Down'
+            Send $picker 1100 'A' -Touch 560, 300
+            Send $picker 1150 -Touch 560, 300
+            Send $picker 1200
+            $picker.Asking | Should -Be 1
+            Send $picker 1300 -Touch 560, 300
+            Send $picker 1350 -Touch 560, 100
+            Send $picker 1400 -Touch 560, 300
+            Send $picker 1450
+            $picker.Asking, $picker.Chosen | Should -Be 1, -1
+        }
+
+        It 'works with a single game' {
+            $picker = Get-Picker -Count 1 -Recent 1 -Paused
+            Push $picker 1000 'Down'
+            Push $picker 1100 'A'
+            $picker.Continued | Should -BeTrue
+        }
+    }
+
     It 'takes nothing after the choice' {
         $picker = Get-Picker
         Push $picker 1000 'A'
@@ -519,6 +652,47 @@ Describe 'PickerModel' {
         $picker.Tick(9000)
         $picker.Chosen | Should -Be 0
         $picker.Selected | Should -Be 0
+    }
+}
+
+Describe 'HomePress' {
+    BeforeAll {
+        # Feeds "<milliseconds> <buttons>" and returns when a short press ended. The GamePad sends every 100 ms.
+        function Get-Press([object[]]$Steps) {
+            $press = [LichiiGamepad.HomePress]::new()
+            for ($i = 0; $i -lt $Steps.Count; $i++) {
+                $time, $buttons = $Steps[$i]
+                $end = if ($i + 1 -lt $Steps.Count) { $Steps[$i + 1][0] } else { $time + 1 }
+                $sample = [LichiiGamepad.PadSample]::new()
+                $sample.Connected = $buttons -ne 'Off'
+                if ($sample.Connected) { $sample.Buttons = $buttons }
+                if ($buttons -eq 'Silence') { continue }
+                for ($t = $time; $t -lt $end; $t += 100) { if ($press.Input($sample, $t)) { $t } }
+            }
+        }
+    }
+
+    It 'counts a short press when it ends' {
+        Get-Press (0, 'None'), (1000, 'Home'), (1200, 'None'), (3000, 'Home'), (3700, 'None') | Should -Be 1200, 3700
+        Get-Press (0, 'None'), (1000, 'A, Home'), (1200, 'A') | Should -Be 1200
+    }
+
+    It 'counts nothing for <Name>' -ForEach @(
+        @{ Name = 'a long press'; Steps = (0, 'None'), (1000, 'Home'), (1800, 'None') }
+        @{ Name = 'HOME with Plus, which sets the brightness'; Steps = (0, 'None'), (1000, 'Home'), (1100, 'Home, Plus'), (1200, 'Home'), (1300, 'None') }
+        @{ Name = 'HOME with Minus'; Steps = (0, 'None'), (1000, 'Minus'), (1100, 'Home, Minus'), (1200, 'None') }
+        @{ Name = 'HOME that was down before'; Steps = (0, 'Home'), (200, 'None') }
+        @{ Name = 'a GamePad that went off with HOME down'; Steps = (0, 'None'), (1000, 'Home'), (1100, 'Off'), (1200, 'None') }
+        @{ Name = 'other buttons'; Steps = (0, 'None'), (1000, 'A'), (1200, 'None') }
+    ) {
+        Get-Press $Steps | Should -BeNullOrEmpty
+    }
+
+    It 'counts nothing for HOME that was released while the pad data had a gap' {
+        $press = [LichiiGamepad.HomePress]::new()
+        $none = [LichiiGamepad.PadSample]::new(); $none.Connected = $true
+        $down = [LichiiGamepad.PadSample]::new(); $down.Connected = $true; $down.Buttons = 'Home'
+        $press.Input($none, 0), $press.Input($none, 100), $press.Input($down, 200), $press.Input($none, 750) | Should -Be $false, $false, $false, $false
     }
 }
 
@@ -686,6 +860,18 @@ Describe 'Select-PickerGame' {
         $choice.Games.Title | Should -Be 'a', 'b'
     }
 
+    It 'puts the paused game first, played last or not, and selects it' {
+        $games = @('A', 'B', 'C' | ForEach-Object { Get-TestProfile $_ })
+        $choice = & $SelectGame -GameProfile $games -LastPlayed @{ A = 100; B = 200 } -Default 'A' -Paused 'C'
+        $choice.Games.Name | Should -Be 'C', 'B', 'A'
+        $choice.Recent, $choice.Selected | Should -Be 3, 0
+        (& $SelectGame -GameProfile $games -Default 'B' -Paused 'C').Games.Name | Should -Be 'C', 'A', 'B'
+    }
+
+    It 'throws when the paused game is not in the list any more' {
+        { & $SelectGame -GameProfile @(Get-TestProfile 'A') -Paused 'Weg' } | Should -Throw '*"Weg" steht nicht mehr*'
+    }
+
     It 'leaves out what does not start eden-cli' {
         (& $SelectGame -GameProfile @(Get-TestProfile 'a'; Get-TestProfile 'b' -Program 'lichii')).Games.Name | Should -Be 'a'
     }
@@ -717,6 +903,7 @@ Describe 'Open-GamePicker' {
         }
         Mock -ModuleName LichiiGamepad Show-GamePickerWindow { 'window' }
         $script:Open = { InModuleScope LichiiGamepad -Parameters @{ Setting = $script:Setting; Last = $script:Last } { Open-GamePicker -Setting $Setting -LastPlayedPath $Last } }
+        $script:OpenPaused = { InModuleScope LichiiGamepad -Parameters @{ Setting = $script:Setting; Last = $script:Last } { Open-GamePicker -Setting $Setting -LastPlayedPath $Last -Paused 'A' } }
     }
 
     It 'shows the games on the game display and names them in the order shown' {
@@ -734,6 +921,16 @@ Describe 'Open-GamePicker' {
         if ($Games) { Save-Profile $Games }
         & $Open | Should -BeNullOrEmpty
         Should -Invoke -ModuleName LichiiGamepad Show-GamePickerWindow -Times 0 -Exactly
+    }
+
+    It 'lies over a paused game, which comes first, also when it is the only one' {
+        foreach ($games in @('C', 'A'), @('A')) {
+            Save-Profile $games
+            $picker = & $OpenPaused
+            $picker.Names | Should -Be @($games | Sort-Object)
+            $picker.Selected | Should -Be 'A'
+        }
+        Should -Invoke -ModuleName LichiiGamepad Show-GamePickerWindow -Times 2 -Exactly -ParameterFilter { $Paused }
     }
 
     It 'throws when the game display is missing' {
@@ -802,6 +999,57 @@ Describe 'PickerPainter' {
         Get-Pixel $model 800 50 | Should -Be '7,22,27'
     }
 
+    It 'marks the paused game in the list' {
+        Get-Pixel (Get-Picker -Count 4 -Recent 0 -Paused) 717 51 | Should -Be '43,33,0'
+        Get-Pixel (Get-Picker -Count 4 -Recent 0) 717 51 | Should -Be '255,210,74'
+        $model = Get-Picker -Count 4 -Recent 0 -Paused
+        Push $model 1000 'Down'
+        Get-Pixel $model 717 51 | Should -Be '255,210,74'
+    }
+
+    It 'shows the question over the list, with the safe answer in front' {
+        $model = Get-Picker -Count 4 -Recent 0 -Paused
+        Push $model 1000 'Down'
+        Push $model 1100 'A'
+        Get-Pixel $model 130 240 | Should -Be '27,63,75'
+        Get-Pixel $model 165 303 | Should -Be '255,210,74'
+        Get-Pixel $model 450 303 | Should -Be '15,42,51'
+        # The cover shines through dark.
+        Get-Pixel $model 40 100 | Should -Not -Be '255,0,0'
+        Push $model 1200 'Right'
+        Get-Pixel $model 165 303 | Should -Be '15,42,51'
+        Get-Pixel $model 450 303 | Should -Be '255,210,74'
+    }
+
+    It 'shortens a title that is too long for the question' {
+        $long = [LichiiGamepad.PickerGame[]]@((Get-Game ('Ein sehr langer Titel ' * 20)), (Get-Game 'B'))
+        $picture = [System.Drawing.Bitmap]::new(854, 480)
+        $canvas = [System.Drawing.Graphics]::FromImage($picture)
+        $painter = [LichiiGamepad.PickerPainter]::new($long, 854, 480)
+        try {
+            $model = Get-Picker -Count 2 -Recent 0 -Paused
+            Push $model 1000 'Down'
+            Push $model 1100 'A'
+            { $painter.Paint($canvas, $model) } | Should -Not -Throw
+        }
+        finally { $painter.Dispose(); $canvas.Dispose(); $picture.Dispose() }
+    }
+
+    It 'draws again for the question and its answers' {
+        $painter = [LichiiGamepad.PickerPainter]::new($script:Games, 1280, 720)
+        try {
+            $model = Get-Picker -Count 4 -Recent 0 -Paused
+            Push $model 1000 'Down'
+            $seen = foreach ($step in 'A', 'Right', 'B') {
+                $painter.Signature($model)
+                Push $model ([double]($time = 100 + [Math]::Max(1000, $time))) $step
+            }
+            $painter.Signature($model) | Should -Be $seen[0]
+            @($seen | Select-Object -Unique) | Should -HaveCount 3
+        }
+        finally { $painter.Dispose() }
+    }
+
     It 'draws again only when something to see changed' {
         $painter = [LichiiGamepad.PickerPainter]::new($script:Games, 1280, 720)
         try {
@@ -820,16 +1068,30 @@ Describe 'PickerPainter' {
 Describe 'Show-GamePickerWindow' {
     BeforeAll {
         # Shows a small window on the primary display, fed by a DSU server of its own.
-        function Open-TestPicker([double]$Seconds, [int]$Port) {
+        function Open-TestPicker([double]$Seconds, [int]$Port, [switch]$Paused) {
             $choice = [pscustomobject]@{
                 Games    = @([pscustomobject]@{ Name = 'a'; Title = 'A'; Cover = $null }, [pscustomobject]@{ Name = 'b'; Title = 'B'; Cover = $null })
                 Recent   = 0
                 Selected = 1
             }
-            & $script:ShowWindow -Choice $choice -Display ([pscustomobject]@{ X = 10; Y = 10; Width = 214; Height = 120 }) -Seconds $Seconds -DsuPort $Port
+            & $script:ShowWindow -Choice $choice -Display ([pscustomobject]@{ X = 10; Y = 10; Width = 214; Height = 120 }) -Seconds $Seconds -DsuPort $Port -Paused:$Paused
         }
-        function Wait-Choice($Window) {
-            for ($i = 0; $i -lt 200 -and $Window.Chosen -lt 0 -and -not $Window.Error; $i++) { Start-Sleep -Milliseconds 25 }
+        function Wait-Choice($Window) { $null = $Window.Decided.Wait(5000) }
+        # Plays the bridge: waits for the first request of a client and sends it the buttons, each for 40 ms.
+        function Send-Button([System.Net.Sockets.UdpClient]$Socket, [string[]]$Buttons) {
+            $client = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
+            $request = $Socket.Receive([ref]$client)
+            [DsuProbe.Protocol]::ParseRequest($request, $request.Length).Error | Should -BeNullOrEmpty
+            foreach ($button in $Buttons) {
+                $packet = Get-PadPacket -Buttons $button
+                $null = $Socket.Send($packet, $packet.Length, $client)
+                Start-Sleep -Milliseconds 40
+            }
+        }
+        function New-Bridge {
+            $socket = [System.Net.Sockets.UdpClient]::new([System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 0))
+            $socket.Client.ReceiveTimeout = 5000
+            $socket
         }
     }
 
@@ -845,26 +1107,51 @@ Describe 'Show-GamePickerWindow' {
     }
 
     It 'follows the input of the GamePad' {
-        $socket = [System.Net.Sockets.UdpClient]::new([System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 0))
-        $socket.Client.ReceiveTimeout = 5000
+        $socket = New-Bridge
         $window = $null
         try {
             $window = Open-TestPicker -Seconds 30 -Port $socket.Client.LocalEndPoint.Port
-            $client = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
-            $request = $socket.Receive([ref]$client)
-            [DsuProbe.Protocol]::ParseRequest($request, $request.Length).Error | Should -BeNullOrEmpty
-            foreach ($buttons in 'None', 'Up', 'None', 'A', 'None') {
-                $packet = Get-PadPacket -Buttons $buttons
-                $null = $socket.Send($packet, $packet.Length, $client)
-                Start-Sleep -Milliseconds 40
-            }
+            Send-Button $socket 'None', 'Up', 'None', 'A', 'None'
             Wait-Choice $window
             $window.Error | Should -BeNullOrEmpty
             $window.Chosen | Should -Be 0
             $window.ChosenByTime | Should -BeFalse
+            $window.Continued | Should -BeFalse
         }
         finally {
             if ($window) { $window.Close() }
+            $socket.Dispose()
+        }
+    }
+
+    It 'says when the player goes back into the paused game' {
+        $socket = New-Bridge
+        $window = $null
+        try {
+            $window = Open-TestPicker -Seconds 0.1 -Port $socket.Client.LocalEndPoint.Port -Paused
+            Send-Button $socket 'None', 'Home', 'None', 'None'
+            Wait-Choice $window
+            $window.Error | Should -BeNullOrEmpty
+            $window.Continued | Should -BeTrue
+            $window.Chosen | Should -Be -1
+        }
+        finally {
+            if ($window) { $window.Close() }
+            $socket.Dispose()
+        }
+    }
+
+    It 'hears HOME while a game runs' {
+        $socket = New-Bridge
+        $key = InModuleScope LichiiGamepad -Parameters @{ Port = $socket.Client.LocalEndPoint.Port } { Open-HomeKey -DsuPort $Port }
+        try {
+            Send-Button $socket 'None', 'A', 'None'
+            $key.Pressed.Wait(200) | Should -BeFalse
+            Send-Button $socket 'None', 'Home', 'None'
+            $key.Pressed.Wait(5000) | Should -BeTrue
+        }
+        finally {
+            $key.Dispose()
             $socket.Dispose()
         }
     }
@@ -875,6 +1162,100 @@ Describe 'Show-GamePickerWindow' {
         $window.Close()
         $window.Error | Should -BeNullOrEmpty
         $window.Chosen | Should -Be -1
+    }
+}
+
+Describe 'Suspend-WatcherGame' {
+    BeforeAll {
+        $script:Runner = Join-Path $TestDrive 'FakeRunner.exe'
+        & (Get-Module LichiiGamepad) { param($Source, $Output) Invoke-CSharpCompiler -SourcePath $Source -OutputPath $Output -Target exe } `
+        (Join-Path $PSScriptRoot 'fixtures\watcher\FakeRunner.cs') $script:Runner
+        function Read-Trace {
+            $stream = [System.IO.FileStream]::new($script:Trace, 'Open', 'Read', 'ReadWrite')
+            try { [System.IO.StreamReader]::new($stream).ReadToEnd() -split "`r`n" | Where-Object { $_ } }
+            finally { $stream.Dispose() }
+        }
+        # Whether the program wrote something within 5 s after this moment.
+        function Test-Running {
+            $before = @(Read-Trace).Count
+            for ($i = 0; $i -lt 100; $i++) {
+                Start-Sleep -Milliseconds 50
+                if (@(Read-Trace).Count -gt $before) { return $true }
+            }
+            $false
+        }
+        function Suspend-Runner { InModuleScope LichiiGamepad -Parameters @{ Id = $script:Process.Id } { Suspend-WatcherGame -ProcessId $Id } }
+    }
+
+    BeforeEach {
+        $script:Trace = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).txt"
+        $script:Process = Start-Process -FilePath $script:Runner -ArgumentList "`"$script:Trace`"" -PassThru -WindowStyle Hidden
+        for ($i = 0; $i -lt 100 -and -not (Test-Path -LiteralPath $script:Trace); $i++) { Start-Sleep -Milliseconds 50 }
+        Test-Running | Should -BeTrue
+    }
+
+    AfterEach { if (-not $script:Process.HasExited) { $script:Process.Kill() } }
+
+    It 'freezes the game until it is told to go on<Name>' -ForEach @(@{ Name = ''; SuspendOnly = $false }, @{ Name = ', also without process state changes'; SuspendOnly = $true }) {
+        $frozen = if ($SuspendOnly) { [LichiiGamepad.FrozenGame]::Freeze($script:Process.Id, $true) } else { Suspend-Runner }
+        try {
+            $frozen.Problem | Should -BeNullOrEmpty
+            if ($SuspendOnly) { $frozen.Guarded | Should -BeFalse }
+            $count = @(Read-Trace).Count
+            Start-Sleep -Milliseconds 300
+            @(Read-Trace).Count | Should -Be $count
+        }
+        finally { $frozen.Dispose() }
+        Test-Running | Should -BeTrue
+        $frozen.Dispose()
+    }
+
+    It 'keeps what the GamePad sends meanwhile away from the game' {
+        $port = [int](@(Read-Trace)[0] -replace 'port ')
+        $socket = [System.Net.Sockets.UdpClient]::new([System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 0))
+        $game = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, $port)
+        function Send-Text([string]$Text) { $null = $socket.Send([System.Text.Encoding]::ASCII.GetBytes($Text), $Text.Length, $game) }
+        try {
+            $frozen = Suspend-Runner
+            foreach ($i in 1..20) { Send-Text "meanwhile $i" }
+            $frozen.Dispose()
+            $null = Test-Running
+            Send-Text 'afterwards'
+            for ($i = 0; $i -lt 100 -and @(Read-Trace) -notcontains 'got afterwards'; $i++) { Start-Sleep -Milliseconds 50 }
+            @(Read-Trace | Where-Object { $_ -like 'got *' }) | Should -Be 'got afterwards'
+        }
+        finally { $socket.Dispose() }
+    }
+
+    It 'lets go of a game that was ended while it was frozen, and throws for one that is gone' {
+        $frozen = Suspend-Runner
+        $script:Process.Kill()
+        $script:Process.WaitForExit(5000) | Should -BeTrue
+        { $frozen.Dispose() } | Should -Not -Throw
+        $script:Process.Dispose()
+        $id = $script:Process = Start-Process -FilePath "$env:SystemRoot\System32\cmd.exe" -ArgumentList '/c exit' -PassThru -WindowStyle Hidden
+        $null = $id.WaitForExit(5000)
+        { Suspend-Runner } | Should -Throw
+    }
+
+    It 'lets the game run again when the watcher dies' {
+        $probe = Suspend-Runner
+        $guarded = $probe.Guarded
+        $probe.Dispose()
+        if (-not $guarded) { Set-ItResult -Skipped -Because 'this Windows has no process state changes'; return }
+        $source = Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1'
+        $ready = Join-Path $TestDrive "$([guid]::NewGuid().ToString('n')).ready"
+        $script = "Import-Module '$source'; `$frozen = & (Get-Module LichiiGamepad) { Suspend-WatcherGame -ProcessId $($script:Process.Id) }; Set-Content -LiteralPath '$ready' -Value yes; Start-Sleep 60"
+        $watcher = Start-Process -FilePath powershell.exe -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', ([Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($script)))
+        try {
+            for ($i = 0; $i -lt 400 -and -not (Test-Path -LiteralPath $ready); $i++) { Start-Sleep -Milliseconds 50 }
+            $ready | Should -Exist
+            $count = @(Read-Trace).Count
+            Start-Sleep -Milliseconds 200
+            @(Read-Trace).Count | Should -Be $count
+        }
+        finally { $watcher.Kill() }
+        Test-Running | Should -BeTrue
     }
 }
 

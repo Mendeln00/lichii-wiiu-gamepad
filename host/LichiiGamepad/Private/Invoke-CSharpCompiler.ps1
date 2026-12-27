@@ -6,7 +6,7 @@
         Thin wrapper around csc.exe, which every Windows 10 and 11 has. Add-Type does the same in Windows
         PowerShell 5.1, but PowerShell 7 builds no programs with it (only libraries).
     .PARAMETER SourcePath
-        The C# file.
+        The C# file, or several for one program.
     .PARAMETER OutputPath
         The program to write.
     .PARAMETER Target
@@ -18,7 +18,7 @@
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string]$SourcePath,
+        [Parameter(Mandatory)][string[]]$SourcePath,
         [Parameter(Mandatory)][string]$OutputPath,
         [ValidateSet('winexe', 'exe')][string]$Target = 'winexe',
         [string[]]$Reference = @(),

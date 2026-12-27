@@ -4,8 +4,9 @@
 // With -f the window has the style SDL 3 gives a fullscreen window: WS_POPUP and the minimize box, no frame (#178).
 // With LICHII_FAKE_GAME_BLOCK its thread stops answering as soon as the window is visible, like a game that loads,
 // until the file named there exists, at most 10 s (#204).
+// With LICHII_FAKE_GAME_PULSE it notices when its process stood still for half a second or more, as in a pause (#19).
 // Appends "started: <arguments>", "restored" (the window left the minimized state), "unblocked" or
-// "block timed out" and "closed" to <exe>.trace.
+// "block timed out", "stood still" and "closed" to <exe>.trace.
 using System;
 using System.Drawing;
 using System.IO;
@@ -82,6 +83,17 @@ static class FakeGame
                 File.AppendAllText(trace, "restored" + Environment.NewLine);
             }
         };
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("LICHII_FAKE_GAME_PULSE")))
+        {
+            var pulse = new System.Windows.Forms.Timer { Interval = 50 };
+            DateTime last = DateTime.UtcNow;
+            pulse.Tick += (sender, e) =>
+            {
+                if ((DateTime.UtcNow - last).TotalMilliseconds >= 500) File.AppendAllText(trace, "stood still" + Environment.NewLine);
+                last = DateTime.UtcNow;
+            };
+            pulse.Start();
+        }
         form.FormClosed += (sender, e) => File.AppendAllText(trace, "closed" + Environment.NewLine);
         Application.Run(form);
     }

@@ -12,6 +12,8 @@ function Start-LichiiGamepadWatcher {
         starts the chosen game profile (Spielprofil), or after 5 s without input the one played last (#19). It starts
         the game profile from watcher.json at once when there is only one, or when toffee-cli runs without --dsu or
         without --display. It notes in last-played.json, next to watcher.json, when each game started last.
+        A short press on HOME freezes the game and shows the game picker over it: the player goes back into the game or
+        starts another one, which closes the running one (#19).
         While no game runs, a dark curtain (Vorhang) covers the game display, so the GamePad never shows the desktop.
         The curtain and the picker stay in front until the game draws its first picture.
         When ready stays false for the grace time (60 s), it closes the game like its window, and ends it
@@ -72,6 +74,10 @@ function Start-LichiiGamepadWatcher {
     $picker = $null
     $curtain = $null
     $gameWindow = [IntPtr]::Zero
+    # The game profile of the running game, what holds it while it stands still, and who listens for HOME.
+    $gameName = ''
+    $frozen = $null
+    $homeKey = $null
     try {
         $setting = Get-WatcherSetting -Path $ConfigPath
         Write-WatcherLog -Path $LogPath -Message ("Wächter gestartet. Spielprofil `"$($setting.GameProfile)`", " +
@@ -85,7 +91,12 @@ function Start-LichiiGamepadWatcher {
                 if (-not $toffee.ReadTask) { $toffee.ReadTask = $toffee.Process.StandardOutput.ReadLineAsync() }
                 $line = $null
                 $ended = $false
-                if ($toffee.ReadTask.Wait(250)) {
+                # HOME and the choice in the picker wake the loop, so the game stops and goes on at once.
+                $waiting = @($toffee.ReadTask)
+                if ($homeKey) { $waiting += $homeKey.Pressed }
+                if ($picker -and $state.Phase -in 'Choosing', 'Paused') { $waiting += $picker.Window.Decided }
+                $null = [System.Threading.Tasks.Task]::WaitAny([System.Threading.Tasks.Task[]]$waiting, 250)
+                if ($toffee.ReadTask.IsCompleted) {
                     $line = $toffee.ReadTask.Result
                     $toffee.ReadTask = $null
                     $ended = $null -eq $line
@@ -134,9 +145,9 @@ function Start-LichiiGamepadWatcher {
                 $game.Dispose()
                 $game = $null
                 $gameWindow = [IntPtr]::Zero
-                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds })
+                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds; Blocker = Get-WatcherBlocker })
             }
-            elseif ($game -and $state.Window) {
+            elseif ($game -and $state.Window -and -not $state.Frozen) {
                 $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null; Drawing = $null }
                 try {
                     $game.Refresh()
@@ -162,11 +173,18 @@ function Start-LichiiGamepadWatcher {
                 $queue.Enqueue(@{ Kind = 'CurtainLost'; Time = $clock.Elapsed.TotalMilliseconds; Message = $curtain.Error })
                 $curtain = $null
             }
-            if ($picker -and $state.Phase -eq 'Choosing') {
+            if ($homeKey -and $homeKey.Pressed.IsCompleted) {
+                $queue.Enqueue(@{ Kind = 'HomePressed'; Time = $clock.Elapsed.TotalMilliseconds })
+                $homeKey.Dispose()
+                $homeKey = $null
+            }
+            if ($picker -and $picker.Window.Error) {
+                $queue.Enqueue(@{ Kind = 'PickerFailed'; Time = $clock.Elapsed.TotalMilliseconds; Message = $picker.Window.Error })
+                $picker = $null
+            }
+            elseif ($picker -and $state.Phase -in 'Choosing', 'Paused') {
                 $time = $clock.Elapsed.TotalMilliseconds
-                if ($picker.Window.Error) {
-                    $queue.Enqueue(@{ Kind = 'PickerFailed'; Time = $time; Message = $picker.Window.Error })
-                }
+                if ($picker.Window.Continued) { $queue.Enqueue(@{ Kind = 'GameContinued'; Time = $time }) }
                 elseif ($picker.Window.Chosen -ge 0) {
                     $queue.Enqueue(@{
                             Kind        = 'GameChosen'
@@ -231,6 +249,22 @@ function Start-LichiiGamepadWatcher {
                                 $queue.Enqueue(@{ Kind = 'PickerFailed'; Time = $clock.Elapsed.TotalMilliseconds; Message = $_.Exception.Message })
                             }
                         }
+                        'PauseGame' {
+                            try {
+                                $frozen = Suspend-WatcherGame -ProcessId $game.Id
+                                if ($frozen.Problem) { Write-WatcherLog -Path $LogPath -Message "Tasten aus der Pause können danach im Spiel ankommen: $($frozen.Problem)" }
+                                $picker = Open-GamePicker -Setting $setting -LastPlayedPath $lastPlayedPath -Paused $gameName
+                                Write-WatcherLog -Path $LogPath -Message "Das Spiel ist angehalten. Die Spielauswahl zeigt $($picker.Names.Count) Spiele."
+                            }
+                            catch {
+                                $queue.Enqueue(@{ Kind = 'PickerFailed'; Time = $clock.Elapsed.TotalMilliseconds; Message = $_.Exception.Message })
+                            }
+                        }
+                        'ResumeGame' {
+                            try { if ($frozen) { $frozen.Dispose() } }
+                            catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht fortsetzen: $($_.Exception.Message)" }
+                            $frozen = $null
+                        }
                         'ClosePicker' {
                             if ($picker) { $picker.Window.Close() }
                             $picker = $null
@@ -257,6 +291,7 @@ function Start-LichiiGamepadWatcher {
                                 }
                                 $launch = Invoke-WatcherGame -GameProfilePath $setting.GameProfilePath -GameProfile $gameProfile -DisplayIndex $index
                                 $game = $launch.Process
+                                $gameName = $gameProfile
                                 try { Save-LastPlayed -Path $lastPlayedPath -GameProfile $gameProfile }
                                 catch { Write-WatcherLog -Path $LogPath -Message "Das zuletzt gespielte Spiel ließ sich nicht merken: $($_.Exception.Message)" }
                                 $started.Fullscreen = $launch.Fullscreen
@@ -294,6 +329,12 @@ function Start-LichiiGamepadWatcher {
                     }
                 }
             }
+
+            if ($state.HomeWanted -and -not $homeKey) { $homeKey = Open-HomeKey }
+            elseif ($homeKey -and -not $state.HomeWanted) {
+                $homeKey.Dispose()
+                $homeKey = $null
+            }
         }
     }
     catch {
@@ -301,6 +342,12 @@ function Start-LichiiGamepadWatcher {
         throw
     }
     finally {
+        # First of all: without the watcher nobody could let the game go on.
+        if ($frozen) {
+            try { $frozen.Dispose() }
+            catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht fortsetzen: $($_.Exception.Message)" }
+        }
+        if ($homeKey) { $homeKey.Dispose() }
         if ($picker) { $picker.Window.Close() }
         if ($curtain) { $curtain.Close() }
         if ($toffee) { $null = Close-ToffeeCli -Toffee $toffee }
