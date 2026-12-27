@@ -354,7 +354,7 @@ Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), [ADR 0012
 - [x] Steuerkreuz, linker Stick, L und R blättern, gehalten läuft es weiter. A startet. Stand 2026‑12‑26: ja.
 - [x] Ohne Eingabe startet nach 5 s das vorgewählte Spiel. Eine Eingabe hält den Countdown an. Stand 2026‑12‑26: ja, auch laut Log.
 - [x] „startet …“ bleibt stehen, bis das Spiel zu sehen ist, ohne Desktop dazwischen. Stand 2026‑12‑26: nur bis Lichiis Fenster vorn lag. Bis zum ersten Bild war es schwarz mit hellem Rand oben und links. Seit „startet …“ bis zum ersten Bild bleibt, ist der Rand weg (2026‑12‑27, zwei Spiele).
-- [x] Aus und im Nachlauf wieder an: Das Spiel läuft ohne Auswahl weiter. Nach dem Nachlauf kommt die Auswahl, das eben gespielte Spiel steht oben. Stand 2026‑12‑26: ja. Beim zweiten Start blieb ein Spiel schwarz, mit Ton. Das liegt am Spielstand, den dieses Spiel beim allerersten Start anlegt: Mit einer Kopie davon blieb es auch ohne Wächter schwarz, beim Start danach war das Bild da.
+- [x] Aus und im Nachlauf wieder an: Das Spiel läuft ohne Auswahl weiter. Nach dem Nachlauf kommt die Auswahl, das eben gespielte Spiel steht oben. Stand 2026‑12‑26: ja. Beim zweiten Start blieb ein Spiel schwarz, mit Ton. Das liegt am Spielstand: Das Spiel speichert ihn manchmal mit falscher Prüfsumme. Mit einer Kopie davon blieb es auch ohne Wächter schwarz, beim Start danach war das Bild da. Am 2026‑12‑27 trat es wieder auf. Ob Lichii oder das Spiel ihn beschädigt, ist offen.
 - [x] Am PC bleibt der Fokus, wo er war, während die Auswahl erscheint und ein Spiel startet. Stand 2026‑12‑26: Im Probelauf am PC nahm `eden-cli` beim Start den Fokus. Über den Wächter bleibt er, wo er war (2026‑12‑27).
 
 ### HOME im Spiel
