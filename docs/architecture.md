@@ -48,6 +48,7 @@ sequenceDiagram
     L->>T: DSU‑Anfrage (UDP 26760)
     T-->>L: DSU‑Pad‑Daten
   end
+  Note over GP,L: HOME: Der Wächter friert Lichii ein und zeigt die Spielauswahl.
   Note over GP,L: GamePad aus: Nach dem Nachlauf beendet der Wächter Lichii.
 ```
 
