@@ -5,9 +5,10 @@
     .DESCRIPTION
         Pure function (ADR 0006, #209). Returns an object with
         - Release: major.minor.patch as [version].
-        - Order: a [version] to compare with. A build of the fork is the release plus fixes, so it comes after the
+        - Order: a [version] to compare with. A build of the fork was the release plus fixes, so it comes after the
           release it starts from: 0.2.2 < 0.2.2-lichii.1 < 0.2.2-lichii.10 < 0.2.3. SemVer would put it before 0.2.2.
-        - Build: the number of a build of the fork, 2 for "-lichii.2", else 0.
+        - Build: the number of a build of the fork, 2 for "-lichii.2", else 0. The fork built until Toffee v3.0.0 had
+          the fixes, and PCs set up before still have such builds.
         - Own: the version has another suffix. It is an own build or a pre-release, and only its Release says
           something about its age.
     .PARAMETER Version

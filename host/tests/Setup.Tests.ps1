@@ -35,9 +35,9 @@
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
         param([hashtable]$Override = @{})
         $state = [ordered]@{
-            BridgeVersion = '0.2.2-lichii.2'; BridgeRepository = 'Mendeln00/toffee_wiiu'; FirmwareKey = '25e24925750bfe37'
-            BridgeFolder = 'C:\Daten\Toffee\0.2.2-lichii.2'; BridgeFromToffeePath = $false
-            BridgeMissing = @('toffee-v0.2.2-lichii.2-windows-x64.exe', 'toffee-cli-v0.2.2-lichii.2-windows-x64.exe', 'toffee-v0.2.2-lichii.2-firmware.zip')
+            BridgeVersion = '3.0.0'; BridgeRepository = 'Gavwalsh15/toffee_wiiu'; FirmwareKey = 'c' * 64
+            BridgeFolder = 'C:\Daten\Toffee\3.0.0'; BridgeFromToffeePath = $false
+            BridgeMissing = @('toffee-v3.0.0-windows-x64.exe', 'toffee-cli-v3.0.0-windows-x64.exe', 'toffee-v3.0.0-firmware.zip')
             FlashedVersion = $null; FlashedFirmware = $null; WatcherToffee = $null; KnownToffee = @(); Paired = $false; Redo = @(); WatcherRunning = $false; OldBridge = @()
             AudioAction = 'Install'; AudioCreated = $false; AudioName = 'FxSound Audio Enhancer'; AudioVersion = '14.1.0.0'; AudioHardwareId = 'Root\FXVAD'
             LichiiConfigPath = 'C:\Daten\lichii-gamepad.ini'; LichiiConfigExists = $false; InputProfilePath = 'C:\Lichii\config\input\WiiU GamePad.ini'
@@ -120,111 +120,113 @@ Describe 'Get-LichiiGameFolder' {
 Describe 'Get-BridgeFile' {
     BeforeAll {
         $script:TestBridge = [pscustomobject]@{
-            Repository = 'Mendeln00/toffee_wiiu'; Version = '0.2.2-lichii.2'
+            Repository = 'Gavwalsh15/toffee_wiiu'; Version = '3.0.0'
             Sha256 = [ordered]@{
-                'toffee-v0.2.2-lichii.2-windows-x64.exe' = 'a' * 64; 'toffee-cli-v0.2.2-lichii.2-windows-x64.exe' = 'b' * 64; 'toffee-v0.2.2-lichii.2-firmware.zip' = 'c' * 64
+                'toffee-v3.0.0-windows-x64.exe' = 'a' * 64; 'toffee-cli-v3.0.0-windows-x64.exe' = 'b' * 64; 'toffee-v3.0.0-firmware.zip' = 'c' * 64
             }
         }
     }
 
-    It 'lists app, toffee-cli and firmware of a build of the fork with address, checksum and short name' {
+    It 'lists app, toffee-cli and firmware of a release with address, checksum and short name' {
         $files = @(Invoke-InModule { param($Bridge) Get-BridgeFile -Build $Bridge } @{ Bridge = $TestBridge })
         $files.Kind | Should -Be @('App', 'Cli', 'Firmware')
-        $files.Name | Should -Be @('toffee-v0.2.2-lichii.2-windows-x64.exe', 'toffee-cli-v0.2.2-lichii.2-windows-x64.exe', 'toffee-v0.2.2-lichii.2-firmware.zip')
+        $files.Name | Should -Be @('toffee-v3.0.0-windows-x64.exe', 'toffee-cli-v3.0.0-windows-x64.exe', 'toffee-v3.0.0-firmware.zip')
         $files.ShortName | Should -Be @('toffee.exe', 'toffee-cli.exe', 'toffee-firmware.zip')
-        $files[1].Url | Should -Be 'https://github.com/Mendeln00/toffee_wiiu/releases/download/v0.2.2-lichii.2/toffee-cli-v0.2.2-lichii.2-windows-x64.exe'
+        $files[1].Url | Should -Be 'https://github.com/Gavwalsh15/toffee_wiiu/releases/download/v3.0.0/toffee-cli-v3.0.0-windows-x64.exe'
         $files[1].Sha256 | Should -Be ('b' * 64)
     }
 
-    It 'finds all three kinds in the tested build of the bill of materials' {
+    It 'finds all three kinds in the tested release of the bill of materials' {
         $files = @(Invoke-InModule { Get-BridgeFile -Build (Select-BridgeBuild -Bridge (Read-BillOfMaterials).Bridge) })
         $files.Kind | Should -Be @('App', 'Cli', 'Firmware')
     }
 
     It 'names the page of the release' {
         Invoke-InModule { param($Bridge) Get-BridgeReleaseUrl -Repository $Bridge.Repository -Version $Bridge.Version } @{ Bridge = $TestBridge } |
-            Should -Be 'https://github.com/Mendeln00/toffee_wiiu/releases/tag/v0.2.2-lichii.2'
+            Should -Be 'https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v3.0.0'
     }
 }
 
 Describe 'Select-BridgeBuild' {
     BeforeAll {
-        # A release as GitHub's API lists it. Body and assets as the workflow of the fork writes them.
+        # A release as GitHub's API lists it, with the assets as Toffee's workflow names them.
         function New-TestRelease {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
-            param([string]$Tag, [string]$Key = '25e24925750bfe37', [string]$Hash = 'a', [string[]]$Without = @(), [switch]$NoDigest, [switch]$Draft)
+            param([string]$Tag, [string]$Hash = 'a', [string[]]$Without = @(), [switch]$NoDigest, [switch]$Draft, [switch]$Prerelease)
             $names = @("toffee-$Tag-windows-x64.exe", "toffee-cli-$Tag-windows-x64.exe", "toffee-$Tag-firmware.zip", 'SHA256SUMS.txt') | Where-Object { $Without -notcontains $_ }
-            $body = "Toffee with changes.`r`n`r`nBuild key: 0011`r`n"
-            if ($Key) { $body += "Firmware key: $Key`r`n" }
             [pscustomobject]@{
-                tag_name = $Tag; draft = [bool]$Draft; prerelease = $true; body = $body
+                tag_name = $Tag; draft = [bool]$Draft; prerelease = [bool]$Prerelease; body = "## What's Changed`r`n"
                 assets = @($names | ForEach-Object {
                         if ($NoDigest) { [pscustomobject]@{ name = $_ } } else { [pscustomobject]@{ name = $_; digest = "sha256:$($Hash * 64)" } }
                     })
             }
         }
+        function New-NotedBuild {
+            [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+            param([string]$Version, [string]$Repository = 'Gavwalsh15/toffee_wiiu')
+            [pscustomobject]@{ Repository = $Repository; Version = $Version; FirmwareKey = 'cafe'; Sha256 = [ordered]@{} }
+        }
         function Select-TestBuild {
             param([object[]]$Release, [object]$Noted)
             $bridge = [pscustomobject]@{
-                Name = 'Toffee'; Repository = 'Mendeln00/toffee_wiiu'; MinVersion = '0.2.2-lichii.1'; TestedVersion = '0.2.2-lichii.2'; FirmwareKey = 'abc'
+                Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '0.2.2-lichii.1'; TestedVersion = '3.0.0'
                 Sha256 = [ordered]@{
-                    'toffee-v0.2.2-lichii.2-windows-x64.exe' = 'd' * 64; 'toffee-cli-v0.2.2-lichii.2-windows-x64.exe' = 'e' * 64; 'toffee-v0.2.2-lichii.2-firmware.zip' = 'f' * 64
+                    'toffee-v3.0.0-windows-x64.exe' = 'd' * 64; 'toffee-cli-v3.0.0-windows-x64.exe' = 'e' * 64; 'toffee-v3.0.0-firmware.zip' = 'f' * 64
                 }
             }
             @(Invoke-InModule { param($Bridge, $Release, $Noted) Select-BridgeBuild -Bridge $Bridge -Release $Release -Noted $Noted } @{ Bridge = $bridge; Release = $Release; Noted = $Noted })
         }
     }
 
-    It 'takes the newest build by its number, not by the order of the list, with checksums and firmware key from the release' {
-        $builds = Select-TestBuild -Release @((New-TestRelease 'v0.2.2-lichii.9'), (New-TestRelease 'v0.2.3-lichii.1' -Key 'cafe' -Hash 'b'), (New-TestRelease 'v0.2.2-lichii.10'))
-        $builds.Version | Should -Be @('0.2.3-lichii.1', '0.2.2-lichii.10', '0.2.2-lichii.9')
-        $builds[0].Repository | Should -Be 'Mendeln00/toffee_wiiu'
-        $builds[0].FirmwareKey | Should -Be 'cafe'
-        @($builds[0].Sha256.Keys) | Should -Be @('toffee-v0.2.3-lichii.1-windows-x64.exe', 'toffee-cli-v0.2.3-lichii.1-windows-x64.exe', 'toffee-v0.2.3-lichii.1-firmware.zip')
-        $builds[0].Sha256['toffee-v0.2.3-lichii.1-firmware.zip'] | Should -Be ('b' * 64)
+    It 'takes the newest release by its number, not by the order of the list, with the checksums from the release' {
+        $builds = Select-TestBuild -Release @((New-TestRelease 'v3.0.9'), (New-TestRelease 'v3.1.0' -Hash 'b'), (New-TestRelease 'v3.0.10'))
+        $builds.Version | Should -Be @('3.1.0', '3.0.10', '3.0.9')
+        $builds[0].Repository | Should -Be 'Gavwalsh15/toffee_wiiu'
+        @($builds[0].Sha256.Keys) | Should -Be @('toffee-v3.1.0-windows-x64.exe', 'toffee-cli-v3.1.0-windows-x64.exe', 'toffee-v3.1.0-firmware.zip')
+        $builds[0].Sha256['toffee-v3.1.0-firmware.zip'] | Should -Be ('b' * 64)
     }
 
     It 'leaves out <Case>' -ForEach @(
-        @{ Case = 'a draft'; Tag = 'v0.2.3-lichii.1'; Extra = @{ Draft = $true } }
-        @{ Case = 'a build whose files are not all uploaded yet'; Tag = 'v0.2.3-lichii.1'; Extra = @{ Without = 'toffee-v0.2.3-lichii.1-firmware.zip' } }
-        @{ Case = 'a build without checksums'; Tag = 'v0.2.3-lichii.1'; Extra = @{ NoDigest = $true } }
-        @{ Case = 'an own build with another suffix'; Tag = 'v0.2.3-ton-test'; Extra = @{} }
-        @{ Case = 'a release that is no build of the fork'; Tag = 'v0.2.3'; Extra = @{} }
+        @{ Case = 'a draft'; Tag = 'v3.1.0'; Extra = @{ Draft = $true } }
+        @{ Case = 'a pre-release'; Tag = 'v3.1.0'; Extra = @{ Prerelease = $true } }
+        @{ Case = 'a pre-release by its name'; Tag = 'v3.1.0-rc1'; Extra = @{} }
+        @{ Case = 'a release whose files are not all uploaded yet'; Tag = 'v3.1.0'; Extra = @{ Without = 'toffee-v3.1.0-firmware.zip' } }
+        @{ Case = 'a release without checksums'; Tag = 'v3.1.0'; Extra = @{ NoDigest = $true } }
         @{ Case = 'a tag that names no version'; Tag = 'nightly'; Extra = @{} }
-        @{ Case = 'a build below the smallest version'; Tag = 'v0.2.1-lichii.7'; Extra = @{} }
+        # It speaks an older protocol with the board and lacks the fixes.
+        @{ Case = 'a release below the smallest version'; Tag = 'v0.2.2'; Extra = @{} }
     ) {
-        (Select-TestBuild -Release @((New-TestRelease $Tag @Extra), (New-TestRelease 'v0.2.2-lichii.2'))).Version | Should -Be '0.2.2-lichii.2'
+        (Select-TestBuild -Release @((New-TestRelease $Tag @Extra), (New-TestRelease 'v3.0.0'))).Version | Should -Be '3.0.0'
     }
 
-    It 'takes the checksum of the firmware package as key when the release names none, so a new package is flashed' {
-        (Select-TestBuild -Release @(New-TestRelease 'v0.2.3-lichii.1' -Key '' -Hash 'c'))[0].FirmwareKey | Should -Be ('c' * 64)
+    It 'takes the checksum of the firmware package as firmware key, so a new package is flashed' {
+        (Select-TestBuild -Release @(New-TestRelease 'v3.1.0' -Hash 'c'))[0].FirmwareKey | Should -Be ('c' * 64)
+        (Select-TestBuild -Release @())[0].FirmwareKey | Should -Be ('f' * 64)
     }
 
-    It 'follows the fork back when a bad build was deleted there' {
-        $noted = [pscustomobject]@{ Repository = 'Mendeln00/toffee_wiiu'; Version = '0.2.2-lichii.5'; FirmwareKey = 'cafe'; Sha256 = [ordered]@{} }
-        (Select-TestBuild -Release @(New-TestRelease 'v0.2.2-lichii.4') -Noted $noted).Version | Should -Be '0.2.2-lichii.4'
+    It 'follows the releases back when a bad one was deleted there' {
+        (Select-TestBuild -Release @(New-TestRelease 'v3.0.1') -Noted (New-NotedBuild '3.0.2')).Version | Should -Be '3.0.1'
     }
 
-    It 'takes the tested build when GitHub lists none, and the one of the last run when that is newer: <Noted>' -ForEach @(
-        @{ Noted = $null; Expected = @('0.2.2-lichii.2') }
-        @{ Noted = '0.2.2-lichii.5'; Expected = @('0.2.2-lichii.5', '0.2.2-lichii.2') }
-        @{ Noted = '0.2.2-lichii.2'; Expected = @('0.2.2-lichii.2') }
-        @{ Noted = '0.2.2-lichii.1'; Expected = @('0.2.2-lichii.2', '0.2.2-lichii.1') }
+    It 'takes the tested release when GitHub lists none, and the one of the last run when that is newer: <Noted>' -ForEach @(
+        @{ Noted = $null; Expected = @('3.0.0') }
+        @{ Noted = '3.0.1'; Expected = @('3.0.1', '3.0.0') }
+        @{ Noted = '3.0.0'; Expected = @('3.0.0') }
+        @{ Noted = '2.9.0'; Expected = @('3.0.0', '2.9.0') }
     ) {
-        $build = if ($Noted) { [pscustomobject]@{ Repository = 'Mendeln00/toffee_wiiu'; Version = $Noted; FirmwareKey = 'cafe'; Sha256 = [ordered]@{} } }
-        (Select-TestBuild -Release @() -Noted $build).Version | Should -Be $Expected
+        (Select-TestBuild -Release @() -Noted $(if ($Noted) { New-NotedBuild $Noted })).Version | Should -Be $Expected
     }
 
-    It 'forgets the build of the last run when the bill of materials names another repository' {
-        $noted = [pscustomobject]@{ Repository = 'jemand/toffee_wiiu'; Version = '9.0.0-lichii.1'; FirmwareKey = 'cafe'; Sha256 = [ordered]@{} }
-        (Select-TestBuild -Release @() -Noted $noted).Version | Should -Be '0.2.2-lichii.2'
+    It 'forgets the build of the last run when it came from another repository, as the builds of the fork did' {
+        $noted = New-NotedBuild '9.0.0-lichii.1' -Repository 'Mendeln00/toffee_wiiu'
+        (Select-TestBuild -Release @() -Noted $noted).Version | Should -Be '3.0.0'
     }
 
     It 'asks the API of GitHub for the releases and returns them one by one, also when it answers with one array' {
         Mock Invoke-RestMethod -ModuleName LichiiGamepad { , @([pscustomobject]@{ tag_name = 'v2' }, [pscustomobject]@{ tag_name = 'v1' }) }
-        $releases = @(Invoke-InModule { Get-BridgeRelease -Repository 'Mendeln00/toffee_wiiu' })
+        $releases = @(Invoke-InModule { Get-BridgeRelease -Repository 'Gavwalsh15/toffee_wiiu' })
         $releases.tag_name | Should -Be @('v2', 'v1')
-        Should -Invoke Invoke-RestMethod -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Uri -like 'https://api.github.com/repos/Mendeln00/toffee_wiiu/releases*' }
+        Should -Invoke Invoke-RestMethod -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Uri -like 'https://api.github.com/repos/Gavwalsh15/toffee_wiiu/releases*' }
     }
 }
 
@@ -544,18 +546,18 @@ Describe 'ConvertFrom-SetupNote' {
 
     It 'reads back what it wrote' {
         $note = Invoke-InModule {
-            $build = New-BridgeBuild -Repository 'Mendeln00/toffee_wiiu' -Version '0.2.3-lichii.1' -FirmwareKey 'cafe' -Checksum @{
-                'toffee-v0.2.3-lichii.1-windows-x64.exe' = 'a' * 64; 'toffee-cli-v0.2.3-lichii.1-windows-x64.exe' = 'b' * 64; 'toffee-v0.2.3-lichii.1-firmware.zip' = 'c' * 64
+            $build = New-BridgeBuild -Repository 'Gavwalsh15/toffee_wiiu' -Version '3.1.0' -Checksum @{
+                'toffee-v3.1.0-windows-x64.exe' = 'a' * 64; 'toffee-cli-v3.1.0-windows-x64.exe' = 'b' * 64; 'toffee-v3.1.0-firmware.zip' = 'c' * 64
             }
             ConvertFrom-SetupNote -Json (ConvertTo-SetupNote -Note ([pscustomobject]@{
                         FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; ToffeeCliPath = "D:\Lisa's Toffee\toffee-cli.exe"; Build = $build; PreviousVersion = '0.2.2-lichii.1'; Paired = $true
                     }))
         }
         $note.PreviousVersion | Should -Be '0.2.2-lichii.1'
-        $note.Build.Repository | Should -Be 'Mendeln00/toffee_wiiu'
-        $note.Build.Version | Should -Be '0.2.3-lichii.1'
-        $note.Build.FirmwareKey | Should -Be 'cafe'
-        $note.Build.Sha256['toffee-cli-v0.2.3-lichii.1-windows-x64.exe'] | Should -Be ('b' * 64)
+        $note.Build.Repository | Should -Be 'Gavwalsh15/toffee_wiiu'
+        $note.Build.Version | Should -Be '3.1.0'
+        $note.Build.FirmwareKey | Should -Be ('c' * 64)
+        $note.Build.Sha256['toffee-cli-v3.1.0-windows-x64.exe'] | Should -Be ('b' * 64)
         $note.FlashedVersion | Should -Be '0.2.2-lichii.2'
         $note.FlashedFirmware | Should -Be '25e24925750bfe37'
         $note.ToffeeCliPath | Should -Be "D:\Lisa's Toffee\toffee-cli.exe"
@@ -625,11 +627,11 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         $plan.Number | Should -Be (1..10)
         @($plan | Where-Object { $_.Status -eq 'ReadOnly' }).Id | Should -Be @('Check', 'Diagnose')
         @($plan | Where-Object { $_.Status -eq 'Pending' }).Id | Should -Be @('Bridge', 'Flash', 'Pair', 'AudioDevice', 'LichiiConfig', 'GameProfiles', 'GameDisplay', 'Watcher')
-        (Get-PlanStep $plan 'Bridge').Change | Should -BeLike '*Toffee 0.2.2-lichii.2*Mendeln00/toffee_wiiu*toffee-cli-v0.2.2-lichii.2-windows-x64.exe*C:\Daten\Toffee\0.2.2-lichii.2*'
+        (Get-PlanStep $plan 'Bridge').Change | Should -BeLike '*Toffee 3.0.0*Gavwalsh15/toffee_wiiu*toffee-cli-v3.0.0-windows-x64.exe*C:\Daten\Toffee\3.0.0*'
         (Get-PlanStep $plan 'Pair').Change | Should -BeLike '*vergisst*Wii U*'
         (Get-PlanStep $plan 'AudioDevice').Change | Should -BeLike '*FxSound 14.1.0.0*UAC*'
         (Get-PlanStep $plan 'GameProfiles').Change | Should -BeLike '*mit Unterordnern: D:\Spiele; E:\Switch'
-        (Get-PlanStep $plan 'Flash').Change | Should -BeLike '*Toffee 0.2.2-lichii.2*esptool*nativen USB-Port*'
+        (Get-PlanStep $plan 'Flash').Change | Should -BeLike '*Toffee 3.0.0*esptool*nativen USB-Port*'
         (Get-PlanStep $plan 'GameDisplay').Change[0] | Should -BeLike '*Virtual Display Driver 25.7.23*Prüfsumme*Toffee*UAC*SignPath Foundation*'
         (Get-PlanStep $plan 'GameDisplay').Change[1] | Should -BeLike '*VDD by MTT*einschalten*Ecke*'
         (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*LichiiGamepadWatcher-S-1-5-21*fragt die Einrichtung*'
@@ -637,7 +639,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
 
     It 'skips on a second run what is done, and says why' {
         $plan = Get-Plan (New-SetupState -Override @{
-                BridgeMissing = @(); FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; Paired = $true; WatcherRunning = $true; AudioAction = 'Reuse'
+                BridgeMissing = @(); FlashedVersion = '3.0.0'; FlashedFirmware = ('c' * 64); Paired = $true; WatcherRunning = $true; AudioAction = 'Reuse'
                 LichiiConfigExists = $true; GameDisplayActive = $true; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A'
             })
         @($plan | Where-Object { $_.Status -eq 'Done' }).Id | Should -Be @('Bridge', 'Flash', 'Pair', 'AudioDevice', 'Watcher')
@@ -649,7 +651,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
     }
 
     It 'repeats flashing and pairing with Redo, and stops the running watcher first' {
-        $plan = Get-Plan (New-SetupState -Override @{ FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; Paired = $true; Redo = @('Pair'); WatcherRunning = $true; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A' })
+        $plan = Get-Plan (New-SetupState -Override @{ FlashedVersion = '3.0.0'; FlashedFirmware = ('c' * 64); Paired = $true; Redo = @('Pair'); WatcherRunning = $true; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A' })
         (Get-PlanStep $plan 'Flash').Status | Should -Be 'Done'
         (Get-PlanStep $plan 'Pair').Status | Should -Be 'Pending'
         (Get-PlanStep $plan 'Pair').Change[0] | Should -BeLike '*Wächter anhalten*'
@@ -666,35 +668,35 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
     }
 
     It 'does not flash when only the build changes and its firmware is the same' {
-        $plan = Get-Plan (New-SetupState -Override @{ FlashedVersion = '0.2.2-lichii.1'; FlashedFirmware = '25e24925750bfe37'; Paired = $true })
+        $plan = Get-Plan (New-SetupState -Override @{ FlashedVersion = '2.9.0'; FlashedFirmware = ('c' * 64); Paired = $true })
         (Get-PlanStep $plan 'Bridge').Status | Should -Be 'Pending'
         (Get-PlanStep $plan 'Flash').Status | Should -Be 'Done'
-        (Get-PlanStep $plan 'Flash').Note | Should -BeLike '*Firmware von Toffee 0.2.2-lichii.2*'
+        (Get-PlanStep $plan 'Flash').Note | Should -BeLike '*Firmware von Toffee 3.0.0*'
     }
 
     It 'flashes when somebody gave the watcher another toffee-cli by hand, since its firmware may be on the board' {
         $plan = Get-Plan (New-SetupState -Override @{
-                BridgeMissing = @(); FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; Paired = $true; WatcherRunning = $true
-                WatcherToffee = 'D:\Toffee neu\toffee-cli.exe'; KnownToffee = @('C:\Daten\Toffee\0.2.2-lichii.2\toffee-cli-v0.2.2-lichii.2-windows-x64.exe')
+                BridgeMissing = @(); FlashedVersion = '3.0.0'; FlashedFirmware = ('c' * 64); Paired = $true; WatcherRunning = $true
+                WatcherToffee = 'D:\Toffee neu\toffee-cli.exe'; KnownToffee = @('C:\Daten\Toffee\3.0.0\toffee-cli-v3.0.0-windows-x64.exe')
                 WatcherGameProfile = 'Spiel A'
             })
         (Get-PlanStep $plan 'Flash').Status | Should -Be 'Pending'
         (Get-PlanStep $plan 'Flash').Change[0] | Should -BeLike '*Wächter anhalten*'
         (Get-PlanStep $plan 'Flash').Change[1] | Should -BeLike '*von Hand*D:\Toffee neu\toffee-cli.exe*Firmware*'
         (Get-PlanStep $plan 'Pair').Status | Should -Be 'Done'
-        (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*toffee-cli aus Toffee 0.2.2-lichii.2*'
+        (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*toffee-cli aus Toffee 3.0.0*'
     }
 
     It 'does not flash for a toffee-cli it knows, in any case of the path' {
         $plan = Get-Plan (New-SetupState -Override @{
-                FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; Paired = $true
+                FlashedVersion = '3.0.0'; FlashedFirmware = ('c' * 64); Paired = $true
                 WatcherToffee = 'c:\daten\TOFFEE\toffee-cli.exe'; KnownToffee = @($null, 'C:\Daten\Toffee\toffee-cli.exe')
             })
         (Get-PlanStep $plan 'Flash').Status | Should -Be 'Done'
     }
 
     It 'loads nothing with -ToffeePath and starts a registered watcher that does not run' {
-        $plan = Get-Plan (New-SetupState -Override @{ BridgeFromToffeePath = $true; BridgeMissing = @(); BridgeFolder = 'D:\Downloads\Toffee'; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A'; FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; Paired = $true })
+        $plan = Get-Plan (New-SetupState -Override @{ BridgeFromToffeePath = $true; BridgeMissing = @(); BridgeFolder = 'D:\Downloads\Toffee'; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A'; FlashedVersion = '3.0.0'; FlashedFirmware = ('c' * 64); Paired = $true })
         (Get-PlanStep $plan 'Bridge').Status | Should -Be 'Done'
         (Get-PlanStep $plan 'Bridge').Note | Should -BeLike '*D:\Downloads\Toffee*'
         (Get-PlanStep $plan 'Watcher').Status | Should -Be 'Pending'
@@ -714,7 +716,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
 
     It 'plans a repair with Redo: each ticked part anew, and the running watcher stopped once, before the first of them' {
         $plan = Get-Plan (New-SetupState -Override @{
-                BridgeMissing = @(); FlashedVersion = '0.2.2-lichii.2'; FlashedFirmware = '25e24925750bfe37'; Paired = $true; WatcherRunning = $true; AudioAction = 'Reuse'; AudioCreated = $true
+                BridgeMissing = @(); FlashedVersion = '3.0.0'; FlashedFirmware = ('c' * 64); Paired = $true; WatcherRunning = $true; AudioAction = 'Reuse'; AudioCreated = $true
                 LichiiConfigExists = $true; DisplayDriverPresent = $true; GameDisplayActive = $true; WatcherCurrent = $true; WatcherGameProfile = 'Spiel A'
                 Redo = @('AudioDevice', 'LichiiConfig', 'GameProfiles', 'DisplayDriver', 'Watcher')
             })
@@ -737,13 +739,13 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
     It 'lists the old builds of Toffee it deletes, after the watcher, and nothing without any (#212)' {
         $old = @(
             [pscustomobject]@{ Name = '0.2.0'; Path = 'C:\Daten\Toffee\0.2.0'; Entry = @(); Length = 185MB }
-            [pscustomobject]@{ Name = '0.2.2-lichii.1'; Path = 'C:\Daten\Toffee\0.2.2-lichii.1'; Entry = @(); Length = 177MB }
+            [pscustomobject]@{ Name = '2.9.0'; Path = 'C:\Daten\Toffee\2.9.0'; Entry = @(); Length = 177MB }
         )
         $plan = Get-Plan (New-SetupState -Override @{ OldBridge = $old })
         $plan.Id[-3..-1] | Should -Be @('Watcher', 'Cleanup', 'Diagnose')
         (Get-PlanStep $plan 'Cleanup').Change.Count | Should -Be 2
         $text = Invoke-InModule { param($Step) Format-SetupPlan -Step $Step } @{ Step = $plan }
-        $text | Should -Match '(?m)^      Alte Toffee-Builds löschen$'
+        $text | Should -Match '(?m)^      Alte Toffee-Versionen löschen$'
         $text | Should -Match '(?m)^      - Toffee 0\.2\.0 \(185 MB\).*C:\\Daten\\Toffee\\0\.2\.0$'
         (Get-Plan (New-SetupState)).Id | Should -Not -Contain 'Cleanup'
     }
@@ -753,8 +755,8 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         $text = Invoke-InModule { param($Step) Format-SetupPlan -Step $Step } @{ Step = $plan }
         $text | Should -BeLike 'Diese Änderungen nimmt die Einrichtung an diesem PC vor:*'
         $text | Should -Match '(?m)^   3  Board flashen$'
-        $text | Should -Match '(?m)^      - Die Firmware von Toffee 0\.2\.2-lichii\.2 auf das Board flashen'
-        $text | Should -Match '(?ms)Schon erledigt, das überspringt sie:.*^   2  Brücke laden: Toffee 0\.2\.2-lichii\.2 liegt geprüft'
+        $text | Should -Match '(?m)^      - Die Firmware von Toffee 3\.0\.0 auf das Board flashen'
+        $text | Should -Match '(?ms)Schon erledigt, das überspringt sie:.*^   2  Brücke laden: Toffee 3\.0\.0 liegt geprüft'
         $text | Should -Match '(?m)^   5  Tongerät: Das Tongerät ist da'
         $text | Should -Not -BeLike '*PC prüfen*'
     }
@@ -842,9 +844,9 @@ Describe 'Install-LichiiGamepad' {
         $script:WatcherConfig = Join-Path $Data 'watcher.json'
         $script:Games = Join-Path $Root 'Spiele'
         $script:DeepGames = Join-Path $Root 'Switch'
-        # From the bill of materials, so a new build there changes no test here.
-        $toffee = Invoke-InModule { (Read-BillOfMaterials).Bridge }
-        $script:Version = $toffee.TestedVersion
+        # From the bill of materials, so a new release there changes no test here.
+        $toffee = Invoke-InModule { Select-BridgeBuild -Bridge (Read-BillOfMaterials).Bridge }
+        $script:Version = $toffee.Version
         $script:FirmwareKey = $toffee.FirmwareKey
         $script:Cli = Join-Path $Data "Toffee\$Version\toffee-cli-v$Version-windows-x64.exe"
         $script:App = Join-Path $Data "Toffee\$Version\toffee-v$Version-windows-x64.exe"
@@ -856,20 +858,21 @@ Describe 'Install-LichiiGamepad' {
                     "Paths\gamedirs\4\path=$($Games.Replace('\', '/'))"
                     "Paths\gamedirs\5\path=$($DeepGames.Replace('\', '/'))", 'Paths\gamedirs\5\deep_scan\default=false', 'Paths\gamedirs\5\deep_scan=true'
                 )))
-        # The releases of the fork: only the tested build, unless a test adds one.
-        function New-ForkRelease {
+        # The releases of Toffee: only the tested one, unless a test adds one. Firmware is the checksum of its package.
+        function New-ToffeeRelease {
             [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
-            param([string]$Version, [string]$Key)
+            param([string]$Version, [string]$Firmware)
             [pscustomobject]@{
-                tag_name = "v$Version"; draft = $false; body = "Firmware key: $Key"
+                tag_name = "v$Version"; draft = $false; prerelease = $false
                 assets = @("toffee-v$Version-windows-x64.exe", "toffee-cli-v$Version-windows-x64.exe", "toffee-v$Version-firmware.zip" | ForEach-Object {
-                        [pscustomobject]@{ name = $_; digest = 'sha256:' + 'a' * 64 }
+                        [pscustomobject]@{ name = $_; digest = "sha256:$(if ($_ -like '*.zip') { $Firmware } else { 'a' * 64 })" }
                     })
             }
         }
-        $script:Releases = @(New-ForkRelease -Version $Version -Key $FirmwareKey)
-        # A build that came out after the tested one.
-        $script:NewVersion = '99.0.0-lichii.1'
+        $script:Releases = @(New-ToffeeRelease -Version $Version -Firmware $FirmwareKey)
+        # A release that came out after the tested one, with a firmware package of its own.
+        $script:NewVersion = '99.0.0'
+        $script:NewFirmware = 'b' * 64
         $script:NewCli = Join-Path $Data "Toffee\$NewVersion\toffee-cli-v$NewVersion-windows-x64.exe"
         $script:Bridge = 'Missing'
         # Only this version is in the folder, whatever $Bridge says of the others.
@@ -1072,29 +1075,60 @@ Describe 'Install-LichiiGamepad' {
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
     }
 
-    It 'always takes the newest build of the fork, and says when it is newer than the tested one' {
-        $script:Releases += New-ForkRelease -Version $NewVersion -Key 'cafe'
+    # What the setup of the preview v0.3.0 left: a build of the fork, noted with the key its release named.
+    It 'moves a PC with a Toffee build of the fork to the official Toffee: flashes once, keeps pairing and game, and has nothing left to do' {
+        Set-DoneState
+        $script:Bridge = 'Missing'
+        $forkCli = Join-Path $Data 'Toffee\0.2.2-lichii.2\toffee-cli-v0.2.2-lichii.2-windows-x64.exe'
+        Set-WatcherToffee -Path $forkCli
+        Write-TestNote @{
+            flashedVersion = '0.2.2-lichii.2'; flashedFirmware = '25e24925750bfe37'; toffeeCliPath = $forkCli; previousVersion = '0.2.0'; paired = $true
+            build = @{
+                repository = 'Mendeln00/toffee_wiiu'; version = '0.2.2-lichii.2'; firmwareKey = '25e24925750bfe37'
+                sha256 = @{ 'toffee-v0.2.2-lichii.2-windows-x64.exe' = 'a' * 64; 'toffee-cli-v0.2.2-lichii.2-windows-x64.exe' = 'b' * 64; 'toffee-v0.2.2-lichii.2-firmware.zip' = 'c' * 64 }
+            }
+        }
+        Mock Register-LichiiGamepadWatcher -ModuleName LichiiGamepad { Set-WatcherToffee -Path $ToffeeCliPath; $script:WatcherRunning = $true }
+
+        $text = Get-RecordText -Output (Invoke-Setup 6>&1) -Type ([System.Management.Automation.InformationRecord])
+        $text | Should -BeLike "*Toffee $Version von GitHub laden (Gavwalsh15/toffee_wiiu)*bisher die Firmware von Toffee 0.2.2-lichii.2*"
+        $text | Should -Not -BeLike '*von Hand*'
+        Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ZipPath -eq $script:Firmware }
+        Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 0 -Exactly
+        Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ToffeeCliPath -eq $script:Cli -and $GameProfile -eq 'Spiel A' }
+        $note = Read-TestNote
+        $note.build.repository | Should -Be 'Gavwalsh15/toffee_wiiu'
+        $note.previousVersion | Should -Be '0.2.2-lichii.2'
+
+        $script:Bridge = 'Valid'
+        $null = Invoke-Setup 6>$null
+        Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly
+        Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
+    }
+
+    It 'always takes the newest release of Toffee, and says when it is newer than the tested one' {
+        $script:Releases += New-ToffeeRelease -Version $NewVersion -Firmware $NewFirmware
         $Answers.Enqueue('1')
         $text = Get-RecordText -Output (Invoke-Setup 6>&1) -Type ([System.Management.Automation.InformationRecord])
-        $text | Should -BeLike "*Neuester Toffee-Build: v$NewVersion*geprüft*v$Version*"
-        Should -Invoke Get-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Repository -eq 'Mendeln00/toffee_wiiu' }
+        $text | Should -BeLike "*Neuestes Toffee: v$NewVersion*geprüft*v$Version*"
+        Should -Invoke Get-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Repository -eq 'Gavwalsh15/toffee_wiiu' }
         Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
             $ReleaseUrl -like "*/tag/v$($script:NewVersion)" -and @($State | Where-Object { $_.Name -like "*-v$($script:NewVersion)-*" }).Count -eq 3
         }
         Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ZipPath -like "*$($script:NewVersion)-firmware.zip" }
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ToffeeCliPath -eq $script:NewCli }
         $note = Read-TestNote
-        $note.flashedFirmware | Should -Be 'cafe'
+        $note.flashedFirmware | Should -Be $NewFirmware
         $note.build.version | Should -Be $NewVersion
     }
 
-    It 'brings a finished PC to a new build: <Case>' -ForEach @(
-        @{ Case = 'flashes when its firmware is another'; Key = 'cafe'; Flashed = 1 }
-        @{ Case = 'does not flash when its firmware is the same'; Key = $null; Flashed = 0 }
+    It 'brings a finished PC to a new release: <Case>' -ForEach @(
+        @{ Case = 'flashes when its firmware package is another'; Same = $false; Flashed = 1 }
+        @{ Case = 'does not flash when its firmware package is the same'; Same = $true; Flashed = 0 }
     ) {
         Set-DoneState
         $script:OnlyValid = $Version
-        $script:Releases += New-ForkRelease -Version $NewVersion -Key $(if ($Key) { $Key } else { $FirmwareKey })
+        $script:Releases += New-ToffeeRelease -Version $NewVersion -Firmware $(if ($Same) { $FirmwareKey } else { $NewFirmware })
         $null = Invoke-Setup 6>$null
         Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times $Flashed -Exactly
@@ -1102,8 +1136,8 @@ Describe 'Install-LichiiGamepad' {
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ToffeeCliPath -eq $script:NewCli -and $GameProfile -eq 'Spiel A' }
     }
 
-    It 'keeps the build of the last run when GitHub does not list the builds, instead of going back to the tested one' {
-        $script:Releases += New-ForkRelease -Version $NewVersion -Key 'cafe'
+    It 'keeps the release of the last run when GitHub does not list the releases, instead of going back to the tested one' {
+        $script:Releases += New-ToffeeRelease -Version $NewVersion -Firmware $NewFirmware
         Set-DoneState
         $null = Invoke-Setup 6>$null
         Set-WatcherToffee -Path $NewCli
@@ -1116,14 +1150,14 @@ Describe 'Install-LichiiGamepad' {
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly
     }
 
-    It 'takes the tested build on a fresh PC when GitHub does not list the builds' {
+    It 'takes the tested release on a fresh PC when GitHub does not list the releases' {
         Mock Get-BridgeRelease -ModuleName LichiiGamepad { throw 'API rate limit exceeded' }
         $Answers.Enqueue('1')
         $null = Invoke-Setup 3>$null 6>$null
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ToffeeCliPath -eq $script:Cli }
     }
 
-    It 'takes over a new build with the same firmware without flashing, and still knows its toffee-cli at the next one' {
+    It 'takes over a new release with the same firmware without flashing, and still knows its toffee-cli at the next one' {
         Set-DoneState
         $previous = Join-Path $Data 'Toffee\0.2.2-lichii.1\toffee-cli-v0.2.2-lichii.1-windows-x64.exe'
         Set-WatcherToffee -Path $previous
@@ -1161,25 +1195,25 @@ Describe 'Install-LichiiGamepad' {
             Set-DoneState
             foreach ($name in '0.1.1', '0.1.2', $Version, 'Sicherung') { New-ToffeeFolder $name }
             $script:OnlyValid = $Version
-            $script:Releases += New-ForkRelease -Version $NewVersion -Key 'cafe'
+            $script:Releases += New-ToffeeRelease -Version $NewVersion -Firmware $NewFirmware
             Mock Save-BridgeRelease -ModuleName LichiiGamepad { New-ToffeeFolder $script:NewVersion; $script:OnlyValid = $null }
             Mock Register-LichiiGamepadWatcher -ModuleName LichiiGamepad { Set-WatcherToffee -Path $ToffeeCliPath; $script:WatcherRunning = $true }
         }
 
         It 'deletes them after a new build, keeps that one and the one before, and still knows both at the next run' {
             $text = Get-RecordText -Output (Invoke-Setup 6>&1) -Type ([System.Management.Automation.InformationRecord])
-            $text | Should -BeLike '*Alte Toffee-Builds löschen*0.1.1*0.1.2*'
+            $text | Should -BeLike '*Alte Toffee-Versionen löschen*0.1.1*0.1.2*'
             Get-ToffeeFolder | Should -Be (@($Version, $NewVersion, 'Sicherung') | Sort-Object)
             (Read-TestNote).previousVersion | Should -Be $Version
             # A folder with a higher number that no run finished with is not the way back.
-            New-ToffeeFolder '98.0.0-lichii.1'
+            New-ToffeeFolder '98.0.0'
             $null = Invoke-Setup 6>$null
             Get-ToffeeFolder | Should -Be (@($Version, $NewVersion, 'Sicherung') | Sort-Object)
         }
 
         It 'names them with -WhatIf and deletes nothing' {
             $text = Get-RecordText -Output (Invoke-Setup -Extra @{ WhatIf = $true } 6>&1) -Type ([System.Management.Automation.InformationRecord])
-            $text | Should -BeLike '*Alte Toffee-Builds löschen*0.1.1*0.1.2*'
+            $text | Should -BeLike '*Alte Toffee-Versionen löschen*0.1.1*0.1.2*'
             $text | Should -Not -BeLike "*- Toffee $Version (*"
             (Get-ToffeeFolder).Count | Should -Be 4
         }
@@ -1287,7 +1321,7 @@ Describe 'Install-LichiiGamepad' {
     }
 
     It 'takes the build that lies in -ToffeePath, also when a newer one is out' {
-        $script:Releases += New-ForkRelease -Version $NewVersion -Key 'cafe'
+        $script:Releases += New-ToffeeRelease -Version $NewVersion -Firmware $NewFirmware
         $script:OnlyValid = $Version
         $Answers.Enqueue('1')
         $null = Invoke-Setup -Extra @{ ToffeePath = (Join-Path $Root 'Downloads') } 6>$null

@@ -33,11 +33,10 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         $bom.Lichii.TestedBuild | Should -BeOfType [int]
         $bom.Lichii.MinBuild | Should -BeLessOrEqual $bom.Lichii.TestedBuild
         $bom.Bridge.Name | Should -Be 'Toffee'
-        # The Toffee build of the fork, until Toffee has the fixes (ADR 0006).
-        $bom.Bridge.Repository | Should -Be 'Mendeln00/toffee_wiiu'
-        # The first build that speaks protocol 5 with the board, like the firmware the setup flashes.
+        # The official Toffee, which has the fixes of the fork since v3.0.0 (ADR 0006).
+        $bom.Bridge.Repository | Should -Be 'Gavwalsh15/toffee_wiiu'
+        # The first version that speaks protocol 5 with the board, like the firmware the setup flashes: a build of the fork.
         $bom.Bridge.MinVersion | Should -Be '0.2.2-lichii.1'
-        $bom.Bridge.FirmwareKey | Should -Match '^[0-9a-f]{16}$'
         # App, toffee-cli and firmware come from one release (bridge/README.md).
         @($bom.Bridge.Sha256.Keys) | Should -Contain "toffee-cli-v$($bom.Bridge.TestedVersion)-windows-x64.exe"
         @($bom.Bridge.Sha256.Values) | ForEach-Object { $_ | Should -Match '^[0-9a-f]{64}$' }
@@ -123,18 +122,9 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
     }
 
     It 'keeps the checksums of the bridge in lower case' {
-        $file = 'toffee-cli-v0.2.2-lichii.2-windows-x64.exe'
-        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.sha256' = [ordered]@{ $file = 'A' * 64 } }
+        $file = 'toffee-cli-v3.0.0-windows-x64.exe'
+        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.testedVersion' = '3.0.0'; 'bridge.sha256' = [ordered]@{ $file = 'A' * 64 } }
         (ConvertFrom-TestBillOfMaterials -Json $json).Bridge.Sha256[$file] | Should -BeExactly ('a' * 64)
-    }
-
-    It 'refuses a firmware key that is missing or no hex number: <Value>' -ForEach @(
-        @{ Value = $null }
-        @{ Value = '' }
-        @{ Value = 'unknown' }
-    ) {
-        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.firmwareKey' = $Value }
-        { ConvertFrom-TestBillOfMaterials -Json $json } | Should -Throw '*bridge.firmwareKey*'
     }
 
     It 'refuses a list of boards without a name: <Case>' -ForEach @(
