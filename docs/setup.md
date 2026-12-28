@@ -158,7 +158,7 @@ Das GamePad merkt sich nur eine Kopplung. Nach jedem Wechsel koppelst du es desh
 
 1. Wii U und GamePad ausschalten.
 2. Am PC im Startmenü **Wii U GamePad koppeln** öffnen. Das Fenster zeigt nach wenigen Sekunden vier Symbole.
-3. Das GamePad einschalten, hinten SYNC drücken und die Symbole eingeben. Danach startet das Spiel von selbst.
+3. Das GamePad einschalten, hinten SYNC drücken und die Symbole eingeben. Danach erscheint die [Spielauswahl](#spiel-am-gamepad-auswählen).
 
 Mit einem Rechtsklick lässt sich der Eintrag an die Taskleiste anheften. Dann reicht am PC ein Klick.
 
