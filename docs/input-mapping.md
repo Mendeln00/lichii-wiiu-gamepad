@@ -91,7 +91,7 @@ Für die Mausbedienung nutzt Toffee beim Touch nur den Rohbereich 100 bis 3995 (
 
 ## Tasten ohne Gegenstück
 
-HOME und TV hat der Maintainer am 2026-11-28 festgelegt ([PR #64](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/64)). Für Screenshot steht hier ein Vorschlag. Bauen muss das die Brücke. Ihr Menü ist [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19).
+HOME und TV hat der Maintainer am 2026-11-28 festgelegt ([PR #64](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/64)). Für Screenshot steht hier ein Vorschlag. Das Menü dafür sollte die Brücke bauen. Seit dem 2026‑12‑26 gilt das nicht mehr: Die [Spielauswahl](adr/0012-spielauswahl-im-host-modul.md) sitzt im Host‑Modul, und HOME führt aus dem Spiel zu ihr ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19)). Ein Menü im Spiel ist [#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220).
 
 ### HOME
 
@@ -103,7 +103,9 @@ Was feststeht:
 - HOME darf Windows nicht als Guide‑Taste erreichen, sonst öffnet sich womöglich die Xbox Game Bar ([#53](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/53)). Über DSU geschieht das nicht. Toffee legt HOME nur beim virtuellen Xbox‑360‑Controller auf Guide ([virtual_controller.cpp L49][tf-xbox]). Diese Option bleibt im Direktmodus aus ([bridge/README.md](../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). (belegt)
 - Toffee ab v0.2.0 nutzt HOME halten mit Plus oder Minus für die Helligkeit des GamePads ([input_controller.cpp L199-L206][tf-brightness]). Die Tasten filtert es dabei nicht heraus, per DSU kommen HOME und Plus oder Minus trotzdem an ([dsu_server.cpp L219-L232][tf-bytes-020]). (belegt) Im Spiel drückt man damit zugleich Plus oder Minus. (Schluss) Mehr in [setup.md](setup.md#helligkeit-des-gamepads).
 
-**Festgelegt:**
+**Festgelegt am 2026‑12‑26:** Ein kurzer Druck auf HOME hält das Spiel an und öffnet die Spielauswahl. Das macht der Wächter, er liest HOME per DSU neben Lichii ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md#home-im-spiel)). Am DSU‑Byte ändert sich nichts, und HOME mit Plus oder Minus bleibt die Helligkeit.
+
+**Früher festgelegt**, für das Menü der Brücke. Der erste Punkt gilt weiter, der zweite nicht mehr:
 
 - **Standard: HOME → Switch‑HOME** über DSU‑Byte 18. Nur so lösen Spiele und Lichii HOME aus. Die Brücke reicht HOME unverändert durch und wertet einen langen Druck nicht selbst aus, denn Lichii nutzt den langen Druck schon.
 - **Einstellbar in der Brücke: „HOME und TV tauschen“.** Dann öffnet HOME das Menü der Brücke und TV sendet Switch‑HOME. So bleiben beide Funktionen erreichbar, und es braucht keine Tastenkombination. Vorbehalt siehe [TV](#tv).
@@ -120,7 +122,7 @@ Was feststeht:
 
 **Festgelegt: TV → Menü der Brücke.** Die Switch hat keine TV‑Taste, und so bleibt jede Spieltaste frei. Solange das Menü offen ist, sendet die Brücke einen Ruhezustand an Lichii: keine Taste gedrückt, Sticks in der Mitte. Sonst steuert das Bedienen des Menüs nebenbei das Spiel. (Schluss)
 
-**Vorbehalt:** Am GamePad geprüft am 2026‑12‑04 ([#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30)): Die Brücke sieht den Druck auf TV, das GamePad öffnet aber zugleich seine eigene Fernbedienung über dem Bild. Einen Befehl, der das abschaltet, nennt libdrc nicht. Die Fernbedienung läge also über dem Menü der Brücke. Auch „HOME und TV tauschen“ hilft nicht, denn jedes Switch‑HOME öffnete sie zusätzlich. (Schluss) Welche Taste das Menü öffnet, entscheidet deshalb [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19) neu.
+**Vorbehalt:** Am GamePad geprüft am 2026‑12‑04 ([#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30)): Die Brücke sieht den Druck auf TV, das GamePad öffnet aber zugleich seine eigene Fernbedienung über dem Bild. Einen Befehl, der das abschaltet, nennt libdrc nicht. Die Fernbedienung läge also über dem Menü der Brücke. Auch „HOME und TV tauschen“ hilft nicht, denn jedes Switch‑HOME öffnete sie zusätzlich. (Schluss) Deshalb öffnet TV kein Menü ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)).
 
 ### Screenshot (Capture)
 
@@ -175,7 +177,7 @@ Das Eingabeprofil hat den Fehler nie ausgeglichen. Es bleibt, wie es ist.
 | `research/tools/Start-DsuTestServer.ps1` | sendet DSU‑Tasten direkt mit ihrem Namen, ohne GamePad | umgesetzt ([#60](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/60)) |
 | Brücke, Toffee‑Weg | sendet nach der Spalte „DSU“, ab Toffee 0.1.2 | umgesetzt in Toffee ([Gavwalsh15/toffee_wiiu#2](https://github.com/Gavwalsh15/toffee_wiiu/issues/2)) und am GamePad geprüft ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31)) |
 | Brücke, Linux‑Weg | Barista hat keinen DSU‑Server. Unserer folgt dieser Tabelle | nicht gebaut, der Linux‑Weg ruht ([#32](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/32)) |
-| HOME, TV, Screenshot | HOME und TV wie festgelegt, Screenshot wie vorgeschlagen | offen ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19)), die Taste für das Menü wird dort neu festgelegt |
+| HOME, TV, Screenshot | HOME führt zur Spielauswahl, TV bleibt der Fernbedienung des GamePads, Screenshot wie vorgeschlagen | HOME umgesetzt ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19)), Screenshot und ein Menü im Spiel offen ([#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)) |
 
 [dsu]: https://github.com/v1993/cemuhook-protocol/blob/82bf8a837cc7d2254e9257729f462a233d9ad184/README.md
 [dsu-buttons]: https://github.com/v1993/cemuhook-protocol/blob/82bf8a837cc7d2254e9257729f462a233d9ad184/README.md?plain=1#L130-L144

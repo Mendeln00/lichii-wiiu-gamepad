@@ -21,7 +21,8 @@ function Register-LichiiGamepadWatcher {
         The start menu gets the shortcut "Wii U GamePad koppeln". It opens the window that pairs the GamePad while the
         watcher runs, for example after playing on the Wii U (#161).
     .PARAMETER GameProfile
-        Name of the game profile (Spielprofil) that the watcher starts. It has to start eden-cli
+        Name of the game profile (Spielprofil) that the game picker (Spielauswahl) selects until a game was played, and
+        that starts when the picker cannot be shown (Start-LichiiGamepadWatcher). It has to start eden-cli
         with the GamePad config (New-LichiiGamepadGameProfile). Tab completes the name from the list of game
         profiles, quoted for PowerShell (#172). An unknown name lists the profiles to choose from.
     .PARAMETER ToffeeCliPath
@@ -36,7 +37,9 @@ function Register-LichiiGamepadWatcher {
     .PARAMETER GameProfilePath
         Path to the list of game profiles. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\game-profiles.json".
     .PARAMETER StartLines
-        Status lines with ready in a row before the game starts. Default 2.
+        Status lines with ready in a row before the game picker opens or the game starts. Default 2.
+    .PARAMETER ChooseSeconds
+        How long the game picker waits for an input before the selected game starts. Default 5.
     .PARAMETER GraceSeconds
         How long the GamePad may stay away before the game closes. Default 60.
     .PARAMETER KillSeconds
@@ -64,6 +67,7 @@ function Register-LichiiGamepadWatcher {
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$GameProfilePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json'),
         [ValidateRange(1, 100)][int]$StartLines,
+        [ValidateRange(0.1, 3600)][double]$ChooseSeconds,
         [ValidateRange(0, 86400)][double]$GraceSeconds,
         [ValidateRange(0, 3600)][double]$KillSeconds,
         [ValidateRange(0.1, 3600)][double]$RestartMinSeconds,
@@ -143,7 +147,7 @@ function Register-LichiiGamepadWatcher {
         $task = @{
             TaskName    = $script:WatcherTaskName
             TaskPath    = '\'
-            Description = 'Wächter von lichii-wiiu-gamepad: GamePad einschalten startet das Spiel, ausschalten beendet es.'
+            Description = 'Wächter von lichii-wiiu-gamepad: GamePad einschalten zeigt die Spiele zur Auswahl, ausschalten beendet das Spiel.'
             Action      = New-ScheduledTaskAction -Execute $starter -Argument $arguments -WorkingDirectory $folder
             Trigger     = New-ScheduledTaskTrigger -AtLogOn -User $user
             Principal   = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited

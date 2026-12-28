@@ -62,6 +62,9 @@
     foreach ($key in 'GraceSeconds', 'KillSeconds') {
         if ($setting[$key] -lt 0) { throw "$key in den Einstellungen des Wächters darf nicht unter 0 liegen." }
     }
+    if ($setting.ChooseSeconds -le 0) {
+        throw 'ChooseSeconds in den Einstellungen des Wächters muss über 0 liegen.'
+    }
     if ($setting.RestartMinSeconds -le 0) {
         throw 'RestartMinSeconds in den Einstellungen des Wächters muss über 0 liegen.'
     }

@@ -20,10 +20,19 @@
     # Opens the stop signal of the session's watcher, or creates it. The last Describe checks nobody set it.
     $script:SessionStop = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $script:SessionStopName)
 
+    # The stand-in for toffee-cli, and what lets it play the GamePad.
+    $script:FakeToffeeSource = (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs'), (Join-Path $PSScriptRoot '..\..\research\tools\DsuProbe.cs')
+
     # Times in the tests are seconds since the watcher started; the state machine takes milliseconds.
     function Get-Status([double]$At, [bool]$Ready, [string]$Blocker = '') {
         @{ Kind = 'Status'; Time = $At * 1000; Ready = $Ready; Blocker = $Blocker }
     }
+    # A status line of a toffee-cli that has the bridge and waits for the GamePad, as toffee-cli 0.2.2 writes it.
+    function Get-Waiting([double]$At, [string]$Blocker = '') {
+        @{ Kind = 'Status'; Time = $At * 1000; Ready = $false; Message = "Port open $([char]0x00B7) waiting for GamePad"; Blocker = $Blocker }
+    }
+    # The curtain over the game display closed by itself or did not open.
+    function Get-CurtainLoss([double]$At, [string]$Message = 'Kaputt.') { @{ Kind = 'CurtainLost'; Time = $At * 1000; Message = $Message } }
     # A status line of a toffee-cli that does not reach the bridge, as toffee-cli 0.1.2 writes it.
     function Get-Disconnected([double]$At) {
         @{ Kind = 'Status'; Time = $At * 1000; Ready = $false; Message = 'Disconnected'; Blocker = '' }
@@ -37,7 +46,10 @@
     # A pairing asks for the port of the bridge, and gives it back (#161).
     function Get-PortRequest([double]$At) { @{ Kind = 'PortRequested'; Time = $At * 1000 } }
     function Get-PortReturn([double]$At) { @{ Kind = 'PortReturned'; Time = $At * 1000 } }
-    function Get-GameExit([double]$At) { @{ Kind = 'GameExited'; Time = $At * 1000 } }
+    function Get-GameExit([double]$At, [string]$Blocker = '') { @{ Kind = 'GameExited'; Time = $At * 1000; Blocker = $Blocker } }
+    # A short press on HOME, and the player goes back into the paused game (#19).
+    function Get-HomePress([double]$At) { @{ Kind = 'HomePressed'; Time = $At * 1000 } }
+    function Get-Continuation([double]$At) { @{ Kind = 'GameContinued'; Time = $At * 1000 } }
     # The game started, meant for the game display Display (a GDI name) as Lichii's display number Index.
     # Fullscreen: its profile starts eden-cli with -f.
     function Get-GameStart([double]$At, [string]$Display, [int]$Index = 1, [switch]$Fullscreen) {
@@ -45,12 +57,18 @@
         if ($Display) { $started.Display = $Display; $started.Index = $Index }
         $started
     }
+    # The game picker has a result: the name of a game profile, or nothing for the game of the settings (#19).
+    function Get-GameChoice([double]$At, [string]$Game, [switch]$ByTime, [string]$Blocker = '') {
+        @{ Kind = 'GameChosen'; Time = $At * 1000; GameProfile = $Game; ByTime = [bool]$ByTime; Blocker = $Blocker }
+    }
+    function Get-PickerFailure([double]$At, [string]$Message) { @{ Kind = 'PickerFailed'; Time = $At * 1000; Message = $Message } }
     function Get-GameFailure([double]$At, [string]$Message) { @{ Kind = 'GameFailed'; Time = $At * 1000; Message = $Message } }
     # Where the window of the game lies: a GDI name, or nothing while there is no window. A minimized window
     # lies where it was before. Pinned: in front of all windows on its display and not minimizable, as the watcher
     # keeps it; only the tests of that pass -Pinned $false. Style: its window style (GWL_STYLE), nothing when unknown.
-    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Pinned = $true, [object]$Style = $null, [switch]$Stalled) {
-        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Pinned = $Pinned; Responding = -not $Stalled; Style = $Style }
+    # Drawing: whether the game draws pictures, nothing when its title does not say so.
+    function Get-GameWindow([double]$At, [string]$Display, [switch]$Minimized, [bool]$Pinned = $true, [object]$Style = $null, [switch]$Stalled, [object]$Drawing = $true) {
+        @{ Kind = 'GameWindow'; Time = $At * 1000; Display = $Display; Minimized = [bool]$Minimized; Pinned = $Pinned; Responding = -not $Stalled; Style = $Style; Drawing = $Drawing }
     }
     # Window styles of eden-cli, as SDL 3 sets them (SDL_windowswindow.c L71-L77): framed as measured on 2026-12-15
     # (#178), fullscreen with the minimize box SDL gives it, and fullscreen as the watcher pins it.
@@ -81,8 +99,9 @@
     }
 
     # A watcher whose toffee-cli runs since second 0.
-    function Get-RunningWatcher([hashtable]$Setting = @{}) {
-        $state = & $script:NewWatcher -Setting $Setting
+    # Choose: it shows the game picker before a game. Curtain: it covers the game display while no game runs.
+    function Get-RunningWatcher([hashtable]$Setting = @{}, [switch]$Choose, [switch]$Curtain) {
+        $state = & $script:NewWatcher -Setting $Setting -Choose:$Choose -Curtain:$Curtain
         & $script:StepWatcher -State $state -WatcherEvent (Get-Tick 0)
     }
 }
@@ -1187,6 +1206,324 @@ Describe 'Step-Watcher' {
         }
     }
 
+    Context 'curtain over the game display (#19)' {
+        BeforeAll {
+            $script:GameDisplayName = '\\.\DISPLAY19'
+            function Get-CurtainWatcher([switch]$Choose) { Get-RunningWatcher -Choose:$Choose -Curtain }
+        }
+
+        It 'covers the display once toffee-cli has the bridge, until the game draws in front' {
+            $events = (Get-Waiting 1), (Get-Waiting 2), (Get-Status 50 $true), (Get-Status 51 $true), (Get-GameChoice 56 'Mein Spiel'), (Get-GameStart 56 $GameDisplayName),
+            (Get-GameWindow 58 $GameDisplayName -Pinned $false -Drawing $false), (Get-GameWindow 66 $GameDisplayName -Pinned $false), (Get-GameWindow 67 $GameDisplayName), (Get-Tick 68)
+            Invoke-Watcher (Get-CurtainWatcher -Choose) $events |
+                Should -Be '1 OpenCurtain', '51 OpenPicker', '56 StartGame', '66 PinGame', '67 ClosePicker', '67 CloseCurtain'
+        }
+
+        It 'does the same with a single game, which starts without the picker' {
+            $events = (Get-Waiting 1), (Get-Status 50 $true), (Get-Status 51 $true), (Get-GameStart 51 $GameDisplayName),
+            (Get-GameWindow 53 $GameDisplayName -Pinned $false -Drawing $false), (Get-GameWindow 60 $GameDisplayName -Pinned $false), (Get-GameWindow 61 $GameDisplayName)
+            Invoke-Watcher (Get-CurtainWatcher) $events | Should -Be '1 OpenCurtain', '51 StartGame', '60 PinGame', '61 CloseCurtain'
+        }
+
+        It 'comes back while the game closes after the grace time, but not while the game still runs' {
+            $state = Get-CurtainWatcher
+            $null = Invoke-Watcher $state @((Get-Status 1 $true), (Get-Status 2 $true), (Get-GameStart 2 $GameDisplayName), (Get-GameWindow 3 $GameDisplayName -Pinned $false), (Get-GameWindow 4 $GameDisplayName))
+            $events = (Get-Status 10 $false), (Get-Waiting 12 'eden-cli'), (Get-Tick 69), (Get-Tick 70), (Get-Waiting 71 'eden-cli'), (Get-GameExit 72), (Get-Waiting 73)
+            Invoke-Watcher $state $events | Should -Be '10 RestartToffee', '70 CloseGame', '70 OpenCurtain'
+        }
+
+        It 'covers nothing while the Toffee app has the bridge' {
+            Invoke-Watcher (Get-CurtainWatcher) @((Get-ConnectionStopped 1), (Get-Tick 2)) | Should -Be '1 StopToffee'
+            Invoke-Watcher (Get-CurtainWatcher) @((Get-Waiting 1), (Get-ConnectionStopped 2)) | Should -Be '1 OpenCurtain', '2 StopToffee', '2 CloseCurtain'
+        }
+
+        It 'covers nothing while <Name>' -ForEach @(
+            @{ Name = 'Lichii runs on the PC'; Events = { Get-Waiting 2 'lichii.exe'; Get-Waiting 3 'lichii.exe'; Get-Waiting 4 }; Expected = '2 CloseCurtain', '4 OpenCurtain' }
+            @{ Name = 'toffee-cli does not run'; Events = { Get-ToffeeExit 2 3; Get-Tick 4; Get-Waiting 5 }; Expected = '2 CloseCurtain', '4 StartToffee', '5 OpenCurtain' }
+            @{ Name = 'the GamePad is being paired'; Events = { Get-PortRequest 2; Get-PortReturn 60; Get-Tick 60; Get-Waiting 61 }
+                Expected = '2 StopToffee', '2 LendPort', '2 CloseCurtain', '60 StopPairing', '60 StartToffee', '61 OpenCurtain'
+            }
+        ) {
+            Invoke-Watcher (Get-CurtainWatcher) (@(Get-Waiting 1) + @(& $Events)) | Should -Be (@('1 OpenCurtain') + $Expected)
+        }
+
+        It 'opens after a game that ended by itself only once the GamePad is away' {
+            $state = Get-CurtainWatcher
+            $null = Invoke-Watcher $state @((Get-Status 1 $true), (Get-Status 2 $true), (Get-GameStart 2 $GameDisplayName), (Get-GameWindow 3 $GameDisplayName -Pinned $false), (Get-GameWindow 4 $GameDisplayName))
+            Invoke-Watcher $state @((Get-GameExit 10), (Get-Status 11 $true), (Get-Status 12 $false), (Get-Waiting 13)) | Should -Be '12 RestartToffee', '12 OpenCurtain'
+        }
+
+        It 'tries again 10 s after it was lost, and says why only once' {
+            $state = Get-CurtainWatcher
+            $events = (Get-Waiting 1), (Get-CurtainLoss 2), (Get-Waiting 3), (Get-Waiting 12), (Get-CurtainLoss 12), (Get-Waiting 22)
+            Invoke-Watcher $state $events | Should -Be '1 OpenCurtain', '12 OpenCurtain', '22 OpenCurtain'
+            Get-WatcherLog (Get-CurtainWatcher) $events | Where-Object { $_ -like '*Kaputt.*' } | Should -HaveCount 1
+        }
+
+        It 'is off without a game display' {
+            Invoke-Watcher (Get-RunningWatcher) @((Get-Waiting 1), (Get-Tick 2)) | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'title of the window of the game' {
+        It 'reads from "<Title>" whether the game draws' -ForEach @(
+            @{ Title = 'Lichii 2026.12.5'; Expected = $null }
+            @{ Title = 'Lichii 2026.12.5 | FPS: 0 (100%)'; Expected = $false }
+            @{ Title = 'Lichii 2026.12.5 | FPS: 32 (100%)'; Expected = $true }
+            @{ Title = ''; Expected = $null }
+        ) {
+            & (Get-Module LichiiGamepad) { param($Title) Test-GameDrawing -Title $Title } $Title | Should -Be $Expected
+        }
+    }
+
+    Context 'game picker (#19)' {
+        BeforeAll {
+            $script:ReadyTwice = @((Get-Status 1 $true), (Get-Status 2 $true))
+            $script:GameDisplayName = '\\.\DISPLAY19'
+        }
+
+        It 'opens the picker instead of a game when the GamePad is ready' {
+            Invoke-Watcher (Get-RunningWatcher -Choose) ($ReadyTwice + (Get-Status 3 $true)) | Should -Be '2 OpenPicker'
+        }
+
+        It 'starts the chosen game, and the picker stays until the game lies in front' {
+            $state = Get-RunningWatcher -Choose
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + (Get-GameStart 4 $GameDisplayName) +
+            (Get-GameWindow 5) + (Get-GameWindow 6 $GameDisplayName -Pinned $false) + (Get-Tick 6) + (Get-GameWindow 7 $GameDisplayName)
+            Invoke-Watcher $state $events | Should -Be '2 OpenPicker', '4 StartGame', '6 PinGame', '7 ClosePicker'
+        }
+
+        It 'passes the chosen game on, and none for the game of the settings' {
+            foreach ($name in 'Mein Spiel', '') {
+                $state = Get-RunningWatcher -Choose
+                $null = Invoke-Watcher $state $ReadyTwice
+                $state = & $script:StepWatcher -State $state -WatcherEvent (Get-GameChoice 4 $name)
+                ($state.Actions | Where-Object { $_.Kind -eq 'StartGame' }).GameProfile | Should -Be $name
+                $state.Phase | Should -Be 'Playing'
+            }
+        }
+
+        It 'says in the log who chose' {
+            Get-WatcherLog (Get-RunningWatcher -Choose) ($ReadyTwice + (Get-GameChoice 4 'Mein Spiel')) | Select-Object -Last 1 |
+                Should -Be '"Mein Spiel" ist gewählt und startet.'
+            Get-WatcherLog (Get-RunningWatcher -Choose) ($ReadyTwice + (Get-GameChoice 7 'Mein Spiel' -ByTime)) | Select-Object -Last 1 |
+                Should -Be 'Keine Eingabe in 5 s. "Mein Spiel" startet.'
+        }
+
+        It 'closes the picker when the GamePad goes away, and opens it anew when it is back' {
+            $events = $ReadyTwice + (Get-Status 3 $false) + (Get-GameChoice 3 'Mein Spiel') + (Get-Status 10 $true) + (Get-Status 11 $true)
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events | Should -Be '2 OpenPicker', '3 RestartToffee', '3 ClosePicker', '11 OpenPicker'
+        }
+
+        It 'closes the picker when toffee-cli ends' {
+            Invoke-Watcher (Get-RunningWatcher -Choose) ($ReadyTwice + (Get-ToffeeExit 3 1)) | Should -Be '2 OpenPicker', '3 ClosePicker'
+        }
+
+        It 'closes the picker when a pairing needs the port' {
+            Invoke-Watcher (Get-RunningWatcher -Choose) ($ReadyTwice + (Get-PortRequest 3)) |
+                Should -Be '2 OpenPicker', '3 StopToffee', '3 LendPort', '3 ClosePicker'
+        }
+
+        It 'starts no game when Lichii was opened on the PC meanwhile, and shows the picker again once it is closed' {
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel' -Blocker 'lichii.exe') + (Get-Status 5 $true 'lichii.exe') + (Get-Status 6 $true)
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events | Should -Be '2 OpenPicker', '4 ClosePicker', '6 OpenPicker'
+        }
+
+        It 'starts the game of the settings when the picker does not open' {
+            $state = Get-RunningWatcher -Choose
+            $events = $ReadyTwice + (Get-PickerFailure 2 'Kaputt.') + (Get-GameStart 2 $GameDisplayName) + (Get-GameWindow 3 $GameDisplayName -Pinned $false) +
+            (Get-GameWindow 4 $GameDisplayName)
+            Invoke-Watcher $state $events | Should -Be '2 OpenPicker', '2 StartGame', '3 PinGame', '4 ClosePicker'
+        }
+
+        It 'does not start a second game when the picker breaks after the choice' {
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + (Get-PickerFailure 5 'Kaputt.') + (Get-GameChoice 5 'Mein Spiel')
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events | Should -Be '2 OpenPicker', '4 StartGame'
+        }
+
+        It 'closes the picker when <Name>' -ForEach @(
+            @{ Name = 'the game does not start'; Events = { Get-GameFailure 5 'Kaputt.' }; Expected = '5 ClosePicker' }
+            @{ Name = 'the game ends right away'; Events = { Get-GameStart 4 $GameDisplayName; Get-GameExit 5 }; Expected = '5 ClosePicker' }
+            @{ Name = 'the game shows no window'; Events = { Get-GameStart 4 $GameDisplayName; Get-GameWindow 33; Get-GameWindow 34 }; Expected = '34 ClosePicker' }
+            @{ Name = 'nobody watches the window of the game'; Events = { Get-GameStart 4 }; Expected = '4 ClosePicker' }
+        ) {
+            Invoke-Watcher (Get-RunningWatcher -Choose) ($ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + @(& $Events)) |
+                Should -Be '2 OpenPicker', '4 StartGame', $Expected
+        }
+
+        It 'keeps the picker in front until the game draws its first picture' {
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + (Get-GameStart 4 $GameDisplayName) +
+            (Get-GameWindow 5 $GameDisplayName -Pinned $false -Drawing $null) + (Get-GameWindow 7 $GameDisplayName -Pinned $false -Drawing $false) +
+            (Get-GameWindow 40 $GameDisplayName -Pinned $false -Drawing $false) + (Get-GameWindow 41 $GameDisplayName -Pinned $false) + (Get-GameWindow 42 $GameDisplayName)
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events | Should -Be '2 OpenPicker', '4 StartGame', '41 PinGame', '42 ClosePicker'
+        }
+
+        It 'waits 10 s for a title that never says whether the game draws' {
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + (Get-GameStart 4 $GameDisplayName) +
+            (Get-GameWindow 13 $GameDisplayName -Pinned $false -Drawing $null) + (Get-GameWindow 14 $GameDisplayName -Pinned $false -Drawing $null)
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events | Should -Be '2 OpenPicker', '4 StartGame', '14 PinGame'
+        }
+
+        It 'pins a game that draws nothing after 90 s, and does not wait for a picture when nothing covers the game' {
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + (Get-GameStart 4 $GameDisplayName) +
+            (Get-GameWindow 93 $GameDisplayName -Pinned $false -Drawing $false) + (Get-GameWindow 94 $GameDisplayName -Pinned $false -Drawing $false)
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events | Should -Be '2 OpenPicker', '4 StartGame', '94 PinGame', '94 ClosePicker'
+
+            $events = $ReadyTwice + (Get-GameStart 2 $GameDisplayName) + (Get-GameWindow 3 $GameDisplayName -Pinned $false -Drawing $false)
+            Invoke-Watcher (Get-RunningWatcher) $events | Should -Be '2 StartGame', '3 PinGame'
+        }
+
+        It 'closes the picker after 90 s at the latest, when the game never gets pinned' {
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + (Get-GameStart 4 $GameDisplayName) +
+            (Get-GameWindow 5 $GameDisplayName -Pinned $false -Stalled) + (Get-Tick 93) + (Get-Tick 94)
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events | Should -Be '2 OpenPicker', '4 StartGame', '94 ClosePicker'
+        }
+
+        It 'goes on with the game without the picker when the GamePad is back within the grace time' {
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + (Get-GameStart 4 $GameDisplayName) + (Get-GameWindow 5 $GameDisplayName -Pinned $false) +
+            (Get-GameWindow 6 $GameDisplayName) + (Get-Status 20 $false) + (Get-Status 30 $true) + (Get-Status 31 $true)
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events | Should -Be '2 OpenPicker', '4 StartGame', '5 PinGame', '6 ClosePicker', '20 RestartToffee'
+        }
+
+        It 'shows the picker again once the GamePad was away and the game is closed' {
+            $events = $ReadyTwice + (Get-GameChoice 4 'Mein Spiel') + (Get-GameStart 4) + (Get-Status 20 $false) + (Get-Tick 80) + (Get-GameExit 81) +
+            (Get-Status 90 $true) + (Get-Status 91 $true)
+            Invoke-Watcher (Get-RunningWatcher -Choose) $events |
+                Should -Be '2 OpenPicker', '4 StartGame', '4 ClosePicker', '20 RestartToffee', '80 CloseGame', '91 OpenPicker'
+        }
+    }
+
+    Context 'HOME in a game (#19)' {
+        BeforeAll {
+            $script:GameDisplayName = '\\.\DISPLAY19'
+            # The game runs in front of the game display since second 6.
+            function Get-PlayingWatcher([switch]$Curtain) {
+                $state = Get-RunningWatcher -Choose -Curtain:$Curtain
+                $null = Invoke-Watcher $state @((Get-Status 1 $true), (Get-Status 2 $true), (Get-GameChoice 4 'Mein Spiel'), (Get-GameStart 4 $GameDisplayName),
+                    (Get-GameWindow 5 $GameDisplayName -Pinned $false), (Get-GameWindow 6 $GameDisplayName))
+                $state
+            }
+        }
+
+        It 'freezes the game and shows the picker, until the player goes back' {
+            Invoke-Watcher (Get-PlayingWatcher) @((Get-HomePress 10), (Get-Tick 11), (Get-Status 300 $true), (Get-Continuation 301), (Get-GameWindow 302 $GameDisplayName)) |
+                Should -Be '10 PauseGame', '301 ResumeGame', '301 ClosePicker'
+        }
+
+        It 'says how long the pause was' {
+            Get-WatcherLog (Get-PlayingWatcher) @((Get-HomePress 10), (Get-Continuation 71.6)) |
+                Should -Be 'HOME gedrückt. Das Spiel hält an.', 'Das Spiel läuft weiter, nach 62 s Pause.'
+        }
+
+        It 'pauses again after the pause' {
+            Invoke-Watcher (Get-PlayingWatcher) @((Get-HomePress 10), (Get-Continuation 20), (Get-HomePress 21)) |
+                Should -Be '10 PauseGame', '20 ResumeGame', '20 ClosePicker', '21 PauseGame'
+        }
+
+        It 'wants HOME only while the game lies in front, and only with the picker' {
+            $state = Get-RunningWatcher -Choose
+            $wanted = foreach ($watcherEvent in (Get-Status 1 $true), (Get-Status 2 $true), (Get-GameChoice 4 'Mein Spiel'), (Get-GameStart 4 $GameDisplayName),
+                (Get-GameWindow 5 $GameDisplayName -Pinned $false), (Get-GameWindow 6 $GameDisplayName), (Get-HomePress 10), (Get-Continuation 11), (Get-Status 12 $false),
+                (Get-Status 13 $true), (Get-GameExit 14)) {
+                $state = & $script:StepWatcher -State $state -WatcherEvent $watcherEvent
+                $state.HomeWanted
+            }
+            $wanted | Should -Be $false, $false, $false, $false, $false, $true, $false, $true, $false, $true, $false
+
+            $state = Get-RunningWatcher
+            $null = Invoke-Watcher $state @((Get-Status 1 $true), (Get-Status 2 $true), (Get-GameStart 2 $GameDisplayName), (Get-GameWindow 3 $GameDisplayName -Pinned $false), (Get-GameWindow 4 $GameDisplayName))
+            $state.HomeWanted | Should -BeFalse
+            Invoke-Watcher $state @(Get-HomePress 5) | Should -BeNullOrEmpty
+        }
+
+        It 'closes the game before the chosen one starts, and the picker stays in front until that draws' {
+            $state = Get-PlayingWatcher -Curtain
+            $events = (Get-Status 9 $true), (Get-HomePress 10), (Get-GameChoice 20 'Anderes Spiel' -Blocker 'eden-cli'), (Get-GameWindow 21 $GameDisplayName -Pinned $false),
+            (Get-Status 22 $true 'eden-cli'), (Get-GameExit 23), (Get-GameStart 23 $GameDisplayName), (Get-GameWindow 24 $GameDisplayName -Pinned $false -Drawing $false),
+            (Get-GameWindow 30 $GameDisplayName -Pinned $false), (Get-GameWindow 31 $GameDisplayName)
+            Invoke-Watcher $state $events |
+                Should -Be '10 PauseGame', '20 ResumeGame', '20 CloseGame', '23 StartGame', '30 PinGame', '31 ClosePicker'
+        }
+
+        It 'starts the game that was chosen, and says so' {
+            $state = Get-PlayingWatcher
+            $null = Invoke-Watcher $state @((Get-HomePress 10), (Get-GameChoice 20 'Anderes Spiel'))
+            $state = & $script:StepWatcher -State $state -WatcherEvent (Get-GameExit 23)
+            ($state.Actions | Where-Object { $_.Kind -eq 'StartGame' }).GameProfile | Should -Be 'Anderes Spiel'
+            Get-WatcherLog (Get-PlayingWatcher) @((Get-HomePress 10), (Get-GameChoice 20 'Anderes Spiel'), (Get-GameExit 23)) | Select-Object -Skip 1 |
+                Should -Be '"Anderes Spiel" ist gewählt. Das laufende Spiel wird geschlossen.', 'Das Spiel ist beendet. "Anderes Spiel" startet.'
+        }
+
+        It 'ends a game hard that does not close, and starts the chosen one all the same' {
+            Invoke-Watcher (Get-PlayingWatcher) @((Get-HomePress 10), (Get-GameChoice 20 'Anderes Spiel'), (Get-Tick 39), (Get-Tick 40), (Get-GameExit 41)) |
+                Should -Be '10 PauseGame', '20 ResumeGame', '20 CloseGame', '40 KillGame', '41 StartGame'
+        }
+
+        It 'starts no other game when Lichii was opened on the PC meanwhile, and shows the picker once it is closed' {
+            $events = (Get-HomePress 10), (Get-GameChoice 20 'Anderes Spiel'), (Get-GameExit 23 'lichii.exe'), (Get-Status 24 $true 'lichii.exe'), (Get-Status 30 $true)
+            Invoke-Watcher (Get-PlayingWatcher) $events |
+                Should -Be '10 PauseGame', '20 ResumeGame', '20 CloseGame', '23 ClosePicker', '30 OpenPicker'
+            Get-WatcherLog (Get-PlayingWatcher) $events | Where-Object { $_ -like '*Das Spiel ist beendet, aber lichii.exe läuft inzwischen.*' } | Should -HaveCount 1
+        }
+
+        It 'starts no other game when <Name> while the first one closes' -ForEach @(
+            @{ Name = 'the GamePad goes away'; Lost = { Get-Status 21 $false }; Expected = '21 RestartToffee', '21 ClosePicker' }
+            @{ Name = 'toffee-cli ends'; Lost = { Get-ToffeeExit 21 1 }; Expected = , '21 ClosePicker' }
+            @{ Name = 'a pairing needs the port'; Lost = { Get-PortRequest 21 }; Expected = '21 StopToffee', '21 LendPort', '21 ClosePicker' }
+        ) {
+            Invoke-Watcher (Get-PlayingWatcher) @((Get-HomePress 10), (Get-GameChoice 20 'Anderes Spiel'), (& $Lost), (Get-GameExit 22)) |
+                Should -Be (@('10 PauseGame', '20 ResumeGame', '20 CloseGame') + $Expected)
+        }
+
+        It 'keeps the pause in the grace time when <Name>, and closes the game after it' -ForEach @(
+            @{ Name = 'the GamePad goes away'; Lost = { Get-Status 20 $false }; Expected = , '20 RestartToffee' }
+            @{ Name = 'toffee-cli ends'; Lost = { Get-ToffeeExit 20 1; Get-Tick 23 }; Expected = , '23 StartToffee' }
+        ) {
+            $events = @(Get-HomePress 10) + @(& $Lost) + (Get-Status 30 $true) + (Get-Tick 90)
+            Invoke-Watcher (Get-PlayingWatcher) ($events + (Get-Continuation 91)) | Should -Be (@('10 PauseGame') + $Expected + '91 ResumeGame' + '91 ClosePicker')
+            Get-WatcherLog (Get-PlayingWatcher) $events | Select-Object -Last 1 | Should -Be 'GamePad wieder da. Das Spiel ist weiter angehalten.'
+
+            Invoke-Watcher (Get-PlayingWatcher) (@(Get-HomePress 10) + @(& $Lost) + (Get-Tick 80)) |
+                Should -Be (@('10 PauseGame') + $Expected + '80 ResumeGame' + '80 CloseGame' + '80 ClosePicker')
+        }
+
+        It 'takes nothing from the picker in the grace time' {
+            Invoke-Watcher (Get-PlayingWatcher) @((Get-HomePress 10), (Get-Status 20 $false), (Get-Continuation 21), (Get-GameChoice 21 'Anderes Spiel'), (Get-Tick 22)) |
+                Should -Be '10 PauseGame', '20 RestartToffee'
+        }
+
+        It 'keeps the pause during a pairing' {
+            $state = Get-PlayingWatcher
+            Invoke-Watcher $state @((Get-HomePress 10), (Get-PortRequest 20), (Get-Tick 100), (Get-PortReturn 101), (Get-Tick 102), (Get-Status 110 $true)) |
+                Should -Be '10 PauseGame', '20 StopToffee', '20 LendPort', '101 StopPairing', '102 StartToffee'
+            $state.Phase | Should -Be 'Paused'
+        }
+
+        It 'lets the game go on when the pause fails or its picker breaks' {
+            foreach ($events in @((Get-HomePress 10), (Get-PickerFailure 10 'Kaputt.')), @((Get-HomePress 10), (Get-Tick 11), (Get-PickerFailure 12 'Kaputt.'))) {
+                $at = $events[-1].Time / 1000
+                $state = Get-PlayingWatcher
+                Invoke-Watcher $state ($events + (Get-GameWindow 13 $GameDisplayName)) | Should -Be '10 PauseGame', "$at ResumeGame", "$at ClosePicker"
+                $state.Phase, $state.HomeWanted | Should -Be 'Playing', $true
+                Get-WatcherLog (Get-PlayingWatcher) $events | Select-Object -Last 1 | Should -Be 'Die Pause geht nicht: Kaputt. Das Spiel läuft weiter.'
+            }
+        }
+
+        It 'lets the game go on in the grace time when the picker breaks there' {
+            Invoke-Watcher (Get-PlayingWatcher) @((Get-HomePress 10), (Get-Status 20 $false), (Get-PickerFailure 21 'Kaputt.'), (Get-Status 30 $true)) |
+                Should -Be '10 PauseGame', '20 RestartToffee', '21 ResumeGame', '21 ClosePicker'
+        }
+
+        It 'closes the picker when the paused game is ended on the PC, and starts none until the GamePad was away' {
+            Invoke-Watcher (Get-PlayingWatcher) @((Get-HomePress 10), (Get-GameExit 20), (Get-Status 21 $true), (Get-Status 22 $true)) |
+                Should -Be '10 PauseGame', '20 ResumeGame', '20 ClosePicker'
+        }
+
+        It 'ignores HOME when the game ended in the same moment' {
+            Invoke-Watcher (Get-PlayingWatcher) @((Get-GameExit 10), (Get-HomePress 10)) | Should -BeNullOrEmpty
+        }
+    }
+
     Context 'the game does not start' {
         It 'says why and starts it no more until the GamePad was away' {
             $state = Get-RunningWatcher
@@ -1221,6 +1558,7 @@ Describe 'ConvertFrom-WatcherConfig' {
         $setting.ToffeeArguments | Should -Be @('--dsu')
         $setting.GameProfilePath | Should -Be 'C:\L\game-profiles.json'
         $setting.StartLines | Should -Be 2
+        $setting.ChooseSeconds | Should -Be 5
         $setting.GraceSeconds | Should -Be 60
         $setting.KillSeconds | Should -Be 20
         $setting.RestartMinSeconds | Should -Be 2
@@ -1368,6 +1706,20 @@ Describe 'Game audio before each game' {
     }
 }
 
+Describe 'Get-WatcherBlocker' {
+    It 'names <Expected> when <Running> runs and <Except> has just ended' -ForEach @(
+        @{ Running = 'nothing'; Processes = @(); Except = 0; Expected = '' }
+        @{ Running = 'eden-cli 41'; Processes = @(@{ Name = 'eden-cli'; Id = 41 }); Except = 0; Expected = 'eden-cli' }
+        @{ Running = 'eden-cli 41'; Processes = @(@{ Name = 'eden-cli'; Id = 41 }); Except = 41; Expected = '' }
+        @{ Running = 'eden-cli 41 and 42'; Processes = @(@{ Name = 'eden-cli'; Id = 41 }, @{ Name = 'eden-cli'; Id = 42 }); Except = 41; Expected = 'eden-cli' }
+        @{ Running = 'lichii 43 and eden-cli 41'; Processes = @(@{ Name = 'lichii'; Id = 43 }, @{ Name = 'eden-cli'; Id = 41 }); Except = 41; Expected = 'lichii.exe' }
+    ) {
+        $script:Listed = @($Processes | ForEach-Object { [pscustomobject]$_ })
+        Mock -ModuleName LichiiGamepad Get-Process { $wanted = "$Name"; $script:Listed | Where-Object { $_.Name -eq $wanted } }
+        InModuleScope LichiiGamepad -Parameters @{ Except = $Except } { Get-WatcherBlocker -Except $Except } | Should -Be $Expected
+    }
+}
+
 Describe 'Close-ToffeeCli' {
     BeforeAll {
         # Stands in for the process: Kill may fail, as for a process that is ending already.
@@ -1456,6 +1808,38 @@ Describe 'Test-EdenCliFullscreen' {
 Describe 'Start-LichiiGamepadWatcher' {
     # A test run without board: stand-ins for toffee-cli and eden-cli, short times.
     BeforeAll {
+        # Whether a window of this process with that title is there. The watcher of this PC has windows of the same title.
+        if (-not ('WatcherTestWindow' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+public static class WatcherTestWindow
+{
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string type, string title);
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+
+    public static bool IsThere(string title)
+    {
+        uint own = (uint)Process.GetCurrentProcess().Id, owner;
+        IntPtr window = IntPtr.Zero;
+        while ((window = FindWindowEx(IntPtr.Zero, window, null, title)) != IntPtr.Zero)
+        {
+            GetWindowThreadProcessId(window, out owner);
+            if (owner == own) { return true; }
+        }
+        return false;
+    }
+}
+'@
+        }
+        # Somebody may play on this PC while the tests run.
+        $script:RealBlocker = & (Get-Module LichiiGamepad) { Get-Command Get-WatcherBlocker }
+        Mock -ModuleName LichiiGamepad Get-WatcherBlocker { '' }
+        # The stand-in for eden-cli has no title.
+        Mock -ModuleName LichiiGamepad Get-WindowTitle { 'Lichii 2026.12.5 | FPS: 60 (100%)' }
         $compile = & (Get-Module LichiiGamepad) { Get-Command Invoke-CSharpCompiler }
         $fixtures = Join-Path $PSScriptRoot 'fixtures\watcher'
         $script:Bin = Join-Path $TestDrive 'bin'
@@ -1467,7 +1851,7 @@ Describe 'Start-LichiiGamepadWatcher' {
         $script:FakeToffee = Join-Path $script:Bin 'toffee-cli.exe'
         $script:FakeGame = Join-Path $script:LichiiDir 'eden-cli.exe'
         $script:FakeLichii = Join-Path $script:OtherDir 'lichii.exe'
-        & $compile -SourcePath (Join-Path $fixtures 'FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
+        & $compile -SourcePath $script:FakeToffeeSource -OutputPath $script:FakeToffee -Target exe
         & $compile -SourcePath (Join-Path $fixtures 'FakeGame.cs') -OutputPath $script:FakeGame -Target winexe -Reference 'System.Windows.Forms.dll', 'System.Drawing.dll'
         Copy-Item -LiteralPath $script:FakeGame -Destination $script:FakeLichii
 
@@ -1480,12 +1864,21 @@ Describe 'Start-LichiiGamepadWatcher' {
                 })
         } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:ProfileList -Encoding UTF8
 
+        $script:TwoProfileList = Join-Path $TestDrive 'two-profiles.json'
+        @{ profiles = @('<Spiel>', '<Anderes Spiel>' | ForEach-Object {
+                    @{ name = $_; game = "D:\Spiele\$_.xci"; command = "`"$script:FakeGame`" --config `"$script:GameConfig`" -f -g `"D:\Spiele\$_.xci`"" }
+                })
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $script:TwoProfileList -Encoding UTF8
+
         $script:Off = '{"dsuClients":0,"event":"status","message":"Waiting for the GamePad","ready":false,"streaming":false}'
         $script:On = '{"dsuClients":1,"event":"status","message":"GamePad ready","ready":true,"streaming":true}'
 
         # Runs the watcher until the scenario says stop (at the latest after 30 s) and returns what happened.
         # With BlockGame the window of the game does not answer until the scenario says "touch release".
-        function Invoke-WatcherRun([string]$Scenario, [string[]]$ToffeeArgument, [double]$GraceSeconds = 1, [switch]$BlockGame) {
+        # With TwoGames there is a game to choose, and the picker waits 0.5 s (#19).
+        # With GamePad the stand-in for toffee-cli also plays the GamePad ("press <button>"), on a free port, and the game
+        # notes when it stood still.
+        function Invoke-WatcherRun([string]$Scenario, [string[]]$ToffeeArgument, [double]$GraceSeconds = 1, [switch]$BlockGame, [switch]$TwoGames, [switch]$GamePad) {
             $run = Join-Path $TestDrive ([guid]::NewGuid().ToString('n'))
             $null = New-Item -ItemType Directory -Path $run
             $scenarioFile = Join-Path $run 'scenario.txt'
@@ -1494,8 +1887,9 @@ Describe 'Start-LichiiGamepadWatcher' {
             $document = @{
                 GameProfile       = '<Spiel>'
                 ToffeeCliPath     = $script:FakeToffee
-                GameProfilePath   = $script:ProfileList
+                GameProfilePath   = if ($TwoGames) { $script:TwoProfileList } else { $script:ProfileList }
                 StartLines        = 2
+                ChooseSeconds     = 0.5
                 GraceSeconds      = $GraceSeconds
                 KillSeconds       = 2
                 RestartMinSeconds = 0.2
@@ -1508,6 +1902,15 @@ Describe 'Start-LichiiGamepadWatcher' {
             $env:LICHII_FAKE_TOFFEE_SCENARIO = $scenarioFile
             $env:LICHII_FAKE_TOFFEE_STOP = $script:TestStopName
             if ($BlockGame) { $env:LICHII_FAKE_GAME_BLOCK = Join-Path $run 'release' }
+            $module = Get-Module LichiiGamepad
+            $port = & $module { $script:ToffeeDsuPort }
+            if ($GamePad) {
+                $probe = [System.Net.Sockets.UdpClient]::new([System.Net.IPEndPoint]::new([System.Net.IPAddress]::Loopback, 0))
+                $env:LICHII_FAKE_TOFFEE_DSU = $probe.Client.LocalEndPoint.Port
+                $env:LICHII_FAKE_GAME_PULSE = 1
+                $probe.Dispose()
+                & $module { param($Port) $script:ToffeeDsuPort = $Port } ([int]$env:LICHII_FAKE_TOFFEE_DSU)
+            }
             $safety = Start-Process -FilePath $script:FakeToffee -ArgumentList 'stop-after', $script:TestStopName, '30' -PassThru -WindowStyle Hidden
             try {
                 Start-LichiiGamepadWatcher -ConfigPath $config -InformationAction SilentlyContinue
@@ -1515,12 +1918,14 @@ Describe 'Start-LichiiGamepadWatcher' {
             finally {
                 Stop-Process -Id $safety.Id -Force -ErrorAction SilentlyContinue
                 Remove-Item Env:\LICHII_FAKE_TOFFEE_SCENARIO, Env:\LICHII_FAKE_TOFFEE_STOP
-                Remove-Item Env:\LICHII_FAKE_GAME_BLOCK -ErrorAction SilentlyContinue
+                Remove-Item Env:\LICHII_FAKE_GAME_BLOCK, Env:\LICHII_FAKE_TOFFEE_DSU, Env:\LICHII_FAKE_GAME_PULSE -ErrorAction SilentlyContinue
+                & $module { param($Port) $script:ToffeeDsuPort = $Port } $port
             }
             [pscustomobject]@{
                 Log         = @(Get-Content -LiteralPath (Join-Path $run 'watcher.log') -Encoding UTF8)
                 ToffeeTrace = @(Get-Content -LiteralPath "$scenarioFile.trace" -ErrorAction SilentlyContinue)
                 GameTrace   = @(Get-Content -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue)
+                LastPlayed  = Get-Content -LiteralPath (Join-Path $run 'last-played.json') -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json
             }
         }
 
@@ -1587,9 +1992,10 @@ stop
 
     Context 'game display' {
         BeforeEach {
-            # The PC as the tests see it: the primary display and Toffee's display, listed after another one.
+            # The PC as the tests see it: the primary display and Toffee's display, listed after another one. It lies where no
+            # real display is, so the windows of the tests cover nobody's game.
             Mock -ModuleName LichiiGamepad Get-DisplayLayout {
-                [pscustomobject]@{ GdiName = '\\.\DISPLAY19'; Name = 'VDD by MTT'; Primary = $false; X = 2560; Y = 1440; Width = 854; Height = 480 }
+                [pscustomobject]@{ GdiName = '\\.\DISPLAY19'; Name = 'VDD by MTT'; Primary = $false; X = 20000; Y = 14000; Width = 854; Height = 480 }
                 [pscustomobject]@{ GdiName = '\\.\DISPLAY5'; Name = 'Dell S2417DG'; Primary = $true; X = 0; Y = 0; Width = 2048; Height = 1152 }
             }
             $script:Ready = @"
@@ -1608,6 +2014,125 @@ print $script:On
             Find-LogLine $result.Log '*Das Spiel startet auf der Spielanzeige \\.\DISPLAY19 (--display 1)*' |
                 Should -BeGreaterOrEqual 0 -Because ($result.Log -join "`n")
             $result.GameTrace[0] | Should -Be "started: --display 1 --config $script:GameConfig -f -g D:\Spiele\Mein Spiel.xci"
+        }
+
+        It 'shows the game picker and starts the chosen game, and selects it the next time (#19)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            # Somebody chooses the first game of the list, "<Anderes Spiel>", at once.
+            Mock -ModuleName LichiiGamepad Show-GamePickerWindow {
+                $window = [pscustomobject]@{ Chosen = 0; ChosenByTime = $false; Continued = $false; Error = $null; Decided = [System.Threading.Tasks.Task]::FromResult($true) }
+                $window | Add-Member -MemberType ScriptMethod -Name Close -Value { Set-Content -LiteralPath (Join-Path $TestDrive 'picker-closed') -Value 'yes' }
+                $window
+            }
+            $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel liegt jetzt vor allen Fenstern`nsleep 300`nstop" $script:ToGameDisplay -TwoGames
+
+            $log = $result.Log -join "`n"
+            Find-LogLine $result.Log '*Die Spielauswahl zeigt 2 Spiele, vorgewählt ist "<Spiel>".*' | Should -BeGreaterOrEqual 0 -Because $log
+            Find-LogLine $result.Log '*Die Spielauswahl zeigt keine Titelbilder.*fehlt.*' | Should -BeGreaterOrEqual 0 -Because $log
+            Find-LogLine $result.Log '*"<Anderes Spiel>" ist gewählt und startet.*' | Should -BeGreaterOrEqual 0 -Because $log
+            $result.GameTrace[0] | Should -Be "started: --display 1 --config $script:GameConfig -f -g D:\Spiele\<Anderes Spiel>.xci" -Because $log
+            Join-Path $TestDrive 'picker-closed' | Should -Exist
+            @($result.LastPlayed.PSObject.Properties.Name) | Should -Be '<Anderes Spiel>'
+        }
+
+        It 'starts the selected game by itself when nobody chooses, with the real window of the picker (#19)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            # Not the port of a real Toffee on this PC: its GamePad would choose.
+            $port = & (Get-Module LichiiGamepad) { $script:ToffeeDsuPort; $script:ToffeeDsuPort = 1 }
+            try {
+                $result = Invoke-WatcherRun "$script:Ready`nwait-log Das Spiel liegt jetzt vor allen Fenstern`nsleep 300`nstop" $script:ToGameDisplay -TwoGames
+            }
+            finally { & (Get-Module LichiiGamepad) { param($Port) $script:ToffeeDsuPort = $Port } $port }
+
+            $log = $result.Log -join "`n"
+            Find-LogLine $result.Log '*Keine Eingabe in 0.5 s. "<Spiel>" startet.*' | Should -BeGreaterOrEqual 0 -Because $log
+            Find-LogLine $result.Log '*Die Spielauswahl geht nicht*' | Should -Be -1 -Because $log
+            $result.GameTrace[0] | Should -Be "started: --display 1 --config $script:GameConfig -f -g D:\Spiele\<Spiel>.xci" -Because $log
+        }
+
+        It 'pauses the game with HOME, lets it go on, and changes to another one (#19)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            # Windows still lists a game that has just ended. It must not count as another Lichii.
+            Mock -ModuleName LichiiGamepad Get-WatcherBlocker {
+                $trace = "$script:FakeGame.trace"
+                if (-not $Except -and (Test-Path -LiteralPath $trace) -and @(Get-Content -LiteralPath $trace)[-1] -eq 'closed') { 'eden-cli' } else { '' }
+            }
+            $result = Invoke-WatcherRun -TwoGames -GamePad -ToffeeArgument $script:ToGameDisplay -Scenario @"
+$script:Ready
+wait-log Das Spiel liegt jetzt vor allen Fenstern
+sleep 500
+press Home
+wait-log Das Spiel ist angehalten.
+sleep 700
+press Home
+wait-log uft weiter, nach
+sleep 700
+press Home
+wait-logs 2 Das Spiel ist angehalten.
+sleep 300
+press Down
+press Circle
+press Right
+press Circle
+wait-logs 2 Das Spiel liegt jetzt vor allen Fenstern
+sleep 300
+stop
+"@
+
+            $log = $result.Log -join "`n"
+            $at = 0
+            foreach ($pattern in '*"<Spiel>" startet.*', '*HOME gedrückt*', '*Das Spiel ist angehalten. Die Spielauswahl zeigt 2 Spiele.*', '*Das Spiel läuft weiter, nach * s Pause.*',
+                '*HOME gedrückt*', '*"<Anderes Spiel>" ist gewählt. Das laufende Spiel wird geschlossen.*', '*Das Spiel ist beendet. "<Anderes Spiel>" startet.*', '*Das Spiel liegt jetzt vor allen Fenstern*') {
+                $next = Find-LogLine $result.Log $pattern $at
+                $next | Should -BeGreaterOrEqual 0 -Because "the log should say $pattern after line $at`n$log"
+                $at = $next + 1
+            }
+            Find-LogLine $result.Log '*Tasten aus der Pause*' | Should -Be -1 -Because $log
+            Find-LogLine $result.Log '*antwortet seit*' | Should -Be -1 -Because $log
+            $started = @($result.GameTrace | Where-Object { $_ -like 'started:*' })
+            $started | Should -HaveCount 2
+            $started[1] | Should -BeLike '*<Anderes Spiel>.xci'
+            $closed = [array]::IndexOf($result.GameTrace, 'closed')
+            $closed | Should -BeGreaterThan 0 -Because ($result.GameTrace -join "`n")
+            $closed | Should -BeLessThan ([array]::IndexOf($result.GameTrace, $started[1]))
+            @($result.GameTrace[0..$closed] | Where-Object { $_ -eq 'stood still' }).Count | Should -BeGreaterOrEqual 1 -Because ($result.GameTrace -join "`n")
+        }
+
+        It 'lets a paused game go on when the watcher stops (#19)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            $result = Invoke-WatcherRun -TwoGames -GamePad -ToffeeArgument $script:ToGameDisplay -Scenario @"
+$script:Ready
+wait-log Das Spiel liegt jetzt vor allen Fenstern
+sleep 500
+press Home
+wait-log Das Spiel ist angehalten.
+sleep 700
+stop
+"@
+            for ($i = 0; $i -lt 40 -and @(Get-Content -LiteralPath "$script:FakeGame.trace") -notcontains 'stood still'; $i++) { Start-Sleep -Milliseconds 50 }
+            Get-Content -LiteralPath "$script:FakeGame.trace" | Should -Contain 'stood still' -Because ($result.Log -join "`n")
+        }
+
+        It 'covers the display with the real curtain until the game draws (#19)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            # Whether the curtain was there on each look at the title of the game. The game draws from the fifth on.
+            $script:CurtainSeen = [System.Collections.Generic.List[bool]]::new()
+            Mock -ModuleName LichiiGamepad Get-WindowTitle {
+                $script:CurtainSeen.Add([WatcherTestWindow]::IsThere('Spielanzeige'))
+                "Lichii 2026.12.5 | FPS: $(if ($script:CurtainSeen.Count -gt 4) { 30 } else { 0 }) (100%)"
+            }
+            $waiting = $script:Off.Replace('Waiting for the GamePad', 'Port open, waiting for GamePad')
+            $result = Invoke-WatcherRun "print $waiting`nsleep 700`n$script:Ready`nwait-log Das Spiel liegt jetzt vor allen Fenstern`nsleep 1000`nstop" $script:ToGameDisplay
+
+            $log = $result.Log -join "`n"
+            Find-LogLine $result.Log '*Die Spielanzeige ist nicht verdeckt*' | Should -Be -1 -Because $log
+            Find-LogLine $result.Log '*Das Spiel liegt jetzt vor allen Fenstern*' | Should -BeGreaterOrEqual 0 -Because $log
+            @($script:CurtainSeen | Select-Object -First 5) | Should -Be @($true, $true, $true, $true, $true) -Because $log
+            $script:CurtainSeen[-1] | Should -BeFalse -Because $log
         }
 
         It 'ends the game when its window opens on another display' {
@@ -1748,6 +2273,7 @@ stop
     }
 
     It 'starts no game while lichii.exe runs and says so in the log' {
+        Mock -ModuleName LichiiGamepad Get-WatcherBlocker { if ((& $script:RealBlocker) -eq 'lichii.exe') { 'lichii.exe' } else { '' } }
         $lichii = Start-Process -FilePath $script:FakeLichii -PassThru
         try {
             $result = Invoke-WatcherRun @"
@@ -2143,7 +2669,7 @@ Describe 'Stop-LichiiGamepadWatcher' {
         $script:Folder = Join-Path $TestDrive 'stop'
         $null = New-Item -ItemType Directory -Path $script:Folder
         $script:FakeToffee = Join-Path $script:Folder 'toffee-cli.exe'
-        & $compile -SourcePath (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
+        & $compile -SourcePath $script:FakeToffeeSource -OutputPath $script:FakeToffee -Target exe
     }
 
     It 'ends a running watcher, which ends its toffee-cli' {
@@ -2191,7 +2717,7 @@ Describe 'Start-LichiiGamepadPairing' {
         $script:PairFolder = Join-Path $TestDrive 'pair'
         $null = New-Item -ItemType Directory -Path $script:PairFolder
         $script:FakeToffee = Join-Path $script:PairFolder 'toffee-cli.exe'
-        & $compile -SourcePath (Join-Path $PSScriptRoot 'fixtures\watcher\FakeToffee.cs') -OutputPath $script:FakeToffee -Target exe
+        & $compile -SourcePath $script:FakeToffeeSource -OutputPath $script:FakeToffee -Target exe
         $script:PairConfig = Join-Path $script:PairFolder 'watcher.json'
         @{ GameProfile = '<Spiel>'; ToffeeCliPath = $script:FakeToffee } |
             ConvertTo-Json | Set-Content -LiteralPath $script:PairConfig -Encoding UTF8

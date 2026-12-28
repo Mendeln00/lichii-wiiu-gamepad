@@ -74,7 +74,7 @@
         else { 'Bereit' }
         $window.Detail.Text = if ($window.Present) {
             "$($bullet)Einrichtung starten: prüft alle Schritte und ergänzt, was fehlt. Auch für eine neue Version.`n" +
-            "$($bullet)Reparieren: macht einzelne Teile neu, wenn etwas nicht geht, wählt ein anderes Spiel oder kalibriert die Sticks.`n" +
+            "$($bullet)Reparieren: macht einzelne Teile neu, wenn etwas nicht geht, oder kalibriert die Sticks.`n" +
             "$($bullet)Deinstallieren: entfernt, was die Einrichtung angelegt hat."
         }
         else {
@@ -236,7 +236,7 @@
             }
             else {
                 $window.Headline.Text = 'Fertig'
-                $window.Detail.Text = 'Das GamePad einschalten: Nach einigen Sekunden startet das Spiel und erscheint am GamePad.'
+                $window.Detail.Text = 'Das GamePad einschalten: Nach einigen Sekunden erscheinen deine Spiele. Tipp eins an, sonst startet nach 5 s das vorgewählte.'
                 Set-SetupWindowMode -Window $window -Mode Done
             }
         }
@@ -292,8 +292,8 @@
                         $window.Choice.Items.Clear()
                         foreach ($name in @($request.Choice)) { [void]$window.Choice.Items.Add($name) }
                         if ($window.Choice.Items.Count -gt 0) { $window.Choice.SelectedIndex = 0 }
-                        $window.Headline.Text = 'Welches Spiel startet der Wächter?'
-                        $window.Detail.Text = 'Der Wächter startet dieses Spiel, sobald das GamePad angeht. Ein anderes wählst du später unter Reparieren.'
+                        $window.Headline.Text = 'Welches Spiel ist zuerst vorgewählt?'
+                        $window.Detail.Text = 'Geht das GamePad an, zeigt es deine Spiele. Dieses ist vorgewählt, bis du ein anderes spielst.'
                         Set-SetupWindowMode -Window $window -Mode GameProfile
                         [void]$window.Choice.Focus()
                     }

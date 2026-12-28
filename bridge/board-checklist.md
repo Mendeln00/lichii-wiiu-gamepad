@@ -344,6 +344,32 @@ Für [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), den Feat
 
 Ergebnis nach [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85) und [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83), Messwerte in die Recherche.
 
+### Spielauswahl nach dem Einschalten
+
+Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), [ADR 0012](../docs/adr/0012-spielauswahl-im-host-modul.md). Am PC geprüft am 2026‑12‑26 mit einem nachgestellten GamePad. Am GamePad, erster Durchgang am 2026‑12‑26:
+
+- [x] Nach dem Einschalten erscheint die Liste mit Titelbildern, kein Desktop davor. Schrift und Bilder sind gut zu lesen. Stand 2026‑12‑26: Liste ja, davor war kurz der Desktop zu sehen. Mit dem Vorhang nicht mehr.
+- [x] Ziehen mit dem Finger: Die Liste folgt ohne Ruckeln, läuft nach und startet dabei nichts. Stand 2026‑12‑26: ja, nur die ersten beiden Züge ruckelten. In diesen Sekunden meldete die Brücke `PC_TX_FAILURE`, danach nicht mehr. Seit die Liste in ganzen Pixeln des GamePads rollt, ruckelt nichts mehr.
+- [x] Antippen startet genau das getroffene Spiel, auch ganz oben und ganz unten. Stand 2026‑12‑27: ja, ein Start von ganz unten steht auch im Log.
+- [x] Steuerkreuz, linker Stick, L und R blättern, gehalten läuft es weiter. A startet. Stand 2026‑12‑26: ja.
+- [x] Ohne Eingabe startet nach 5 s das vorgewählte Spiel. Eine Eingabe hält den Countdown an. Stand 2026‑12‑26: ja, auch laut Log.
+- [x] „startet …“ bleibt stehen, bis das Spiel zu sehen ist, ohne Desktop dazwischen. Stand 2026‑12‑26: nur bis Lichiis Fenster vorn lag. Bis zum ersten Bild war es schwarz mit hellem Rand oben und links. Seit „startet …“ bis zum ersten Bild bleibt, ist der Rand weg (2026‑12‑27, zwei Spiele).
+- [x] Aus und im Nachlauf wieder an: Das Spiel läuft ohne Auswahl weiter. Nach dem Nachlauf kommt die Auswahl, das eben gespielte Spiel steht oben. Stand 2026‑12‑26: ja. Beim zweiten Start blieb ein Spiel schwarz, mit Ton. Das liegt am Spielstand: Das Spiel speichert ihn manchmal mit falscher Prüfsumme. Mit einer Kopie davon blieb es auch ohne Wächter schwarz, beim Start danach war das Bild da. Am 2026‑12‑27 trat es wieder auf. Ob Lichii oder das Spiel ihn beschädigt, ist offen.
+- [x] Am PC bleibt der Fokus, wo er war, während die Auswahl erscheint und ein Spiel startet. Stand 2026‑12‑26: Im Probelauf am PC nahm `eden-cli` beim Start den Fokus. Über den Wächter bleibt er, wo er war (2026‑12‑27).
+
+### HOME im Spiel
+
+Aus [#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19), [ADR 0012](../docs/adr/0012-spielauswahl-im-host-modul.md#home-im-spiel). Am PC geprüft am 2026‑12‑27 mit Lichii und einem nachgestellten GamePad: dreimal angehalten, zweimal weiter, einmal gewechselt. Am GamePad:
+
+- [x] Kurz HOME: Bild und Ton des Spiels stehen, die Liste erscheint mit „Weiterspielen“, kein Desktop dazwischen.
+- [x] „Weiterspielen“, HOME und B führen an dieselbe Stelle zurück. Ton und Bild laufen sauber weiter, auch nach einigen Minuten Pause.
+- [x] Was in der Auswahl gedrückt oder berührt wird, bewirkt im Spiel nichts.
+- [x] Ein anderes Spiel antippen: Die Warnung erscheint. „Nicht wechseln“ führt zur Liste, „Wechseln“ startet das andere Spiel. Stand 2026‑12‑27: Beim ersten Wechsel kam wieder die Liste und startete nach 5 s das alte Spiel, beim zweiten klappte es. Der Wächter hielt das alte Spiel, das gerade endete, für ein anderes Lichii. Das ist behoben, danach starteten drei Wechsel sofort das richtige Spiel.
+- [x] HOME halten mit Plus oder Minus ändert nur die Helligkeit und hält nichts an.
+- [x] In der Pause aus und im Nachlauf wieder an: Die Auswahl ist noch da, das Spiel geht weiter. Bleibt das GamePad aus, endet das Spiel nach dem Nachlauf.
+
+Bestanden am 2026‑12‑27, die längste Pause dauerte 163 s. Im Test kam es zu Ton‑Aussetzern und dünnen waagerechten Linien im Bild. Am schlechtesten lief es laut Log in den 15 Sekunden nach der langen Pause, bis hinunter auf 16 Bilder pro Sekunde. In dieser Zeit übersetzte der PC nebenher Lichii, meist mit 7 bis 9 Übersetzern auf 8 Kernen. Vom Anhalten kommt es nicht: In einer Messung ohne Übersetzung brauchte Lichii nach 163 s Pause nur eine Sekunde lang mehr Rechenzeit, danach so viel wie vorher. Woher die Linien kommen, ist nicht belegt. Beim Prüfen am GamePad deshalb nebenher nichts übersetzen und keine Tests laufen lassen.
+
 ## 6. Abnahme: Isolation und GamePad‑Konfiguration
 
 Vorher die Hashes von Lichiis `qt-config.ini`, `config\input` und `config\custom` festhalten, etwa mit `Get-FileHash`. Stand 2026‑12‑05: Hashes nicht festgehalten. Stattdessen die Zeiten der letzten Änderung: `qt-config.ini` 2026‑12‑04 13:53, `config\input` zuletzt 2026‑12‑04 21:43, `config\custom` zuletzt 2026‑12‑03. Alle liegen vor dem ersten Start von `eden-cli` am 2026‑12‑05 und waren nach Block E unverändert.
