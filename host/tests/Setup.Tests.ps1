@@ -169,7 +169,7 @@ Describe 'Select-BridgeBuild' {
         function Select-TestBuild {
             param([object[]]$Release, [object]$Noted)
             $bridge = [pscustomobject]@{
-                Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '0.2.2-lichii.1'; TestedVersion = '3.0.0'
+                Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0'
                 Sha256 = [ordered]@{
                     'toffee-v3.0.0-windows-x64.exe' = 'd' * 64; 'toffee-cli-v3.0.0-windows-x64.exe' = 'e' * 64; 'toffee-v3.0.0-firmware.zip' = 'f' * 64
                 }

@@ -6,7 +6,7 @@
   "bridge": {
     "name": "Toffee",
     "repository": "Gavwalsh15/toffee_wiiu",
-    "minVersion": "0.2.2-lichii.1",
+    "minVersion": "3.0.0",
     "testedVersion": "3.0.0",
     "sha256": {
       "toffee-v3.0.0-windows-x64.exe": "ada2e24f83383bceb1202a404f5704e1596fb17b0a8d2149bc33f0680dca75e2",

@@ -35,8 +35,8 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         $bom.Bridge.Name | Should -Be 'Toffee'
         # The official Toffee, which has the fixes of the fork since v3.0.0 (ADR 0006).
         $bom.Bridge.Repository | Should -Be 'Gavwalsh15/toffee_wiiu'
-        # The first version that speaks protocol 5 with the board, like the firmware the setup flashes: a build of the fork.
-        $bom.Bridge.MinVersion | Should -Be '0.2.2-lichii.1'
+        # The first release that speaks protocol 5 with the board, like the firmware the setup flashes.
+        $bom.Bridge.MinVersion | Should -Be '3.0.0'
         # App, toffee-cli and firmware come from one release (bridge/README.md).
         @($bom.Bridge.Sha256.Keys) | Should -Contain "toffee-cli-v$($bom.Bridge.TestedVersion)-windows-x64.exe"
         @($bom.Bridge.Sha256.Values) | ForEach-Object { $_ | Should -Match '^[0-9a-f]{64}$' }
@@ -123,7 +123,7 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
 
     It 'keeps the checksums of the bridge in lower case' {
         $file = 'toffee-cli-v3.0.0-windows-x64.exe'
-        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.testedVersion' = '3.0.0'; 'bridge.sha256' = [ordered]@{ $file = 'A' * 64 } }
+        $json = New-TestBillOfMaterialsJson -Override @{ 'bridge.minVersion' = '3.0.0'; 'bridge.testedVersion' = '3.0.0'; 'bridge.sha256' = [ordered]@{ $file = 'A' * 64 } }
         (ConvertFrom-TestBillOfMaterials -Json $json).Bridge.Sha256[$file] | Should -BeExactly ('a' * 64)
     }
 

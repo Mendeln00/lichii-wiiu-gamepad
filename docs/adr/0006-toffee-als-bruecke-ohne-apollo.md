@@ -102,7 +102,7 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 
 - **Immer das neueste bleibt.** Es zählt wie bisher nur mit App, `toffee-cli` und Firmware samt Prüfsummen. Vorabversionen von Toffee zählen nicht.
 - **Geflasht wird nach der Prüfsumme des Firmware‑Pakets.** Einen Firmware‑Schlüssel nannten nur die Builds aus dem Fork.
-- **Mindestens bleibt `v0.2.2-lichii.1`**, der erste Stand mit Protokoll 5. Wer die Vorschau v0.3.0 eingerichtet hat, bekommt in der Diagnose nur den Hinweis auf die neuere Version. Unter den offiziellen Releases ist v3.0.0 das erste, das passt.
+- **Mindestens v3.0.0**, das erste offizielle Release mit Protokoll 5. Einen Toffee‑Build aus der Vorschau v0.3.0 meldet die Diagnose nur als Hinweis, denn er spricht dasselbe Protokoll.
 - **Umstieg:** PCs mit einem Toffee‑Build flasht die Einrichtung einmal neu. Kopplung und Einstellungen bleiben.
 
 **Folgen:**
