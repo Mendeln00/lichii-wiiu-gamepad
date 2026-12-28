@@ -77,7 +77,7 @@ Install-LichiiGamepad
 
 ### Stand
 
-**Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks, Touch und Gyro, Start und Ende über das Einschalten, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
+**Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks, Touch und Gyro, Start und Ende über das Einschalten, die Spielauswahl am GamePad, auch mitten im Spiel über HOME, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
 
 **Bekannte Haken:**
 
@@ -190,7 +190,7 @@ The messages are in German, but `Get-Help <command> -Full` explains each command
 
 ### Status
 
-**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, using the PC as usual meanwhile, and setup, repair and removal by double-click.
+**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, picking a game on the GamePad, also in the middle of a game with HOME, using the PC as usual meanwhile, and setup, repair and removal by double-click.
 
 **Known issues:**
 

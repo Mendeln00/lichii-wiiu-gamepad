@@ -71,7 +71,7 @@ gh attestation verify LichiiGamepad-Einrichtung-<Version>.exe --repo Mendeln00/l
    | Benutzerkontensteuerung: Toffee, Herausgeber unbekannt | Treiber der Spielanzeige | „Ja“ |
    | Windows‑Sicherheit: Gerätesoftware von „SignPath Foundation“ | derselbe Treiber | „Installieren“, das Häkchen „immer vertrauen“ brauchst du nicht |
 
-6. Hast du mehrere Spiele, das Spiel wählen, das beim Einschalten des GamePads starten soll. Du kannst es [später ändern](#spielen).
+6. Hast du mehrere Spiele, das Spiel wählen, das am GamePad zuerst vorgewählt ist. Danach ist es immer das zuletzt gespielte ([mehr](#spielen)).
 7. Das Fenster meldet „Fertig“.
 
 Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ macht dort weiter und überspringt, was schon erledigt ist.
@@ -84,7 +84,7 @@ Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ ma
 
 - **Starten:** Das GamePad einschalten. Nach einigen Sekunden erscheinen deine Spiele. Zieh die Liste mit dem Finger und tipp eins an. Ohne Eingabe startet nach 5 Sekunden das zuletzt gespielte ([mehr](setup.md#spiel-am-gamepad-auswählen)). Der Ton kommt nur aus dem GamePad. Am PC arbeitest du weiter wie gewohnt. Der PC muss dafür wach sein, das GamePad weckt ihn nicht.
 - **Beenden:** Das GamePad ausschalten. Das Spiel endet nach etwa einer Minute. Speichere vorher im Spiel.
-- **Pause und anderes Spiel:** Kurz HOME drücken. Das Spiel bleibt stehen, und die Liste erscheint. „Weiterspielen“ führt zurück, ein anderes Spiel beendet das laufende. Speichere vorher im Spiel. In v0.3.0 gibt es die Liste noch nicht: Dort startet gleich ein festes Spiel, und ein anderes wählst du über „Reparieren“ und „Wächter neu anmelden“.
+- **Pause und anderes Spiel:** Kurz HOME drücken. Das Spiel bleibt stehen, und die Liste erscheint. „Weiterspielen“ führt zurück, ein anderes Spiel beendet das laufende. Speichere vorher im Spiel.
 - **Neue Spiele:** Lege sie in deinen Spieleordner und starte „Einrichtung starten“ noch einmal.
 - **Helligkeit:** HOME halten und Plus oder Minus drücken ([mehr](setup.md#helligkeit-des-gamepads)).
 - **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu. Zurück zu Lichii geht das mit „Wii U GamePad koppeln“ im Startmenü ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
