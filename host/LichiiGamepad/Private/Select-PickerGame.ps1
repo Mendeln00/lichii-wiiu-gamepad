@@ -25,6 +25,7 @@ function Select-PickerGame {
         The rest follows from A to Z. Only game profiles (Spielprofile) that start eden-cli count. The first game is
         selected. When none was played yet, all are in order from A to Z and the game of the watcher's settings is
         selected.
+        A paused game (Paused) comes first in any case and is selected. Throws when the list does not have it any more.
         Titles and covers come from Lichii's list of games where it knows the file, otherwise the title comes from the
         name of the profile.
         Returns Games (Name, Title and Cover each), Recent (how many of them were played last) and Selected (an index).
@@ -38,6 +39,8 @@ function Select-PickerGame {
         When Lichii started a game last, also on the PC: Unix seconds by title ID (ConvertFrom-LichiiLaunch).
     .PARAMETER Default
         The game profile of the watcher's settings.
+    .PARAMETER Paused
+        The game profile of the game that stands still while the picker lies over it, or ''.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -46,7 +49,8 @@ function Select-PickerGame {
         [AllowEmptyCollection()][object[]]$LichiiGame = @(),
         [System.Collections.IDictionary]$LastPlayed = @{},
         [System.Collections.IDictionary]$Launched = @{},
-        [AllowEmptyString()][string]$Default = ''
+        [AllowEmptyString()][string]$Default = '',
+        [AllowEmptyString()][string]$Paused = ''
     )
 
     $byPath = @{}
@@ -60,12 +64,16 @@ function Select-PickerGame {
             $played = [long]0
             if ($LastPlayed.Contains($entry.Name)) { $played = [long]$LastPlayed[$entry.Name] }
             if ($id -and $Launched.Contains($id)) { $played = [Math]::Max($played, [long]$Launched[$id]) }
+            if ($Paused -and $entry.Name -ceq $Paused) { $played = [long]::MaxValue }
             $game = [pscustomobject]@{ Name = $entry.Name; Title = $title; Cover = $null; Played = $played }
             # Not as the output of an if: PowerShell would take the picture apart byte by byte.
             if ($known -and $known.Icon.Length) { $game.Cover = $known.Icon }
             $game
         })
 
+    if ($Paused -and @($games | Where-Object { $_.Name -ceq $Paused }).Count -eq 0) {
+        throw "Das laufende Spiel `"$Paused`" steht nicht mehr in der Liste der Spielprofile."
+    }
     $recent = @($games | Where-Object { $_.Played -gt 0 } | Sort-Object -Property @{ Expression = 'Played'; Descending = $true }, Title |
             Select-Object -First $script:PickerRecentGames)
     $names = @($recent | ForEach-Object { $_.Name })

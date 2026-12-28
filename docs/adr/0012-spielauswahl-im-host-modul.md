@@ -26,7 +26,17 @@ Entschieden vom Maintainer am 2026‑12‑26.
 - **Die Liste rollt in ganzen Pixeln des GamePads.** Dazwischen liegende Schritte machten die Bilder so groß, dass der Funk sie beim ersten Ziehen verwarf. Mit ganzen Pixeln braucht dieselbe Bewegung etwa ein Achtel der Daten (gemessen mit x264, 199 statt 1699 KB).
 - **Namen und Titelbilder** kommen aus dem Zwischenspeicher von Lichiis Spieleliste (`scan.v1`).
 
-HOME im Spiel soll später zur Auswahl führen, das Spiel friert so lange ein. Das folgt als eigener Schritt in #19.
+### HOME im Spiel
+
+Ergänzt am 2026‑12‑27.
+
+- **Ein kurzer Druck auf HOME friert das Spiel ein und öffnet die Auswahl darüber.** Das Spiel steht wirklich still, mit Ton. Nur die Tasten von ihm fernzuhalten reichte nicht, dann liefe es ohne Spieler weiter.
+- **HOME zählt beim Loslassen, bis 700 ms und ohne Plus oder Minus.** HOME mit Plus oder Minus bleibt die Helligkeit.
+- **„Weiterspielen“ ist vorgewählt, ohne Countdown.** HOME und B führen auch zurück. Vor einem Wechsel fragt die Auswahl nach, vorgewählt ist „Nicht wechseln“.
+- **Eingefroren wird der ganze Prozess, über `NtChangeProcessState`.** Windows 11 hebt das von selbst auf, wenn der Wächter endet, auch bei einem Absturz. Windows 10 kennt die Funktion nicht. Dort nimmt der Wächter `NtSuspendProcess`, und nach einem Absturz des Wächters bliebe das Spiel stehen.
+- **Was in der Pause gedrückt wird, erreicht das Spiel nicht.** Windows hebt für das eingefrorene Lichii DSU‑Daten auf: unter Windows 11 bis zu 64 KB, gemessen die ersten 3,7 s der Pause, unter Windows Server 2025 das Doppelte. Danach bekäme das Spiel sie auf einmal. Der Wächter füllt diesen Speicher deshalb gleich nach dem Einfrieren mit wertlosen Paketen, die Lichii verwirft.
+- **Das nächste Spiel startet erst, wenn das alte ganz beendet ist.** Beide nutzen dieselben Spielstände. Windows meldet ein Programm schon als beendet, während es noch etwa 50 ms lang Speicher und Dateien freigibt. Der Wächter wartet das ab.
+- **Fällt das GamePad in der Pause aus, bleibt das Spiel im Nachlauf eingefroren.** Kommt es zurück, ist die Auswahl noch offen.
 
 ## Verworfene Wege
 
@@ -35,10 +45,14 @@ HOME im Spiel soll später zur Auswahl führen, das Spiel friert so lange ein. D
 - **Titelbilder aus dem Internet laden:** Das verriete einem fremden Dienst, welche Spiele jemand hat.
 - **Raster oder große Karten statt der Liste:** Bei 40 Spielen zeigt die Liste den ganzen Namen und das Bild zugleich, und sie blättert am schnellsten.
 
+- **Lichiis eigene Pause nutzen:** `eden-cli` hat dafür weder Taste noch Befehl. Es bräuchte einen Patch in Lichii ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md)).
+
 ## Folgen
 
 - **Abhängigkeit von einem Format, das Lichii nicht zusagt.** `scan.v1` trägt eine Version, der Leser kennt nur Version 6 (Build 817). Ändert Lichii sie, zeigt die Auswahl die Namen der Spielprofile ohne Bilder, und der Grund steht im Log. Spielen geht weiter.
 - **Der Wächter merkt sich, was zuletzt lief**, in `last-played.json`. Dazu zählt er, was Lichii selbst am PC gestartet hat (`launched.json`).
 - **Der Wächter liest Lichiis Fenstertitel** (`FPS: 32`, Build 817). Ändert Lichii ihn, wartet er 10 s und legt das Spiel dann nach vorn, wie vorher mit hellem Rand.
 - **Das Spiel in `watcher.json` ist nur noch der Rückfall:** Es ist vorgewählt, solange noch nichts gespielt wurde, und startet, wenn es nichts zu wählen gibt oder das Fenster nicht aufgeht.
-- **Ohne `--dsu` oder ohne `--display` in den Argumenten für `toffee-cli`** gibt es keine Auswahl.
+- **HOME gehört dem Wächter.** Lichii bekommt den Druck weiterhin per DSU, `eden-cli` reagiert aber nicht darauf. Baut Lichii dort ein HOME‑Menü ein, öffnen sich beide.
+- **`NtChangeProcessState` und `NtSuspendProcess` sagt Microsoft nicht als feste Schnittstelle zu.** Fallen sie weg, läuft das Spiel bei HOME weiter, und der Grund steht im Log.
+- **Ohne `--dsu` oder ohne `--display` in den Argumenten für `toffee-cli`** gibt es keine Auswahl, und HOME bewirkt nichts.

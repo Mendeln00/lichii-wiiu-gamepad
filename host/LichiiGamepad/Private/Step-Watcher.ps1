@@ -41,8 +41,9 @@ function New-WatcherState {
     .SYNOPSIS
         Returns the start state of the watcher (Wächter) for Step-Watcher.
     .DESCRIPTION
-        Pure function. Phases: Waiting (no game), Choosing (the game picker is open), Playing, Grace (GamePad gone,
-        the game still runs) and Closing (the game was asked to close).
+        Pure function. Phases: Waiting (no game), Choosing (the game picker is open), Playing, Paused (HOME opened
+        the game picker over the game, which stands still), Grace (GamePad gone, the game is still there) and Closing (the
+        game was asked to close).
     .PARAMETER Setting
         Times of the watcher; missing keys take the defaults of Get-WatcherSetting.
     .PARAMETER Choose
@@ -72,6 +73,13 @@ function New-WatcherState {
         PickerOpen    = $false
         # Since when the game starts.
         StartAt       = $null
+        # True while the game stands still, in Paused and in Grace after it. Since when, for the log.
+        Frozen        = $false
+        FrozenAt      = 0.0
+        # True while a short press on HOME would pause the game. The caller listens for it meanwhile.
+        HomeWanted    = $false
+        # The game profile to start once the running game has closed, '' for none.
+        NextGame      = ''
         # The curtain hides the desktop on the game display from the moment toffee-cli has the bridge until the game
         # covers it. Not while somebody plays without the watcher, with the Toffee app or a Lichii opened on the PC.
         Curtain       = [bool]$Curtain
@@ -205,10 +213,12 @@ function Step-Watcher {
         - Status: a status line of toffee-cli, with Ready, Message (its text, such as Disconnected) and
           Blocker (lichii.exe or eden-cli that runs, or '').
         - ToffeeExited: toffee-cli ended by itself, with ExitCode.
-        - GameExited: eden-cli ended, by itself or after CloseGame or KillGame.
+        - GameExited: eden-cli ended, by itself or after CloseGame or KillGame, with Blocker as with Status.
+        - HomePressed: a short press on HOME. The caller listens for it while State.HomeWanted is set.
         - GameChosen: the game picker has a result, with GameProfile (its name, or nothing for the game of the
           settings), ByTime (nobody chose, the time ran out) and Blocker as with Status.
-        - PickerFailed: the game picker did not open or ended by itself, with Message.
+        - GameContinued: the player goes back into the paused game.
+        - PickerFailed: the game picker did not open or ended by itself, or the game did not freeze, with Message.
         - CurtainLost: the curtain did not open or closed by itself, with Message.
         - GameStarted: StartGame started eden-cli, with Display (the GDI name of the game display it was
           started on) and Index (its --display), both missing when the watcher knows no game display, and
@@ -219,7 +229,7 @@ function Step-Watcher {
           windows on its display and without a minimize box), Responding (false while its program does not
           answer; missing counts as true), Style (its window style, GWL_STYLE, or nothing when unknown) and
           Drawing (whether the game draws pictures, or nothing when unknown, Test-GameDrawing).
-          The caller sends it while State.Window is set.
+          The caller sends it while State.Window is set and the game does not stand still.
         - PortRequested: a pairing asks for the port of the bridge (Start-LichiiGamepadPairing).
         - PortReturned: that pairing is over, whether the GamePad is paired or not.
         - Tick: time passes.
@@ -227,6 +237,8 @@ function Step-Watcher {
         running toffee-cli, start a new one), StopToffee (stop it; a Tick starts it after the pause),
         LendPort (tell the pairing that the port is free), StopPairing (end a toffee-cli pair that a closed window left),
         OpenPicker (show the game picker; GameChosen or PickerFailed follows), ClosePicker,
+        PauseGame (freeze the game and show the game picker over it; GameChosen, GameContinued or PickerFailed follows),
+        ResumeGame (let the frozen game run again),
         OpenCurtain (cover the game display), CloseCurtain,
         StartGame (with GameProfile, or nothing for the game of the settings), CloseGame, KillGame,
         RestoreGame (show its minimized window again without activating it), PinGame and UnpinGame (pin its window to its display, or let it go, without activating it) and Log
@@ -256,8 +268,8 @@ function Step-Watcher {
                 $State.RunReady = $true
                 $State.RestartPause = $setting.RestartMinSeconds * 1000
                 if ($State.Phase -eq 'Grace') {
-                    $State.Phase = 'Playing'
-                    $actions.Add(@{ Kind = 'Log'; Message = 'GamePad wieder da. Das Spiel läuft weiter.' })
+                    $State.Phase = if ($State.Frozen) { 'Paused' } else { 'Playing' }
+                    $actions.Add(@{ Kind = 'Log'; Message = "GamePad wieder da. $(if ($State.Frozen) { 'Das Spiel ist weiter angehalten.' } else { 'Das Spiel läuft weiter.' })" })
                 }
                 elseif ($State.Phase -eq 'Waiting' -and $State.Armed -and $State.ReadyLines -ge $setting.StartLines) {
                     # lichii.exe and eden-cli share the saves; eden-cli writes its config back when it ends.
@@ -317,11 +329,13 @@ function Step-Watcher {
                 $State.Phase = 'Waiting'
                 $message += ' Die Spielauswahl schließt.'
             }
-            elseif ($State.Phase -eq 'Playing') {
+            elseif ($State.Phase -in 'Playing', 'Paused') {
                 $State.Phase = 'Grace'
                 $State.GraceSince = $now
                 $message += " Nachlauf $($setting.GraceSeconds) s."
             }
+            # Nobody is there to play the next game.
+            $State.NextGame = ''
             $State.RunSince = $now
             $actions.Add(@{ Kind = 'Log'; Message = $message })
             $actions.Add(@{ Kind = 'RestartToffee' })
@@ -353,11 +367,12 @@ function Step-Watcher {
                 $State.Phase = 'Waiting'
                 $message += ' Die Spielauswahl schließt.'
             }
-            elseif ($State.Phase -eq 'Playing') {
+            elseif ($State.Phase -in 'Playing', 'Paused') {
                 $State.Phase = 'Grace'
                 $State.GraceSince = $now
                 $message += " Nachlauf $($setting.GraceSeconds) s."
             }
+            $State.NextGame = ''
             $actions.Add(@{ Kind = 'Log'; Message = $message })
         }
         'PortRequested' {
@@ -369,10 +384,11 @@ function Step-Watcher {
             $message = 'Eine Kopplung braucht den Port der Brücke. Der Wächter gibt ihn frei.'
             # As when toffee-cli ends: without it no picture reaches the GamePad.
             if ($State.Phase -eq 'Choosing') { $State.Phase = 'Waiting' }
-            elseif ($State.Phase -eq 'Playing') {
+            elseif ($State.Phase -in 'Playing', 'Paused') {
                 $State.Phase = 'Grace'
-                $message += ' Das Spiel läuft so lange weiter.'
+                $message += if ($State.Frozen) { ' Das Spiel bleibt so lange angehalten.' } else { ' Das Spiel läuft so lange weiter.' }
             }
+            $State.NextGame = ''
             $actions.Add(@{ Kind = 'Log'; Message = $message })
             $actions.Add(@{ Kind = 'StopToffee' })
             $actions.Add(@{ Kind = 'LendPort' })
@@ -390,7 +406,37 @@ function Step-Watcher {
             $actions.Add(@{ Kind = 'Log'; Message = $message })
             $actions.Add(@{ Kind = 'StopPairing' })
         }
+        'HomePressed' {
+            # The game may have ended in the same moment.
+            if (-not $State.HomeWanted) { break }
+            $State.Phase = 'Paused'
+            $State.PickerOpen = $true
+            $State.Frozen = $true
+            $State.FrozenAt = $now
+            $actions.Add(@{ Kind = 'Log'; Message = 'HOME gedrückt. Das Spiel hält an.' })
+            $actions.Add(@{ Kind = 'PauseGame' })
+        }
+        'GameContinued' {
+            if ($State.Phase -ne 'Paused') { break }
+            $State.Phase = 'Playing'
+            $State.Frozen = $false
+            $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel läuft weiter, nach $([Math]::Round(($now - $State.FrozenAt) / 1000)) s Pause." })
+            $actions.Add(@{ Kind = 'ResumeGame' })
+        }
         'GameChosen' {
+            if ($State.Phase -eq 'Paused') {
+                # The next game starts only once this one is gone: both share the saves (Get-WatcherBlocker).
+                $State.Phase = 'Closing'
+                $State.CloseSince = $now
+                $State.Killed = $false
+                $State.Frozen = $false
+                $State.NextGame = [string]$WatcherEvent.GameProfile
+                $actions.Add(@{ Kind = 'Log'; Message = "`"$($State.NextGame)`" ist gewählt. Das laufende Spiel wird geschlossen." })
+                # A frozen game cannot close.
+                $actions.Add(@{ Kind = 'ResumeGame' })
+                $actions.Add(@{ Kind = 'CloseGame' })
+                break
+            }
             # The GamePad may have gone away in the same moment.
             if ($State.Phase -ne 'Choosing') { break }
             # Lichii may have been opened on the PC while the picker was there. The picker comes back once it is closed.
@@ -410,6 +456,16 @@ function Step-Watcher {
             $actions.Add(@{ Kind = 'StartGame'; GameProfile = $gameProfile })
         }
         'PickerFailed' {
+            if ($State.Frozen) {
+                # Without the picker nobody could let the game go on.
+                if ($State.Phase -eq 'Paused') { $State.Phase = 'Playing' }
+                $State.Frozen = $false
+                $actions.Add(@{ Kind = 'Log'; Message = "Die Pause geht nicht: $($WatcherEvent.Message) Das Spiel läuft weiter." })
+                $actions.Add(@{ Kind = 'ResumeGame' })
+                $State.PickerOpen = $false
+                $actions.Add(@{ Kind = 'ClosePicker' })
+                break
+            }
             if ($State.Phase -ne 'Choosing') { break }
             # Better the game of the settings than none.
             $State.Phase = 'Playing'
@@ -575,7 +631,26 @@ function Step-Watcher {
         'GameExited' {
             $State.Window = $null
             $State.PcProgram = ''
-            if ($State.Phase -eq 'Closing') {
+            if ($State.Frozen) {
+                # Somebody ended it on the PC.
+                $State.Frozen = $false
+                $actions.Add(@{ Kind = 'ResumeGame' })
+            }
+            if ($State.NextGame) {
+                $next = $State.NextGame
+                $State.NextGame = ''
+                if (-not $WatcherEvent['Blocker']) {
+                    $State.Phase = 'Playing'
+                    $State.StartAt = $now
+                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist beendet. `"$next`" startet." })
+                    $actions.Add(@{ Kind = 'StartGame'; GameProfile = $next })
+                    break
+                }
+                # Lichii was opened on the PC during the pause. The picker comes back once it is closed.
+                $State.Blocker = [string]$WatcherEvent.Blocker
+                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist beendet, aber $($WatcherEvent.Blocker) läuft inzwischen. Kein Spiel gestartet." })
+            }
+            elseif ($State.Phase -eq 'Closing') {
                 $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist beendet.' })
             }
             else {
@@ -596,6 +671,10 @@ function Step-Watcher {
                 $State.CloseSince = $now
                 $State.Killed = $false
                 $actions.Add(@{ Kind = 'Log'; Message = 'Nachlauf vorbei. Das Spiel wird geschlossen.' })
+                if ($State.Frozen) {
+                    $State.Frozen = $false
+                    $actions.Add(@{ Kind = 'ResumeGame' })
+                }
                 $actions.Add(@{ Kind = 'CloseGame' })
             }
             elseif ($State.Phase -eq 'Closing' -and -not $State.Killed -and $now - $State.CloseSince -ge $setting.KillSeconds * 1000) {
@@ -610,7 +689,9 @@ function Step-Watcher {
     # A window that never lets itself be pinned would stay hidden below the picker, so it waits only so long.
     $covered = ($State.Window -and $State.Window.Held) -or $gaveUpWindow -or
     ($State.Phase -eq 'Playing' -and $now - $State.StartAt -ge $script:WatcherPickerSeconds * 1000)
-    if ($State.PickerOpen -and ($State.Phase -notin 'Choosing', 'Playing' -or $covered)) {
+    # It also stays over a game that stands still, and from one game to the next.
+    $inFront = $State.Frozen -or $State.NextGame -or $State.Phase -eq 'Choosing' -or ($State.Phase -eq 'Playing' -and -not $covered)
+    if ($State.PickerOpen -and -not $inFront) {
         $State.PickerOpen = $false
         $actions.Add(@{ Kind = 'ClosePicker' })
     }
@@ -619,7 +700,7 @@ function Step-Watcher {
         # itself or a Lichii runs on the PC, the GamePad shows what is there.
         $wanted = switch ($State.Phase) {
             'Waiting' { $State.PortOpen -and -not $State.PcProgram -and ($State.Armed -or $State.ReadyLines -lt $setting.StartLines) }
-            'Closing' { $State.PortOpen }
+            'Closing' { $State.PortOpen -and -not $State.PickerOpen }
             default { $State.CurtainOpen -and -not $covered }
         }
         if ($wanted -and -not $State.CurtainOpen -and $now -ge $State.CurtainRetry) {
@@ -632,6 +713,8 @@ function Step-Watcher {
         }
     }
 
+    # Not before the game lies in front: until then the GamePad shows that it starts.
+    $State.HomeWanted = [bool]($State.Choose -and $State.Phase -eq 'Playing' -and $State.Window -and $State.Window.Held)
     $State.Actions = $actions.ToArray()
     $State
 }
