@@ -137,7 +137,7 @@ Der Testbuild liegt in `local\toffee-antenne`, mit der Firmware in `toffee.exe`.
 
 **Ursache:** `reserve_record()` entscheidet, welche Records die Firmware sofort ausführt. `ANTENNA_SELECT` fehlt dort ([usb_stream.cpp L102-L103][tf-reserve]), der Record landet deshalb in der Warteschlange für Bilder. In Toffee#18 stand er noch dort, beim Zusammenführen mit `master` ([`cc20a18`][tf-merge]) fiel er heraus. (belegt) Die App schickt denselben Record und ist deshalb auch betroffen (Schluss).
 
-**Mit der Korrektur geht es**, eine Zeile auf v3.0.0:
+**Mit der Korrektur geht es**, eine Zeile auf v3.0.0, eingereicht als [Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24):
 
 - Keramik, extern, extern, Keramik: Die Brücke startete nur bei den zwei echten Wechseln neu und merkte sich die Wahl.
 - Über den Wächter reicht `antenna = external` unter `[default]` in Toffees `config.ini`. Im `watcher.log` steht dann `toffee-cli: Antenna: external`.
@@ -150,7 +150,7 @@ Der Testbuild liegt in `local\toffee-antenne`, mit der Firmware in `toffee.exe`.
 - [x] Umschalten bei laufendem Stream: blockiert manchmal das Senden, deshalb jetzt mit Neustart. Die Wahl bleibt nach Abziehen und neuem Flashen erhalten.
 - [x] Der Umbau mit Neustart am Board und am GamePad: acht von acht Wechseln sauber.
 - [x] `toffee-cli --antenna` am Board, auch über den Wächter: geht mit der Korrektur, nicht mit v3.0.0.
-- [ ] Korrektur in einem Toffee‑Release. Danach die Einstellung in `docs/setup.md` beschreiben.
+- [ ] Korrektur ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)) in einem Toffee‑Release. Danach die Einstellung in `docs/setup.md` beschreiben.
 - [ ] Typ des Schalter‑ICs: Aufdruck am Board lesen oder Waveshare fragen. Für den Weg mit Neustart nicht mehr nötig, weil bei laufendem WLAN nicht umgeschaltet wird.
 - [x] Will Toffee die Protokollversion für den neuen Record erhöhen? Nein, v3.0.0 spricht Protokoll 5 wie der Toffee‑Build davor.
 
