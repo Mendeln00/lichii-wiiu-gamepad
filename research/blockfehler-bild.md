@@ -104,7 +104,12 @@ Wie ein Nachbau reagiert, zeigt drc‑sim‑c: Bei einer Sequenzlücke setzt es 
 1. **Die Brücke bündelt, und das ist so gewollt.** Eine Anfrage wird dem PC nur gemeldet, wenn vorher keine offen war oder seit der letzten Meldung 250 ms vergangen sind ([video_policy.h L81-L88][tf-notify]). Solange `need_idr` noch gesetzt ist, kommt also ohnehin ein IDR, und eine zweite Meldung wäre ohne Wirkung. Der Kommentar im Code sagt genau das. In beiden ausgewerteten Läufen stand `notices_repeated=0` in jeder Statistikzeile ([video_stream.cpp L685-L692][tf-notices]), der Wiederhol‑Pfad lief also nie an. (belegt, beobachtet) Die Zählerlücke ist damit erklärt und **kein Fehler**.
 2. **Verlieren kann die Anfrage dagegen der Host.** `RecoveryPolicy` merkt sich den Wunsch nach einem Keyframe nur in dem einen `bool idr` ([protocol.h L26-L67][tf-recovery]). `chooseIdr()` setzt es auf `false` und merkt sich die Sequenz in `pendingIdr`; trifft danach eine Anfrage ein, setzt `request()` es wieder auf `true`, `chooseIdr()` lehnt wegen `pendingIdr >= 0` ab, und `submitted()` auf `BRIDGE_IDR_SENT` setzt es bedingungslos auf `false` zurück. Die Anfrage erhöht dann nur noch `requests`, den Zähler der Metrikzeile. (belegt) Die Brücke kann diesen Fall nicht auffangen: Sie löscht `need_idr` schon zu Beginn des IDR‑Bildes ([video_stream.cpp L231-L255][tf-beginidr], [video_policy.h L62-L63][tf-begineffect]), also **vor** dem Funksenden, und meldet eine Anfrage aus diesem Fenster deshalb sofort weiter, statt sie nach 250 ms zu wiederholen. Der Rückfall `completedThrough()`, der `idr` wieder setzt, greift ebenfalls nicht, weil `BRIDGE_FRAME_DONE` erst nach `BRIDGE_IDR_SENT` hinausgeht ([video_stream.cpp L744-L745][tf-idrsent], [usb_stream.cpp L296-L297][tf-usb-done]). (belegt)
 
-**Was die Logs dazu nicht zeigen:** dass eine verworfene Anfrage je eine Reparatur gekostet hat. In beiden ausgewerteten Läufen lagen die gebündelten Anfragen zeitlich vor dem folgenden IDR, das sie damit beantwortet. (beobachtet) Die Lücke in Punkt 2 ist am Code belegt, ihre Wirkung im Betrieb ist **offen**.
+**Nachtrag 2026‑12‑29: Die Lücke wirkt sich aus, aber selten.** Ausgewertet sind alle Sitzungslogs mit Stream vom 2026‑12‑04 bis 29, zusammen 14 Stunden mit 4981 gemeldeten Anfragen und 3629 IDRs, ohne die zwei Läufe mit Build W. Der Code auf beiden Seiten ist in v3.0.0 unverändert.
+
+- **Meist fällt sie nicht auf.** Solange das GamePad nicht dekodieren kann, fragt es bei jedem Bild neu, 60‑mal je Sekunde. (beobachtet in Build W, der nicht antwortete) Eine verworfene Anfrage holt es also ein Bild später nach.
+- **Ungünstig ist der Moment direkt nach dem Senden.** Die Brücke hat `need_idr` schon gelöscht (`VIDEO_SUBMITTED_IDR`), `BRIDGE_IDR_SENT` ist aber noch nicht am PC. Eine Anfrage setzt `need_idr` dann wieder. Die Brücke hält sie für offen und meldet 250 ms lang keine weitere, der Host hat sie aber schon verworfen. (belegt)
+- **Siebenmal steht genau das in den Logs:** Anfrage und `PC_IDR_SENT` höchstens 1 ms auseinander, die nächste Anfrage nach 250 bis 285 ms, und `notices_repeated` steigt. Bis zum nächsten IDR vergingen 300 bis 335 ms. Kam die nächste Anfrage gleich durch, waren es im Mittel (Median) 67 ms. (beobachtet)
+- **Korrektur:** [Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25), nur im Host, ohne Flashen. `submitted()` löscht einen Wunsch nicht mehr, der nach `chooseIdr()` kam. Das kostet einige unnötige IDRs, in den 14 Stunden wären es höchstens 252 gewesen. Mit Tests geprüft, am GamePad noch nicht.
 
 ## 3. Keyframes und Reparatur des Bildes
 
@@ -309,7 +314,7 @@ Ein eigener Build ist bei uns bereits erprobt (die externe Antenne kam so zustan
 
 ### C — Meldung an Toffee
 
-**Erledigt am 2026‑12‑21:** Beide Korrekturen liegen als [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) bei Toffee, auf dem Stand von v0.2.2, mit einem Commit je Ursache. v0.2.2 selbst hat den Fehler noch, am Encoder ist dort nichts geändert. (belegt) Die **verworfene Anfrage im Host** steht nicht im PR, sie bleibt bei [#189](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/189).
+**Erledigt am 2026‑12‑21:** Beide Korrekturen liegen als [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) bei Toffee, auf dem Stand von v0.2.2, mit einem Commit je Ursache. v0.2.2 selbst hat den Fehler noch, am Encoder ist dort nichts geändert. (belegt) Die **verworfene Anfrage im Host** steht nicht darin, sie liegt seit dem 2026‑12‑29 als [Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25) bei Toffee ([#189](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/189)).
 
 Der Rest dieses Abschnitts ist der Stand vor dem Fund.
 
@@ -323,7 +328,7 @@ Sie sollte enthalten (Vorlage: [1_bug_report.yml][tf-bugtemplate]):
 - **Der Befund zum Funk:** mit externer Antenne, 9 dB besser, unverändert.
 - **Die Frage**, ohne Lösungsvorschlag: Ist es vorgesehen, dass ein Strom über eine Minute ohne IDR läuft, und wie soll ein Bildfehler sonst heilen? Mögliche Wege (unbewertet): periodisches IDR, Intra‑Refresh, ein kleineres `FrameBytes`, eine Option für QP und Budget in `toffee-cli`/`config.ini`.
 
-Ein eigenes, kleines Ticket wäre außerdem die **verworfene Anfrage im Host** aus Abschnitt 2 — `submitted()` löscht einen Wunsch nach einem Keyframe, der zwischen `chooseIdr()` und `BRIDGE_IDR_SENT` eintrifft. Am Code belegt, in den Logs ohne gezeigte Wirkung, und unabhängig von den Blockfehlern. Die Zählerlücke `resync=4` gegen 2 beim Host gehört **nicht** dazu, die ist gewollte Bündelung in der Brücke.
+Ein eigenes, kleines Ticket wäre außerdem die **verworfene Anfrage im Host** aus Abschnitt 2 — `submitted()` löscht einen Wunsch nach einem Keyframe, der zwischen `chooseIdr()` und `BRIDGE_IDR_SENT` eintrifft. Am Code belegt und unabhängig von den Blockfehlern, zur Wirkung siehe den Nachtrag in Abschnitt 2. Die Zählerlücke `resync=4` gegen 2 beim Host gehört **nicht** dazu, die ist gewollte Bündelung in der Brücke.
 
 ## 8. Am PC geprüft: Drift und Varianten (#190)
 
