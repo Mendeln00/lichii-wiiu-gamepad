@@ -12,7 +12,8 @@ function Register-LichiiGamepadWatcher {
         Writes the settings to watcher.json, builds the starter LichiiGamepadWatcher.exe next to it from
         C# source with csc.exe of .NET Framework, and registers the task LichiiGamepadWatcher-<SID> for the own
         account: at logon, logon type interactive, no time limit (PT0S), no second instance (IgnoreNew),
-        restart on failure, start and keep running on battery. Each account has its own task (#170). The task
+        restart on failure, start and keep running on battery, normal priority. toffee-cli and Lichii inherit the
+        priority. Each account has its own task (#170). The task
         LichiiGamepadWatcher from before #170 is removed when it is the own account's.
         The starter is a Windows program without console that runs Windows PowerShell without a window,
         imports this module from where it is now and runs Start-LichiiGamepadWatcher. Run this command again
@@ -144,6 +145,8 @@ function Register-LichiiGamepadWatcher {
     $arguments = Join-CommandLineArgument -Argument @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', $command)
     $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
     if ($PSCmdlet.ShouldProcess($script:WatcherTaskName, "Aufgabe bei der Anmeldung von $user anlegen")) {
+        # Priority 4 is the one of ordinary programs. Without it a task gets 7, below normal, and so do toffee-cli and
+        # Lichii: a busy PC then holds up the picture until the bridge shows its standby picture.
         $task = @{
             TaskName    = $script:WatcherTaskName
             TaskPath    = '\'
@@ -152,7 +155,8 @@ function Register-LichiiGamepadWatcher {
             Trigger     = New-ScheduledTaskTrigger -AtLogOn -User $user
             Principal   = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
             Settings    = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
-                -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+                -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+                -Priority 4
             Force       = $true
         }
         $null = Register-ScheduledTask @task
