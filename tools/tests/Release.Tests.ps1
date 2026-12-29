@@ -258,6 +258,43 @@ Describe 'New-ReleasePackage.ps1' {
         [System.Text.Encoding]::UTF8.GetString((& $read 'LichiiGamepad.version')) | Should -BeExactly $script:Release.Version
     }
 
+    It 'opens the setup with the modules of Windows PowerShell, also when started from PowerShell 7 (#229)' {
+        # PowerShell 7 puts its own modules first into PSModulePath, and a program started from it inherits that.
+        # Windows PowerShell then finds this Microsoft.PowerShell.Utility first and has no Get-FileHash.
+        $foreign = Join-Path $TestDrive 'PowerShell 7\Modules'
+        $utility = Join-Path $foreign 'Microsoft.PowerShell.Utility'
+        $null = New-Item -ItemType Directory -Path $utility
+        Set-Content -LiteralPath (Join-Path $utility 'Microsoft.PowerShell.Utility.psd1') -Encoding Ascii -Value (
+            "@{ ModuleVersion = '7.0.0.0'; CompatiblePSEditions = @('Core'); PowerShellVersion = '7.0'; CmdletsToExport = @('Get-FileHash') }")
+        $script = Join-Path $TestDrive 'start\Start-SetupWindow.ps1'
+        $null = New-Item -ItemType Directory -Path (Split-Path $script)
+        Set-Content -LiteralPath $script -Encoding Ascii -Value @(
+            '$command = Get-Command Get-FileHash -ErrorAction SilentlyContinue'
+            '$result = @{ ProcessId = $PID; Edition = $PSVersionTable.PSEdition; ModulePath = $env:PSModulePath; Command = "$command" }'
+            '$result | ConvertTo-Json | Set-Content -LiteralPath "$PSScriptRoot\result.tmp" -Encoding UTF8'
+            'Rename-Item -LiteralPath "$PSScriptRoot\result.tmp" -NewName result.json'
+        )
+        # Only the step that starts Windows PowerShell: the whole program would unpack to %LOCALAPPDATA%.
+        $program = [System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes((Join-Path $script:Dist $script:Release.SetupProgram)))
+        $start = $program.GetType('LichiiGamepad.SetupLauncher').GetMethod('Start', [System.Reflection.BindingFlags]'NonPublic, Static').CreateDelegate([Action[string]])
+
+        $modulePath = $env:PSModulePath
+        try {
+            $env:PSModulePath = "$foreign;$modulePath"
+            $start.Invoke($script)
+        }
+        finally { $env:PSModulePath = $modulePath }
+
+        $file = Join-Path $TestDrive 'start\result.json'
+        for ($i = 0; $i -lt 300 -and -not (Test-Path -LiteralPath $file); $i++) { Start-Sleep -Milliseconds 100 }
+        $result = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+        # Its working folder is in the TestDrive.
+        Get-Process -Id $result.ProcessId -ErrorAction SilentlyContinue | Wait-Process -Timeout 20
+        $result.Edition | Should -BeExactly 'Desktop'
+        $result.Command | Should -BeExactly 'Get-FileHash'
+        $result.ModulePath | Should -Not -BeLike "*$foreign*"
+    }
+
     It 'ships the bill of materials of the module unchanged' {
         (Get-FileHash -LiteralPath (Join-Path $script:Dist 'bill-of-materials.json') -Algorithm SHA256).Hash |
             Should -BeExactly (Get-FileHash -LiteralPath (Join-Path $script:Root 'host\LichiiGamepad\bill-of-materials.json') -Algorithm SHA256).Hash

@@ -92,6 +92,9 @@ namespace LichiiGamepad
         // Starts the window in Windows PowerShell without a console. The script shows its own failures.
         private static void Start(string script)
         {
+            // PowerShell 7 hands its PSModulePath to what it starts. Windows PowerShell would look there first and lack
+            // commands such as Get-FileHash (#229). Without the variable it sets its own path.
+            Environment.SetEnvironmentVariable("PSModulePath", null);
             string powershell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
             ProcessStartInfo start = new ProcessStartInfo(powershell,
                 "-NoProfile -NoLogo -NonInteractive -STA -ExecutionPolicy Bypass -File \"" + script + "\"");
