@@ -16,7 +16,7 @@ Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows�
 | Was | Mindestens | Warum |
 | --- | --- | --- |
 | Windows | 10 oder 11, 64 Bit | |
-| Lichii | Build 596, geprüft mit 797 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
+| Lichii | Build 596, geprüft mit 817 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
 | Toffee | v3.0.0, damit geprüft | Ältere Releases haben Fehler bei Ton, Bild und Gyro und erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
 | Board | Waveshare ESP32‑C5‑Zero | Andere sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 
@@ -141,7 +141,7 @@ Das GamePad merkt sich nur eine Kopplung. Nach jedem Wechsel koppelst du es desh
 
 1. Wii U und GamePad ausschalten.
 2. Am PC im Startmenü **Wii U GamePad koppeln** öffnen. Das Fenster zeigt nach wenigen Sekunden vier Symbole.
-3. Das GamePad einschalten, hinten SYNC drücken und die Symbole eingeben. Danach startet das Spiel von selbst.
+3. Das GamePad einschalten, hinten SYNC drücken und die Symbole eingeben. Danach erscheint die [Spielauswahl](#spiel-am-gamepad-auswählen).
 
 Mit einem Rechtsklick lässt sich der Eintrag an die Taskleiste anheften. Dann reicht am PC ein Klick.
 
@@ -149,7 +149,7 @@ Mit einem Rechtsklick lässt sich der Eintrag an die Taskleiste anheften. Dann r
 
 - Die Brücke vergisst ihr GamePad, sobald das Koppeln beginnt. Hast du abgebrochen, koppelt „Erneut versuchen“ es neu.
 - Läuft noch ein Spiel am GamePad, fragt das Fenster vorher nach.
-- Den Eintrag gibt es erst in der Version nach v0.3.0. Fehlt er, im Programm der Einrichtung „Reparieren“ und „GamePad neu koppeln“ wählen.
+- Fehlt der Eintrag, stammt die Einrichtung noch aus der Vorschau v0.3.0 oder einer älteren. Das neue Programm starten und „Einrichtung starten“ klicken, das legt ihn an.
 
 **In PowerShell** geht dasselbe mit [geladenem Modul](#modul-laden-und-pc-prüfen), in einem Fenster ohne Adminrechte:
 

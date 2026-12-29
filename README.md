@@ -77,17 +77,17 @@ Install-LichiiGamepad
 
 ### Stand
 
-**Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks, Touch und Gyro, Start und Ende über das Einschalten, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
+**Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks, Touch und Gyro, Start und Ende über das Einschalten, die Spielauswahl am GamePad, auch mitten im Spiel über HOME, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
 
 **Bekannte Haken:**
 
 - **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): Selten ist noch ein leichter Kratzer zu hören.
-- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): Das GamePad vibriert nur mit einem Lichii, das neuer ist als Build 797, zurzeit also mit der Nightly.
+- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht.
 - **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): Verlangt ein Spiel Text, erscheint keine Tastatur, und Namen werden „Eden“. Das liegt an Lichii.
 
 **Welches Toffee läuft:** Die Einrichtung lädt immer das neueste [Release von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases). Unsere Korrekturen für Ton, Bild und Gyro stecken dort seit v3.0.0. Die Vorschau v0.3.0 lädt sie noch aus unserem Fork, ältere Vorschauen haben sie nicht.
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 797, Toffee v3.0.0, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 817, Toffee v3.0.0, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
 
 Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
@@ -190,17 +190,17 @@ The messages are in German, but `Get-Help <command> -Full` explains each command
 
 ### Status
 
-**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, using the PC as usual meanwhile, and setup, repair and removal by double-click.
+**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, picking a game on the GamePad, also in the middle of a game with HOME, using the PC as usual meanwhile, and setup, repair and removal by double-click.
 
 **Known issues:**
 
 - **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): a faint crackle now and then.
-- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): the GamePad only rumbles with a Lichii newer than build 797, for now the nightly.
+- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): for now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet.
 - **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
 
 **Which Toffee it runs:** The setup always loads the newest [release of Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases). It has had our fixes for audio, picture and gyro since v3.0.0. The preview v0.3.0 still loads them from our fork, older previews do not have them.
 
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 797, Toffee v3.0.0, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 817, Toffee v3.0.0, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
 
 What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 

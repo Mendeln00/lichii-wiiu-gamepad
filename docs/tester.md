@@ -17,7 +17,7 @@ Danach helfen [Wenn etwas nicht geht](#wenn-etwas-nicht-geht), [Rückmeldung](#r
 | Board Waveshare ESP32‑C5‑Zero | das einzige geprüfte Board. Andere ESP32‑C5‑Boards sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 | USB‑**Daten**kabel für das Board | Manche Kabel laden nur und übertragen keine Daten. |
 | PC mit Windows 10 oder 11, 64 Bit | mit freiem USB‑Port und Internet. Du brauchst Adminrechte oder das Kennwort eines Admins. |
-| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 797. Du installierst es selbst, aus seiner offiziellen Quelle. |
+| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 817. Du installierst es selbst, aus seiner offiziellen Quelle. |
 
 Vor der Einrichtung Lichii einmal starten und dort mindestens einen Spieleordner eintragen.
 
@@ -71,7 +71,7 @@ gh attestation verify LichiiGamepad-Einrichtung-<Version>.exe --repo Mendeln00/l
    | Benutzerkontensteuerung: Toffee, Herausgeber unbekannt | Treiber der Spielanzeige | „Ja“ |
    | Windows‑Sicherheit: Gerätesoftware von „SignPath Foundation“ | derselbe Treiber | „Installieren“, das Häkchen „immer vertrauen“ brauchst du nicht |
 
-6. Hast du mehrere Spiele, das Spiel wählen, das beim Einschalten des GamePads starten soll. Du kannst es [später ändern](#spielen).
+6. Hast du mehrere Spiele, das Spiel wählen, das am GamePad zuerst vorgewählt ist. Danach ist es immer das zuletzt gespielte ([mehr](#spielen)).
 7. Das Fenster meldet „Fertig“.
 
 Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ macht dort weiter und überspringt, was schon erledigt ist.
@@ -84,10 +84,10 @@ Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ ma
 
 - **Starten:** Das GamePad einschalten. Nach einigen Sekunden erscheinen deine Spiele. Zieh die Liste mit dem Finger und tipp eins an. Ohne Eingabe startet nach 5 Sekunden das zuletzt gespielte ([mehr](setup.md#spiel-am-gamepad-auswählen)). Der Ton kommt nur aus dem GamePad. Am PC arbeitest du weiter wie gewohnt. Der PC muss dafür wach sein, das GamePad weckt ihn nicht.
 - **Beenden:** Das GamePad ausschalten. Das Spiel endet nach etwa einer Minute. Speichere vorher im Spiel.
-- **Pause und anderes Spiel:** Kurz HOME drücken. Das Spiel bleibt stehen, und die Liste erscheint. „Weiterspielen“ führt zurück, ein anderes Spiel beendet das laufende. Speichere vorher im Spiel. In v0.3.0 gibt es die Liste noch nicht: Dort startet gleich ein festes Spiel, und ein anderes wählst du über „Reparieren“ und „Wächter neu anmelden“.
+- **Pause und anderes Spiel:** Kurz HOME drücken. Das Spiel bleibt stehen, und die Liste erscheint. „Weiterspielen“ führt zurück, ein anderes Spiel beendet das laufende. Speichere vorher im Spiel.
 - **Neue Spiele:** Lege sie in deinen Spieleordner und starte „Einrichtung starten“ noch einmal.
 - **Helligkeit:** HOME halten und Plus oder Minus drücken ([mehr](setup.md#helligkeit-des-gamepads)).
-- **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu. Zurück zu Lichii geht das mit „Wii U GamePad koppeln“ im Startmenü, in v0.3.0 noch über „Reparieren“ und „GamePad neu koppeln“ ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
+- **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu. Zurück zu Lichii geht das mit „Wii U GamePad koppeln“ im Startmenü ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
 
 ## Wenn etwas nicht geht
 
@@ -113,7 +113,7 @@ Hilft das nicht, [melde es](#rückmeldung).
 | Haken | Was du merkst |
 | --- | --- |
 | **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | Selten ist noch ein leichter Kratzer zu hören. |
-| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | Das GamePad vibriert nur mit einem Lichii, das neuer ist als Build 797 (2026.12.4), zurzeit also mit der Nightly. |
+| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht. |
 | **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | Verlangt ein Spiel Text, erscheint keine Tastatur. Lichii gibt ohne Rückfrage „Eden“ ein. |
 
 **Kratzt der Ton ständig, zeigt das Bild Blockfehler oder sind beim Gyro hoch und runter vertauscht?** Dann läuft noch das Toffee einer älteren Vorschau. Das neue Programm starten und „Einrichtung starten“ klicken.
