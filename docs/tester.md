@@ -63,7 +63,7 @@ gh attestation verify LichiiGamepad-Setup-<version>.exe --repo Mendeln00/lichii-
 
 1. Plug the board into the PC with the USB data cable and have the GamePad within reach.
 2. Double-click `LichiiGamepad-Setup-<version>.exe`. Windows usually shows "Windows protected your PC", because the program is not signed yet. Choose "More info" and "Run anyway". No warning is fine too: Windows does not warn when the file is on a drive with exFAT, such as a USB stick.
-3. Choose your language, English is preselected, and click "Continue". Then click "Start setup". The ten steps are on the left. On the right, you see at the top what happened so far, and below it what is going on now.
+3. Click your language, then "Start setup". The ten steps are on the left. On the right, you see at the top what happened so far, and below it what is going on now.
 4. **Pair:** as soon as the window shows four symbols, switch the GamePad on, press SYNC on its back and enter the symbols on the GamePad.
 5. **Windows asks three times.** Agree each time:
 
@@ -76,7 +76,7 @@ gh attestation verify LichiiGamepad-Setup-<version>.exe --repo Mendeln00/lichii-
 6. If you have several games, choose the one that is preselected on the GamePad first. After that it is always the one you played last.
 7. The window says "Finished".
 
-The language also applies to the game picker on the GamePad and to all messages. It is preselected at the next start.
+The language also applies to the game picker on the GamePad and to all messages. The next start highlights it, so the Enter key is enough.
 
 If the setup stops, the window gives the reason. "Try again" goes on from there and skips what is done.
 

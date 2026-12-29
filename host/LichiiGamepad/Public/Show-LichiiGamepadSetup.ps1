@@ -21,8 +21,8 @@
         while a game runs at the GamePad: then the GamePad is paired already. It writes no log; the watcher's log says
         when it lent the port.
         The first page asks for the language, English or German. The one of the last time is preselected, at first
-        English. "Continue" saves it for the watcher and the shortcut as well (Set-LichiiGamepadLanguage); -Pair takes
-        it without asking.
+        English. The click on a language saves it for the watcher and the shortcut as well
+        (Set-LichiiGamepadLanguage) and goes on; -Pair takes it without asking.
         Needs a thread in STA, as powershell.exe and pwsh run by default.
     .PARAMETER Pair
         Only pair the GamePad.
@@ -66,27 +66,13 @@
     $timer = New-Object System.Windows.Forms.Timer
     $timer.Interval = 150
 
-    # In the order of the list. Each name in its own language.
-    $languages = @([pscustomobject]@{ Id = 'en'; Name = 'English' }, [pscustomobject]@{ Id = 'de'; Name = 'Deutsch' })
     $showLanguage = {
-        $window.Choice.Items.Clear()
-        foreach ($language in $languages) { [void]$window.Choice.Items.Add($language.Name) }
-        $window.Headline.Text = Get-Text 'Choose your language'
+        # In both languages, for whoever cannot read the preselected one.
+        $window.Headline.Text = 'Language / Sprache'
         $window.Detail.Text = Get-Text 'The setup, the game picker on the GamePad and all messages use it.'
         Set-SetupWindowMode -Window $window -Mode Language
-        # Also calls the handler below, but the language stays the same.
-        $window.Choice.SelectedIndex = [array]::IndexOf([string[]]$languages.Id, (Get-TextLanguage))
-        $window.Form.ActiveControl = $window.Choice
+        Set-SetupWindowLanguageFocus -Window $window -Language (Get-TextLanguage)
     }
-    # The page changes to a language as soon as it is selected, so everyone sees what they get.
-    $window.Choice.Add_SelectedIndexChanged({
-            if ($window.Mode -ne 'Language' -or $window.Choice.SelectedIndex -lt 0) { return }
-            $language = $languages[$window.Choice.SelectedIndex].Id
-            if ($language -eq (Get-TextLanguage)) { return }
-            Set-TextLanguage -Language $language
-            Update-SetupWindowLanguage -Window $window
-            & $showLanguage
-        })
 
     $showStart = {
         $window.Present = Test-SetupPresent -Path $dataPath
@@ -322,16 +308,25 @@
             }
         })
 
+    foreach ($button in $window.Language) {
+        # The arrow keys and Tab move the highlight, Enter and a click choose.
+        $button.Add_Enter({ Set-SetupWindowLanguageFocus -Window $window -Language $this.Tag })
+        $button.Add_Click({
+                Set-TextLanguage -Language $this.Tag
+                Update-SetupWindowLanguage -Window $window
+                # Not saved is no reason to stop: this run has its language, the next one asks again.
+                if (-not $whatIf) {
+                    try { Set-LichiiGamepadLanguage -Language $this.Tag -Confirm:$false -InformationAction SilentlyContinue }
+                    catch { Write-Warning $_.Exception.Message }
+                }
+                & $showStart
+                # Otherwise the focus lands on "Close".
+                $window.Form.ActiveControl = $window.Primary
+            })
+    }
+
     $window.Primary.Add_Click({
             switch ($window.Mode) {
-                'Language' {
-                    # Not saved is no reason to stop: this run has its language, the next one asks again.
-                    if (-not $whatIf) {
-                        try { Set-LichiiGamepadLanguage -Language (Get-TextLanguage) -Confirm:$false -InformationAction SilentlyContinue }
-                        catch { Write-Warning $_.Exception.Message }
-                    }
-                    & $showStart
-                }
                 'Continue' {
                     Set-SetupWindowMode -Window $window -Mode Running
                     $run.Sync.Answer = ''

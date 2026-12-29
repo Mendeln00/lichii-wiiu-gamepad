@@ -63,7 +63,7 @@ gh attestation verify LichiiGamepad-Setup-<Version>.exe --repo Mendeln00/lichii-
 
 1. Das Board mit dem USB‑Datenkabel am PC anstecken und das GamePad bereitlegen.
 2. `LichiiGamepad-Setup-<Version>.exe` doppelklicken. Meist zeigt Windows „Der Computer wurde durch Windows geschützt“, weil das Programm noch unsigniert ist. Dann „Weitere Informationen“ und „Trotzdem ausführen“ wählen. Kommt keine Warnung, ist das auch in Ordnung: Windows warnt zum Beispiel nicht, wenn die Datei auf einem Laufwerk mit exFAT liegt, etwa auf einem USB‑Stick.
-3. Im Fenster „Deutsch“ wählen, vorgewählt ist Englisch, und „Weiter“ klicken. Dann „Einrichtung starten“ klicken. Links stehen die zehn Schritte. Rechts steht oben, was schon war, und darunter, was gerade passiert.
+3. Im Fenster auf „Deutsch“ klicken, dann auf „Einrichtung starten“. Links stehen die zehn Schritte. Rechts steht oben, was schon war, und darunter, was gerade passiert.
 4. **Koppeln:** Sobald das Fenster vier Symbole zeigt, das GamePad einschalten, SYNC hinten am GamePad drücken und die Symbole am GamePad eingeben.
 5. **Windows fragt dreimal nach.** Jedes Mal zustimmen:
 
@@ -76,7 +76,7 @@ gh attestation verify LichiiGamepad-Setup-<Version>.exe --repo Mendeln00/lichii-
 6. Hast du mehrere Spiele, das Spiel wählen, das am GamePad zuerst vorgewählt ist. Danach ist es immer das zuletzt gespielte ([mehr](#spielen)).
 7. Das Fenster meldet „Fertig“.
 
-Die Sprache gilt auch für die Spielauswahl am GamePad und für alle Meldungen. Beim nächsten Start ist sie vorgewählt.
+Die Sprache gilt auch für die Spielauswahl am GamePad und für alle Meldungen. Beim nächsten Start ist sie hervorgehoben, dann reicht die Eingabetaste.
 
 Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ macht dort weiter und überspringt, was schon erledigt ist.
 

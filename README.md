@@ -57,7 +57,7 @@ The bridge is a board with an ESP32-C5 plus the software [Toffee](https://github
 **Set it up:**
 
 1. **Download** `LichiiGamepad-Setup-<version>.exe` from the [releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). To check it, compare the result of `Get-FileHash` with `SHA256SUMS.txt`.
-2. **Start it:** plug in the board and double-click the program. SmartScreen usually warns, since the preview is unsigned: "More info", then "Run anyway". Choose your language, English is preselected, and click "Start setup". It downloads what it needs and sets up board and PC.
+2. **Start it:** plug in the board and double-click the program. SmartScreen usually warns, since the preview is unsigned: "More info", then "Run anyway". Click your language, then "Start setup". It downloads what it needs and sets up board and PC.
 3. **Pair:** when four symbols appear, switch the GamePad on, press SYNC on its back and enter the symbols.
 4. **Say yes three times:** Windows asks for permission for PowerShell (audio device) and for Toffee (display driver), then whether to install the display driver from "SignPath Foundation".
 5. **Play:** switch the GamePad on. After a few seconds it shows your games. Tap one.
@@ -172,7 +172,7 @@ Die Brücke besteht aus einem Board mit ESP32‑C5 und der Software [Toffee](htt
 **So geht's:**
 
 1. `LichiiGamepad-Setup-<Version>.exe` aus den [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) laden.
-2. Das Board anstecken und das Programm doppelklicken. Als Sprache „Deutsch“ wählen, vorgewählt ist Englisch, dann „Einrichtung starten“. Es lädt alles Nötige und richtet Board und PC ein.
+2. Das Board anstecken und das Programm doppelklicken. Auf „Deutsch“ klicken, dann auf „Einrichtung starten“. Es lädt alles Nötige und richtet Board und PC ein.
 3. Zum Koppeln die vier Symbole aus dem Fenster am GamePad eingeben.
 4. Das GamePad einschalten und spielen.
 

@@ -125,8 +125,6 @@
     "de": "PC prüfen" },
   { "en": "Choose lichii.exe",
     "de": "lichii.exe wählen" },
-  { "en": "Choose your language",
-    "de": "Sprache wählen" },
   { "en": "ChooseSeconds in the watcher's settings must be above 0.",
     "de": "ChooseSeconds in den Einstellungen des Wächters muss über 0 liegen." },
   { "en": "Close",

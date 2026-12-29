@@ -26,7 +26,7 @@ function New-SetupWindow {
         Builds the window of the setup without showing it.
     .DESCRIPTION
         Returns a hashtable with its controls, Form, Title, Steps, Headline, Detail, Symbols, Result, Hint, Choice, Option,
-        Log, Primary, Secondary, Repair and Remove, and its state, Mode, StepTitle, StepStatus, Present (something of
+        Language (a button each), Log, Primary, Secondary, Repair and Remove, and its state, Mode, StepTitle, StepStatus, Present (something of
         the setup is on this PC), Guided (Detail says what to do in the whole step, so messages go to Hint),
         HintIsNew (no arrow came after the hint) and Current (what stands under the log and is not in it yet).
         Show-LichiiGamepadSetup gives them their behaviour.
@@ -118,13 +118,13 @@ function New-SetupWindow {
     $panel = New-Object System.Windows.Forms.TableLayoutPanel
     $panel.Dock = [System.Windows.Forms.DockStyle]::Fill
     $panel.ColumnCount = 1
-    $panel.RowCount = 9
+    $panel.RowCount = 10
     $panel.Margin = & $padding 0 0 0 0
     [void]$panel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 100)))
     # The log above, the text in the middle, and below it the room that is left. Update-SetupWindowLayout gives the
     # height to one of the two.
     [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Absolute, 0)))
-    foreach ($row in 1..7) { [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize))) }
+    foreach ($row in 1..8) { [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize))) }
     [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 100)))
     $root.Controls.Add($panel, 1, 1)
 
@@ -190,6 +190,27 @@ function New-SetupWindow {
     $option.Visible = $false
     $panel.Controls.Add($option, 0, 7)
 
+    # Each name in its own language, so everyone finds theirs. The click is the choice (Set-SetupWindowLanguageFocus).
+    $languages = New-Object System.Windows.Forms.FlowLayoutPanel
+    $languages.AutoSize = $true
+    $languages.WrapContents = $false
+    $languages.Margin = & $padding 0 8 0 0
+    $languages.Visible = $false
+    $panel.Controls.Add($languages, 0, 8)
+    $language = foreach ($entry in @('en', 'English'), @('de', 'Deutsch')) {
+        $button = New-Object System.Windows.Forms.Button
+        $button.Tag = $entry[0]
+        $button.Text = $entry[1]
+        $button.Font = & $font 15 'Segoe UI Semibold'
+        $button.Size = New-Object System.Drawing.Size(200, 76)
+        $button.Margin = & $padding 0 0 12 0
+        $button.FlatStyle = [System.Windows.Forms.FlatStyle]::Flat
+        $button.FlatAppearance.BorderColor = [System.Drawing.Color]::FromArgb(0, 95, 184)
+        $button.Cursor = [System.Windows.Forms.Cursors]::Hand
+        $languages.Controls.Add($button)
+        $button
+    }
+
     $log = New-Object System.Windows.Forms.TextBox
     $log.Multiline = $true
     $log.ReadOnly = $true
@@ -253,7 +274,7 @@ function New-SetupWindow {
         Form = $form; Title = $title; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Result = $result; Hint = $hint
         Choice = $choice; Option = $option; Log = $log; Primary = $primary; Secondary = $secondary; Repair = $repair; Remove = $remove
         Mode = 'Ready'; StepTitle = $stepTitle; StepStatus = $stepStatus; Present = $false; Guided = $false; HintIsNew = $false
-        SymbolFont = $symbolFont; Panel = $panel; Current = ''
+        SymbolFont = $symbolFont; Panel = $panel; Current = ''; Language = @($language); LanguagePanel = $languages
     }
     Update-SetupWindowLanguage -Window $window
     Set-SetupWindowMode -Window $window -Mode Ready
@@ -300,6 +321,31 @@ function Update-SetupWindowLanguage {
     $Window.Remove.Text = Get-Text 'Uninstall'
     $Window.Repair.Text = Get-Text 'Repair'
     Set-SetupWindowStepList -Window $Window -Title (Get-SetupStepTitle)
+}
+
+function Set-SetupWindowLanguageFocus {
+    <#
+    .SYNOPSIS
+        Highlights the button of a language in the window of the setup, the one the Enter key takes.
+    .PARAMETER Window
+        The window (New-SetupWindow).
+    .PARAMETER Language
+        en or de.
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only controls of the window.')]
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][hashtable]$Window,
+        [Parameter(Mandatory)][ValidateSet('en', 'de')][string]$Language
+    )
+
+    $accent = [System.Drawing.Color]::FromArgb(0, 95, 184)
+    foreach ($button in $Window.Language) {
+        $chosen = $button.Tag -eq $Language
+        $button.BackColor = if ($chosen) { $accent } else { [System.Drawing.Color]::White }
+        $button.ForeColor = if ($chosen) { [System.Drawing.Color]::White } else { $accent }
+        if ($chosen) { $Window.Form.ActiveControl = $button }
+    }
 }
 
 function Update-SetupWindowLayout {
@@ -439,7 +485,7 @@ function Set-SetupWindowMode {
     .SYNOPSIS
         Switches the buttons and the lists of the window of the setup to a mode.
     .DESCRIPTION
-        Language: the choice of the language. Ready: before the first run. Pair: before a pairing that has to ask first. Repair and Remove: the page to
+        Language: the choice of the language, each one a button. Ready: before the first run. Pair: before a pairing that has to ask first. Repair and Remove: the page to
         choose what to repair, or to keep. Running: a run goes on. Continue: it waits for "Continue". GameProfile: it waits for the game of the watcher. Failed: it
         stopped, a new run goes on. Done: it is finished. Stopping: it stops. Removed: the setup is gone from this
         PC, and with it the module the next run would need, so only closing is left.
@@ -456,14 +502,19 @@ function Set-SetupWindowMode {
     )
 
     $Window.Mode = $Mode
-    $Window.Choice.Visible = $Mode -in 'Language', 'GameProfile'
-    # As high as its lines for the two languages, for the games with room to scroll.
-    $Window.Choice.Height = if ($Mode -eq 'Language') { $Window.Choice.ItemHeight * $Window.Choice.Items.Count + 6 } else { 170 }
+    $Window.LanguagePanel.Visible = $Mode -eq 'Language'
+    $Window.Choice.Visible = $Mode -eq 'GameProfile'
     $Window.Option.Visible = $Mode -in 'Repair', 'Remove'
     foreach ($button in $Window.Repair, $Window.Remove) { $button.Visible = $Window.Present -and $Mode -in 'Ready', 'Failed', 'Done' }
-    $label = @{ Language = (Get-Text 'Continue'); Ready = (Get-Text 'Start setup'); Pair = (Get-Text 'Pair anyway'); Repair = (Get-Text 'Start repair'); Remove = (Get-Text 'Uninstall now'); Continue = (Get-Text 'Continue'); GameProfile = (Get-Text 'Use this game'); Failed = (Get-Text 'Try again') }
+    $label = @{ Ready = (Get-Text 'Start setup'); Pair = (Get-Text 'Pair anyway'); Repair = (Get-Text 'Start repair'); Remove = (Get-Text 'Uninstall now'); Continue = (Get-Text 'Continue'); GameProfile = (Get-Text 'Use this game'); Failed = (Get-Text 'Try again') }
     $Window.Primary.Visible = $label.ContainsKey($Mode)
     if ($label.ContainsKey($Mode)) { $Window.Primary.Text = $label[$Mode] }
+    # A button that shows for the first time in an open window goes to another place among the others. From right to left.
+    $place = 0
+    foreach ($button in $Window.Secondary, $Window.Primary, $Window.Remove, $Window.Repair) {
+        $button.Parent.Controls.SetChildIndex($button, $place)
+        $place++
+    }
     $Window.Secondary.Text = if ($Mode -in 'Running', 'Continue', 'GameProfile', 'Stopping') { Get-Text 'Cancel' }
     elseif ($Mode -in 'Repair', 'Remove') { Get-Text 'Back' }
     else { Get-Text 'Close' }
