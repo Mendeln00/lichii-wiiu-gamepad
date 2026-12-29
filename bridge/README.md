@@ -17,14 +17,15 @@ Die Einrichtung lädt immer den neuesten **Toffee‑Build** aus [unserem Fork](h
 | v0.2.0 bis v0.2.2 | 4 |
 | Toffee‑Build `v0.2.2-lichii.1` und `v0.2.2-lichii.2` | 5 |
 | v3.0.0 | 5 |
-| Toffee‑Build `v3.0.0-lichii.1` | 5 |
+| Toffee‑Build `v3.0.0-lichii.1` und `v3.0.0-lichii.2` | 5 |
 
-Diese Korrekturen hat Toffee noch nicht, sie stecken nur im Toffee‑Build:
+Diese Änderungen hat Toffee noch nicht, sie stecken nur im Toffee‑Build:
 
-| Korrektur | Was sie bringt |
+| Änderung | Was sie bringt |
 | --- | --- |
 | [Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24) | die [Wahl der Antenne](../docs/setup.md#antenne-wählen) aus Toffee#18 wirkt, braucht die Firmware des Builds ([#185](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/185)) |
 | [Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25) | keine Anfrage nach einem neuen Vollbild (IDR, Keyframe) geht verloren. Nach einem Bildfehler wartete das GamePad sonst ab und zu rund 0,3 s zu lange ([#189](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/189)) |
+| [Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26) | `toffee-cli` nimmt im laufenden Stream Befehle für Helligkeit und Vibration an und meldet beides in der Statuszeile, ab `v3.0.0-lichii.2`. Das braucht das Schnellmenü ([#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)) |
 
 Diese kommen auch aus diesem Projekt und stecken seit v3.0.0 in Toffee:
 

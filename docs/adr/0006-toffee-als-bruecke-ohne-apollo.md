@@ -119,7 +119,7 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 
 **Entscheidung:** Der Fork baut wieder, und die Stückliste zeigt auf ihn. Es gilt der Nachtrag 2026‑12‑25, mit diesen Unterschieden:
 
-- **In `stack.txt` stehen nur Toffee#24 und Toffee#25.** Der erste Build ist `v3.0.0-lichii.1`.
+- **In `stack.txt` stehen nur Toffee#24 und Toffee#25.** Der erste Build ist `v3.0.0-lichii.1`. Seit `v3.0.0-lichii.2` steht dort auch [Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26): Das Schnellmenü ändert damit Helligkeit und Vibration im laufenden Spiel ([#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)).
 - **Geflasht wird weiter nach der Prüfsumme des Firmware‑Pakets,** wie seit dem Nachtrag 2026‑12‑28. Einen Firmware‑Schlüssel gibt es nicht wieder. Jeder neue Build flasht also einmal, das dauert eine halbe Minute.
 - **Die Diagnose** meldet einen älteren Build aus dem Fork nur als Hinweis, denn seit `v0.2.2-lichii.1` sprechen alle Protokoll 5.
 - **Releases im Fork werden nie gelöscht.** Einen schlechten Build ersetzt der nächste ([bridge/README.md](../../bridge/README.md#einen-neuen-build-prüfen)).
@@ -129,4 +129,4 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 - PCs mit v0.4.0 flasht die Einrichtung einmal neu. Kopplung und Einstellungen bleiben.
 - Die Vorschau v0.3.0 lädt den neuesten Build aus dem Fork, also auch diesen.
 - Die Sicherheit der Tester hängt wieder am GitHub‑Konto des Forks.
-- Enthält ein Release von Toffee beide Korrekturen, zeigt die Stückliste per PR wieder auf das offizielle Toffee.
+- Enthält ein Release von Toffee alle drei, zeigt die Stückliste per PR wieder auf das offizielle Toffee.
