@@ -126,6 +126,24 @@ function Update-QuickMenu {
     }
 }
 
+function Get-ScreenshotTitle {
+    <#
+    .SYNOPSIS
+        Returns the name of a game as it stands in the file name of a screenshot. Pure function.
+    .DESCRIPTION
+        The path of a screenshot stands in the log, so a diagnosis package (New-DiagnosisMask) has to know this spelling too.
+    .PARAMETER Title
+        The name of the game. Characters Windows does not allow in file names are left out.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][AllowEmptyString()][string]$Title)
+
+    $name = -join ($Title.ToCharArray() | Where-Object { [System.IO.Path]::GetInvalidFileNameChars() -notcontains $_ })
+    if ($name.Length -gt 100) { $name = $name.Substring(0, 100) }
+    $name.Trim()
+}
+
 function Get-ScreenshotPath {
     <#
     .SYNOPSIS
@@ -133,7 +151,7 @@ function Get-ScreenshotPath {
     .PARAMETER Folder
         The folder of the screenshots.
     .PARAMETER Title
-        The name of the game. Characters Windows does not allow in file names are left out.
+        The name of the game.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -143,11 +161,10 @@ function Get-ScreenshotPath {
         [Parameter(Mandatory)][datetime]$Time
     )
 
-    $name = -join ($Title.ToCharArray() | Where-Object { [System.IO.Path]::GetInvalidFileNameChars() -notcontains $_ })
-    if ($name.Length -gt 100) { $name = $name.Substring(0, 100) }
     # In numbers whatever the culture, so the files sort by time.
     $stamp = $Time.ToString('yyyy-MM-dd HH-mm-ss', [cultureinfo]::InvariantCulture)
-    Join-Path $Folder ("$($name.Trim()) $stamp.png".Trim())
+    # Not Join-Path: it fails when the drive of the folder is not there.
+    [System.IO.Path]::Combine($Folder, "$(Get-ScreenshotTitle -Title $Title) $stamp.png".Trim())
 }
 
 function Save-MenuScreenshot {

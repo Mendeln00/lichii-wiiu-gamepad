@@ -70,7 +70,8 @@ function New-DiagnosisMask {
         Prepares what Hide-DiagnosisPrivateData replaces in the logs of a diagnosis package (Diagnosepaket).
     .DESCRIPTION
         Pure function. Gives each game a number, under all its names: the one of its game profile, the one Lichii
-        shows, the name of its file with and without the part in brackets, and its title ID. The numbers of
+        shows, the name of its file with and without the part in brackets, these as they stand in the file name of a
+        screenshot, and its title ID. The numbers of
         everything else follow while the texts are read, so one mask belongs to one package.
     .PARAMETER PrivateValue
         What this PC knows (Get-DiagnosisPrivateValue): UserName, ComputerName, Secret, Game (Name, Path, TitleId),
@@ -96,7 +97,7 @@ function New-DiagnosisMask {
         $stem = [regex]::Match([string]$game.Path, '([^\\/]+?)(?:\.[A-Za-z0-9]{2,4})?$').Groups[1].Value
         $names = @(foreach ($name in $game.Name, $stem) { if ($name) { $name; ($name -replace '\s*(?:\[[^\]]*\]\s*)+$', '').Trim() } }) | Where-Object { $_ }
         if (-not $names) { continue }
-        $names = @($names | Select-Object -Unique)
+        $names = @(@($names) + @($names | ForEach-Object { Get-ScreenshotTitle -Title $_ }) | Where-Object { $_ } | Select-Object -Unique)
         $id = [regex]::Match("$($game.TitleId) $($names -join ' ')", $script:DiagnosisTitleId)
         $number = if ($id.Success) { Get-DiagnosisNumber -Mask $mask -Kind 'game' -Key (Get-DiagnosisTitleKey -TitleId $id.Value) }
         else {
