@@ -6,10 +6,9 @@
         Leads through ten steps (#18) and calls the commands of the module, carrying names from one to the next:
         1. PC prüfen: asks for lichii.exe and checks Windows 64-bit, qt-config.ini, the games folders in Lichii and,
            when something is to be loaded, the internet. Changes nothing; on a failure it stops with a hint.
-        2. Brücke laden: app, toffee-cli and firmware of the newest build of our fork, checked against the SHA-256 of
-           its release. A build is the newest release of Toffee with fixes that Toffee has not taken over yet
-           (ADR 0006). When GitHub does not list the builds, the setup stays with the one of its last run, else it takes
-           the tested one of the bill of materials. The files go to %LOCALAPPDATA%\LichiiGamepad\Toffee\<version>.
+        2. Brücke laden: app, toffee-cli and firmware of the newest release of Toffee, checked against the SHA-256 of
+           that release (ADR 0006). When GitHub does not list the releases, the setup stays with the one of its last
+           run, else it takes the tested one of the bill of materials. The files go to %LOCALAPPDATA%\LichiiGamepad\Toffee\<version>.
            -ToffeePath takes a folder loaded before, checked the same way.
         3. Board flashen: waits for the board on a USB port and flashes the firmware of that Toffee with the esptool
            packed with it, as the Toffee app does (Write-BridgeFirmware).
@@ -24,8 +23,8 @@
         9. Wächter: lists the game profiles with numbers, asks for one and runs Register-LichiiGamepadWatcher with the
            loaded toffee-cli and -Start.
         10. Diagnose: Test-LichiiGamepadHost -Detailed, whose checks it returns.
-        Between steps 9 and 10 it deletes the folders of old builds of Toffee that nobody needs any more. The current
-        build, the one the watcher starts and the previous one stay (#212).
+        Between steps 9 and 10 it deletes the folders of old versions of Toffee that nobody needs any more. The current
+        one, the one the watcher starts and the previous one stay (#212).
         Before step 2 it shows the list of changes to the PC and asks. -WhatIf shows the list only.
         A second run skips what is done and says so: bridge loaded and checked, audio device there, watcher
         registered for this module and this toffee-cli. Lichii's settings, game profiles and game display are compared,
@@ -168,9 +167,9 @@
             throw "$which. In Lichii einen Spieleordner hinzufügen (Doppelklick in die Spieleliste), Lichii beenden und die Einrichtung neu starten."
         }
 
-        # The bridge: the newest build in its folder, or the one that lies in the folder given.
+        # The bridge: the newest release in its folder, or the one that lies in the folder given.
         $releases = @()
-        $listError = 'Dort liegt kein vollständiger Build.'
+        $listError = 'Dort liegt kein vollständiges Release.'
         try { $releases = @(Get-BridgeRelease -Repository $bridge.Repository) }
         catch { $listError = $_.Exception.Message }
         $builds = @(Select-BridgeBuild -Bridge $bridge -Release $releases -Noted $note.Build)
@@ -186,7 +185,7 @@
         $releaseUrl = Get-BridgeReleaseUrl -Repository $build.Repository -Version $version
         $listed = @($releases | Where-Object { $_.tag_name -eq "v$version" }).Count -gt 0
         if (-not $listed) {
-            Write-Warning "Der neueste Toffee-Build ließ sich nicht ermitteln ($($bridge.Repository) auf GitHub): $listError Die Einrichtung nimmt v$version."
+            Write-Warning "Das neueste Toffee ließ sich nicht ermitteln ($($bridge.Repository) auf GitHub): $listError Die Einrichtung nimmt v$version."
         }
         if ($ToffeePath) {
             $bad = @($bridgeFiles | Where-Object { $_.Status -ne 'Valid' } | ForEach-Object {
@@ -257,7 +256,7 @@
             $knownToffee += Join-Path $DataPath "Toffee\$($note.FlashedVersion)\toffee-cli-v$($note.FlashedVersion)-windows-x64.exe"
         }
 
-        # Old builds nobody needs once this run is through. Only in the folder of the setup itself.
+        # Old versions nobody needs once this run is through. Only in the folder of the setup itself.
         $toffeeRoot = Join-Path $DataPath 'Toffee'
         $previousVersion = Get-PreviousBridgeVersion -Root $toffeeRoot -Version $version -ToffeeCliPath (@($watcherToffee) + $knownToffee) -Noted $note.PreviousVersion
         $selectOldBridge = { Select-OldBridgeFolder -Folder @(Get-BridgeFolder -Path $toffeeRoot) -Version $version -PreviousVersion $previousVersion -ToffeeCliPath $cli }
@@ -269,7 +268,7 @@
     & $say "Windows mit 64 Bit, Lichii in $(Split-Path -Parent $LichiiPath), $($gameFolders.Count) Spieleordner aus Lichii."
     if ($listed -and -not $ToffeePath) {
         $tested = if ($version -eq $bridge.TestedVersion) { 'am GamePad geprüft.' } else { "am GamePad geprüft ist zuletzt v$($bridge.TestedVersion)." }
-        & $say "Neuester Toffee-Build: v$version, $tested"
+        & $say "Neuestes Toffee: v$version, $tested"
     }
 
     $plan = @(Get-SetupPlan -State ([pscustomobject]@{
@@ -556,7 +555,7 @@
         }
     }
 
-    # --- Old builds of Toffee: only now that board and watcher have the new one, and only what the list named. ---------
+    # --- Old versions of Toffee: only now that board and watcher have the new one, and only what the list named. ---------
     $listedPath = @($oldBridge | ForEach-Object { $_.Path })
     $oldBridge = @(& $selectOldBridge | Where-Object { $listedPath -contains $_.Path })
     if ($oldBridge.Count -gt 0) { Remove-BridgeFolder -Folder $oldBridge -Confirm:$false }

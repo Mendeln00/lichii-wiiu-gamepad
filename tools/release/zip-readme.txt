@@ -19,8 +19,8 @@ NOTICE                                 Hinweise zu fremder Software, die die
 
 Nicht enthalten sind Lichii, Toffee und die Treiber für Tongerät und Spielanzeige.
 Lichii installierst du selbst. Die Treiber lädt die Einrichtung aus ihrer
-offiziellen Quelle, in der Version aus der Stückliste. Toffee lädt sie aus dem
-Fork des Projekts, immer den neuesten Build.
+offiziellen Quelle, in der Version aus der Stückliste. Von Toffee nimmt sie immer
+das neueste offizielle Release.
 Schlüssel, Firmware und Spiele liefert das Projekt nie mit.
 
 Projekt: https://github.com/{{repository}}
@@ -36,5 +36,5 @@ Lichii on the Wii U GamePad without a Wii U. Tester guide (in German):
 It does not include Lichii, Toffee or the drivers for audio and display. Lichii
 you install yourself. Setup loads the drivers from their official sources, in
 the versions of the bill of materials (LichiiGamepad\bill-of-materials.json),
-and the newest build of Toffee from this project's fork. Keys, firmware and
-games are never included.
+and the newest official release of Toffee. Keys, firmware and games are never
+included.

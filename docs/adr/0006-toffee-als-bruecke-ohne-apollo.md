@@ -1,6 +1,6 @@
 # 0006: Toffee mit ESP32‑C5 als Brücke, ohne Apollo
 
-- Status: angenommen. „Toffee bleibt unverändert“ schränkt der [Nachtrag 2026‑12‑23](#nachtrag-2026-12-23-eigene-builds-auf-zeit) ein: Bis Toffee unsere Korrekturen hat, baut der Fork sie auf das neueste Release. Welches Toffee die Einrichtung lädt, legt der [Nachtrag 2026‑12‑25](#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild) fest: immer den neuesten Toffee‑Build aus dem Fork.
+- Status: angenommen. Die Einrichtung lädt immer das neueste offizielle Release von Toffee ([Nachtrag 2026‑12‑28](#nachtrag-2026-12-28-zurück-zum-offiziellen-toffee)). Die Nachträge vom [2026‑12‑23](#nachtrag-2026-12-23-eigene-builds-auf-zeit) und [2026‑12‑25](#nachtrag-2026-12-25-die-einrichtung-lädt-den-toffeebuild) zu eigenen Builds aus dem Fork sind damit abgelöst. Wie die Einrichtung Releases auswählt und wann sie flasht, gilt daraus weiter.
 - Datum: 2026-12-05
 
 ## Kontext
@@ -87,9 +87,28 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 **Folgen:**
 
 - **Tester können einen Build bekommen, der noch nicht am GamePad lief.** Er hat nur Toffees Tests und die des Forks bestanden. Die Einrichtung nennt deshalb die zuletzt geprüfte Version dazu.
-- **Einen schlechten Build zurückziehen:** sein Release im Fork löschen und die schuldige Korrektur aus `stack.txt` nehmen, sonst baut ihn der tägliche Lauf wieder. Die Einrichtung nimmt dann den vorigen Build und flasht, falls die Firmware anders ist. Die Schritte stehen in [bridge/README.md](../../bridge/README.md#einen-build-prüfen-und-zurückziehen).
+- **Einen schlechten Build zurückziehen:** sein Release im Fork löschen und die schuldige Korrektur aus `stack.txt` nehmen, sonst baut ihn der tägliche Lauf wieder. Die Einrichtung nimmt dann den vorigen Build und flasht, falls die Firmware anders ist. Die Schritte stehen in [bridge/README.md](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/6f42d7b/bridge/README.md#einen-build-prüfen-und-zurückziehen).
 - **Die Prüfsummen belegen nur, dass die Dateien vollständig ankommen.** Wer den Fork ändern kann, ändert auch sie. Die Sicherheit der Tester hängt damit am GitHub‑Konto des Forks.
 - Neu wird Toffee nur, wenn die Einrichtung läuft. Der Wächter lädt nichts nach.
 - Toffee kommt nicht mehr aus der offiziellen Quelle, wie es [ADR 0008](0008-verbreitung-ueber-github-releases.md) für fremde Teile vorsieht, sondern aus unserem Fork. Verteiler im Sinne der GPL‑3.0 ist der Fork: Der Quellcode jedes Builds liegt dort unter seinem Tag.
 - Umsteiger von der Vorschau v0.2.0 flasht die Einrichtung einmal neu.
 - Enthält ein Release von Toffee alle Korrekturen, baut der Fork nicht mehr. Dann zeigt die Stückliste per PR wieder auf das offizielle Toffee, und die Einrichtung nimmt dessen neuestes Release.
+
+## Nachtrag 2026-12-28: Zurück zum offiziellen Toffee
+
+**Anlass:** Toffee hat alle Korrekturen aus dem Fork übernommen (Toffee#15, #16, #17, #19, #20 und #23) und am 2026‑12‑28 als [v3.0.0](https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v3.0.0) veröffentlicht. Im Quellcode unterscheidet sich v3.0.0 vom letzten Toffee‑Build `v0.2.2-lichii.2` nur durch die Antennenwahl (Toffee#18), Bau‑Abläufe und Doku. Beide sprechen Protokoll 5. Der tägliche Lauf im Fork bricht seitdem ab, denn die Korrekturen lassen sich auf v3.0.0 nicht noch einmal aufsetzen.
+
+**Entscheidung:** Wie im Nachtrag 2026‑12‑25 vorgesehen, zeigt die Stückliste wieder auf das offizielle Toffee, und die Einrichtung nimmt dessen neuestes Release.
+
+- **Immer das neueste bleibt.** Es zählt wie bisher nur mit App, `toffee-cli` und Firmware samt Prüfsummen. Vorabversionen von Toffee zählen nicht.
+- **Geflasht wird nach der Prüfsumme des Firmware‑Pakets.** Einen Firmware‑Schlüssel nannten nur die Builds aus dem Fork.
+- **Mindestens v3.0.0**, das erste offizielle Release mit Protokoll 5. Einen Toffee‑Build aus der Vorschau v0.3.0 meldet die Diagnose nur als Hinweis, denn er spricht dasselbe Protokoll.
+- **Umstieg:** PCs mit einem Toffee‑Build flasht die Einrichtung einmal neu. Kopplung und Einstellungen bleiben.
+
+**Folgen:**
+
+- **Ein schlechtes Release können wir nicht mehr zurückziehen.** Im Fork reichte es, den Build zu löschen. Jetzt hilft nur ein neues Release von Toffee, bis dahin stellen Tester ein älteres ein (`-ToffeePath`). Der Sitzungsstart meldet deshalb jedes Release, das noch nicht am GamePad geprüft ist (`tools/toffee-release`).
+- **Bei jedem neuen Release wird geflasht**, auch wenn sich am Code der Firmware nichts geändert hat, denn Toffee packt das Paket jedes Mal neu. Das dauert eine halbe Minute.
+- **Toffee kommt wieder aus der offiziellen Quelle**, wie es [ADR 0008](0008-verbreitung-ueber-github-releases.md) für fremde Teile vorsieht. Die Sicherheit der Tester hängt damit am GitHub‑Konto von Toffee statt am Fork.
+- **Die Releases im Fork bleiben stehen**, denn die Vorschau v0.3.0 der Einrichtung lädt nur von dort. Der tägliche Lauf wird abgeschaltet.
+- Braucht es wieder eine Korrektur, die Toffee noch nicht hat, ist der Weg über den Fork in den beiden Nachträgen davor beschrieben.

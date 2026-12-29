@@ -6,11 +6,10 @@
         Pure function (ADR 0008, #151). Returns an object with
         - Lichii: MinBuild and TestedBuild, whole numbers. Below MinBuild the solution does not work, TestedBuild
           is the one tested on hardware.
-        - Bridge: Name, Repository, MinVersion, TestedVersion, FirmwareKey and Sha256, the files of the tested
-          release from its SHA256SUMS.txt. App, toffee-cli and firmware come from one release, so every file name
-          carries "v" and the tested version. A version is a release (0.2.2) or a build of the fork
-          (0.2.2-lichii.2, ADR 0006). FirmwareKey is the "Firmware key" in the notes of that build: builds with the
-          same key have the same firmware, so the board needs no flashing between them.
+        - Bridge: Name, Repository, MinVersion, TestedVersion and Sha256, the files of the tested release from its
+          SHA256SUMS.txt. App, toffee-cli and firmware come from one release, so every file name carries "v" and the
+          tested version. A version is a release of Toffee (3.0.0) or a build of our fork before it had the fixes
+          (0.2.2-lichii.2, ADR 0006).
         - Audio: Device, Name, HardwareId, Version, Package (Repository, Commit, Path, Sha256) and Source
           (Repository, Tag, Sha256). Package names the signed driver package at a fixed commit, Source the
           source code at its tag, with the license texts (#47). For an INF the checksum is the one of its CRLF
@@ -169,7 +168,6 @@
             Repository    = & $read 'bridge.repository' $repository
             MinVersion    = $minVersion.Text
             TestedVersion = $testedVersion.Text
-            FirmwareKey   = & $read 'bridge.firmwareKey' '^[0-9a-f]+$'
             Sha256        = $bridgeFiles
         }
         Audio         = $audio

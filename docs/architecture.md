@@ -16,7 +16,7 @@ Begriffe wie **Brücke** oder **Wächter** erklärt das [Glossar](../GLOSSARY.md
 | --- | --- | --- | --- |
 | Lichii | Host | Emulator. Liest Eingaben per DSU. Fürs GamePad starten die Spielprofile `eden-cli.exe` mit der **GamePad‑Konfiguration** ([ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md)). | upstream, unverändert |
 | `host/LichiiGamepad` | Host | PowerShell‑Modul: prüft Voraussetzungen, richtet Lichii und die Spielprofile ein. Sein **Wächter** startet `toffee-cli`, zeigt nach dem Einschalten des GamePads die **Spielauswahl** und startet Lichii mit dem gewählten Spiel ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)). | eigen |
-| **Brücke** | Board mit ESP32‑C5 am USB des Hosts, dazu `toffee-cli` auf dem Host | Gibt sich dem GamePad gegenüber als Konsole aus: Kopplung, eigener Access Point, GamePad‑Protokoll für Bild, Ton und Eingabe. `toffee-cli` nimmt Spielanzeige und Spielton auf, kodiert das Bild für das GamePad und stellt den DSU‑Server bereit. | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu), upstream, nur konfiguriert ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). Bis Toffee unsere Korrekturen übernimmt, lädt die Einrichtung den [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild) aus dem Fork. |
+| **Brücke** | Board mit ESP32‑C5 am USB des Hosts, dazu `toffee-cli` auf dem Host | Gibt sich dem GamePad gegenüber als Konsole aus: Kopplung, eigener Access Point, GamePad‑Protokoll für Bild, Ton und Eingabe. `toffee-cli` nimmt Spielanzeige und Spielton auf, kodiert das Bild für das GamePad und stellt den DSU‑Server bereit. | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu), upstream, nur konfiguriert ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). Die Einrichtung lädt immer das [neueste Release](../bridge/README.md#toffee). |
 | Apollo, Client für die Konsole | Host bzw. Wii U | Nur Plan B (Relay) | Apollo upstream, Fork von [moonlight‑wiiu](https://github.com/GaryOderNichts/moonlight-wiiu) |
 
 Apollo ist im Direktmodus nicht dabei ([ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md)). `toffee-cli` liest die Spielanzeige selbst und kodiert nur einmal, für das GamePad.
@@ -70,7 +70,7 @@ Welche Taste des GamePads als welche Switch‑Taste ankommt, steht in [input-map
 Jede größere Entscheidung hat ein eigenes Dokument (ADR) unter [adr/](adr/). Die wichtigsten:
 
 - [ADR 0005](adr/0005-direktmodus-als-ziel.md): warum ohne Wii U
-- [ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md): warum Toffee, und warum es den Toffee‑Build gibt
+- [ADR 0006](adr/0006-toffee-als-bruecke-ohne-apollo.md): warum Toffee, und warum es zeitweise einen eigenen Toffee‑Build gab
 - [ADR 0004](adr/0004-isolation-durch-eigene-kanaele.md): wie der PC frei bleibt
 - [ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md): warum Lichii fürs GamePad eigene Einstellungen hat
 - [ADR 0011](adr/0011-koppeln-ueber-den-waechter.md): wie das GamePad nach der Wii U zurückkommt
