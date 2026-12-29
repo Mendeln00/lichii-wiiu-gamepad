@@ -3,7 +3,7 @@
     .SYNOPSIS
         Lists the files of the bridge (Brücke) to load from its release, with address, checksum and kind.
     .DESCRIPTION
-        Pure function. App, toffee-cli and firmware come from one GitHub release of Toffee, the build that
+        Pure function. App, toffee-cli and firmware come from one GitHub release of Toffee, the one that
         Select-BridgeBuild chose (ADR 0006, ADR 0008). Each result has
         - Name: the file name in the release,
         - Kind: Cli for toffee-cli, App for the other program, Firmware for the rest,
@@ -11,7 +11,7 @@
           toffee-cli renamed so, so a folder loaded by hand may hold it under that name.
         - Url and Sha256.
     .PARAMETER Build
-        The build, as Select-BridgeBuild returns it.
+        The release, as Select-BridgeBuild returns it.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]

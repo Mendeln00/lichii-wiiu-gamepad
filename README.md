@@ -85,9 +85,9 @@ Install-LichiiGamepad
 - **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht.
 - **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): Verlangt ein Spiel Text, erscheint keine Tastatur, und Namen werden „Eden“. Das liegt an Lichii.
 
-**Welches Toffee läuft:** Einige Fehler im offiziellen Toffee haben wir behoben und die Korrekturen dort eingereicht. Bis sie in einem Release von Toffee stecken, baut unser Fork täglich einen [Toffee‑Build](https://github.com/Mendeln00/toffee_wiiu/releases) mit ihnen, und die Einrichtung lädt immer den neuesten. Das gilt ab der Vorschau v0.3.0. Mit älteren Vorschauen kratzt der Ton, das Bild zeigt Blockfehler, und beim Gyro sind hoch und runter vertauscht.
+**Welches Toffee läuft:** Die Einrichtung lädt immer das neueste [Release von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases). Unsere Korrekturen für Ton, Bild und Gyro stecken dort seit v3.0.0. Die Vorschau v0.3.0 lädt sie noch aus unserem Fork, ältere Vorschauen haben sie nicht.
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 817, Toffee v0.2.2-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v0.2.2-lichii.1.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 817, Toffee v3.0.0, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
 
 Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
@@ -198,9 +198,9 @@ The messages are in German, but `Get-Help <command> -Full` explains each command
 - **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): for now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet.
 - **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
 
-**Which Toffee it runs:** We fixed some bugs of the official Toffee and sent the fixes there. Until a Toffee release has them, our fork builds a [patched Toffee](https://github.com/Mendeln00/toffee_wiiu/releases) with them every day, and the setup always loads the newest one. This applies from the preview v0.3.0 on. With older previews, the audio crackles, the picture shows block artifacts, and the gyro swaps up and down.
+**Which Toffee it runs:** The setup always loads the newest [release of Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases). It has had our fixes for audio, picture and gyro since v3.0.0. The preview v0.3.0 still loads them from our fork, older previews do not have them.
 
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 817, Toffee v0.2.2-lichii.2, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v0.2.2-lichii.1.
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 817, Toffee v3.0.0, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
 
 What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 

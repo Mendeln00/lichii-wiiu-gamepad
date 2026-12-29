@@ -5,8 +5,9 @@
     .DESCRIPTION
         Pure function. Flashing the board and pairing the GamePad leave nothing on the PC to check, so the setup
         notes them:
-        - FlashedVersion, the version of Toffee whose firmware it flashed, and FlashedFirmware, the firmware key of
-          that version (ConvertFrom-BillOfMaterials). The preview v0.2.0 noted no key, so it is empty there.
+        - FlashedVersion, the version of Toffee whose firmware it flashed, and FlashedFirmware, its firmware key
+          (New-BridgeBuild). The preview v0.2.0 noted no key, so it is empty there. The preview v0.3.0 noted the key
+          that a build of the fork named in its release, which matches no checksum.
         - ToffeeCliPath, the toffee-cli of the watcher (Wächter) as the setup last left it. Another one in the
           watcher's settings was chosen by hand.
         - Build, the build of Toffee it loaded last, as New-BridgeBuild describes it. The setup stays with it when
@@ -35,7 +36,7 @@
     $build = $data.PSObject.Properties['build']
     if ($null -ne $build -and $build.Value -is [System.Management.Automation.PSCustomObject]) {
         $text = @{}
-        foreach ($name in 'repository', 'version', 'firmwareKey') {
+        foreach ($name in 'repository', 'version') {
             $property = $build.Value.PSObject.Properties[$name]
             $text[$name] = if ($null -ne $property) { [string]$property.Value } else { '' }
         }
@@ -45,7 +46,7 @@
             foreach ($file in $sha256.Value.PSObject.Properties) { $checksum[$file.Name] = [string]$file.Value }
         }
         if ($text.repository) {
-            $note.Build = New-BridgeBuild -Repository $text.repository -Version $text.version -FirmwareKey $text.firmwareKey -Checksum $checksum
+            $note.Build = New-BridgeBuild -Repository $text.repository -Version $text.version -Checksum $checksum
         }
     }
     $paired = $data.PSObject.Properties['paired']
@@ -67,7 +68,7 @@ function ConvertTo-SetupNote {
     $build = $null
     if ($null -ne $Note.Build) {
         $build = [ordered]@{
-            repository = $Note.Build.Repository; version = $Note.Build.Version; firmwareKey = $Note.Build.FirmwareKey; sha256 = $Note.Build.Sha256
+            repository = $Note.Build.Repository; version = $Note.Build.Version; sha256 = $Note.Build.Sha256
         }
     }
     [ordered]@{

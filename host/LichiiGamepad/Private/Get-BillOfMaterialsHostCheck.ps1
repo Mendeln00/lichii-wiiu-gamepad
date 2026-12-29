@@ -7,10 +7,10 @@
         - bill-of-materials: only when the bill of materials of the module cannot be read. Then nothing is compared.
         - lichii-build: the build in the file version of Lichii ("build-596"). Below the smallest build a Fail,
           another than the tested build a Warn. Left out when Lichii was not found, which lichii-found reports.
-        - toffee-version: the file version of toffee-cli ("0.2.2-lichii.2"). Below the smallest version a Fail,
-          older than the tested version a Warn. A newer one passes, since the setup always takes the newest build
-          (Select-BridgeBuild), but only of the same kind: next to a build of the fork, an official release is a Warn. A build of the fork ("-lichii.2") counts after the release it
-          starts from (ConvertFrom-ToffeeVersion). A version with another suffix ("0.2.0-dev", "1.0.0-rc1") is an
+        - toffee-version: the file version of toffee-cli ("3.0.0"). Below the smallest version a Fail, older than the
+          tested version a Warn. A newer one passes, since the setup always takes the newest release
+          (Select-BridgeBuild). A build of our fork ("0.2.2-lichii.2") is a Warn: the preview v0.3.0 took it, and it
+          still speaks the protocol of the firmware. A version with another suffix ("0.2.0-dev", "1.0.0-rc1") is an
           own build or a pre-release: only its number is compared with the smallest version, and it never counts
           as tested.
         The version of the driver of the audio device is compared by Get-AudioHostCheck.
@@ -60,7 +60,7 @@
     # --- toffee-cli -------------------------------------------------------------
     $bridge = $bom.Bridge
     $download = "$($bridge.Name) v$($bridge.TestedVersion) laden ($(Get-BridgeReleaseUrl -Repository $bridge.Repository -Version $bridge.TestedVersion)). App, toffee-cli und Firmware stammen aus demselben Release, das Board danach mit der App neu flashen."
-    $setup = "Die Einrichtung starten (Install-LichiiGamepad): Sie lädt den neuesten Build von $($bridge.Name), flasht bei neuer Firmware das Board und stellt den Wächter um. Von Hand: $download"
+    $setup = "Die Einrichtung starten (Install-LichiiGamepad): Sie lädt das neueste $($bridge.Name), flasht bei neuer Firmware das Board und stellt den Wächter um. Von Hand: $download"
     $toffee = $State.ToffeeCli
     $found = $null
     if ($null -ne $toffee) { $found = ConvertFrom-ToffeeVersion -Version $toffee.FileVersion }
@@ -78,13 +78,17 @@
         $tested = ConvertFrom-ToffeeVersion -Version $bridge.TestedVersion
         $tooOld = if ($found.Own) { $found.Release -lt $minimum.Release } else { $found.Order -lt $minimum.Order }
         $version = $toffee.FileVersion -replace '^v', ''
-        if ($tooOld) {
+        if ($found.Build -gt 0) {
+            New-HostCheck -Id 'toffee-version' -Area Basis -Status Warn `
+                -Message "toffee-cli ist v$version, ein früherer Build aus dem Fork des Projekts. Geprüft ist v$($bridge.TestedVersion) (Stückliste)." -Fix $setup
+        }
+        elseif ($tooOld) {
             New-HostCheck -Id 'toffee-version' -Area Basis -Status Fail `
                 -Message ("toffee-cli ist v$version ($($toffee.Path)). Nötig ist mindestens v$($bridge.MinVersion): Ältere Versionen erreichen die Firmware nicht, " +
                     'die die Einrichtung auf das Board flasht, und das GamePad verbindet sich nicht.') `
                 -Fix $setup
         }
-        elseif (-not $found.Own -and $found.Order -gt $tested.Order -and ($found.Build -gt 0) -eq ($tested.Build -gt 0)) {
+        elseif (-not $found.Own -and $found.Order -gt $tested.Order) {
             New-HostCheck -Id 'toffee-version' -Area Basis -Status Pass `
                 -Message "toffee-cli ist v$version, neuer als die am GamePad geprüfte v$($bridge.TestedVersion) (Stückliste)."
         }

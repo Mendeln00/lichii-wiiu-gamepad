@@ -36,7 +36,7 @@
 function Select-OldBridgeFolder {
     <#
     .SYNOPSIS
-        Picks the folders with old builds of Toffee that nobody needs any more, oldest first.
+        Picks the folders with old versions of Toffee that nobody needs any more, oldest first.
     .DESCRIPTION
         Pure function (#212). Every build has a folder of its own, some 177 MB. Three stay: the current build, the one
         the watcher (Wächter) starts toffee-cli from, and the previous build as the way back. When the previous one
@@ -82,7 +82,7 @@ function Select-OldBridgeFolder {
 function Get-BridgeFolder {
     <#
     .SYNOPSIS
-        Lists the folders with builds of Toffee that lie on this PC, with their content. Thin wrapper, read-only.
+        Lists the folders with versions of Toffee that lie on this PC, with their content. Thin wrapper, read-only.
     .DESCRIPTION
         Returns Name, Path, Entry (the names in it, a folder with a trailing backslash) and Length in bytes. Leaves
         out links, since their content lies elsewhere, and folders it cannot read.
@@ -115,7 +115,7 @@ function Get-BridgeFolder {
 function Remove-BridgeFolder {
     <#
     .SYNOPSIS
-        Deletes folders with old builds of Toffee. One it cannot delete stays complete, with a warning.
+        Deletes folders with old versions of Toffee. One it cannot delete stays complete, with a warning.
     .DESCRIPTION
         Thin wrapper (#212). First opens every file for itself alone. Windows refuses that for a program that still
         runs, so a folder in use loses no file. Deletes only the files that were there when the folder was read, and
@@ -136,12 +136,12 @@ function Remove-BridgeFolder {
             foreach ($file in $files) { [System.IO.File]::Open($file, 'Open', 'ReadWrite', 'None').Dispose() }
             foreach ($file in $files) { [System.IO.File]::Delete($file) }
             [System.IO.Directory]::Delete($item.Path)
-            Write-Information -MessageData "Der alte Toffee-Build $($item.Name) ist gelöscht: $($item.Path)" -InformationAction Continue
+            Write-Information -MessageData "Das alte Toffee $($item.Name) ist gelöscht: $($item.Path)" -InformationAction Continue
         }
         catch {
             $reason = if ($null -ne $_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message }
-            Write-Warning ("Der alte Toffee-Build $($item.Name) bleibt: $($item.Path). $reason " +
-                'Läuft daraus noch ein Programm, etwa die Toffee-App, dann schließen. Der nächste Lauf der Einrichtung räumt ihn auf.')
+            Write-Warning ("Das alte Toffee $($item.Name) bleibt: $($item.Path). $reason " +
+                'Läuft daraus noch ein Programm, etwa die Toffee-App, dann schließen. Der nächste Lauf der Einrichtung räumt es auf.')
         }
     }
 }
