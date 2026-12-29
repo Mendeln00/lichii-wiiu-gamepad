@@ -179,7 +179,7 @@
             Change = @($old | ForEach-Object { (Get-Text 'Toffee {0} ({1} MB), once the watcher is switched over: {2}') -f $_.Name, [math]::Round($_.Length / 1MB), $_.Path })
         }
     }
-    & $step 10 (Get-Text 'Diagnosis') (Get-Text 'Diagnosis') 'ReadOnly'
+    & $step 10 'Diagnosis' (Get-Text 'Diagnosis') 'ReadOnly'
 }
 
 function Format-SetupPlan {

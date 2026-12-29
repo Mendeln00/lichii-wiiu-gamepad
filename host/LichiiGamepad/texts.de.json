@@ -719,7 +719,7 @@
     "de": "Kalibrierung starten" },
   { "en": "Start Lichii once and close it, or name the path with -QtConfigPath.",
     "de": "Lichii einmal starten und beenden, oder den Pfad mit -QtConfigPath angeben." },
-  { "en": "Start Lichii once and close it, so that qt-config.ini is created, then {0}",
+  { "en": "Start Lichii once and close it, so that qt-config.ini is created. After that: {0}",
     "de": "Lichii einmal starten und beenden, damit qt-config.ini entsteht, dann {0}" },
   { "en": "Start repair",
     "de": "Reparatur starten" },

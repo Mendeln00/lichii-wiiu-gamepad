@@ -110,7 +110,7 @@
         if ($null -eq $State.LichiiConfig) {
             $create = Get-Text 'Run Set-LichiiGamepadLichiiConfig and then Set-LichiiGamepadInputProfile.'
             if ($null -eq $State.QtConfig) {
-                $create = Get-Text 'Start Lichii once and close it, so that qt-config.ini is created, then {0}' $create
+                $create = Get-Text 'Start Lichii once and close it, so that qt-config.ini is created. After that: {0}' $create
             }
             New-HostCheck -Id 'gamepad-config' -Area Basics -Status Warn `
                 -Message (Get-Text 'The GamePad configuration is missing. Without it Lichii has neither DSU nor a button mapping on the GamePad.') -Fix $create

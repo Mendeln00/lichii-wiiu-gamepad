@@ -22,7 +22,7 @@
            game display on as the Toffee app does, and only when that fails leads through extending it by hand. Then Set-LichiiGamepadGameDisplay.
         9. Wächter: lists the game profiles with numbers, asks for one and runs Register-LichiiGamepadWatcher with the
            loaded toffee-cli and -Start.
-        10. Diagnose: Test-LichiiGamepadHost -Detailed, whose checks it returns.
+        10. Diagnosis: Test-LichiiGamepadHost -Detailed, whose checks it returns.
         Between steps 9 and 10 it deletes the folders of old versions of Toffee that nobody needs any more. The current
         one, the one the watcher starts and the previous one stay (#212).
         Before step 2 it shows the list of changes to the PC and asks. -WhatIf shows the list only.
@@ -554,7 +554,7 @@
     if ($oldBridge.Count -gt 0) { Remove-BridgeFolder -Folder $oldBridge -Confirm:$false }
 
     # --- Step 10: diagnose -------------------------------------------------------------------------------------------
-    & $header $step.Diagnose
+    & $header $step.Diagnosis
     $checks = @(Test-LichiiGamepadHost -LichiiPath $LichiiPath -GameProfilePath $GameProfilePath -LichiiConfigPath $LichiiConfigPath `
             -QtConfigPath $QtConfigPath -WatcherConfigPath $WatcherConfigPath -AudioDeviceStatePath $AudioDeviceStatePath -Detailed)
     $failed = @($checks | Where-Object { $_.Status -eq 'Fail' }).Count

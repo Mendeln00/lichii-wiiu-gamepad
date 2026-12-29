@@ -632,7 +632,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
     It 'plans every step on a fresh PC and lists what each one changes' {
         $plan = Get-Plan (New-SetupState)
         $plan.Number | Should -Be (1..10)
-        @($plan | Where-Object { $_.Status -eq 'ReadOnly' }).Id | Should -Be @('Check', 'Diagnose')
+        @($plan | Where-Object { $_.Status -eq 'ReadOnly' }).Id | Should -Be @('Check', 'Diagnosis')
         @($plan | Where-Object { $_.Status -eq 'Pending' }).Id | Should -Be @('Bridge', 'Flash', 'Pair', 'AudioDevice', 'LichiiConfig', 'GameProfiles', 'GameDisplay', 'Watcher')
         (Get-PlanStep $plan 'Bridge').Change | Should -BeLike '*Toffee 3.0.0*Gavwalsh15/toffee_wiiu*toffee-cli-v3.0.0-windows-x64.exe*C:\Daten\Toffee\3.0.0*'
         (Get-PlanStep $plan 'Pair').Change | Should -BeLike '*vergisst*Wii U*'
@@ -749,7 +749,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
             [pscustomobject]@{ Name = '2.9.0'; Path = 'C:\Daten\Toffee\2.9.0'; Entry = @(); Length = 177MB }
         )
         $plan = Get-Plan (New-SetupState -Override @{ OldBridge = $old })
-        $plan.Id[-3..-1] | Should -Be @('Watcher', 'Cleanup', 'Diagnose')
+        $plan.Id[-3..-1] | Should -Be @('Watcher', 'Cleanup', 'Diagnosis')
         (Get-PlanStep $plan 'Cleanup').Change.Count | Should -Be 2
         $text = Invoke-InModule { param($Step) Format-SetupPlan -Step $Step } @{ Step = $plan }
         $text | Should -Match '(?m)^      Alte Toffee-Versionen löschen$'
@@ -1022,11 +1022,19 @@ Describe 'Install-LichiiGamepad' {
         Test-Path -LiteralPath (Join-Path $Data 'setup.json') | Should -BeFalse
     }
 
-    It 'runs through every step on a fresh PC and carries the names from one to the next' {
+    # In both languages: a name that is translated by mistake ends the run in only one of them.
+    It 'runs through every step on a fresh PC and carries the names from one to the next, in <Language>' -ForEach @(
+        @{ Language = 'de'; Header = '== Schritt {0} von 10: *' }, @{ Language = 'en'; Header = '== Step {0} of 10: *' }
+    ) {
         $script:DisplayActive = $false
         $script:DriverPresent = $false
         $Answers.Enqueue('2')   # the second game profile
-        $checks = @(Invoke-Setup 6>$null)
+        & (Get-Module LichiiGamepad) { param($Language) Set-TextLanguage $Language } $Language
+        try { $output = @(Invoke-Setup 6>&1) }
+        finally { & (Get-Module LichiiGamepad) { Set-TextLanguage de } }
+        $checks = @($output | Where-Object { $_ -isnot [System.Management.Automation.InformationRecord] })
+        $lines = (Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord])) -split "`n"
+        foreach ($number in 1..10) { @($lines -like ($Header -f $number)) | Should -HaveCount 1 -Because "step $number has its header" }
 
         Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
