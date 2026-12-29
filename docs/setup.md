@@ -55,7 +55,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 <details>
 <summary>Optionen und Einzelheiten</summary>
 
-- **Protokoll:** `%LOCALAPPDATA%\LichiiGamepad\setup.log`, die vier vorigen als `setup.1.log` bis `setup.4.log`.
+- **Protokoll:** `%LOCALAPPDATA%\LichiiGamepad\setup.log`, die vier vorigen als `setup.1.log` bis `setup.4.log`. Für einen Fehlerbericht gibt es das [Diagnosepaket](#diagnosepaket).
 - **Lichii an einem anderen Ort:** `-LichiiPath` statt der Frage nach `lichii.exe`, `-QtConfigPath` für ein portables Lichii.
 - **Anderes Spiel:** `-GameProfile '<Spielprofil>'`, auch mit der Tab‑Taste.
 - **Toffee lässt sich nicht laden:** Die Einrichtung nennt die Seite des Releases. Die drei Dateien dort von Hand laden und den Ordner angeben: `Install-LichiiGamepad -ToffeePath '<Ordner>'`. Die Prüfsummen gelten auch dann. Auch ein [älteres Release](#ein-älteres-toffee-einstellen) ab v3.0.0 geht so, ein anderes Toffee nimmt sie nicht an.
@@ -97,6 +97,20 @@ Die Wahl steht in `%LOCALAPPDATA%\LichiiGamepad\language.txt`. Ein laufender Wä
 | Ein Stick wandert, oder die Figur rennt in eine Richtung nicht | Sticks kalibrieren | [eigener Befehl](#sticks-kalibrieren) | Läuft für sich allein, ohne die anderen Schritte. |
 
 Alle anderen Schritte prüft der Lauf wie sonst. Den Wächter hält er selbst an und startet ihn danach wieder.
+
+### Diagnosepaket
+
+„Diagnosepaket“ im Fenster legt eine ZIP‑Datei für einen Fehlerbericht auf den Desktop und zeigt sie im Explorer. Gesendet wird nichts. In PowerShell:
+
+```powershell
+Save-LichiiGamepadDiagnosis            # -Path '<Ordner>' speichert woanders
+```
+
+- **Drin sind** `diagnosis.txt` mit den Versionen und dem Ergebnis von `Test-LichiiGamepadHost`, die Protokolle der Einrichtung (`setup*.log`) und des Wächters (`watcher.log`), bis zu 15 Logs von Toffee und die letzten zwei von Lichii (`eden_log.txt`). `README.txt` nennt den Inhalt und was fehlt. Sehr lange Logs kürzt der Befehl in der Mitte.
+- **Ersetzt sind** Benutzer‑ und Rechnername, SID, Mail‑Adressen, Spielnamen, Titel‑IDs, Spieleordner, der Ordner von Lichii, fremde Tongeräte und Mikrofone, MAC‑Adressen, Adressen im Heimnetz, Token, Passwörter, Konten und lange Kennungen. Derselbe Wert bekommt überall im Paket denselben Platzhalter, etwa `<game 1>`.
+- **Nie drin sind** Schlüssel, Firmware, Spiele, Spielstände, ganze Einstellungsdateien und Toffees Aufnahmen des Bilds.
+- **Vor dem Anhängen durchsehen:** Issues auf GitHub sind öffentlich. Einen Namen, den der Befehl nirgends auf dem PC nachschlagen kann, erkennt er nicht immer.
+- **Gleich nach dem Fehler** ist der beste Zeitpunkt, denn Lichii hebt nur die Logs seiner letzten zwei Starts auf. Es geht auch ohne Lichii und ohne Toffee.
 
 ### Deinstallieren
 

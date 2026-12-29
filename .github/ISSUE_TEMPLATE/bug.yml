@@ -18,16 +18,17 @@ body:
     attributes:
       label: Schritte zum Nachstellen
   - type: textarea
-    id: check
+    id: diagnosis
     attributes:
-      label: Ausgabe von `Test-LichiiGamepadHost -Detailed`
-      render: text
+      label: Diagnosepaket
+      description: |
+        Programm der Einrichtung starten, „Diagnosepaket“ klicken, die ZIP-Datei auf dem Desktop durchsehen und hier hineinziehen. Versionen, Prüfung und Protokolle sind darin, Namen und Spiele sind ersetzt. Am besten gleich nach dem Fehler, vor dem nächsten Spiel.
+        Bis v0.4.1 fehlt der Knopf: dann `setup.log` und `watcher.log` aus `%LOCALAPPDATA%\LichiiGamepad` anhängen und vorher Benutzernamen, Pfade und Spielnamen entfernen.
   - type: input
     id: versions
     attributes:
-      label: Versionen (Einrichtung, Lichii-Build, Toffee, Board)
-      description: Die Version von Toffee zeigt die Einrichtung nach dem Start an.
-      placeholder: Einrichtung 0.2.0, Lichii Build 650, Toffee v0.2.0, Waveshare ESP32-C5-Zero
+      label: Board, und ohne Diagnosepaket die Versionen (Einrichtung, Lichii-Build, Toffee)
+      placeholder: Waveshare ESP32-C5-Zero
   - type: checkboxes
     id: private-data
     attributes:

@@ -237,9 +237,15 @@ Describe 'The window of the setup' {
         try {
             Invoke-InModule { param($Window) Set-SetupWindowMode -Window $Window -Mode Ready } @{ Window = $Window }
             $Window.Form.PerformLayout()
-            $buttons = $Window.Repair, $Window.Remove, $Window.Primary, $Window.Secondary
-            @($buttons | Where-Object Visible) | Should -HaveCount 4
+            $buttons = $Window.Repair, $Window.Remove, $Window.Diagnosis, $Window.Primary, $Window.Secondary
+            @($buttons | Where-Object Visible) | Should -HaveCount 5
             @($buttons | Sort-Object Left).Text | Should -Be $buttons.Text
+            # In one row, also in the narrowest window and with the longest labels.
+            Invoke-InModule { param($Window) Set-SetupWindowMode -Window $Window -Mode Failed } @{ Window = $Window }
+            $Window.Form.Width = $Window.Form.MinimumSize.Width
+            $Window.Form.PerformLayout()
+            @($buttons.Top | Select-Object -Unique) | Should -HaveCount 1
+            ($buttons | Measure-Object Left -Minimum).Minimum | Should -BeGreaterOrEqual 0
         }
         finally { $Window.Form.Hide() }
     }
@@ -356,8 +362,16 @@ Describe 'Repairing and removing from the window' {
         Invoke-InModule { param($Window, $Mode) Set-SetupWindowMode -Window $Window -Mode $Mode } @{ Window = $Window; Mode = $Mode }
         Test-Offered $Window.Repair | Should -Be $Offered
         Test-Offered $Window.Remove | Should -Be $Offered
+        Test-Offered $Window.Diagnosis | Should -Be $Offered
         # After a removal the module is gone, so there is nothing left to start.
         if ($Mode -eq 'Removed') { Test-Offered $Window.Primary | Should -BeFalse }
+    }
+
+    It 'offers the diagnosis package after a failure even when nothing of the setup is there yet' {
+        $Window.Present = $false
+        Invoke-InModule { param($Window) Set-SetupWindowMode -Window $Window -Mode Failed } @{ Window = $Window }
+        Test-Offered $Window.Diagnosis | Should -BeTrue
+        Test-Offered $Window.Repair | Should -BeFalse
     }
 
     It 'shows the options of <Action> unticked, with the way back' -ForEach @(
@@ -567,6 +581,14 @@ Describe 'Get-SetupRunParameter' {
         $run.Command | Should -Be 'Invoke-StickCalibrationRun'
         $run.Parameter.Keys | Should -Be @('Confirm')
         (Invoke-InModule { Get-SetupRunParameter -Action Calibrate -ShowOnly }).Parameter.WhatIf | Should -BeTrue
+    }
+
+    It 'saves the diagnosis package and shows it in Explorer' {
+        $run = Invoke-InModule { Get-SetupRunParameter -Action Diagnose -LichiiPath 'C:\Lichii\lichii.exe' }
+        $run.Command | Should -Be 'Save-LichiiGamepadDiagnosis'
+        @($run.Parameter.Keys | Sort-Object) | Should -Be @('Confirm', 'Show')
+        foreach ($name in $run.Parameter.Keys) { (Get-Command $run.Command).Parameters.Keys | Should -Contain $name }
+        (Invoke-InModule { Get-SetupRunParameter -Action Diagnose -ShowOnly }).Parameter.WhatIf | Should -BeTrue
     }
 
     It 'pairs the GamePad while the watcher runs, with the settings of the watcher' {

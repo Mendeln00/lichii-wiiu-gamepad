@@ -14,6 +14,8 @@
         (Install-LichiiGamepad -Redo), and "Uninstall" (Uninstall-LichiiGamepad). "Calibrate the sticks" on the
         page "Repair" is a run of its own: it ends the watcher, connects the GamePad, measures the sticks, shows
         each arrow in large type and starts the watcher again, also after a stop or a failure.
+        "Diagnosis package" saves the diagnosis and the logs without personal data on the desktop, for a bug report
+        (Save-LichiiGamepadDiagnosis). The page before it comes back, so after a failure "Try again" still goes on.
         The log goes to %LOCALAPPDATA%\LichiiGamepad\setup.log. The four logs before it stay as setup.1.log to
         setup.4.log.
         With -Pair the window only pairs the GamePad while the watcher runs (Start-LichiiGamepadPairing), and starts with
@@ -61,7 +63,7 @@
     # Mutable state of the window; the handlers below read and change it.
     $run = @{
         PowerShell = $null; Handle = $null; Sync = $null; Information = 0; Warning = 0; Closing = $false; LichiiPath = $null
-        Action = 'Install'; Option = @(); LogSaved = $false; WatcherConfigPath = $WatcherConfigPath
+        Action = 'Install'; Option = @(); LogSaved = $false; WatcherConfigPath = $WatcherConfigPath; Before = $null
     }
     $timer = New-Object System.Windows.Forms.Timer
     $timer.Interval = 150
@@ -84,7 +86,7 @@
         elseif ($window.Present) { Get-Text 'The setup has run on this PC before' }
         else { Get-Text 'Ready' }
         $window.Detail.Text = if ($window.Present) {
-            Get-Text "{0}Start setup: checks every step and adds what is missing. Also for a new version.`n{1}Repair: redoes single parts when something does not work, or calibrates the sticks.`n{2}Uninstall: removes what the setup created." $bullet $bullet $bullet
+            Get-Text "{0}Start setup: checks every step and adds what is missing. Also for a new version.`n{1}Repair: redoes single parts when something does not work, or calibrates the sticks.`n{2}Uninstall: removes what the setup created.`n{3}Diagnosis package: saves the logs for a bug report, without personal data. Sends nothing." $bullet $bullet $bullet $bullet
         }
         else {
             Get-Text "One run sets up this PC: it downloads Toffee, flashes the board, pairs the GamePad, sets up audio device, Lichii, game profiles and game display, and registers the watcher.`n`nBefore you start:`n{0}Lichii is installed, has been opened once and knows a games folder with games.`n{1}The board of the bridge is plugged into the PC, at its native USB port, with a data cable.`n{2}The GamePad is charged and within reach.`n`nWindows asks three times on the way:`n{3}UAC for the audio device (program: PowerShell): Yes`n{4}UAC for the display driver (program: Toffee, publisher unknown): Yes`n{5}right after that for `"SignPath Foundation`", the publisher of the display driver: Install" $bullet $bullet $bullet $bullet $bullet $bullet
@@ -125,12 +127,15 @@
     }
 
     $startRun = {
-        Set-SetupWindowStepList -Window $window -Title (
-            Get-SetupStepTitle -Removal:($run.Action -eq 'Remove') -Calibration:($run.Action -eq 'Calibrate') -Pairing:($run.Action -eq 'Pair'))
+        # The diagnosis package has no steps: the list keeps showing which one of the run before failed.
+        if ($run.Action -ne 'Diagnose') {
+            Set-SetupWindowStepList -Window $window -Title (
+                Get-SetupStepTitle -Removal:($run.Action -eq 'Remove') -Calibration:($run.Action -eq 'Calibrate') -Pairing:($run.Action -eq 'Pair'))
+        }
         $before = if (Get-SetupWindowLog -Window $window) { "`n" } else { '' }
-        $name = @{ Install = (Get-Text 'Setup'); Repair = (Get-Text 'Repair run'); Remove = (Get-Text 'Removal'); Calibrate = (Get-Text 'Stick calibration'); Pair = (Get-Text 'Pairing') }[$run.Action]
+        $name = @{ Install = (Get-Text 'Setup'); Repair = (Get-Text 'Repair run'); Remove = (Get-Text 'Removal'); Calibrate = (Get-Text 'Stick calibration'); Pair = (Get-Text 'Pairing'); Diagnose = (Get-Text 'Diagnosis package') }[$run.Action]
         Add-SetupWindowLog -Window $window -Text "$before$(Get-Text '--- {0} of {1} ---' $name $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))"
-        $window.Headline.Text = Get-Text '{0} in progress' $name
+        $window.Headline.Text = if ($run.Action -eq 'Diagnose') { Get-Text 'The diagnosis package is being made' } else { Get-Text '{0} in progress' $name }
         $window.Detail.Text = ''
         Clear-SetupWindowMessage -Window $window
         $run.Sync = [hashtable]::Synchronized(@{ Request = $null; Answer = $null })
@@ -174,6 +179,24 @@
 
         # Without the arrow. Of the stick calibration the hint stays: it says whether the watcher runs again.
         $window.Symbols.Visible = $false
+        if ($run.Action -eq 'Diagnose') {
+            # The last message of Save-LichiiGamepadDiagnosis, with the path, still stands under the headline.
+            $window.Headline.Text = if ($stopped) { Get-Text 'Cancelled' }
+            elseif ($failure) { Get-Text 'The diagnosis package is not saved' }
+            elseif ($whatIf) { Get-Text 'Only looked' }
+            else { Get-Text 'The diagnosis package is saved' }
+            if ($stopped -or $whatIf) { $window.Detail.Text = Get-Text 'No diagnosis package was saved.' }
+            elseif ($failure) {
+                $window.Detail.Text = $failure
+                Add-SetupWindowLog -Window $window
+                $window.Current = Get-Text 'Error: {0}' $failure
+            }
+            $run.Action = $run.Before.Action
+            $run.Option = $run.Before.Option
+            Set-SetupWindowMode -Window $window -Mode $run.Before.Mode
+            if ($run.Closing) { $window.Form.Close() }
+            return
+        }
         if ($stopped) {
             & $endStep 'Failed'
             $window.Headline.Text = Get-Text 'Cancelled'
@@ -350,6 +373,12 @@
         })
     $window.Repair.Add_Click({ & $showRepair })
     $window.Remove.Add_Click({ & $showRemove })
+    $window.Diagnosis.Add_Click({
+            $run.Before = @{ Action = $run.Action; Option = $run.Option; Mode = $window.Mode }
+            $run.Action = 'Diagnose'
+            $run.Option = @()
+            & $startRun
+        })
     $window.Choice.Add_DoubleClick({ $window.Primary.PerformClick() })
     $window.Option.Add_ItemCheck({
             if ($window.Mode -ne 'Repair') { return }
@@ -359,6 +388,7 @@
     $confirmStop = {
         $text = switch ($run.Action) {
             'Calibrate' { Get-Text 'The calibration is not finished yet. Cancel? A new one starts from the beginning later.' }
+            'Diagnose' { Get-Text 'The diagnosis package is not finished yet. Cancel?' }
             'Pair' { Get-Text 'The GamePad is not paired yet. Cancel? Until it is paired again, it does not connect to the bridge.' }
             default { Get-Text 'The run is not finished yet. Cancel? A new run goes on from there later.' }
         }

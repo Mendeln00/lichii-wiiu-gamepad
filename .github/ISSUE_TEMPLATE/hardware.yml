@@ -53,5 +53,4 @@ body:
     id: notes
     attributes:
       label: Details und Logs
-      description: Was hast du gemacht, was ist passiert? Latenz, Abbrüche, Reichweite.
-      render: text
+      description: Was hast du gemacht, was ist passiert? Latenz, Abbrüche, Reichweite. Mit dieser Einrichtung getestet? Dann hilft das Diagnosepaket, die ZIP-Datei lässt sich hier hineinziehen.

@@ -17,6 +17,7 @@
         'New-LichiiGamepadGameProfile'
         'Register-LichiiGamepadWatcher'
         'Save-LichiiGamepadAudioDriver'
+        'Save-LichiiGamepadDiagnosis'
         'Set-LichiiGamepadGameDisplay'
         'Set-LichiiGamepadInputProfile'
         'Set-LichiiGamepadLanguage'
