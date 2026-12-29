@@ -372,17 +372,23 @@ Bestanden am 2026‑12‑27, die längste Pause dauerte 163 s. Im Test kam es zu
 
 ### Schnellmenü im Spiel
 
-Aus [#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220), [ADR 0013](../docs/adr/0013-schnellmenue-im-spiel.md). Am PC geprüft am 2026‑12‑29 mit nachgestelltem GamePad und Spiel. Mit echtem Lichii geprüft: Es hält an, das Schnellmenü ist nach 0,2 s offen, danach läuft es weiter. Der Screenshot ist dabei nicht geprüft, weil der PC gesperrt war: Dann liefert Windows nur schwarze Bilder. Am GamePad:
+Aus [#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220), [ADR 0013](../docs/adr/0013-schnellmenue-im-spiel.md). Am PC geprüft am 2026‑12‑29 mit nachgestelltem GamePad und Spiel. Mit echtem Lichii geprüft: Es hält an, das Schnellmenü ist nach 0,2 s offen, danach läuft es weiter. Der Screenshot ist dabei nicht geprüft, weil der PC gesperrt war: Dann liefert Windows nur schwarze Bilder.
 
-- [ ] Kurz HOME: Das Spiel steht, das Schnellmenü erscheint, kein Desktop dazwischen. B, HOME und „Weiterspielen“ führen an dieselbe Stelle zurück.
-- [ ] X führt zur Spielauswahl, B von dort zurück ins Schnellmenü. Ein anderes Spiel startet nach der Rückfrage.
-- [ ] Übersicht: Akku, Lautstärke, Kopfhörer und die Lage des GamePads stimmen und folgen.
-- [ ] „Vibration“ schaltet ein und aus. Beim Einschalten vibriert das GamePad kurz. Ausgeschaltet bleibt es im Spiel still, auch nach Aus und An des GamePads. Das braucht ein `toffee-cli` mit dem Befehl `rumble`. Ohne ihn lässt das Feld das GamePad nur kurz vibrieren.
-- [ ] „Screenshot“ legt das Bild des Spiels unter `Bilder\Lichii GamePad` ab, nicht schwarz und ohne Menü.
-- [ ] Helligkeit antippen ändert sie sofort. Das braucht ein `toffee-cli` mit dem Befehl `brightness`. Ohne ihn nennt das Feld HOME mit Plus oder Minus.
-- [ ] Eingaben: Jede Taste, beide Sticks und der Finger erscheinen richtig. Gesperrt lösen HOME, ZL und ZR nichts aus.
-- [ ] Kalibrieren: Die Messung läuft durch. Nach „Speichern und Spiel neu starten“ ruht der Stick in der Mitte, und die Figur rennt in alle Richtungen.
-- [ ] Die Schrift ist auf dem GamePad gut zu lesen, auf Deutsch und auf Englisch.
+Am GamePad am 2026‑12‑29 mit einem Spiel geprüft, auf Deutsch, mit einem lokal ergänzten `toffee-cli` (`3.0.0-lichii.1` plus `brightness` und `rumble`). Bestanden bis auf die vier offenen Punkte:
+
+- [x] Kurz HOME: Das Spiel steht, das Schnellmenü erscheint, kein Desktop dazwischen. B, HOME und „Weiterspielen“ führen an dieselbe Stelle zurück.
+- [x] X führt zur Spielauswahl, B von dort zurück ins Schnellmenü.
+- [ ] Von dort startet ein anderes Spiel nach der Rückfrage.
+- [x] Übersicht: Akku, Lautstärke, Kopfhörer und die Lage des GamePads stimmen und folgen.
+- [x] „Vibration“ schaltet ein und aus. Beim Einschalten vibriert das GamePad kurz. Das braucht ein `toffee-cli` mit dem Befehl `rumble`. Ohne ihn lässt das Feld das GamePad nur kurz vibrieren.
+- [ ] Ausgeschaltet bleibt das GamePad in einem Spiel mit Vibration still, auch nach Aus und An des GamePads. Stand 2026‑12‑29: Laut Log war die Vibration nur eine Sekunde lang aus, bei offenem Menü.
+- [x] „Screenshot“ legt das Bild des Spiels unter `Bilder\Lichii GamePad` ab, nicht schwarz und ohne Menü. Stand 2026‑12‑29: zwei Bilder, beide zeigen das Spiel.
+- [x] Helligkeit antippen ändert sie sofort. Das braucht ein `toffee-cli` mit dem Befehl `brightness`. Ohne ihn nennt das Feld HOME mit Plus oder Minus.
+- [x] Eingaben: Jede Taste, beide Sticks und der Finger erscheinen richtig. Gesperrt lösen HOME, ZL und ZR nichts aus.
+- [x] Kalibrieren: Die Messung läuft durch. Nach „Speichern und Spiel neu starten“ ruht der Stick in der Mitte. Stand 2026‑12‑29: Neue Werte für beide Sticks stehen in der GamePad‑Konfiguration.
+- [ ] In einem Spiel mit Spielfigur rennt sie danach in alle Richtungen.
+- [x] Die Schrift ist auf dem GamePad gut zu lesen, auf Deutsch.
+- [ ] Dasselbe auf Englisch.
 
 ## 6. Abnahme: Isolation und GamePad‑Konfiguration
 
