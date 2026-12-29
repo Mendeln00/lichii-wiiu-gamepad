@@ -8,7 +8,7 @@
     Takes the files git tracks, picks those on the allow list (Get-ReleaseFile in Release.psm1) and writes into
     OutputPath:
     - lichii-wiiu-gamepad-<version>.zip: the module LichiiGamepad, LICENSE, NOTICE and README.txt
-    - LichiiGamepad-Einrichtung-<version>.exe: the program of the setup, with the ZIP inside (ADR 0010).
+    - LichiiGamepad-Setup-<version>.exe: the program of the setup, with the ZIP inside (ADR 0010).
       SetupLauncher.cs, built with the C# compiler of .NET Framework 4, so only on Windows.
     - bill-of-materials.json: the bill of materials (Stückliste) of the module, unchanged
     - SHA256SUMS.txt: the SHA-256 of the three files above
@@ -91,6 +91,7 @@ $values = @{
     'setup-program'     = $release.SetupProgram
     'repository'        = $Repository
     'tester-guide'      = "https://github.com/$Repository/blob/$ref/docs/tester.md"
+    'tester-guide-de'   = "https://github.com/$Repository/blob/$ref/docs/tester.de.md"
     'bill-of-materials' = Format-ReleaseBillOfMaterials -BillOfMaterials $bom
 }
 $readTemplate = { param($Name) [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot $Name), $utf8) }

@@ -2,12 +2,20 @@
     <#
     .SYNOPSIS
         Returns where the shortcut that pairs the GamePad lies: in the start menu of the own account.
+    .DESCRIPTION
+        Its name is the one the start menu shows, so it depends on the language.
+    .PARAMETER Other
+        Where it lies in the languages that are not chosen.
     #>
     [CmdletBinding()]
     [OutputType([string])]
-    param()
+    param([switch]$Other)
 
-    Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)) 'Wii U GamePad koppeln.lnk'
+    $name = @{ en = 'Pair Wii U GamePad.lnk'; de = 'Wii U GamePad koppeln.lnk' }
+    $language = Get-TextLanguage
+    foreach ($key in $name.Keys | Where-Object { ($_ -eq $language) -ne $Other }) {
+        Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::Programs)) $name[$key]
+    }
 }
 
 function Get-PairingShortcutArgument {
@@ -61,7 +69,7 @@ function Save-PairingShortcut {
         $shortcut = $shell.CreateShortcut($Path)
         $shortcut.TargetPath = $StarterPath
         $shortcut.Arguments = $Argument
-        $shortcut.Description = 'Das GamePad nach dem Spielen an der Wii U wieder mit der Brücke koppeln'
+        $shortcut.Description = Get-Text 'Pair the GamePad with the bridge again after playing on the Wii U'
         # The game controllers of the control panel: every Windows has this icon.
         $shortcut.IconLocation = "$env:SystemRoot\System32\joy.cpl,0"
         # Not the folder of the setup: an open window would keep the removal from deleting it.

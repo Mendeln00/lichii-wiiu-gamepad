@@ -21,9 +21,9 @@
     $plan = Get-AudioDeviceRemovalPlan -State $state -Device @(Get-AudioDriverDevice -HardwareId $state.HardwareId) -FxSoundApp $apps -InstalledInfSha256 $infHash
 
     $part = @()
-    if ($plan.InstanceId) { $part += "Gerät $($plan.InstanceId)" }
-    if ($plan.InfName) { $part += "Treiber $($plan.InfName)" }
-    if ($plan.PowerOverride) { $part += "Ausnahme in powercfg für `"$($state.Name)`"" }
+    if ($plan.InstanceId) { $part += Get-Text 'device {0}' $plan.InstanceId }
+    if ($plan.InfName) { $part += Get-Text 'driver {0}' $plan.InfName }
+    if ($plan.PowerOverride) { $part += Get-Text 'exception in powercfg for "{0}"' $state.Name }
     $parameter = $null
     if ($part.Count -gt 0) {
         $parameter = @{
@@ -58,17 +58,17 @@ function Complete-AudioDeviceRemoval {
     $name = $Removal.State.Name
     if ($Result) {
         $done = @()
-        if ($Result.RemovedDevice) { $done += "Gerät $($plan.InstanceId)" }
-        if ($Result.DeletedDriver) { $done += "Treiber $($plan.InfName)" }
-        if ($Result.RemovedPowerOverride) { $done += "Ausnahme in powercfg für `"$name`"" }
-        if ($done.Count -gt 0) { Write-Information -MessageData "Entfernt: $($done -join ', ')." -InformationAction Continue }
+        if ($Result.RemovedDevice) { $done += Get-Text 'device {0}' $plan.InstanceId }
+        if ($Result.DeletedDriver) { $done += Get-Text 'driver {0}' $plan.InfName }
+        if ($Result.RemovedPowerOverride) { $done += Get-Text 'exception in powercfg for "{0}"' $name }
+        if ($done.Count -gt 0) { Write-Information -MessageData (Get-Text 'Removed: {0}.' ($done -join ', ')) -InformationAction Continue }
         if ($plan.InfName -and -not $Result.DeletedDriver) {
-            Write-Warning "Unter $($plan.InfName) lag beim Entfernen nicht mehr der Treiber, den die Einrichtung installiert hat. Er bleibt stehen."
+            Write-Warning (Get-Text 'When removing, {0} was no longer the driver the setup installed. It stays.' $plan.InfName)
         }
         if ($plan.PowerOverride -and -not $Result.RemovedPowerOverride) {
-            Write-Warning "Die Ausnahme in powercfg ließ sich nicht entfernen. Von Hand in einem Terminal mit Adminrechten: powercfg -REQUESTSOVERRIDE DRIVER `"$name`""
+            Write-Warning (Get-Text 'The exception in powercfg could not be removed. By hand in a terminal with admin rights: powercfg -REQUESTSOVERRIDE DRIVER "{0}"' $name)
         }
-        if ($Result.RebootRequired) { Write-Warning 'Windows muss neu starten, damit das Gerät ganz verschwindet.' }
+        if ($Result.RebootRequired) { Write-Warning (Get-Text 'Windows has to restart for the device to disappear completely.') }
     }
     if ($plan.Forget) { Remove-Item -LiteralPath $StatePath -Force }
 }

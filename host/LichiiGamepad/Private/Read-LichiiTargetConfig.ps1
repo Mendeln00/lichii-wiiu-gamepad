@@ -22,7 +22,7 @@
         $text = [System.IO.File]::ReadAllText($file)
     }
     elseif ($isQtConfig) {
-        throw "qt-config.ini wurde nicht gefunden: $file. Lichii einmal starten und beenden, damit die Datei entsteht. Sonst -LichiiConfigPath angeben."
+        throw (Get-Text 'qt-config.ini was not found: {0}. Start Lichii once and close it, so that the file is created. Otherwise name -LichiiConfigPath.' $file)
     }
     else {
         $text = ConvertTo-LichiiGamepadConfig -QtConfigText (Read-LichiiQtConfig -Path $QtConfigPath)

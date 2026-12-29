@@ -6,7 +6,7 @@ function Get-DriverAdminCommand {
     .SYNOPSIS
         Returns the script an elevated PowerShell runs for one step with the drivers of the setup.
     .DESCRIPTION
-        Pure function. The script loads the module, runs Invoke-<Step>Step with the parameters
+        Pure function. The script loads the module, runs Invoke-<Step>Step with the parameters in the language of this session
         and writes {"Result": ...} or {"Error": "..."} as JSON to ResultPath.
     .PARAMETER Step
         AudioDeviceInstall, AudioDeviceRemove or DriverRemove.
@@ -29,6 +29,7 @@ function Get-DriverAdminCommand {
 `$ErrorActionPreference = 'Stop'
 try {
     Import-Module $(& $quote $script:ModuleManifestPath) -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage $(& $quote (Get-TextLanguage)) }
     `$parameter = @{}
     foreach (`$property in (ConvertFrom-Json -InputObject $(& $quote $json)).PSObject.Properties) { `$parameter[`$property.Name] = `$property.Value }
     `$result = & (Get-Module LichiiGamepad) { param(`$Step, `$Parameter) & "Invoke-`${Step}Step" @Parameter } $(& $quote $Step) `$parameter
@@ -74,12 +75,12 @@ function Invoke-DriverAdminStep {
         $process = Start-Process -FilePath (Join-Path $PSHOME $shell) -ArgumentList $arguments -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ErrorAction Stop
     }
     catch {
-        throw "Die UAC-Abfrage wurde nicht bestätigt, oder PowerShell ließ sich nicht mit Adminrechten starten: $($_.Exception.Message) Es wurde nichts geändert."
+        throw (Get-Text 'The UAC prompt was not confirmed, or PowerShell could not be started with admin rights: {0} Nothing was changed.' $_.Exception.Message)
     }
 
     try {
         if (-not (Test-Path -LiteralPath $resultPath -PathType Leaf)) {
-            throw "Der Schritt mit Adminrechten lieferte kein Ergebnis (Exitcode $($process.ExitCode))."
+            throw (Get-Text 'The step with admin rights returned no result (exit code {0}).' $process.ExitCode)
         }
         $output = Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8 | ConvertFrom-Json
     }

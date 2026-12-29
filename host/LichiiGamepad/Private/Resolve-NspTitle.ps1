@@ -53,7 +53,7 @@
     }
 
     if ($FileName -match '(?<![0-9a-fA-F])(0[14][0-9a-fA-F]{14})(?![0-9a-fA-F])') {
-        return & $fromId $Matches[1] 'Dateiname'
+        return & $fromId $Matches[1] (Get-Text 'file name')
     }
     if ($FileName -match '[\[_](BASE|UPD|DLCUPD|DLC|DELTA)(?=[\]_.\s]|$)') {
         $kind = switch ($Matches[1]) {
@@ -62,6 +62,6 @@
             'DELTA' { 'Delta' }
             default { 'DLC' }
         }
-        return [pscustomobject][ordered]@{ Kind = $kind; TitleId = $null; Source = 'Dateiname' }
+        return [pscustomobject][ordered]@{ Kind = $kind; TitleId = $null; Source = (Get-Text 'file name') }
     }
 }

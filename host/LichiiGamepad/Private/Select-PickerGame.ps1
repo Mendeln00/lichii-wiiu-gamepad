@@ -72,7 +72,7 @@ function Select-PickerGame {
         })
 
     if ($Paused -and @($games | Where-Object { $_.Name -ceq $Paused }).Count -eq 0) {
-        throw "Das laufende Spiel `"$Paused`" steht nicht mehr in der Liste der Spielprofile."
+        throw (Get-Text 'The running game "{0}" is no longer in the list of game profiles.' $Paused)
     }
     $recent = @($games | Where-Object { $_.Played -gt 0 } | Sort-Object -Property @{ Expression = 'Played'; Descending = $true }, Title |
             Select-Object -First $script:PickerRecentGames)

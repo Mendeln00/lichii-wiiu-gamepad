@@ -25,8 +25,7 @@
         }
     }
     if ($null -ne $name -and $name -match '^\d+$') {
-        throw ("toffee-cli bekommt die Spielanzeige als Nummer (`"$name`"). Der Wächter braucht ihren Namen, " +
-            "wie ihn toffee-cli sources zeigt, etwa `"VDD by MTT`", damit Spiel und Bild auf derselben Anzeige liegen.")
+        throw (Get-Text 'toffee-cli gets the game display as a number ("{0}"). The watcher needs its name as toffee-cli sources shows it, such as "VDD by MTT", so that game and picture are on the same display.' $name)
     }
     $name
 }

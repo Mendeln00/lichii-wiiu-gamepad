@@ -56,13 +56,13 @@
 
     $configFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LichiiConfigPath)
     if (Test-QtConfigPath -Path $configFile) {
-        throw "Das ist Lichiis eigene qt-config.ini, keine GamePad-Konfiguration: $configFile. eden-cli würde sie beim Spielen überschreiben."
+        throw (Get-Text 'This is Lichii''s own qt-config.ini, not a GamePad configuration: {0}. eden-cli would overwrite it while playing.' $configFile)
     }
     # .NET file APIs resolve relative paths against the process directory, not the PowerShell location.
     $listFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($GameProfilePath)
     $folders = @(foreach ($folder in $GamePath) {
             if (-not (Test-Path -LiteralPath $folder -PathType Container)) {
-                throw "Der Spieleordner wurde nicht gefunden: $folder"
+                throw (Get-Text 'The games folder was not found: {0}' $folder)
             }
             (Resolve-Path -LiteralPath $folder).ProviderPath
         })
@@ -71,26 +71,26 @@
     $before = ''
     if ($exists) { $before = [System.IO.File]::ReadAllText($listFile) }
     try { $profiles = @(ConvertFrom-GameProfileList -Json $before) }
-    catch { throw "$($_.Exception.Message) Datei: $listFile. Von Hand reparieren oder aus einem Backup daneben zurückholen." }
+    catch { throw (Get-Text '{0} File: {1}. Repair it by hand or restore it from a backup next to it.' $_.Exception.Message $listFile) }
 
     if (-not $LichiiPath) {
         $LichiiPath = @($profiles | Where-Object {
                 $_.LichiiProgram -and (Test-Path -LiteralPath $_.ExecutablePath -PathType Leaf)
             } | ForEach-Object { $_.ExecutablePath }) | Select-Object -First 1
         if (-not $LichiiPath) {
-            throw 'Kein Spielprofil startet bisher Lichii. Den Pfad zu lichii.exe mit -LichiiPath angeben.'
+            throw (Get-Text 'No game profile starts Lichii so far. Name the path to lichii.exe with -LichiiPath.')
         }
     }
     elseif (-not (Test-Path -LiteralPath $LichiiPath -PathType Leaf)) {
-        throw "lichii.exe wurde nicht gefunden: $LichiiPath"
+        throw (Get-Text 'lichii.exe was not found: {0}' $LichiiPath)
     }
     $LichiiPath = (Resolve-Path -LiteralPath $LichiiPath).ProviderPath
     $edenCli = Join-Path (Split-Path -Path $LichiiPath -Parent) 'eden-cli.exe'
     if (-not (Test-Path -LiteralPath $edenCli -PathType Leaf)) {
-        throw "eden-cli.exe fehlt neben lichii.exe: $edenCli. Es gehört zum Windows-Release von Lichii. Lichii vollständig entpacken oder mit -LichiiPath auf einen Ordner zeigen, der beide enthält."
+        throw (Get-Text 'eden-cli.exe is missing next to lichii.exe: {0}. It is part of Lichii''s Windows release. Unpack Lichii completely, or point -LichiiPath to a folder with both.' $edenCli)
     }
     if (-not (Test-Path -LiteralPath $configFile -PathType Leaf)) {
-        Write-Warning "Die GamePad-Konfiguration fehlt noch: $configFile. Ohne sie startet eden-cli ohne DSU und ohne Belegung. Set-LichiiGamepadLichiiConfig und danach Set-LichiiGamepadInputProfile ausführen."
+        Write-Warning (Get-Text 'There is no GamePad configuration yet: {0}. Without it eden-cli starts without DSU and without a button mapping. Run Set-LichiiGamepadLichiiConfig and then Set-LichiiGamepadInputProfile.' $configFile)
     }
 
     $games = @(foreach ($folder in $folders) { Find-LichiiGame -Path $folder -BaseGame $BaseGame -Recurse:$Recurse })
@@ -98,35 +98,32 @@
     $unknown = @($unprofiled | Where-Object { $_.KindUnknown })
     foreach ($game in $unknown) {
         $file = Split-Path -Path $game.Path -Leaf
-        Write-Warning (('Kein Spielprofil für {0}: Ob es ein Spiel oder ein Update ist, ließ sich nicht erkennen. ' +
-                'Die Datei hat kein Ticket, keine .cnmt.xml und keine Titel-ID oder Art wie [BASE] im Namen. ' +
-                'Ausweg: In Lichii Rechtsklick auf das Spiel > „Copy title ID“, dann die ID in eckigen Klammern in den Dateinamen schreiben, z. B. „{1} [0100XXXXXXXXX000]{2}“. ' +
-                'Oder die Datei mit -BaseGame angeben.') -f $file, $game.Name, [System.IO.Path]::GetExtension($file))
+        Write-Warning ((Get-Text 'No game profile for {0}: whether it is a game or an update could not be told. The file has no ticket, no .cnmt.xml and no title ID or kind such as [BASE] in its name. Way out: in Lichii, right-click the game > "Copy title ID", then write the ID in square brackets into the file name, e.g. "{1} [0100XXXXXXXXX000]{2}". Or name the file with -BaseGame.') -f $file, $game.Name, [System.IO.Path]::GetExtension($file))
     }
     $new = @($unprofiled | Where-Object { -not $_.KindUnknown })
 
     $result = Merge-GameProfileList -Json $before -Game $new -EdenCliPath $edenCli -LichiiConfigPath $configFile
     if ($games.Count -eq 0) {
-        $where = if ($folders.Count -eq 1) { "Im Ordner wurde kein Spiel gefunden: $($folders[0])" } else { "In den Ordnern wurde kein Spiel gefunden: $($folders -join '; ')" }
+        $where = if ($folders.Count -eq 1) { Get-Text 'No game was found in the folder: {0}' $($folders[0]) } else { Get-Text 'No game was found in the folders: {0}' ($folders -join '; ') }
         Write-Information -MessageData $where -InformationAction Continue
     }
     # Names come from file names and carry commas, apostrophes and brackets (#172): one per line, quoted to copy.
-    $hint = 'Den Wächter richtet Register-LichiiGamepadWatcher -GameProfile ein. Dort ergänzt die Tab-Taste den Namen.'
+    $hint = Get-Text 'Register-LichiiGamepadWatcher -GameProfile sets up the watcher. There the Tab key completes the name.'
     if ($games.Count -gt 0 -and $result.Added.Count -eq 0) {
         # A file of unknown kind has no profile, so not every game has one. The names still help.
-        $lead = if ($unknown.Count -gt 0) { 'Kein neues Spielprofil. ' }
-        elseif ($folders.Count -eq 1) { 'Alle Spiele im Ordner haben schon ein Spielprofil. ' }
-        else { 'Alle Spiele in den Ordnern haben schon ein Spielprofil. ' }
+        $lead = if ($unknown.Count -gt 0) { Get-Text 'No new game profile. ' }
+        elseif ($folders.Count -eq 1) { Get-Text 'All games in the folder have a game profile already. ' }
+        else { Get-Text 'All games in the folders have a game profile already. ' }
         $listed = @($profiles | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { '  ' + (ConvertTo-PowerShellLiteral -Text $_.Name) })
         if ($listed.Count) {
-            Write-Information -MessageData ("$($lead)In der Liste stehen:`n" + ($listed -join "`n") + "`n$hint") -InformationAction Continue
+            Write-Information -MessageData (Get-Text "{0}The list contains:`n{1}`n{2}" $lead ($listed -join "`n") $hint) -InformationAction Continue
         }
         elseif ($unknown.Count -eq 0) { Write-Information -MessageData $lead.TrimEnd() -InformationAction Continue }
     }
     if ($result.Added.Count -eq 0) { return }
 
     $summary = "Angelegt:`n" + (@($result.Added | ForEach-Object { '  ' + (ConvertTo-PowerShellLiteral -Text $_.Name) }) -join "`n")
-    if (-not $PSCmdlet.ShouldProcess($listFile, "Spielprofile ergänzen (mit Backup). $summary")) { return }
+    if (-not $PSCmdlet.ShouldProcess($listFile, (Get-Text 'Add game profiles (with a backup). {0}' $summary))) { return }
     $note = ''
     if ($exists) {
         $backup = '{0}.{1:yyyyMMdd-HHmmss}.bak' -f $listFile, (Get-Date)
@@ -137,6 +134,6 @@
         $null = New-Item -ItemType Directory -Path (Split-Path -Path $listFile -Parent) -Force
     }
     [System.IO.File]::WriteAllText($listFile, $result.Json, [System.Text.UTF8Encoding]::new($false))
-    Write-Information -MessageData "$summary`nListe: $listFile.$note`n$hint" -InformationAction Continue
+    Write-Information -MessageData (Get-Text "{0}`nList: {1}.{2}`n{3}" $summary $listFile $note $hint) -InformationAction Continue
     $result.Added
 }

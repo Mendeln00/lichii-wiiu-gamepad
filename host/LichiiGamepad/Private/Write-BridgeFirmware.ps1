@@ -14,10 +14,10 @@
     [OutputType([pscustomobject])]
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Json)
 
-    $bad = 'Das Firmware-Paket von Toffee ist nicht wie erwartet (manifest.json)'
+    $bad = Get-Text 'The firmware package of Toffee is not as expected (manifest.json)'
     try { $manifest = $Json | ConvertFrom-Json }
-    catch { throw "${bad}: kein gültiges JSON." }
-    if ($manifest -isnot [System.Management.Automation.PSCustomObject]) { throw "${bad}: kein JSON-Objekt." }
+    catch { throw (Get-Text '{0}: no valid JSON.' ${bad}) }
+    if ($manifest -isnot [System.Management.Automation.PSCustomObject]) { throw (Get-Text '{0}: not a JSON object.' ${bad}) }
     # A missing value reads as empty, not as an error of strict mode.
     $read = { param($Object, $Key) $property = $Object.PSObject.Properties[$Key]; if ($property) { $property.Value } }
 
@@ -25,22 +25,22 @@
     $text = [ordered]@{}
     foreach ($key in 'chip', 'before', 'after', 'flashMode', 'flashSize', 'flashFreq') {
         $value = [string](& $read $manifest $key)
-        if ($value -notmatch $plain) { throw "${bad}: `"$key`" fehlt oder ist ungültig." }
+        if ($value -notmatch $plain) { throw (Get-Text '{0}: "{1}" is missing or invalid.' ${bad} $key) }
         $text[$key] = $value
     }
     $baud = 0
-    if (-not [int]::TryParse([string](& $read $manifest 'baud'), [ref]$baud) -or $baud -le 0) { throw "${bad}: `"baud`" fehlt oder ist ungültig." }
+    if (-not [int]::TryParse([string](& $read $manifest 'baud'), [ref]$baud) -or $baud -le 0) { throw (Get-Text '{0}: "baud" is missing or invalid.' ${bad}) }
 
     $files = @(foreach ($entry in @(& $read $manifest 'files')) {
-            if ($entry -isnot [System.Management.Automation.PSCustomObject]) { throw "${bad}: ein Abbild hat keinen gültigen Offset oder Namen." }
+            if ($entry -isnot [System.Management.Automation.PSCustomObject]) { throw (Get-Text '{0}: an image has no valid offset or name.' ${bad}) }
             $offset = [string](& $read $entry 'offset')
             $file = [string](& $read $entry 'file')
             if ($offset -notmatch '^0x[0-9A-Fa-f]+$' -or $file -notmatch $plain -or $file -match '^\.+$') {
-                throw "${bad}: ein Abbild hat keinen gültigen Offset oder Namen."
+                throw (Get-Text '{0}: an image has no valid offset or name.' ${bad})
             }
             [pscustomobject][ordered]@{ Offset = $offset; File = $file; Address = [Convert]::ToInt64($offset.Substring(2), 16) }
         })
-    if ($files.Count -eq 0) { throw "${bad}: es nennt kein Abbild." }
+    if ($files.Count -eq 0) { throw (Get-Text '{0}: it names no image.' ${bad}) }
 
     [pscustomobject][ordered]@{
         Chip      = $text.chip
@@ -157,16 +157,15 @@ function Wait-BridgePort {
         $ports = @(Select-BridgePort -Port @(Get-SerialPortDevice))
         if ($ports.Count -gt 0) {
             if ($ports.Count -gt 1) {
-                Write-Warning "Mehrere Ports sehen nach einem Board aus ($($ports -join ', ')). Die Einrichtung nimmt $($ports[0]). Nur das Board der Brücke einstecken."
+                Write-Warning (Get-Text 'Several ports look like a board ({0}). The setup takes {1}. Plug in only the board of the bridge.' ($ports -join ', ') $($ports[0]))
             }
             return $ports[0]
         }
         if ([DateTime]::UtcNow -ge $deadline) {
-            throw ("Windows zeigt kein Board an. Das Board am nativen USB-Port einstecken, mit einem Datenkabel (ein reines Ladekabel reicht nicht). " +
-                'Erscheint es dann im Geräte-Manager nicht unter "Anschlüsse (COM & LPT)", BOOT am Board halten, einstecken und BOOT loslassen.')
+            throw (Get-Text 'Windows shows no board. Plug the board into the native USB port with a data cable (a charging cable is not enough). If it does not appear in Device Manager under "Ports (COM & LPT)", hold BOOT on the board, plug it in and let go of BOOT.')
         }
         if (-not $said) {
-            Write-Information -MessageData 'Das Board am nativen USB-Port einstecken, mit einem Datenkabel. Die Einrichtung wartet darauf.' -InformationAction Continue
+            Write-Information -MessageData (Get-Text 'Plug the board into the native USB port with a data cable. The setup waits for it.') -InformationAction Continue
             $said = $true
         }
         Start-Sleep -Seconds 1
@@ -188,7 +187,7 @@ function Expand-FirmwareBundle {
         [Parameter(Mandatory)][string]$Destination
     )
 
-    if ($PSCmdlet.ShouldProcess($Destination, "$ZipPath entpacken")) {
+    if ($PSCmdlet.ShouldProcess($Destination, (Get-Text 'Unpack {0}' $ZipPath))) {
         Expand-Archive -LiteralPath $ZipPath -DestinationPath $Destination -ErrorAction Stop
     }
 }
@@ -232,7 +231,7 @@ function Write-BridgeFirmware {
         [Parameter(Mandatory)][string]$Port
     )
 
-    if (-not $PSCmdlet.ShouldProcess("Board an $Port", 'Firmware von Toffee flashen')) { return }
+    if (-not $PSCmdlet.ShouldProcess((Get-Text 'Board on {0}' $Port), (Get-Text 'Flash the firmware of Toffee'))) { return }
     $folder = Join-Path ([System.IO.Path]::GetTempPath()) "LichiiGamepad-firmware-$([guid]::NewGuid().ToString('N'))"
     try {
         Expand-FirmwareBundle -ZipPath $ZipPath -Destination $folder -Confirm:$false
@@ -240,20 +239,19 @@ function Write-BridgeFirmware {
         $esptool = Join-Path $folder 'esptool.exe'
         foreach ($needed in $manifestPath, $esptool) {
             if (-not (Test-Path -LiteralPath $needed -PathType Leaf)) {
-                throw "Im Firmware-Paket von Toffee fehlt $(Split-Path -Leaf $needed): $ZipPath"
+                throw (Get-Text 'The firmware package of Toffee lacks {0}: {1}' $(Split-Path -Leaf $needed) $ZipPath)
             }
         }
         $manifest = ConvertFrom-FirmwareManifest -Json ([System.IO.File]::ReadAllText($manifestPath))
         foreach ($image in $manifest.Files) {
             if (-not (Test-Path -LiteralPath (Join-Path $folder $image.File) -PathType Leaf)) {
-                throw "Im Firmware-Paket von Toffee fehlt $($image.File): $ZipPath"
+                throw (Get-Text 'The firmware package of Toffee lacks {0}: {1}' $image.File $ZipPath)
             }
         }
         $result = Invoke-Esptool -FilePath $esptool -Argument (Get-EsptoolArgument -Manifest $manifest -Port $Port -Folder $folder)
         if ($result.ExitCode -ne 0) {
             $tail = @($result.Output | Where-Object { "$_".Trim() } | Select-Object -Last 6) -join "`n"
-            throw ("Das Flashen an $Port ist fehlgeschlagen (esptool, Code $($result.ExitCode)). Ein anderes USB-Kabel oder einen anderen Port probieren. " +
-                "Klappt die Verbindung nicht: BOOT am Board halten, RESET tippen, BOOT loslassen, dann die Einrichtung neu starten.`n$tail")
+            throw (Get-Text "Flashing on {0} failed (esptool, code {1}). Try another USB cable or another port. If it does not connect: hold BOOT on the board, tap RESET, let go of BOOT, then start the setup again.`n{2}" $Port $result.ExitCode $tail)
         }
     }
     finally {

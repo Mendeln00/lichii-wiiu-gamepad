@@ -3,14 +3,14 @@
     .SYNOPSIS
         Compares Lichii and toffee-cli on this PC with the bill of materials (Stückliste) and returns the checks.
     .DESCRIPTION
-        Pure function, part of Get-LichiiGamepadHostCheck, area Basis (#151, ADR 0008).
+        Pure function, part of Get-LichiiGamepadHostCheck, area Basics (#151, ADR 0008).
         - bill-of-materials: only when the bill of materials of the module cannot be read. Then nothing is compared.
         - lichii-build: the build in the file version of Lichii ("build-596"). Below the smallest build a Fail,
           another than the tested build a Warn. Left out when Lichii was not found, which lichii-found reports.
         - toffee-version: the file version of toffee-cli ("3.0.0"). Below the smallest version a Fail, older than the
           tested version a Warn. A newer one passes, since the setup always takes the newest release
-          (Select-BridgeBuild). A build of our fork ("0.2.2-lichii.2") is a Warn: the preview v0.3.0 took it, and it
-          still speaks the protocol of the firmware. A version with another suffix ("0.2.0-dev", "1.0.0-rc1") is an
+          (Select-BridgeBuild). An older build of our fork ("0.2.2-lichii.2") is a Warn, also below the smallest
+          version: the preview v0.3.0 took it, and it still speaks the protocol of the firmware. A version with another suffix ("0.2.0-dev", "1.0.0-rc1") is an
           own build or a pre-release: only its number is compared with the smallest version, and it never counts
           as tested.
         The version of the driver of the audio device is compared by Get-AudioHostCheck.
@@ -24,9 +24,9 @@
 
     $bom = $State.BillOfMaterials
     if ($null -eq $bom) {
-        New-HostCheck -Id 'bill-of-materials' -Area Basis -Status Warn `
-            -Message "Die Stückliste des Moduls ließ sich nicht lesen: $($State.BillOfMaterialsError) Lichii und toffee-cli werden nicht mit ihr verglichen." `
-            -Fix 'Das Modul neu holen: das ZIP des Releases neu entpacken oder den Stand des Repos neu laden.'
+        New-HostCheck -Id 'bill-of-materials' -Area Basics -Status Warn `
+            -Message (Get-Text 'The bill of materials of the module could not be read: {0} Lichii and toffee-cli are not compared with it.' $State.BillOfMaterialsError) `
+            -Fix (Get-Text 'Get the module anew: unpack the ZIP of the release again, or update the checkout of the repo.')
         return
     }
 
@@ -34,71 +34,70 @@
     $lichii = $bom.Lichii
     $program = $State.LichiiProgram
     if ($null -ne $program) {
-        $tested = "Lichii Build $($lichii.TestedBuild) nehmen, damit ist die Lösung geprüft (Stückliste)."
+        $tested = Get-Text 'Take Lichii build {0}, the solution is tested with it (bill of materials).' $lichii.TestedBuild
         if ([string]$program.FileVersion -notmatch '^build-(\d+)$') {
-            New-HostCheck -Id 'lichii-build' -Area Basis -Status Warn `
-                -Message "Der Build von Lichii ließ sich nicht lesen: $($program.Path) hat die Dateiversion `"$($program.FileVersion)`"." -Fix $tested
+            New-HostCheck -Id 'lichii-build' -Area Basics -Status Warn `
+                -Message (Get-Text 'The build of Lichii could not be read: {0} has the file version "{1}".' $program.Path $program.FileVersion) -Fix $tested
         }
         else {
             $build = [int]$Matches[1]
             if ($build -lt $lichii.MinBuild) {
-                New-HostCheck -Id 'lichii-build' -Area Basis -Status Fail `
-                    -Message "Lichii ist Build $build ($($program.Path)). Nötig ist mindestens Build $($lichii.MinBuild)." `
-                    -Fix "Lichii auf Build $($lichii.TestedBuild) bringen, damit ist die Lösung geprüft (Stückliste)."
+                New-HostCheck -Id 'lichii-build' -Area Basics -Status Fail `
+                    -Message (Get-Text 'Lichii is build {0} ({1}). It needs at least build {2}.' $build $program.Path $lichii.MinBuild) `
+                    -Fix (Get-Text 'Bring Lichii to build {0}, the solution is tested with it (bill of materials).' $lichii.TestedBuild)
             }
             elseif ($build -ne $lichii.TestedBuild) {
-                New-HostCheck -Id 'lichii-build' -Area Basis -Status Warn `
-                    -Message "Lichii ist Build $build, geprüft ist Build $($lichii.TestedBuild) (Stückliste)." `
-                    -Fix "Läuft etwas nicht wie erwartet, zuerst mit Lichii Build $($lichii.TestedBuild) versuchen."
+                New-HostCheck -Id 'lichii-build' -Area Basics -Status Warn `
+                    -Message (Get-Text 'Lichii is build {0}, tested is build {1} (bill of materials).' $build $lichii.TestedBuild) `
+                    -Fix (Get-Text 'If something does not work as expected, try Lichii build {0} first.' $lichii.TestedBuild)
             }
             else {
-                New-HostCheck -Id 'lichii-build' -Area Basis -Status Pass -Message "Lichii ist Build $build, wie in der Stückliste."
+                New-HostCheck -Id 'lichii-build' -Area Basics -Status Pass -Message (Get-Text 'Lichii is build {0}, as in the bill of materials.' $build)
             }
         }
     }
 
     # --- toffee-cli -------------------------------------------------------------
     $bridge = $bom.Bridge
-    $download = "$($bridge.Name) v$($bridge.TestedVersion) laden ($(Get-BridgeReleaseUrl -Repository $bridge.Repository -Version $bridge.TestedVersion)). App, toffee-cli und Firmware stammen aus demselben Release, das Board danach mit der App neu flashen."
-    $setup = "Die Einrichtung starten (Install-LichiiGamepad): Sie lädt das neueste $($bridge.Name), flasht bei neuer Firmware das Board und stellt den Wächter um. Von Hand: $download"
+    $download = Get-Text 'Download {0} v{1} ({2}). App, toffee-cli and firmware come from the same release; flash the board with the app afterwards.' $bridge.Name $bridge.TestedVersion $(Get-BridgeReleaseUrl -Repository $bridge.Repository -Version $bridge.TestedVersion)
+    $setup = Get-Text 'Start the setup (Install-LichiiGamepad): it downloads the newest {0}, flashes the board when the firmware is new and switches the watcher over. By hand: {1}' $bridge.Name $download
     $toffee = $State.ToffeeCli
     $found = $null
     if ($null -ne $toffee) { $found = ConvertFrom-ToffeeVersion -Version $toffee.FileVersion }
     if ($null -eq $toffee) {
-        New-HostCheck -Id 'toffee-version' -Area Basis -Status Warn `
-            -Message 'toffee-cli wurde nicht gefunden, weder in den Einstellungen des Wächters noch im PATH. Seine Version ließ sich nicht prüfen.' `
-            -Fix "$download Dann Register-LichiiGamepadWatcher mit -ToffeeCliPath ausführen."
+        New-HostCheck -Id 'toffee-version' -Area Basics -Status Warn `
+            -Message (Get-Text 'toffee-cli was not found, neither in the watcher''s settings nor in PATH. Its version could not be checked.') `
+            -Fix (Get-Text '{0} Then run Register-LichiiGamepadWatcher with -ToffeeCliPath.' $download)
     }
     elseif ($null -eq $found) {
-        New-HostCheck -Id 'toffee-version' -Area Basis -Status Warn `
-            -Message "Die Version von toffee-cli ließ sich nicht lesen: $($toffee.Path) hat die Dateiversion `"$($toffee.FileVersion)`"." -Fix $setup
+        New-HostCheck -Id 'toffee-version' -Area Basics -Status Warn `
+            -Message (Get-Text 'The version of toffee-cli could not be read: {0} has the file version "{1}".' $toffee.Path $toffee.FileVersion) -Fix $setup
     }
     else {
         $minimum = ConvertFrom-ToffeeVersion -Version $bridge.MinVersion
         $tested = ConvertFrom-ToffeeVersion -Version $bridge.TestedVersion
         $tooOld = if ($found.Own) { $found.Release -lt $minimum.Release } else { $found.Order -lt $minimum.Order }
         $version = $toffee.FileVersion -replace '^v', ''
-        if ($found.Build -gt 0) {
-            New-HostCheck -Id 'toffee-version' -Area Basis -Status Warn `
-                -Message "toffee-cli ist v$version, ein früherer Build aus dem Fork des Projekts. Geprüft ist v$($bridge.TestedVersion) (Stückliste)." -Fix $setup
+        if ($found.Build -gt 0 -and $found.Order -lt $tested.Order) {
+            New-HostCheck -Id 'toffee-version' -Area Basics -Status Warn `
+                -Message (Get-Text 'toffee-cli is v{0}, an earlier build from the project''s fork. Tested is v{1} (bill of materials).' $version $bridge.TestedVersion) -Fix $setup
         }
         elseif ($tooOld) {
-            New-HostCheck -Id 'toffee-version' -Area Basis -Status Fail `
-                -Message ("toffee-cli ist v$version ($($toffee.Path)). Nötig ist mindestens v$($bridge.MinVersion): Ältere Versionen erreichen die Firmware nicht, " +
-                    'die die Einrichtung auf das Board flasht, und das GamePad verbindet sich nicht.') `
+            New-HostCheck -Id 'toffee-version' -Area Basics -Status Fail `
+                -Message (Get-Text 'toffee-cli is v{0} ({1}). It needs at least v{2}: older versions do not reach the firmware the setup flashes onto the board, and the GamePad does not connect.' $version $toffee.Path $bridge.MinVersion) `
                 -Fix $setup
         }
         elseif (-not $found.Own -and $found.Order -gt $tested.Order) {
-            New-HostCheck -Id 'toffee-version' -Area Basis -Status Pass `
-                -Message "toffee-cli ist v$version, neuer als die am GamePad geprüfte v$($bridge.TestedVersion) (Stückliste)."
+            New-HostCheck -Id 'toffee-version' -Area Basics -Status Pass `
+                -Message (Get-Text 'toffee-cli is v{0}, newer than v{1}, the one tested on the GamePad (bill of materials).' $version $bridge.TestedVersion)
         }
         elseif ($version -ne $bridge.TestedVersion) {
-            New-HostCheck -Id 'toffee-version' -Area Basis -Status Warn `
-                -Message "toffee-cli ist v$version, geprüft ist v$($bridge.TestedVersion) (Stückliste)." `
-                -Fix "Läuft etwas nicht wie erwartet, zuerst die geprüfte Version nehmen. $setup"
+            New-HostCheck -Id 'toffee-version' -Area Basics -Status Warn `
+                -Message (Get-Text 'toffee-cli is v{0}, tested is v{1} (bill of materials).' $version $bridge.TestedVersion) `
+                -Fix (Get-Text 'If something does not work as expected, take the tested version first. {0}' $setup)
         }
         else {
-            New-HostCheck -Id 'toffee-version' -Area Basis -Status Pass -Message "toffee-cli ist v$version, wie in der Stückliste."
+            New-HostCheck -Id 'toffee-version' -Area Basics -Status Pass -Message (Get-Text 'toffee-cli is v{0}, as in the bill of materials.' $version)
         }
     }
 }

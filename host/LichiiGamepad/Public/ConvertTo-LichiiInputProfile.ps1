@@ -45,7 +45,7 @@
 
     foreach ($key in @($StickCalibration.Keys)) {
         if ($key -notin 'lstick', 'rstick') {
-            throw "`"$key`" ist kein Stick. Möglich sind: lstick, rstick."
+            throw (Get-Text '"{0}" is no stick. Possible are: lstick, rstick.' $key)
         }
     }
 
@@ -68,11 +68,11 @@
 
     foreach ($key in @($ButtonMap.Keys)) {
         if (-not $mapping.Contains($key)) {
-            throw "Lichii kennt die Taste `"$key`" nicht. Möglich sind: $(@($mapping.Keys) -join ', ')."
+            throw (Get-Text 'Lichii does not know the button "{0}". Possible are: {1}.' $key (@($mapping.Keys) -join ', '))
         }
         $button = [string]$ButtonMap[$key]
         if (-not $dsuButton.Contains($button)) {
-            throw "`"$button`" ist keine DSU-Taste. Möglich sind: $(@($dsuButton.Keys) -join ', ')."
+            throw (Get-Text '"{0}" is no DSU button. Possible are: {1}.' $button (@($dsuButton.Keys) -join ', '))
         }
         $mapping[$key] = $button
     }

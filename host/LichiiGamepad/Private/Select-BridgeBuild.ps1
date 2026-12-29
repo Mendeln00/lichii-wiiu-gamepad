@@ -43,8 +43,9 @@ function Select-BridgeBuild {
     .DESCRIPTION
         Pure function (ADR 0006, #209). The setup always takes the newest Toffee, so the releases on GitHub decide:
         newest version first, also when it is older than the one of the last run, since then the newer one was
-        withdrawn. A release counts when it is no draft and no pre-release, has all three files with their checksums,
-        and is not below the smallest version of the bill of materials.
+        withdrawn. A release counts when it is no draft, has all three files with their checksums, and is not below
+        the smallest version of the bill of materials. A pre-release counts only as a build of our fork
+        ("3.0.0-lichii.1"): the fork publishes all of its builds that way.
         Without any, as when GitHub does not answer, it takes the newer one of the release of the last run and the
         tested one of the bill of materials. So a run without the list never goes back to an older Toffee.
     .PARAMETER Bridge
@@ -71,10 +72,11 @@ function Select-BridgeBuild {
     $minimum = ConvertFrom-ToffeeVersion -Version $Bridge.MinVersion
 
     $builds = @(foreach ($item in $Release) {
-            if ((& $value $item 'draft') -or (& $value $item 'prerelease') -or [string](& $value $item 'tag_name') -cnotmatch '^v(\d.*)$') { continue }
+            if ((& $value $item 'draft') -or [string](& $value $item 'tag_name') -cnotmatch '^v(\d.*)$') { continue }
             $text = $Matches[1]
             $version = ConvertFrom-ToffeeVersion -Version $text
             if ($null -eq $version -or $version.Order -lt $minimum.Order) { continue }
+            if ((& $value $item 'prerelease') -and $version.Build -eq 0) { continue }
             $checksum = @{}
             foreach ($asset in @(& $value $item 'assets')) {
                 if ([string](& $value $asset 'digest') -match '^sha256:([0-9a-f]{64})$') { $checksum[[string](& $value $asset 'name')] = $Matches[1] }

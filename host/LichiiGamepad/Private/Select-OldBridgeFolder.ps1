@@ -127,21 +127,20 @@ function Remove-BridgeFolder {
     param([Parameter(Mandatory)][object[]]$Folder)
 
     foreach ($item in $Folder) {
-        if (-not $PSCmdlet.ShouldProcess($item.Path, "Toffee $($item.Name) löschen")) { continue }
+        if (-not $PSCmdlet.ShouldProcess($item.Path, (Get-Text 'Delete Toffee {0}' $item.Name))) { continue }
         try {
             $names = @(Get-ChildItem -LiteralPath $item.Path -Force -ErrorAction Stop | ForEach-Object { $_.Name })
             $new = @($names | Where-Object { @($item.Entry) -notcontains $_ })
-            if ($new.Count -gt 0) { throw "Darin liegt inzwischen etwas anderes: $($new -join ', ')." }
+            if ($new.Count -gt 0) { throw (Get-Text 'Something else is in there by now: {0}.' ($new -join ', ')) }
             $files = @($names | ForEach-Object { Join-Path $item.Path $_ })
             foreach ($file in $files) { [System.IO.File]::Open($file, 'Open', 'ReadWrite', 'None').Dispose() }
             foreach ($file in $files) { [System.IO.File]::Delete($file) }
             [System.IO.Directory]::Delete($item.Path)
-            Write-Information -MessageData "Das alte Toffee $($item.Name) ist gelöscht: $($item.Path)" -InformationAction Continue
+            Write-Information -MessageData (Get-Text 'The old Toffee {0} is deleted: {1}' $item.Name $item.Path) -InformationAction Continue
         }
         catch {
             $reason = if ($null -ne $_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message }
-            Write-Warning ("Das alte Toffee $($item.Name) bleibt: $($item.Path). $reason " +
-                'Läuft daraus noch ein Programm, etwa die Toffee-App, dann schließen. Der nächste Lauf der Einrichtung räumt es auf.')
+            Write-Warning (Get-Text 'The old Toffee {0} stays: {1}. {2} If a program from there is still running, such as the Toffee app, close it. The next run of the setup cleans it up.' $item.Name $item.Path $reason)
         }
     }
 }

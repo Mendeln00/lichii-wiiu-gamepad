@@ -6,7 +6,7 @@
         Pure function: it only inspects the given state object and never touches the system.
         Each result has Id, Area (Basis/Bild/Ton/Eingabe), Status (Pass/Warn/Fail), Message and Fix.
         The versions of Lichii and toffee-cli against the bill of materials (Stückliste) come from
-        Get-BillOfMaterialsHostCheck, the checks of the area Ton from Get-AudioHostCheck.
+        Get-BillOfMaterialsHostCheck, the checks of the area Sound from Get-AudioHostCheck.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -20,11 +20,11 @@
         # --- Basis ---------------------------------------------------------
         # The direct mode streams through Toffee, not Apollo (ADR 0006), so Apollo is not checked.
         if ($State.LichiiExecutableFound) {
-            New-HostCheck -Id 'lichii-found' -Area Basis -Status Pass -Message 'Lichii wurde gefunden.'
+            New-HostCheck -Id 'lichii-found' -Area Basics -Status Pass -Message (Get-Text 'Lichii was found.')
         }
         else {
-            New-HostCheck -Id 'lichii-found' -Area Basis -Status Fail -Message 'lichii.exe wurde nicht gefunden.' `
-                -Fix 'Lichii von https://github.com/zortos293/Lichii/releases entpacken und den Pfad mit -LichiiPath angeben.'
+            New-HostCheck -Id 'lichii-found' -Area Basics -Status Fail -Message (Get-Text 'lichii.exe was not found.') `
+                -Fix (Get-Text 'Unpack Lichii from https://github.com/zortos293/Lichii/releases and name the path with -LichiiPath.')
         }
 
         # Lichii and toffee-cli against the bill of materials (#151).
@@ -35,43 +35,43 @@
         # a missing, ambiguous or primary one; an edge in common lets the mouse cross over.
         $gameName = $State.GameDisplayName
         if ($null -eq $State.Displays) {
-            New-HostCheck -Id 'game-display' -Area Bild -Status Warn -Message 'Welche Anzeigen aktiv sind, ließ sich nicht lesen.' `
-                -Fix 'In den Windows-Anzeigeeinstellungen nachsehen, ob die Spielanzeige erweitert ist und nur an einer Ecke liegt.'
+            New-HostCheck -Id 'game-display' -Area Picture -Status Warn -Message (Get-Text 'Which displays are active could not be read.') `
+                -Fix (Get-Text 'Check in the display settings of Windows whether the game display is extended and only touches at a corner.')
         }
         elseif (-not $gameName) {
-            New-HostCheck -Id 'game-display' -Area Bild -Status Pass -Message 'Der Wächter streamt ein Fenster statt einer Anzeige. Eine Spielanzeige gibt es dann nicht.'
+            New-HostCheck -Id 'game-display' -Area Picture -Status Pass -Message (Get-Text 'The watcher streams a window instead of a display. Then there is no game display.')
         }
         else {
             $describe = { ($args[0] | ForEach-Object { "$($_.Name) ($($_.GdiName))" }) -join ', ' }
             $matching = @(Find-GameDisplay -Display @($State.Displays) -Name $gameName)
             if ($matching.Count -eq 0) {
-                New-HostCheck -Id 'game-display' -Area Bild -Status Fail `
-                    -Message "Die Spielanzeige `"$gameName`" ist nicht aktiv. Ohne sie findet toffee-cli kein Bild, und der Wächter startet kein Spiel." `
-                    -Fix 'In der Toffee-App den Treiber der virtuellen Anzeige installieren und die Anzeige in den Windows-Anzeigeeinstellungen erweitern. Danach Set-LichiiGamepadGameDisplay ausführen.'
+                New-HostCheck -Id 'game-display' -Area Picture -Status Fail `
+                    -Message (Get-Text 'The game display "{0}" is not active. Without it toffee-cli finds no picture, and the watcher starts no game.' $gameName) `
+                    -Fix (Get-Text 'Install the driver of the virtual display in the Toffee app and extend the display in the display settings of Windows. Then run Set-LichiiGamepadGameDisplay.')
             }
             elseif ($matching.Count -gt 1) {
-                New-HostCheck -Id 'game-display' -Area Bild -Status Fail `
-                    -Message "Mehrere Anzeigen passen zur Spielanzeige `"$gameName`": $(& $describe $matching). Der Wächter startet dann kein Spiel." `
-                    -Fix 'Überzählige Anzeigen in den Windows-Anzeigeeinstellungen trennen, oder Register-LichiiGamepadWatcher mit einem genaueren Namen aus toffee-cli sources nach --display erneut ausführen (-ToffeeArgument).'
+                New-HostCheck -Id 'game-display' -Area Picture -Status Fail `
+                    -Message (Get-Text 'Several displays match the game display "{0}": {1}. Then the watcher starts no game.' $gameName $(& $describe $matching)) `
+                    -Fix (Get-Text 'Disconnect extra displays in the display settings of Windows, or run Register-LichiiGamepadWatcher again with a more precise name from toffee-cli sources after --display (-ToffeeArgument).')
             }
             else {
                 $game = $matching[0]
-                New-HostCheck -Id 'game-display' -Area Bild -Status Pass -Message "Die Spielanzeige `"$gameName`" ist aktiv: $(& $describe $matching)."
+                New-HostCheck -Id 'game-display' -Area Picture -Status Pass -Message (Get-Text 'The game display "{0}" is active: {1}.' $gameName $(& $describe $matching))
                 if ($game.Primary) {
-                    New-HostCheck -Id 'game-display-not-primary' -Area Bild -Status Fail `
-                        -Message 'Die Spielanzeige ist die Hauptanzeige. Fenster und Taskleiste lägen am GamePad, und der Wächter startet kein Spiel.' `
-                        -Fix 'In den Windows-Anzeigeeinstellungen eine andere Anzeige zur Hauptanzeige machen. Danach Set-LichiiGamepadGameDisplay ausführen.'
+                    New-HostCheck -Id 'game-display-not-primary' -Area Picture -Status Fail `
+                        -Message (Get-Text 'The game display is the main display. Windows and taskbar would be on the GamePad, and the watcher starts no game.') `
+                        -Fix (Get-Text 'Make another display the main display in the display settings of Windows. Then run Set-LichiiGamepadGameDisplay.')
                 }
                 else {
-                    New-HostCheck -Id 'game-display-not-primary' -Area Bild -Status Pass -Message 'Die Spielanzeige ist nicht die Hauptanzeige.'
+                    New-HostCheck -Id 'game-display-not-primary' -Area Picture -Status Pass -Message (Get-Text 'The game display is not the main display.')
                     $edges = @($State.Displays | Where-Object { $_.GdiName -ne $game.GdiName -and (Get-DisplayContact -Display $game -Other $_) -eq 'Edge' })
                     if ($edges.Count -gt 0) {
-                        New-HostCheck -Id 'game-display-corner' -Area Bild -Status Fail `
-                            -Message "Die Spielanzeige teilt eine Kante mit $(& $describe $edges). Über die Kante kommt die Maus vom PC auf die Spielanzeige." `
-                            -Fix 'Set-LichiiGamepadGameDisplay ausführen. Es legt die Spielanzeige an eine Ecke, dort kommt die Maus nicht hinüber.'
+                        New-HostCheck -Id 'game-display-corner' -Area Picture -Status Fail `
+                            -Message (Get-Text 'The game display shares an edge with {0}. Across that edge the mouse gets from the PC onto the game display.' $(& $describe $edges)) `
+                            -Fix (Get-Text 'Run Set-LichiiGamepadGameDisplay. It puts the game display at a corner, where the mouse does not get across.')
                     }
                     else {
-                        New-HostCheck -Id 'game-display-corner' -Area Bild -Status Pass -Message 'Die Spielanzeige berührt andere Anzeigen höchstens an einer Ecke. Die Maus kommt nicht hinüber.'
+                        New-HostCheck -Id 'game-display-corner' -Area Picture -Status Pass -Message (Get-Text 'The game display touches other displays at a corner at most. The mouse does not get across.')
                     }
                 }
             }
@@ -79,16 +79,16 @@
 
         # --- Spielprofile -----------------------------------------------------
         $gameProfiles = @($State.GameProfiles)
-        $create = "New-LichiiGamepadGameProfile -GamePath '<Spieleordner>' -LichiiPath '<Pfad>\lichii.exe' ausführen."
+        $create = Get-Text 'Run New-LichiiGamepadGameProfile -GamePath ''<games folder>'' -LichiiPath ''<path>\lichii.exe''.'
         if ($State.GameProfileError) {
-            New-HostCheck -Id 'game-profile' -Area Basis -Status Warn -Message "Die Liste der Spielprofile lässt sich nicht lesen: $($State.GameProfileError)" `
-                -Fix "Die Datei von Hand reparieren oder aus einem Backup daneben zurückholen. Oder sie löschen und $create"
+            New-HostCheck -Id 'game-profile' -Area Basics -Status Warn -Message (Get-Text 'The list of game profiles cannot be read: {0}' $State.GameProfileError) `
+                -Fix (Get-Text 'Repair the file by hand or restore it from a backup next to it. Or delete it and {0}' $create)
         }
         elseif ($gameProfiles.Count -eq 0) {
-            New-HostCheck -Id 'game-profile' -Area Basis -Status Warn -Message 'Es gibt noch kein Spielprofil.' -Fix $create
+            New-HostCheck -Id 'game-profile' -Area Basics -Status Warn -Message (Get-Text 'There is no game profile yet.') -Fix $create
         }
         else {
-            New-HostCheck -Id 'game-profile' -Area Basis -Status Pass -Message "$($gameProfiles.Count) Spielprofil(e) gefunden."
+            New-HostCheck -Id 'game-profile' -Area Basics -Status Pass -Message (Get-Text '{0} game profile(s) found.' $gameProfiles.Count)
         }
 
         # The GamePad plays with eden-cli and the GamePad config (ADR 0007), and the watcher starts nothing else.
@@ -96,43 +96,43 @@
             $other = @($gameProfiles | Where-Object { $_.LichiiProgram -ne 'eden-cli' })
             if ($other.Count -gt 0) {
                 $names = ($other | ForEach-Object { $_.Name }) -join ', '
-                New-HostCheck -Id 'game-profile-eden-cli' -Area Basis -Status Warn `
-                    -Message "Diese Spielprofile starten nicht eden-cli mit der GamePad-Konfiguration, der Wächter startet sie nicht: $names" `
-                    -Fix "Diese Einträge aus der Liste der Spielprofile löschen und New-LichiiGamepadGameProfile erneut ausführen."
+                New-HostCheck -Id 'game-profile-eden-cli' -Area Basics -Status Warn `
+                    -Message (Get-Text 'These game profiles do not start eden-cli with the GamePad configuration, the watcher does not start them: {0}' $names) `
+                    -Fix (Get-Text 'Delete these entries from the list of game profiles and run New-LichiiGamepadGameProfile again.')
             }
             else {
-                New-HostCheck -Id 'game-profile-eden-cli' -Area Basis -Status Pass -Message 'Die Spielprofile starten eden-cli mit der GamePad-Konfiguration.'
+                New-HostCheck -Id 'game-profile-eden-cli' -Area Basics -Status Pass -Message (Get-Text 'The game profiles start eden-cli with the GamePad configuration.')
             }
         }
 
         # --- Basis: GamePad config (ADR 0007) ----------------------------------
         # Everything below reads the settings eden-cli plays with on the GamePad, not Lichii's qt-config.ini.
         if ($null -eq $State.LichiiConfig) {
-            $create = 'Set-LichiiGamepadLichiiConfig und danach Set-LichiiGamepadInputProfile ausführen.'
+            $create = Get-Text 'Run Set-LichiiGamepadLichiiConfig and then Set-LichiiGamepadInputProfile.'
             if ($null -eq $State.QtConfig) {
-                $create = "Lichii einmal starten und beenden, damit qt-config.ini entsteht, dann $create"
+                $create = Get-Text 'Start Lichii once and close it, so that qt-config.ini is created. After that: {0}' $create
             }
-            New-HostCheck -Id 'gamepad-config' -Area Basis -Status Warn `
-                -Message 'Die GamePad-Konfiguration fehlt. Ohne sie hat Lichii am GamePad weder DSU noch eine Belegung.' -Fix $create
+            New-HostCheck -Id 'gamepad-config' -Area Basics -Status Warn `
+                -Message (Get-Text 'The GamePad configuration is missing. Without it Lichii has neither DSU nor a button mapping on the GamePad.') -Fix $create
             $audioChecks
             return
         }
-        New-HostCheck -Id 'gamepad-config' -Area Basis -Status Pass -Message 'Die GamePad-Konfiguration ist angelegt.'
+        New-HostCheck -Id 'gamepad-config' -Area Basics -Status Pass -Message (Get-Text 'The GamePad configuration exists.')
 
         if ($null -eq $State.QtConfig) {
-            New-HostCheck -Id 'gamepad-config-current' -Area Basis -Status Warn `
-                -Message 'Ob die GamePad-Konfiguration noch zu Lichii passt, ließ sich nicht prüfen: qt-config.ini fehlt.' `
-                -Fix 'Lichii einmal starten und beenden, oder den Pfad mit -QtConfigPath angeben.'
+            New-HostCheck -Id 'gamepad-config-current' -Area Basics -Status Warn `
+                -Message (Get-Text 'Whether the GamePad configuration still matches Lichii could not be checked: qt-config.ini is missing.') `
+                -Fix (Get-Text 'Start Lichii once and close it, or name the path with -QtConfigPath.')
         }
         else {
             $drift = @(Get-LichiiGamepadConfigDrift -QtConfig $State.QtConfig -GamepadConfig $State.LichiiConfig)
             if ($drift.Count -gt 0) {
-                New-HostCheck -Id 'gamepad-config-current' -Area Basis -Status Warn `
-                    -Message "Diese Abschnitte der GamePad-Konfiguration weichen von qt-config.ini ab: $($drift -join ', '). Am GamePad gelten dort noch die alten Einstellungen." `
-                    -Fix 'Update-LichiiGamepadConfig ausführen (das Spiel am GamePad vorher beenden).'
+                New-HostCheck -Id 'gamepad-config-current' -Area Basics -Status Warn `
+                    -Message (Get-Text 'These sections of the GamePad configuration differ from qt-config.ini: {0}. There the GamePad still uses the old settings.' ($drift -join ', ')) `
+                    -Fix (Get-Text 'Run Update-LichiiGamepadConfig (end the game on the GamePad first).')
             }
             else {
-                New-HostCheck -Id 'gamepad-config-current' -Area Basis -Status Pass -Message 'Die GamePad-Konfiguration entspricht qt-config.ini.'
+                New-HostCheck -Id 'gamepad-config-current' -Area Basics -Status Pass -Message (Get-Text 'The GamePad configuration matches qt-config.ini.')
             }
         }
 
@@ -140,21 +140,21 @@
         $controls = Get-ConfigValue -Table $State.LichiiConfig -Key 'Controls' -Default @{}
         $dsuEnabled = (Get-LichiiSetting -Section $controls -Key 'enable_udp_controller' -Default 'false') -eq 'true'
         if ($dsuEnabled) {
-            New-HostCheck -Id 'lichii-dsu-enabled' -Area Eingabe -Status Pass -Message 'UDP-Controller (DSU) sind am GamePad aktiv.'
+            New-HostCheck -Id 'lichii-dsu-enabled' -Area Input -Status Pass -Message (Get-Text 'UDP controllers (DSU) are active on the GamePad.')
         }
         else {
-            New-HostCheck -Id 'lichii-dsu-enabled' -Area Eingabe -Status Warn -Message 'UDP-Controller (DSU) sind am GamePad aus. Gyro und Touch vom GamePad kommen nicht an.' `
-                -Fix 'Set-LichiiGamepadLichiiConfig ausführen (das Spiel am GamePad vorher beenden).'
+            New-HostCheck -Id 'lichii-dsu-enabled' -Area Input -Status Warn -Message (Get-Text 'UDP controllers (DSU) are off on the GamePad. Gyro and touch of the GamePad do not arrive.') `
+                -Fix (Get-Text 'Run Set-LichiiGamepadLichiiConfig (end the game on the GamePad first).')
         }
 
         # Only without DSU do the buttons need a virtual controller from ViGEmBus (plan B).
         if (-not $dsuEnabled) {
             if ($State.ViGEmBusRunning) {
-                New-HostCheck -Id 'vigembus-running' -Area Eingabe -Status Pass -Message 'ViGEmBus läuft (Rückfall-Eingabe über virtuellen Xbox-Controller).'
+                New-HostCheck -Id 'vigembus-running' -Area Input -Status Pass -Message (Get-Text 'ViGEmBus is running (fallback input through a virtual Xbox controller).')
             }
             else {
-                New-HostCheck -Id 'vigembus-running' -Area Eingabe -Status Warn -Message 'ViGEmBus läuft nicht. Ohne DSU kommen dann keine GamePad-Tasten an.' `
-                    -Fix 'ViGEmBus von https://github.com/nefarius/ViGEmBus/releases installieren und den PC neu starten.'
+                New-HostCheck -Id 'vigembus-running' -Area Input -Status Warn -Message (Get-Text 'ViGEmBus is not running. Without DSU no GamePad buttons arrive then.') `
+                    -Fix (Get-Text 'Install ViGEmBus from https://github.com/nefarius/ViGEmBus/releases and restart the PC.')
             }
         }
 
@@ -162,11 +162,11 @@
         # A bridge on this PC (Toffee) serves DSU on 127.0.0.1, so a local server is fine.
         $configured = @($servers -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
         if ($configured.Count -gt 0) {
-            New-HostCheck -Id 'lichii-dsu-server' -Area Eingabe -Status Pass -Message "Lichii fragt am GamePad DSU bei $($configured -join ', ') ab."
+            New-HostCheck -Id 'lichii-dsu-server' -Area Input -Status Pass -Message (Get-Text 'On the GamePad, Lichii asks DSU at {0}.' ($configured -join ', '))
         }
         else {
-            New-HostCheck -Id 'lichii-dsu-server' -Area Eingabe -Status Warn -Message 'Für das GamePad ist kein DSU-Server eingetragen.' `
-                -Fix 'Set-LichiiGamepadLichiiConfig ausführen (Toffee: 127.0.0.1:26760) oder mit -DsuServer die Adresse der Brücke angeben.'
+            New-HostCheck -Id 'lichii-dsu-server' -Area Input -Status Warn -Message (Get-Text 'No DSU server is entered for the GamePad.') `
+                -Fix (Get-Text 'Run Set-LichiiGamepadLichiiConfig (Toffee: 127.0.0.1:26760), or name the address of the bridge with -DsuServer.')
         }
 
         # --- Eingabe: Spieler 1 auf dem DSU-Pad --------------------------------
@@ -191,12 +191,12 @@
             }
         }
         if ($playerServer) {
-            New-HostCheck -Id 'lichii-input-profile' -Area Eingabe -Status Pass -Message "Spieler 1 nutzt das DSU-Pad der Brücke ($playerServer)."
+            New-HostCheck -Id 'lichii-input-profile' -Area Input -Status Pass -Message (Get-Text 'Player 1 uses the DSU pad of the bridge ({0}).' $playerServer)
         }
         else {
-            New-HostCheck -Id 'lichii-input-profile' -Area Eingabe -Status Warn `
-                -Message 'Spieler 1 nutzt nicht das DSU-Pad der Brücke. Tasten und Sticks vom GamePad kommen dann nicht im Spiel an.' `
-                -Fix 'Set-LichiiGamepadInputProfile ausführen (das Spiel am GamePad vorher beenden).'
+            New-HostCheck -Id 'lichii-input-profile' -Area Input -Status Warn `
+                -Message (Get-Text 'Player 1 does not use the DSU pad of the bridge. Then buttons and sticks of the GamePad do not reach the game.') `
+                -Fix (Get-Text 'Run Set-LichiiGamepadInputProfile (end the game on the GamePad first).')
         }
 
         # --- Eingabe: Spieler 1 als Handheld (#105) ----------------------------
@@ -207,19 +207,19 @@
         (Get-LichiiSetting -Section $controls -Key 'player_8_connected' -Default 'false') -eq 'true'
         $system = Get-ConfigValue -Table $State.LichiiConfig -Key 'System' -Default @{}
         $docked = (Get-LichiiSetting -Section $system -Key 'use_docked_mode' -Default '0') -ne '0'
-        $handheldFix = 'Set-LichiiGamepadInputProfile ausführen (das Spiel am GamePad vorher beenden).'
+        $handheldFix = Get-Text 'Run Set-LichiiGamepadInputProfile (end the game on the GamePad first).'
         if (-not $handheld) {
-            New-HostCheck -Id 'lichii-handheld' -Area Eingabe -Status Warn `
-                -Message 'Spieler 1 ist am GamePad kein Handheld. Spiele, die seinen Controller nicht annehmen, trennen ihn. Dann wirkt keine Taste und kein Stick, nur Touch.' `
+            New-HostCheck -Id 'lichii-handheld' -Area Input -Status Warn `
+                -Message (Get-Text 'On the GamePad, player 1 is no handheld. Games that do not accept its controller disconnect it. Then no button and no stick works, only touch.') `
                 -Fix $handheldFix
         }
         elseif ($docked) {
-            New-HostCheck -Id 'lichii-handheld' -Area Eingabe -Status Warn `
-                -Message 'Lichii läuft am GamePad im Docked-Modus. Dort nimmt kein Spiel den Handheld an, und Touch wirkt nicht.' `
+            New-HostCheck -Id 'lichii-handheld' -Area Input -Status Warn `
+                -Message (Get-Text 'Lichii runs in docked mode on the GamePad. There no game accepts the handheld, and touch does not work.') `
                 -Fix $handheldFix
         }
         else {
-            New-HostCheck -Id 'lichii-handheld' -Area Eingabe -Status Pass -Message 'Spieler 1 ist am GamePad ein Handheld, Lichii läuft im Handheld-Modus.'
+            New-HostCheck -Id 'lichii-handheld' -Area Input -Status Pass -Message (Get-Text 'On the GamePad, player 1 is a handheld, Lichii runs in handheld mode.')
         }
 
         # --- Eingabe: HOME darf Windows nicht als Guide-Taste erreichen ------
@@ -227,39 +227,39 @@
         # controller from ViGEmBus turns HOME into the Guide button, which Windows hands to the Game Bar.
         if ($dsuEnabled) {
             if ($null -eq $State.XboxPads) {
-                New-HostCheck -Id 'virtual-xbox-pad' -Area Eingabe -Status Warn `
-                    -Message 'Ob neben DSU ein virtueller Xbox-360-Controller läuft, ließ sich nicht prüfen.' `
-                    -Fix 'Im Geräte-Manager nachsehen. In Toffee bleibt die Option "Show the GamePad to Windows as an Xbox 360 controller" aus.'
+                New-HostCheck -Id 'virtual-xbox-pad' -Area Input -Status Warn `
+                    -Message (Get-Text 'Whether a virtual Xbox 360 controller runs next to DSU could not be checked.') `
+                    -Fix (Get-Text 'Look in Device Manager. In Toffee, the option "Show the GamePad to Windows as an Xbox 360 controller" stays off.')
             }
             elseif (@($State.XboxPads | Where-Object { $_.ParentService -eq 'ViGEmBus' }).Count -gt 0) {
-                New-HostCheck -Id 'virtual-xbox-pad' -Area Eingabe -Status Warn `
-                    -Message 'Neben DSU läuft ein virtueller Xbox-360-Controller (ViGEmBus). Alle Programme am PC sehen ihn, und HOME am GamePad ist bei ihm die Guide-Taste, die die Xbox Game Bar öffnen kann.' `
-                    -Fix 'In Toffee auf der Seite "Inputs" die Option "Show the GamePad to Windows as an Xbox 360 controller" ausschalten. Kommt der Controller von woanders, etwa aus einem laufenden Apollo-Stream, ihn dort trennen.'
+                New-HostCheck -Id 'virtual-xbox-pad' -Area Input -Status Warn `
+                    -Message (Get-Text 'A virtual Xbox 360 controller (ViGEmBus) runs next to DSU. All programs on the PC see it, and on it HOME of the GamePad is the Guide button, which may open the Xbox Game Bar.') `
+                    -Fix (Get-Text 'In Toffee, turn off the option "Show the GamePad to Windows as an Xbox 360 controller" on the page "Inputs". If the controller comes from elsewhere, such as a running Apollo stream, disconnect it there.')
             }
             else {
-                New-HostCheck -Id 'virtual-xbox-pad' -Area Eingabe -Status Pass -Message 'Neben DSU läuft kein virtueller Xbox-360-Controller.'
+                New-HostCheck -Id 'virtual-xbox-pad' -Area Input -Status Pass -Message (Get-Text 'No virtual Xbox 360 controller runs next to DSU.')
             }
         }
         elseif ($State.ViGEmBusRunning) {
             # Without DSU the input falls back to the virtual controller, so HOME arrives as Guide.
             $bar = $State.GameBar
             if ($null -ne $bar -and ($bar.UseNexus -eq 0 -or $bar.OverlayCommand)) {
-                New-HostCheck -Id 'gamebar-guide-button' -Area Eingabe -Status Pass -Message 'Die Guide-Taste eines virtuellen Xbox-Controllers öffnet keine Xbox Game Bar.'
+                New-HostCheck -Id 'gamebar-guide-button' -Area Input -Status Pass -Message (Get-Text 'The Guide button of a virtual Xbox controller opens no Xbox Game Bar.')
             }
             elseif ($null -eq $bar -or $null -eq $bar.Packages) {
-                New-HostCheck -Id 'gamebar-guide-button' -Area Eingabe -Status Warn `
-                    -Message 'DSU ist aus. Ob die Guide-Taste eines virtuellen Xbox-Controllers etwas öffnet, ließ sich nicht prüfen.' `
-                    -Fix 'In den Windows-Einstellungen unter Spielen > Game Bar nachsehen (Start-Process ms-settings:gaming-gamebar). Mit DSU ist das nicht nötig.'
+                New-HostCheck -Id 'gamebar-guide-button' -Area Input -Status Warn `
+                    -Message (Get-Text 'DSU is off. Whether the Guide button of a virtual Xbox controller opens something could not be checked.') `
+                    -Fix (Get-Text 'Look in the Windows settings under Gaming > Game Bar (Start-Process ms-settings:gaming-gamebar). With DSU this is not needed.')
             }
             elseif ($bar.Packages -contains 'Microsoft.XboxGamingOverlay') {
-                New-HostCheck -Id 'gamebar-guide-button' -Area Eingabe -Status Warn `
-                    -Message 'DSU ist aus. Am virtuellen Xbox-Controller ist HOME die Guide-Taste, und die öffnet die Xbox Game Bar. Sie legt sich über den Bildschirm und nimmt den Fokus weg.' `
-                    -Fix 'In den Windows-Einstellungen unter Spielen > Game Bar das Öffnen mit der Controller-Taste ausschalten (Start-Process ms-settings:gaming-gamebar). Mit DSU ist das nicht nötig (Set-LichiiGamepadLichiiConfig).'
+                New-HostCheck -Id 'gamebar-guide-button' -Area Input -Status Warn `
+                    -Message (Get-Text 'DSU is off. On the virtual Xbox controller, HOME is the Guide button, and that opens the Xbox Game Bar. It covers the screen and takes the focus away.') `
+                    -Fix (Get-Text 'In the Windows settings under Gaming > Game Bar, turn off opening it with the controller button (Start-Process ms-settings:gaming-gamebar). With DSU this is not needed (Set-LichiiGamepadLichiiConfig).')
             }
             else {
-                New-HostCheck -Id 'gamebar-guide-button' -Area Eingabe -Status Warn `
-                    -Message 'DSU ist aus. Die Xbox Game Bar fehlt und nichts fängt ihren Link ab: HOME, am virtuellen Xbox-Controller die Guide-Taste, öffnet dann vermutlich den Dialog "Neue App zum Öffnen dieses Links".' `
-                    -Fix 'Die Game Bar aus dem Microsoft Store neu installieren und das Öffnen per Controller ausschalten, oder den Link ms-gamingoverlay umleiten (HKCU:\Software\Classes\ms-gamingoverlay\shell\open\command auf C:\Windows\System32\systray.exe). Mit DSU ist beides nicht nötig.'
+                New-HostCheck -Id 'gamebar-guide-button' -Area Input -Status Warn `
+                    -Message (Get-Text 'DSU is off. The Xbox Game Bar is missing and nothing catches its link: HOME, the Guide button on the virtual Xbox controller, then probably opens the dialog "Get an app to open this link".') `
+                    -Fix (Get-Text 'Reinstall the Game Bar from the Microsoft Store and turn off opening it with a controller, or redirect the link ms-gamingoverlay (HKCU:\Software\Classes\ms-gamingoverlay\shell\open\command to C:\Windows\System32\systray.exe). With DSU neither is needed.')
             }
         }
 

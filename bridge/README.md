@@ -4,11 +4,11 @@ Die Brücke gibt sich dem GamePad gegenüber als Konsole aus. Sie koppelt das Ga
 
 Sie besteht aus zwei Teilen: einem **Board** mit ESP32‑C5 am USB‑Port des Hosts und **Toffee**, der Software dazu auf dem Board und am PC ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Geprüft ist das Waveshare ESP32‑C5‑Zero.
 
-Diese Seite erklärt, wie die Brücke arbeitet und warum sie so eingestellt ist. Einrichten lässt sie sich mit der [Anleitung für Tester](../docs/tester.md). Was am Board schon geprüft ist, steht in der [Prüfliste](board-checklist.md).
+Diese Seite erklärt, wie die Brücke arbeitet und warum sie so eingestellt ist. Einrichten lässt sie sich mit der [Anleitung für Tester](../docs/tester.de.md). Was am Board schon geprüft ist, steht in der [Prüfliste](board-checklist.md).
 
 ## Toffee
 
-Die Einrichtung lädt immer das neueste [Release von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) und vergleicht die Prüfsummen. Am GamePad geprüft ist zuletzt das aus der [Stückliste](../host/LichiiGamepad/bill-of-materials.json). Ein älteres [stellst du von Hand ein](../docs/setup.md#ein-älteres-toffee-einstellen).
+Die Einrichtung lädt immer den neuesten **Toffee‑Build** aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases) und vergleicht die Prüfsummen. Er ist das neueste [Release von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) mit den Korrekturen, die dort noch fehlen. Am GamePad geprüft ist zuletzt der aus der [Stückliste](../host/LichiiGamepad/bill-of-materials.json). Einen älteren [stellst du von Hand ein](../docs/setup.md#ein-älteres-toffee-einstellen).
 
 **App, `toffee-cli` und Firmware müssen zusammenpassen.** Mit verschiedenen Protokollen verbindet sich das GamePad nicht:
 
@@ -17,39 +17,48 @@ Die Einrichtung lädt immer das neueste [Release von Toffee](https://github.com/
 | v0.2.0 bis v0.2.2 | 4 |
 | Toffee‑Build `v0.2.2-lichii.1` und `v0.2.2-lichii.2` | 5 |
 | v3.0.0 | 5 |
+| Toffee‑Build `v3.0.0-lichii.1` | 5 |
 
-Diese Korrekturen kommen aus diesem Projekt und stecken seit v3.0.0 in Toffee:
+Diese Korrekturen hat Toffee noch nicht, sie stecken nur im Toffee‑Build:
+
+| Korrektur | Was sie bringt |
+| --- | --- |
+| [Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24) | die [Wahl der Antenne](../docs/setup.md#antenne-wählen) aus Toffee#18 wirkt, braucht die Firmware des Builds ([#185](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/185)) |
+| [Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25) | keine Anfrage nach einem neuen Vollbild (IDR, Keyframe) geht verloren. Nach einem Bildfehler wartete das GamePad sonst ab und zu rund 0,3 s zu lange ([#189](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/189)) |
+
+Diese kommen auch aus diesem Projekt und stecken seit v3.0.0 in Toffee:
 
 | Korrektur | Was sie bringt |
 | --- | --- |
 | [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) | keine Blockfehler, die sich im Bild ansammeln |
 | [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16) | Tonblöcke kommen in der richtigen Reihenfolge an |
 | [Toffee#17](https://github.com/Gavwalsh15/toffee_wiiu/pull/17) | besseres Tonformat und mehr Vorrat auf dem Board, braucht die neue Firmware |
-| [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18) | Antenne des C5‑Zero in der App oder mit `toffee-cli --antenna` wählen. **Wirkt in v3.0.0 noch nicht**, die Korrektur liegt als [Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24) bei Toffee, der Stand steht in [#185](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/185) |
+| [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18) | Antenne des C5‑Zero in der App oder mit `toffee-cli --antenna` wählen. **Wirkt in v3.0.0 noch nicht**, erst mit Toffee#24 |
 | [Toffee#19](https://github.com/Gavwalsh15/toffee_wiiu/pull/19) | Akkustand und Rumble über DSU |
 | [Toffee#20](https://github.com/Gavwalsh15/toffee_wiiu/pull/20) | Gyro und Beschleunigung stimmen in Lichii |
 | [Toffee#23](https://github.com/Gavwalsh15/toffee_wiiu/pull/23) | der Ton reißt bei Szenenwechseln seltener ab |
 
-**Vorher gab es den Toffee‑Build:** Bis Toffee die Korrekturen übernommen hatte, baute [unser Fork](https://github.com/Mendeln00/toffee_wiiu/releases) sie auf das neueste Release. Gebraucht wird er nicht mehr ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-28-zurück-zum-offiziellen-toffee)). Seine Releases bleiben aber liegen, denn die Vorschau v0.3.0 der Einrichtung lädt Toffee noch von dort.
+**So entsteht der Toffee‑Build:** Im Fork steht auf dem Branch `lichii-build` in `stack.txt`, welche PRs von Toffee dazukommen. Der Ablauf `lichii-build.yml` baut sie jeden Tag auf das neueste Release, falls es ein neues gibt oder sich die Liste geändert hat, und veröffentlicht das Ergebnis als Vorabversion `<Version>-lichii.<N>`. Hat Toffee alle Korrekturen übernommen, zeigt die Stückliste wieder auf das offizielle Release ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-29-wieder-der-toffeebuild)). Alle Releases im Fork bleiben liegen, denn die Vorschau v0.3.0 lädt Toffee nur von dort.
 
 Neue Korrekturen gehen als Issue oder PR an Toffee. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo.
 
-### Ein neues Release prüfen
+### Einen neuen Build prüfen
 
-Neue Releases von Toffee kommen bei allen an, die danach die Einrichtung starten, auch wenn sie hier noch niemand am GamePad geprüft hat. Zurückziehen können wir sie nicht. Deshalb meldet der Sitzungsstart ein ungeprüftes Release (`tools/toffee-release`), und es sollte bald ans GamePad.
+Ein neuer Build kommt bei allen an, die danach die Einrichtung starten, auch wenn ihn hier noch niemand am GamePad geprüft hat. Deshalb meldet der Sitzungsstart einen ungeprüften Build und einen gescheiterten Lauf im Fork (`tools/toffee-release`), und der Build sollte bald ans GamePad.
 
-**Das Release ist gut:** Nach der Prüfung am GamePad kommt es per PR in die Stückliste [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json), Abschnitt `bridge`. Von dort nimmt es die Einrichtung auch, wenn GitHub die Liste der Releases nicht hergibt.
+**Der Build ist gut:** Nach der Prüfung am GamePad kommt er per PR in die Stückliste [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json), Abschnitt `bridge`. Von dort nimmt ihn die Einrichtung auch, wenn GitHub die Liste der Releases nicht hergibt.
 
-1. **`testedVersion`** auf das Release setzen, ohne `v`.
+1. **`testedVersion`** auf den Build setzen, ohne `v`.
 2. **`sha256`:** Namen und Prüfsummen von App, `toffee-cli` und Firmware‑Paket aus `SHA256SUMS.txt` übernehmen und mit `Get-FileHash` an den geladenen Dateien nachrechnen.
 3. **`minVersion`** nur anheben, wenn ältere Versionen nicht mehr mit der Firmware sprechen, also bei einem neuen `BRIDGE_PROTOCOL_VERSION` in Toffee.
 4. **Doku:** „Getestet mit“ und „Tested with“ im [README](../README.md) nachziehen. Der Test `BillOfMaterials.Tests.ps1` vergleicht beides mit der Stückliste.
 5. **Anzeigetreiber:** Baut Toffee eine neuere Version ein (`cmake/DisplayDriver.cmake`), auch `displayDriver` anpassen.
 
-**Das Release ist schlecht:**
+**Der Build ist schlecht:**
 
-1. **Den Fehler bei Toffee melden.** Erscheint dort ein neues Release, nimmt die Einrichtung es beim nächsten Lauf.
-2. **Testern den Weg zurück nennen:** [Ein älteres Toffee einstellen](../docs/setup.md#ein-älteres-toffee-einstellen).
+1. **Liegt es an einer Korrektur aus dem Fork:** Sie aus `stack.txt` nehmen und den Ablauf von Hand starten. Der neue Build ersetzt den schlechten beim nächsten Lauf der Einrichtung. Gelöscht wird kein Release.
+2. **Liegt es an Toffee selbst:** Den Fehler dort melden.
+3. **Testern den Weg zurück nennen:** [Ein älteres Toffee einstellen](../docs/setup.md#ein-älteres-toffee-einstellen).
 
 ## Tasten
 

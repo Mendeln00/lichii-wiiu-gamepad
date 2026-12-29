@@ -1,6 +1,6 @@
 # Prüfliste: Das Board ist da
 
-> **Nur für die Entwicklung.** Das ist das Prüfprotokoll des Projekts, mit Ergebnissen aus vielen Sitzungen. Willst du dein GamePad einrichten, nimm die [Anleitung für Tester](../docs/tester.md).
+> **Nur für die Entwicklung.** Das ist das Prüfprotokoll des Projekts, mit Ergebnissen aus vielen Sitzungen. Willst du dein GamePad einrichten, nimm die [Anleitung für Tester](../docs/tester.de.md).
 
 Für die Tests mit zwei ESP32‑C5‑Boards: dem Waveshare ESP32‑C5‑Zero, angekommen am 2026‑12‑04, und einem Mini, das noch unterwegs ist (Schritt 7). Die Liste sammelt, was die Tickets von M2 bis M5 am Board prüfen wollen, in einer Reihenfolge, in der jeder Schritt auf dem vorigen aufbaut. Ein Abschnitt pro Sitzung ist realistisch, nicht alles an einem Tag.
 

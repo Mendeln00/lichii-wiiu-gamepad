@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
 
     function Invoke-InModule {
         param([scriptblock]$ScriptBlock, [hashtable]$Parameters = @{})
@@ -262,7 +263,7 @@ Describe 'Stopping the stick calibration in the window' {
         $powershell = [System.Management.Automation.PowerShell]::Create()
         try {
             $null = $powershell.AddScript($engine).AddArgument((Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1')).AddArgument($sync).
-            AddArgument('Invoke-StickCalibrationRun').AddArgument(@{ WatcherConfigPath = $config; Confirm = $false })
+            AddArgument('Invoke-StickCalibrationRun').AddArgument(@{ WatcherConfigPath = $config; Confirm = $false }).AddArgument('de')
             $handle = $powershell.BeginInvoke()
             for ($i = 0; $i -lt 300 -and -not $calls.Contains($Blocking) -and -not $handle.IsCompleted; $i++) { Start-Sleep -Milliseconds 100 }
             $calls.Contains($Blocking) | Should -BeTrue

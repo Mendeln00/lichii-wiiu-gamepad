@@ -123,12 +123,12 @@ namespace LichiiGamepad
                     graphics.FillPath(panel, shape);
                 }
                 double wide = PickerModel.QuestionWidth - 2 * (PickerModel.AnswerLeft - PickerModel.QuestionLeft);
-                graphics.DrawString("Spiel wechseln?", titleFont, ink, Area(PickerModel.AnswerLeft, 143, wide, 42), oneLine);
+                graphics.DrawString(WindowText.Question, titleFont, ink, Area(PickerModel.AnswerLeft, 143, wide, 42), oneLine);
                 RectangleF text = Area(PickerModel.AnswerLeft, 191, wide, 64);
                 graphics.DrawString(LossText(graphics, text.Size), textFont, ink, text);
             }
-            PaintAnswer(graphics, model, 0, "Nicht wechseln");
-            PaintAnswer(graphics, model, 1, "Wechseln");
+            PaintAnswer(graphics, model, 0, WindowText.Stay);
+            PaintAnswer(graphics, model, 1, WindowText.Switch);
         }
 
         // A long title gets shorter, so what happens to the game stays readable.
@@ -138,7 +138,7 @@ namespace LichiiGamepad
             for (int length = title.Length; ; length--)
             {
                 string name = length == title.Length ? title : title.Substring(0, length).TrimEnd() + "\u2026";
-                string text = "Was du in \u201E" + name + "\u201C nicht gespeichert hast, geht verloren.";
+                string text = string.Format(WindowText.Loss, name);
                 if (length <= 1 || graphics.MeasureString(text, textFont, (int)room.Width).Height <= room.Height) { return text; }
             }
         }
@@ -168,7 +168,7 @@ namespace LichiiGamepad
             using (Brush soft = new SolidBrush(Soft))
             {
                 graphics.DrawString(games[game].Title, titleFont, ink, Area(40, 306, PickerModel.Width - 80, 44), Centred(true));
-                graphics.DrawString("startet \u2026", textFont, soft, Area(40, 352, PickerModel.Width - 80, 32), Centred(true));
+                graphics.DrawString(WindowText.Starting, textFont, soft, Area(40, 352, PickerModel.Width - 80, 32), Centred(true));
             }
         }
 
@@ -194,13 +194,13 @@ namespace LichiiGamepad
                 }
             }
             int seconds = Seconds(model);
-            string text = seconds > 0 ? "Startet in " + seconds + " s" : "Starten";
-            if (model.Paused) { text = model.Selected == 0 ? "Weiterspielen" : "Spiel wechseln"; }
+            string text = seconds > 0 ? string.Format(WindowText.StartsIn, seconds) : WindowText.Start;
+            if (model.Paused) { text = model.Selected == 0 ? WindowText.KeepPlaying : WindowText.SwitchGame; }
             PaintKey(graphics, button, "A", Focus, OnFocus, text, boldFont, Ink);
             if (model.ShowsBack)
             {
                 PaintKey(graphics, Area(PickerModel.CoverLeft, PickerModel.BackTop, PickerModel.CoverSize, PickerModel.ButtonHeight),
-                    "B", Soft, Back, "Zur\u00FCck", textFont, Soft);
+                    "B", Soft, Back, WindowText.Back, textFont, Soft);
             }
         }
 
@@ -237,7 +237,7 @@ namespace LichiiGamepad
                     if (y - PickerModel.HeadHeight > PickerModel.Height) { break; }
                     if (model.HasHeads && (row == 0 || row == model.Recent))
                     {
-                        string head = row == 0 ? "Zuletzt gespielt" : "Alle weiteren, A bis Z";
+                        string head = row == 0 ? WindowText.LastPlayed : WindowText.AllOthers;
                         graphics.DrawString(head, smallFont, soft, Area(PickerModel.ListLeft + 8, y - PickerModel.HeadHeight, 400, PickerModel.HeadHeight), oneLine);
                     }
                     if (y + PickerModel.RowHeight < 0 || y > PickerModel.Height) { continue; }
@@ -254,7 +254,7 @@ namespace LichiiGamepad
                         float tag = Length(108);
                         RectangleF label = new RectangleF(place.Right - tag - Length(12), place.Y + (place.Height - Length(26)) / 2, tag, Length(26));
                         graphics.FillRectangle(selected ? onFocus : focus, label);
-                        graphics.DrawString("Angehalten", thumbFont, selected ? focus : onFocus, label, Centred(true));
+                        graphics.DrawString(WindowText.Paused, thumbFont, selected ? focus : onFocus, label, Centred(true));
                         end = place.Right - label.X + Length(8);
                     }
                     graphics.DrawString(games[row].Title, selected ? boldFont : textFont, selected ? onFocus : ink,
@@ -467,7 +467,7 @@ namespace LichiiGamepad
                 this.owner = owner;
                 model = new PickerModel(owner.games.Length, owner.recent, owner.selected, owner.autoStartSeconds, owner.paused);
                 painter = new PickerPainter(owner.games, owner.area.Width, owner.area.Height);
-                Text = "Spielauswahl";
+                Text = WindowText.PickerTitle;
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
                 timer.Interval = 15;
                 timer.Tick += delegate { Advance(); };

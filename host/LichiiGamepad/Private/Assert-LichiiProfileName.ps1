@@ -15,17 +15,17 @@
 
     $problem = $null
     if ([string]::IsNullOrWhiteSpace($Name)) {
-        $problem = 'Der Name ist leer.'
+        $problem = Get-Text 'The name is empty.'
     }
     elseif ($Name.IndexOfAny('<>:;"/\|,.!?*'.ToCharArray()) -ge 0) {
-        $problem = 'Er enthält eins der Zeichen <>:;"/\|,.!?*, die Lichii nicht zulässt.'
+        $problem = Get-Text 'It contains one of the characters <>:;"/\|,.!?*, which Lichii does not allow.'
     }
     elseif ($Name.Trim() -cne $Name) {
-        $problem = 'Er beginnt oder endet mit einem Leerzeichen.'
+        $problem = Get-Text 'It starts or ends with a space.'
     }
     elseif ($Name -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$') {
-        $problem = 'Er ist ein reservierter Gerätename von Windows.'
+        $problem = Get-Text 'It is a reserved device name of Windows.'
     }
 
-    if ($problem) { throw "Der Profilname `"$Name`" geht nicht. $problem" }
+    if ($problem) { throw (Get-Text 'The profile name "{0}" is not possible. {1}' $Name $problem) }
 }

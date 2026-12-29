@@ -46,7 +46,7 @@ function ConvertTo-LichiiGamepadConfig {
             Where-Object { $_ -match $audioLine })
 
     $qt = @(Split-LichiiConfigSection -Text $QtConfigText)
-    if ($qt.Count -eq 0) { throw 'Der Text von qt-config.ini enthält keinen Abschnitt. Lichii einmal starten und beenden.' }
+    if ($qt.Count -eq 0) { throw (Get-Text 'The text of qt-config.ini contains no section. Start Lichii once and close it.') }
 
     $sections = [ordered]@{}
     foreach ($section in $qt) {

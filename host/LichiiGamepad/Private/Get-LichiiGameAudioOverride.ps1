@@ -1,8 +1,5 @@
-﻿# How to undo a per-game output device in Lichii, for writes into qt-config.ini.
-$script:GameAudioOverrideFix = 'In Lichii Rechtsklick auf das Spiel > Game settings (Strg+E) > Audio, oben auf "Advanced" schalten: neben ' +
-    'dem Ausgabegerät auf den Zurücksetzen-Knopf klicken (Tooltip "Use the global value"). "auto" zu wählen reicht nicht. Lichii setzt den eigenen Wert beim ' +
-    'nächsten Öffnen wieder, solange global ein Gerät eingestellt ist (zortos293/Lichii#2590), und speichert ab Build 453 bei jedem ' +
-    'Schließen: dann vor dem Schließen erneut zurücksetzen.'
+﻿# How to undo a per-game output device in Lichii, for writes into qt-config.ini. A text for Get-Text.
+$script:GameAudioOverrideFix = 'In Lichii, right-click the game > Game settings (Ctrl+E) > Audio, switch to "Advanced" at the top: click the reset button next to the output device (tooltip "Use the global value"). Choosing "auto" is not enough. Lichii sets the game''s own value again the next time it is opened, as long as a device is set globally (zortos293/Lichii#2590), and from build 453 on it saves it every time it is closed: then reset it again before closing.'
 
 function Get-LichiiGameAudioOverride {
     <#

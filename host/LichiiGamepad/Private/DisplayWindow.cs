@@ -10,6 +10,27 @@ using System.Windows.Forms;
 
 namespace LichiiGamepad
 {
+    // The texts of these windows. English, until the module sets those of the chosen language (Set-GamePickerText).
+    public static class WindowText
+    {
+        public static string PickerTitle = "Game picker";
+        public static string CurtainTitle = "Game display";
+        public static string DisplayLost = "The game display is gone or lies somewhere else now.";
+        public static string Question = "Switch games?";
+        public static string Loss = "Anything you have not saved in \u201C{0}\u201D will be lost.";
+        public static string Stay = "Keep this one";
+        public static string Switch = "Switch";
+        public static string Starting = "starting \u2026";
+        public static string StartsIn = "Starts in {0} s";
+        public static string Start = "Start";
+        public static string KeepPlaying = "Keep playing";
+        public static string SwitchGame = "Switch game";
+        public static string Back = "Back";
+        public static string LastPlayed = "Last played";
+        public static string AllOthers = "All others, A to Z";
+        public static string Paused = "Paused";
+    }
+
     // As the watcher sees it. All members are safe to call from its thread.
     public abstract class DisplayWindow
     {
@@ -51,7 +72,7 @@ namespace LichiiGamepad
                     window.ShowOnTop();
                     ready.Set();
                     Application.Run(window);
-                    if (window.Lost) { error = "Die Spielanzeige ist weg oder liegt jetzt woanders."; }
+                    if (window.Lost) { error = WindowText.DisplayLost; }
                 }
             }
             catch (Exception exception) { error = exception.Message; }
@@ -190,7 +211,7 @@ namespace LichiiGamepad
         {
             public CurtainForm(Rectangle area) : base(area)
             {
-                Text = "Spielanzeige";
+                Text = WindowText.CurtainTitle;
                 BackColor = PickerPainter.Back;
             }
         }

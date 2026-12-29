@@ -29,7 +29,6 @@
     try { $active = @(Get-PlaybackDeviceName -ErrorAction Stop) }
     catch { return }
     if ($active -cnotcontains $device) {
-        throw ("Das Tongerät `"$device`" der GamePad-Konfiguration ist nicht aktiv. Lichii spielte den Spielton dann am PC ab. " +
-            'Test-LichiiGamepadHost -Detailed zeigt, was fehlt.')
+        throw (Get-Text 'The audio device "{0}" of the GamePad configuration is not active. Lichii would then play the game''s sound on the PC. Test-LichiiGamepadHost -Detailed shows what is missing.' $device)
     }
 }

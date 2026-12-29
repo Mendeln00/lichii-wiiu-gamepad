@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
 
     function Invoke-InModule {
         param([scriptblock]$ScriptBlock, [hashtable]$Parameters = @{})
@@ -197,6 +198,12 @@ Describe 'Select-BridgeBuild' {
         @{ Case = 'a release below the smallest version'; Tag = 'v0.2.2'; Extra = @{} }
     ) {
         (Select-TestBuild -Release @((New-TestRelease $Tag @Extra), (New-TestRelease 'v3.0.0'))).Version | Should -Be '3.0.0'
+    }
+
+    # The fork publishes every build as a pre-release (ADR 0006).
+    It 'takes the builds of the fork although they are pre-releases, after the release they start from' {
+        $releases = @((New-TestRelease 'v3.0.0-lichii.2' -Prerelease), (New-TestRelease 'v3.0.0'), (New-TestRelease 'v3.0.0-lichii.10' -Prerelease), (New-TestRelease 'v3.0.1-rc1' -Prerelease))
+        (Select-TestBuild -Release $releases).Version | Should -Be @('3.0.0-lichii.10', '3.0.0-lichii.2', '3.0.0')
     }
 
     It 'takes the checksum of the firmware package as firmware key, so a new package is flashed' {
@@ -625,7 +632,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
     It 'plans every step on a fresh PC and lists what each one changes' {
         $plan = Get-Plan (New-SetupState)
         $plan.Number | Should -Be (1..10)
-        @($plan | Where-Object { $_.Status -eq 'ReadOnly' }).Id | Should -Be @('Check', 'Diagnose')
+        @($plan | Where-Object { $_.Status -eq 'ReadOnly' }).Id | Should -Be @('Check', 'Diagnosis')
         @($plan | Where-Object { $_.Status -eq 'Pending' }).Id | Should -Be @('Bridge', 'Flash', 'Pair', 'AudioDevice', 'LichiiConfig', 'GameProfiles', 'GameDisplay', 'Watcher')
         (Get-PlanStep $plan 'Bridge').Change | Should -BeLike '*Toffee 3.0.0*Gavwalsh15/toffee_wiiu*toffee-cli-v3.0.0-windows-x64.exe*C:\Daten\Toffee\3.0.0*'
         (Get-PlanStep $plan 'Pair').Change | Should -BeLike '*vergisst*Wii U*'
@@ -742,7 +749,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
             [pscustomobject]@{ Name = '2.9.0'; Path = 'C:\Daten\Toffee\2.9.0'; Entry = @(); Length = 177MB }
         )
         $plan = Get-Plan (New-SetupState -Override @{ OldBridge = $old })
-        $plan.Id[-3..-1] | Should -Be @('Watcher', 'Cleanup', 'Diagnose')
+        $plan.Id[-3..-1] | Should -Be @('Watcher', 'Cleanup', 'Diagnosis')
         (Get-PlanStep $plan 'Cleanup').Change.Count | Should -Be 2
         $text = Invoke-InModule { param($Step) Format-SetupPlan -Step $Step } @{ Step = $plan }
         $text | Should -Match '(?m)^      Alte Toffee-Versionen löschen$'
@@ -1015,11 +1022,19 @@ Describe 'Install-LichiiGamepad' {
         Test-Path -LiteralPath (Join-Path $Data 'setup.json') | Should -BeFalse
     }
 
-    It 'runs through every step on a fresh PC and carries the names from one to the next' {
+    # In both languages: a name that is translated by mistake ends the run in only one of them.
+    It 'runs through every step on a fresh PC and carries the names from one to the next, in <Language>' -ForEach @(
+        @{ Language = 'de'; Header = '== Schritt {0} von 10: *' }, @{ Language = 'en'; Header = '== Step {0} of 10: *' }
+    ) {
         $script:DisplayActive = $false
         $script:DriverPresent = $false
         $Answers.Enqueue('2')   # the second game profile
-        $checks = @(Invoke-Setup 6>$null)
+        & (Get-Module LichiiGamepad) { param($Language) Set-TextLanguage $Language } $Language
+        try { $output = @(Invoke-Setup 6>&1) }
+        finally { & (Get-Module LichiiGamepad) { Set-TextLanguage de } }
+        $checks = @($output | Where-Object { $_ -isnot [System.Management.Automation.InformationRecord] })
+        $lines = (Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord])) -split "`n"
+        foreach ($number in 1..10) { @($lines -like ($Header -f $number)) | Should -HaveCount 1 -Because "step $number has its header" }
 
         Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly
         Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
@@ -1076,7 +1091,7 @@ Describe 'Install-LichiiGamepad' {
     }
 
     # What the setup of the preview v0.3.0 left: a build of the fork, noted with the key its release named.
-    It 'moves a PC with a Toffee build of the fork to the official Toffee: flashes once, keeps pairing and game, and has nothing left to do' {
+    It 'moves a PC with an older Toffee build of the fork to the newest: flashes once, keeps pairing and game, and has nothing left to do' {
         Set-DoneState
         $script:Bridge = 'Missing'
         $forkCli = Join-Path $Data 'Toffee\0.2.2-lichii.2\toffee-cli-v0.2.2-lichii.2-windows-x64.exe'
@@ -1091,13 +1106,13 @@ Describe 'Install-LichiiGamepad' {
         Mock Register-LichiiGamepadWatcher -ModuleName LichiiGamepad { Set-WatcherToffee -Path $ToffeeCliPath; $script:WatcherRunning = $true }
 
         $text = Get-RecordText -Output (Invoke-Setup 6>&1) -Type ([System.Management.Automation.InformationRecord])
-        $text | Should -BeLike "*Toffee $Version von GitHub laden (Gavwalsh15/toffee_wiiu)*bisher die Firmware von Toffee 0.2.2-lichii.2*"
+        $text | Should -BeLike "*Toffee $Version von GitHub laden (Mendeln00/toffee_wiiu)*bisher die Firmware von Toffee 0.2.2-lichii.2*"
         $text | Should -Not -BeLike '*von Hand*'
         Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ZipPath -eq $script:Firmware }
         Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 0 -Exactly
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ToffeeCliPath -eq $script:Cli -and $GameProfile -eq 'Spiel A' }
         $note = Read-TestNote
-        $note.build.repository | Should -Be 'Gavwalsh15/toffee_wiiu'
+        $note.build.repository | Should -Be 'Mendeln00/toffee_wiiu'
         $note.previousVersion | Should -Be '0.2.2-lichii.2'
 
         $script:Bridge = 'Valid'
@@ -1111,7 +1126,7 @@ Describe 'Install-LichiiGamepad' {
         $Answers.Enqueue('1')
         $text = Get-RecordText -Output (Invoke-Setup 6>&1) -Type ([System.Management.Automation.InformationRecord])
         $text | Should -BeLike "*Neuestes Toffee: v$NewVersion*geprüft*v$Version*"
-        Should -Invoke Get-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Repository -eq 'Gavwalsh15/toffee_wiiu' }
+        Should -Invoke Get-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Repository -eq 'Mendeln00/toffee_wiiu' }
         Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
             $ReleaseUrl -like "*/tag/v$($script:NewVersion)" -and @($State | Where-Object { $_.Name -like "*-v$($script:NewVersion)-*" }).Count -eq 3
         }

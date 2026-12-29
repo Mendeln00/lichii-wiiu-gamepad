@@ -122,7 +122,7 @@ function Restore-WindowInBackground {
 
     Initialize-DisplayNative
     if (-not [LichiiGamepad.DisplayNative]::RestoreWindowWithoutActivating($Handle)) {
-        throw "Windows hat das Fenster $Handle nicht wiederhergestellt."
+        throw (Get-Text 'Windows did not restore the window {0}.' $Handle)
     }
 }
 
@@ -187,7 +187,7 @@ function Set-WindowPinned {
     Initialize-DisplayNative
     $result = [LichiiGamepad.DisplayNative]::PinWindow($Handle, $Pinned, 250)
     if ($result -eq [LichiiGamepad.PinResult]::Refused) {
-        throw "Windows hat das Fenster $Handle nicht umgelegt."
+        throw (Get-Text 'Windows did not move the window {0}.' $Handle)
     }
 }
 
@@ -244,13 +244,13 @@ function Set-DisplayPosition {
     if ($result -ne 0) {
         # DISP_CHANGE_* from winuser.h.
         $reason = switch ($result) {
-            ([LichiiGamepad.DisplayNative]::CurrentModeUnreadable) { 'ihre aktuellen Einstellungen ließen sich nicht lesen' }
-            1 { 'erst nach einem Neustart' }
-            -1 { 'der Treiber lehnte ab' }
-            -2 { 'der Modus wird nicht unterstützt' }
-            -3 { 'die Einstellungen ließen sich nicht speichern' }
-            default { 'Windows lehnte ab' }
+            ([LichiiGamepad.DisplayNative]::CurrentModeUnreadable) { Get-Text 'its current settings could not be read' }
+            1 { Get-Text 'only after a restart' }
+            -1 { Get-Text 'the driver refused' }
+            -2 { Get-Text 'the mode is not supported' }
+            -3 { Get-Text 'the settings could not be saved' }
+            default { Get-Text 'Windows refused' }
         }
-        throw "Windows hat die Anzeige $GdiName nicht nach ($X, $Y) verschoben: $reason (Code $result)."
+        throw (Get-Text 'Windows did not move the display {0} to ({1}, {2}): {3} (code {4}).' $GdiName $X $Y $reason $result)
     }
 }

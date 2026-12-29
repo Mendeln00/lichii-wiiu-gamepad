@@ -66,7 +66,7 @@ function Get-ReleaseVersion {
         The version of a release is ModuleVersion of LichiiGamepad.psd1 (research/distribution.md, section 3), as
         major.minor.patch (SemVer). Returns Version, Tag ("v" and the version), Prerelease (true until 1.0, for 0.x,
         research/distribution.md, section 7), Package, the file name of the ZIP, and SetupProgram, the file name of
-        the program of the setup (LichiiGamepad-Einrichtung, ADR 0010).
+        the program of the setup (LichiiGamepad-Setup, ADR 0010).
         Throws when ModuleVersion is no major.minor.patch, or when a tag is given that is not "v" and ModuleVersion.
     .PARAMETER ModuleVersion
         ModuleVersion of LichiiGamepad.psd1.
@@ -97,7 +97,7 @@ function Get-ReleaseVersion {
         Tag          = $expected
         Prerelease   = $major -eq 0
         Package      = "lichii-wiiu-gamepad-$ModuleVersion.zip"
-        SetupProgram = "LichiiGamepad-Einrichtung-$ModuleVersion.exe"
+        SetupProgram = "LichiiGamepad-Setup-$ModuleVersion.exe"
     }
 }
 
@@ -204,13 +204,13 @@ function Format-ReleaseBillOfMaterials {
     $displayUrl = "https://github.com/$($display.Repository)/releases/tag/$($display.Tag)"
 
     @(
-        '| Teil | Version | Woher |'
+        '| Part | Version | Source |'
         '| --- | --- | --- |'
-        "| Lichii | Build $($lichii.TestedBuild), mindestens $($lichii.MinBuild) | installierst du selbst |"
-        "| Brücke: $(& $cell $bridge.Name) (App, ``toffee-cli``, Firmware) | v$($bridge.TestedVersion), mindestens v$($bridge.MinVersion) | [Release v$($bridge.TestedVersion)]($bridgeUrl) |"
-        "| Tongerät: $(& $cell $audio.Name) | $($audio.Version) | Treiberpaket aus [$($package.Repository)@$($package.Commit.Substring(0, 7))]($packageUrl), Quellcode [$($source.Repository) $($source.Tag)]($sourceUrl) |"
-        "| Anzeigetreiber: $(& $cell $display.Name) | $($display.Tag) | [Release $($display.Tag)]($displayUrl) |"
-        "| Board | $(& $cell ($BillOfMaterials.Boards -join ', ')) | Einkaufsliste |"
+        "| Lichii | build $($lichii.TestedBuild), at least $($lichii.MinBuild) | you install it yourself |"
+        "| Bridge: $(& $cell $bridge.Name) (app, ``toffee-cli``, firmware) | v$($bridge.TestedVersion), at least v$($bridge.MinVersion) | [release v$($bridge.TestedVersion)]($bridgeUrl) |"
+        "| Audio device: $(& $cell $audio.Name) | $($audio.Version) | driver package from [$($package.Repository)@$($package.Commit.Substring(0, 7))]($packageUrl), source code [$($source.Repository) $($source.Tag)]($sourceUrl) |"
+        "| Display driver: $(& $cell $display.Name) | $($display.Tag) | [release $($display.Tag)]($displayUrl) |"
+        "| Board | $(& $cell ($BillOfMaterials.Boards -join ', ')) | shopping list |"
     ) -join "`n"
 }
 

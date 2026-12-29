@@ -1,15 +1,16 @@
-﻿# The four symbols of the GamePad, in toffee-cli's order (protocol.cpp, pairingNames, at Toffee 94de3c6).
+﻿# The four symbols of the GamePad, in toffee-cli's order (protocol.cpp, pairingNames, at Toffee 94de3c6). The names are
+# texts for Get-Text.
 $script:PairingSymbol = [ordered]@{
-    spade   = @{ Symbol = [string][char]0x2660; Name = 'Pik' }
-    heart   = @{ Symbol = [string][char]0x2665; Name = 'Herz' }
-    diamond = @{ Symbol = [string][char]0x2666; Name = 'Karo' }
-    club    = @{ Symbol = [string][char]0x2663; Name = 'Kreuz' }
+    spade   = @{ Symbol = [string][char]0x2660; Name = 'spade' }
+    heart   = @{ Symbol = [string][char]0x2665; Name = 'heart' }
+    diamond = @{ Symbol = [string][char]0x2666; Name = 'diamond' }
+    club    = @{ Symbol = [string][char]0x2663; Name = 'club' }
 }
 
 function ConvertTo-PairingCode {
     <#
     .SYNOPSIS
-        Turns the code of "toffee-cli pair --json" into the symbols the GamePad shows, with their German names.
+        Turns the code of "toffee-cli pair --json" into the symbols the GamePad shows, with their names.
     .DESCRIPTION
         Pure function. toffee-cli writes the code as English names, "spade heart diamond club"
         (main.cpp L93-L104, protocol.cpp pairingNames). A name it does not know stays as it is.
@@ -30,7 +31,7 @@ function ConvertTo-PairingCode {
     }
     $names = foreach ($part in $parts) {
         $known = $script:PairingSymbol[$part.ToLowerInvariant()]
-        if ($known) { $known.Name } else { $part }
+        if ($known) { Get-Text $known.Name } else { $part }
     }
     "$($symbols -join ' ')  ($($names -join ', '))"
 }
@@ -68,7 +69,7 @@ function Get-PairingResult {
         [AllowEmptyString()][string]$ErrorText = '',
         [switch]$TimedOut,
         [int]$TimeoutSeconds = 0,
-        [string]$RetryHint = 'Neu koppeln: die Einrichtung erneut starten, sie macht beim Koppeln weiter.'
+        [string]$RetryHint = (Get-Text 'To pair again: start the setup again, it goes on with pairing.')
     )
 
     if ($EventName -contains 'paired') {
@@ -77,28 +78,27 @@ function Get-PairingResult {
 
     $forgotten = ''
     if ($EventName -contains 'pair') {
-        $forgotten = ' Die Brücke hat ihr bisheriges GamePad schon vergessen.'
+        $forgotten = Get-Text ' The bridge has already forgotten the GamePad it knew.'
     }
     $detail = ''
-    if ($ErrorText.Trim()) { $detail = " toffee-cli meldet: $($ErrorText.Trim())" }
+    if ($ErrorText.Trim()) { $detail = Get-Text ' toffee-cli says: {0}' ($ErrorText.Trim()) }
 
     if ($TimedOut) {
         $status = 'Timeout'
-        $message = "Das GamePad hat sich in $TimeoutSeconds s nicht gekoppelt.$forgotten $RetryHint " +
-        'Vorher das GamePad einschalten und SYNC erst drücken, wenn die Symbole dastehen.'
+        $message = Get-Text 'The GamePad did not pair within {0} s.{1} {2} Switch the GamePad on first, and press SYNC only when the symbols are shown.' $TimeoutSeconds $forgotten $RetryHint
     }
     elseif ($ExitCode -eq 3) {
         $status = 'NoBridge'
-        $message = "toffee-cli findet das Board nicht.$detail Das Board am nativen USB-Port einstecken, mit einem Datenkabel. $RetryHint"
+        $message = Get-Text 'toffee-cli does not find the board.{0} Plug the board into the native USB port with a data cable. {1}' $detail $RetryHint
     }
     elseif ($ErrorText -like "*Could not open the bridge's port*") {
         $status = 'PortBusy'
-        $message = "Den Port des Boards hält ein anderes Programm, etwa die Toffee-App oder der Wächter. Die Toffee-App schließen. $RetryHint"
+        $message = Get-Text 'Another program holds the board''s port, such as the Toffee app or the watcher. Close the Toffee app. {0}' $RetryHint
     }
     else {
         $status = 'Failed'
-        $code = if ($null -eq $ExitCode) { 'ohne Exit-Code' } else { "mit $ExitCode" }
-        $message = "toffee-cli pair endete $code, ohne dass das GamePad gekoppelt war.$detail$forgotten $RetryHint"
+        $code = if ($null -eq $ExitCode) { Get-Text 'without an exit code' } else { Get-Text 'with {0}' $ExitCode }
+        $message = Get-Text 'toffee-cli pair ended {0} before the GamePad was paired.{1}{2} {3}' $code $detail $forgotten $RetryHint
     }
     [pscustomobject][ordered]@{ Status = $status; Message = $message }
 }

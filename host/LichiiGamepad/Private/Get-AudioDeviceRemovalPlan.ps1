@@ -32,31 +32,29 @@
         InstanceId = $null; InfName = $null; PowerOverride = $false; Forget = $false; Warnings = @(); Notes = @()
     }
     if (-not $State.CreatedDevice) {
-        $plan.Notes += "Das Gerät $($State.InstanceId) hat die Einrichtung nicht angelegt. Sie entfernt es nicht und vergisst es nur."
+        $plan.Notes += Get-Text 'The setup did not create the device {0}. It does not remove it and only forgets it.' $State.InstanceId
         $plan.Forget = $true
         return $plan
     }
     if (@($FxSoundApp | Where-Object { $null -ne $_ }).Count -gt 0) {
-        $plan.Warnings += ('Die App von FxSound ist installiert und nutzt denselben Treiber. Die Einrichtung entfernt deshalb nichts. ' +
-            'Erst die App deinstallieren, dann diesen Befehl erneut ausführen.')
+        $plan.Warnings += Get-Text 'The FxSound app is installed and uses the same driver. So the setup removes nothing. Uninstall the app first, then run this command again.'
         return $plan
     }
 
     $devices = @($Device | Where-Object { $null -ne $_ })
     if (@($devices | Where-Object { $_.InstanceId -eq $State.InstanceId }).Count -gt 0) { $plan.InstanceId = $State.InstanceId }
     # The uninstaller of the app of FxSound 1.2.16.0 removed this device and kept its own (research/audio-isolation.md, section 4 e).
-    else { $plan.Notes += "Das Gerät $($State.InstanceId) ist schon entfernt, etwa vom Deinstaller der App von FxSound." }
+    else { $plan.Notes += Get-Text 'The device {0} has been removed already, for example by the uninstaller of the FxSound app.' $State.InstanceId }
     $others = @($devices | Where-Object { $_.InstanceId -ne $State.InstanceId })
     if ($others.Count -gt 0) {
-        $plan.Notes += ("Das Gerät $(($others | ForEach-Object { $_.InstanceId }) -join ', ') nutzt denselben Treiber. " +
-            'Er bleibt deshalb installiert, ebenso die Ausnahme in powercfg. Die Einrichtung entfernt nur, was sie selbst angelegt hat.')
+        $plan.Notes += Get-Text 'The device {0} uses the same driver. So the driver stays installed, and so does the exception in powercfg. The setup only removes what it created itself.' (($others | ForEach-Object { $_.InstanceId }) -join ', ')
     }
     else {
         if ($State.InfName) {
             $noted = if ($State.PSObject.Properties['InfSha256']) { $State.InfSha256 } else { $null }
-            if (-not $InstalledInfSha256) { $plan.Notes += "Der Treiber $($State.InfName) ist schon entfernt." }
+            if (-not $InstalledInfSha256) { $plan.Notes += Get-Text 'The driver {0} has been removed already.' $State.InfName }
             elseif (-not $noted -or $InstalledInfSha256 -ne $noted) {
-                $plan.Notes += "Unter $($State.InfName) liegt nicht mehr der Treiber, den die Einrichtung installiert hat. Sie lässt ihn stehen."
+                $plan.Notes += Get-Text '{0} is no longer the driver the setup installed. The setup leaves it alone.' $State.InfName
             }
             else { $plan.InfName = $State.InfName }
         }

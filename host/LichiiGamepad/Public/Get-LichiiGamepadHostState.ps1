@@ -37,7 +37,7 @@
             $gameProfiles = @(ConvertFrom-GameProfileList -Json ([string](Get-Content -LiteralPath $GameProfilePath -Raw -Encoding UTF8)))
         }
         catch {
-            $gameProfileError = "$($_.Exception.Message) Datei: $GameProfilePath"
+            $gameProfileError = Get-Text '{0} File: {1}' $_.Exception.Message $GameProfilePath
         }
     }
 

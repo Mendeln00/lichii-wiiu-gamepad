@@ -9,7 +9,7 @@
         when the pairing fails, runs into its time limit or is ended with Ctrl+C. Works without a watcher too.
         The bridge forgets its GamePad right at the start, so the command asks first.
         Run it in a window without admin rights, in the logon session of the watcher.
-        The shortcut "Wii U GamePad koppeln" in the start menu does the same in a window (Show-LichiiGamepadSetup -Pair).
+        The shortcut "Pair Wii U GamePad" in the start menu does the same in a window (Show-LichiiGamepadSetup -Pair).
     .PARAMETER TimeoutSeconds
         How long to wait for the GamePad.
     .PARAMETER ConfigPath
@@ -27,27 +27,27 @@
 
     $ConfigPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConfigPath)
     $setting = Get-WatcherSetting -Path $ConfigPath
-    if (-not $PSCmdlet.ShouldProcess('Brücke', 'Ihr GamePad vergessen und neu koppeln')) { return }
+    if (-not $PSCmdlet.ShouldProcess((Get-Text 'Bridge'), (Get-Text 'Forget its GamePad and pair anew'))) { return }
 
     # The window shows these messages (ConvertFrom-SetupMessage).
     $say = { Write-Information -MessageData $args[0] -InformationAction Continue }
     $titles = @(Get-SetupStepTitle -Pairing)
-    $header = { & $say "== Schritt $($args[0]) von $($titles.Count): $($titles[$args[0] - 1]) ==" }
+    $header = { & $say (Get-Text '== Step {0} of {1}: {2} ==' $($args[0]) $titles.Count $($titles[$args[0] - 1])) }
 
     & $header 1
     $request = Request-BridgePort
     try {
         & $header 2
-        & $say 'Das GamePad ausschalten, falls es an ist. Gleich erscheinen hier vier Symbole, dann das GamePad einschalten.'
+        & $say (Get-Text 'Switch the GamePad off if it is on. Four symbols appear here in a moment, then switch the GamePad on.')
         $pairing = Invoke-ToffeePairing -FilePath $setting.ToffeeCliPath -TimeoutSeconds $TimeoutSeconds -RetryHint (
-            'Neu koppeln: im Fenster "Erneut versuchen" wählen, sonst Start-LichiiGamepadPairing erneut ausführen.')
+            Get-Text 'To pair again: choose "Try again" in the window, otherwise run Start-LichiiGamepadPairing again.')
     }
     finally {
         # Gives the port back to the watcher, also after Ctrl+C.
         $request.Dispose()
     }
     if ($pairing.Status -ne 'Paired') { throw $pairing.Message }
-    if (-not (Test-WatcherRunning)) { & $say 'Der Wächter läuft nicht, das Spiel startet also nicht von selbst.' }
-    elseif ((Get-WatcherBlocker) -eq 'lichii.exe') { & $say 'Der Wächter übernimmt wieder. Lichii ist am PC noch offen: Das Spiel startet, sobald Lichii geschlossen ist.' }
-    else { & $say 'Der Wächter übernimmt wieder. Das Spiel startet, sobald das GamePad bereit ist.' }
+    if (-not (Test-WatcherRunning)) { & $say (Get-Text 'The watcher is not running, so the game does not start by itself.') }
+    elseif ((Get-WatcherBlocker) -eq 'lichii.exe') { & $say (Get-Text 'The watcher takes over again. Lichii is still open on the PC: the game starts as soon as Lichii is closed.') }
+    else { & $say (Get-Text 'The watcher takes over again. The game starts as soon as the GamePad is ready.') }
 }

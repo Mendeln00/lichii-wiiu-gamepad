@@ -61,7 +61,7 @@ function Start-LichiiGamepadWatcher {
     try { $owned = $mutex.WaitOne(0) }
     catch [System.Threading.AbandonedMutexException] { $owned = $true }
     if (-not $owned) {
-        Write-WatcherLog -Path $LogPath -Message 'Der Wächter läuft schon. Dieser Start tut nichts.'
+        Write-WatcherLog -Path $LogPath -Message (Get-Text 'The watcher is running already. This start does nothing.')
         $mutex.Dispose()
         return
     }
@@ -80,8 +80,7 @@ function Start-LichiiGamepadWatcher {
     $homeKey = $null
     try {
         $setting = Get-WatcherSetting -Path $ConfigPath
-        Write-WatcherLog -Path $LogPath -Message ("Wächter gestartet. Spielprofil `"$($setting.GameProfile)`", " +
-            "toffee-cli: $($setting.ToffeeCliPath) $(Join-CommandLineArgument -Argument (@('stream', '--json') + $setting.ToffeeArguments))")
+        Write-WatcherLog -Path $LogPath -Message (Get-Text 'Watcher started. Game profile "{0}", toffee-cli: {1} {2}' $setting.GameProfile $setting.ToffeeCliPath $(Join-CommandLineArgument -Argument (@('stream', '--json') + $setting.ToffeeArguments)))
         $state = New-WatcherState -Setting $setting -Choose:(Test-GamePickerSetting -Setting $setting) -Curtain:([bool]$setting.GameDisplay)
         $clock = [System.Diagnostics.Stopwatch]::StartNew()
         $queue = [System.Collections.Generic.Queue[hashtable]]::new()
@@ -114,7 +113,7 @@ function Start-LichiiGamepadWatcher {
                     $exitCode = $toffee.Process.ExitCode
                     if ($toffee.ErrorTask.Wait(1000)) {
                         $errorText = $toffee.ErrorTask.Result.Trim()
-                        if ($errorText) { Write-WatcherLog -Path $LogPath -Message "toffee-cli meldet: $errorText" }
+                        if ($errorText) { Write-WatcherLog -Path $LogPath -Message (Get-Text 'toffee-cli says: {0}' $errorText) }
                     }
                     $toffee.Process.Dispose()
                     $toffee = $null
@@ -216,13 +215,13 @@ function Start-LichiiGamepadWatcher {
                         'LendPort' { Grant-PortRequest }
                         'StopPairing' {
                             if (Stop-AbandonedPairing -FilePath $setting.ToffeeCliPath) {
-                                Write-WatcherLog -Path $LogPath -Message 'Das Fenster der Kopplung wurde geschlossen, toffee-cli pair lief noch. Es ist beendet.'
+                                Write-WatcherLog -Path $LogPath -Message (Get-Text 'The pairing window was closed while toffee-cli pair was still running. It has been ended.')
                             }
                         }
                         { $_ -in 'StopToffee', 'StartToffee', 'RestartToffee' } {
                             if ($toffee) {
                                 if (-not (Close-ToffeeCli -Toffee $toffee)) {
-                                    Write-WatcherLog -Path $LogPath -Message 'Das alte toffee-cli ist nach 5 s noch nicht beendet. Hält es seine Ports noch, endet das nächste mit einem Fehler, und der Wächter versucht es noch einmal.'
+                                    Write-WatcherLog -Path $LogPath -Message (Get-Text 'The old toffee-cli has not ended after 5 s. If it still holds its ports, the next one ends with an error, and the watcher tries once more.')
                                 }
                                 $toffee = $null
                             }
@@ -231,7 +230,7 @@ function Start-LichiiGamepadWatcher {
                                 $toffee = Invoke-ToffeeCli -FilePath $setting.ToffeeCliPath -Argument $setting.ToffeeArguments
                             }
                             catch {
-                                Write-WatcherLog -Path $LogPath -Message "toffee-cli ließ sich nicht starten: $($_.Exception.Message)"
+                                Write-WatcherLog -Path $LogPath -Message (Get-Text 'toffee-cli could not be started: {0}' $_.Exception.Message)
                                 $queue.Enqueue(@{ Kind = 'ToffeeExited'; Time = $clock.Elapsed.TotalMilliseconds; ExitCode = $null })
                             }
                         }
@@ -239,8 +238,8 @@ function Start-LichiiGamepadWatcher {
                             try {
                                 $picker = Open-GamePicker -Setting $setting -LastPlayedPath $lastPlayedPath
                                 if ($picker) {
-                                    Write-WatcherLog -Path $LogPath -Message "Die Spielauswahl zeigt $($picker.Names.Count) Spiele, vorgewählt ist `"$($picker.Selected)`"."
-                                    if ($picker.Problem) { Write-WatcherLog -Path $LogPath -Message "Die Spielauswahl zeigt keine Titelbilder. $($picker.Problem)" }
+                                    Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game picker shows {0} games, preselected is "{1}".' $picker.Names.Count $picker.Selected)
+                                    if ($picker.Problem) { Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game picker shows no cover pictures. {0}' $picker.Problem) }
                                 }
                                 else {
                                     # Nothing to choose from: the game of the settings starts, or the log says what is missing.
@@ -254,9 +253,9 @@ function Start-LichiiGamepadWatcher {
                         'PauseGame' {
                             try {
                                 $frozen = Suspend-WatcherGame -ProcessId $game.Id
-                                if ($frozen.Problem) { Write-WatcherLog -Path $LogPath -Message "Tasten aus der Pause können danach im Spiel ankommen: $($frozen.Problem)" }
+                                if ($frozen.Problem) { Write-WatcherLog -Path $LogPath -Message (Get-Text 'Buttons pressed during the pause may reach the game afterwards: {0}' $frozen.Problem) }
                                 $picker = Open-GamePicker -Setting $setting -LastPlayedPath $lastPlayedPath -Paused $gameName
-                                Write-WatcherLog -Path $LogPath -Message "Das Spiel ist angehalten. Die Spielauswahl zeigt $($picker.Names.Count) Spiele."
+                                Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game is paused. The game picker shows {0} games.' $picker.Names.Count)
                             }
                             catch {
                                 $queue.Enqueue(@{ Kind = 'PickerFailed'; Time = $clock.Elapsed.TotalMilliseconds; Message = $_.Exception.Message })
@@ -264,7 +263,7 @@ function Start-LichiiGamepadWatcher {
                         }
                         'ResumeGame' {
                             try { if ($frozen) { $frozen.Dispose() } }
-                            catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht fortsetzen: $($_.Exception.Message)" }
+                            catch { Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game could not be resumed: {0}' $_.Exception.Message) }
                             $frozen = $null
                         }
                         'ClosePicker' {
@@ -295,7 +294,7 @@ function Start-LichiiGamepadWatcher {
                                 $game = $launch.Process
                                 $gameName = $gameProfile
                                 try { Save-LastPlayed -Path $lastPlayedPath -GameProfile $gameProfile }
-                                catch { Write-WatcherLog -Path $LogPath -Message "Das zuletzt gespielte Spiel ließ sich nicht merken: $($_.Exception.Message)" }
+                                catch { Write-WatcherLog -Path $LogPath -Message (Get-Text 'The last played game could not be noted: {0}' $_.Exception.Message) }
                                 $started.Fullscreen = $launch.Fullscreen
                                 $started.Time = $clock.Elapsed.TotalMilliseconds
                                 $queue.Enqueue($started)
@@ -307,25 +306,25 @@ function Start-LichiiGamepadWatcher {
                         'CloseGame' {
                             # Like closing the window: eden-cli stops the emulation and shuts down (section 5).
                             if ($game -and -not $game.CloseMainWindow()) {
-                                Write-WatcherLog -Path $LogPath -Message 'Das Spiel hat kein Fenster zum Schließen.'
+                                Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game has no window to close.')
                             }
                         }
                         'RestoreGame' {
                             if ($gameWindow -ne [IntPtr]::Zero) {
                                 try { Restore-WindowInBackground -Handle $gameWindow }
-                                catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht wiederherstellen: $($_.Exception.Message)" }
+                                catch { Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game could not be restored: {0}' $_.Exception.Message) }
                             }
                         }
                         { $_ -in 'PinGame', 'UnpinGame' } {
                             if ($gameWindow -ne [IntPtr]::Zero) {
                                 try { Set-WindowPinned -Handle $gameWindow -Pinned ($_ -eq 'PinGame') }
-                                catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht umlegen: $($_.Exception.Message)" }
+                                catch { Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game could not be moved: {0}' $_.Exception.Message) }
                             }
                         }
                         'KillGame' {
                             if ($game) {
                                 try { $game.Kill() }
-                                catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht beenden: $($_.Exception.Message)" }
+                                catch { Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game could not be ended: {0}' $_.Exception.Message) }
                             }
                         }
                     }
@@ -340,14 +339,14 @@ function Start-LichiiGamepadWatcher {
         }
     }
     catch {
-        Write-WatcherLog -Path $LogPath -Message "Wächter abgebrochen: $($_.Exception.Message)"
+        Write-WatcherLog -Path $LogPath -Message (Get-Text 'Watcher aborted: {0}' $_.Exception.Message)
         throw
     }
     finally {
         # First of all: without the watcher nobody could let the game go on.
         if ($frozen) {
             try { $frozen.Dispose() }
-            catch { Write-WatcherLog -Path $LogPath -Message "Das Spiel ließ sich nicht fortsetzen: $($_.Exception.Message)" }
+            catch { Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game could not be resumed: {0}' $_.Exception.Message) }
         }
         if ($homeKey) { $homeKey.Dispose() }
         if ($picker) { $picker.Window.Close() }
@@ -355,7 +354,7 @@ function Start-LichiiGamepadWatcher {
         if ($toffee) { $null = Close-ToffeeCli -Toffee $toffee }
         # A running game stays: whoever stops the watcher may still be playing.
         if ($game) { $game.Dispose() }
-        Write-WatcherLog -Path $LogPath -Message 'Wächter beendet.'
+        Write-WatcherLog -Path $LogPath -Message (Get-Text 'Watcher ended.')
         $stop.Dispose()
         $mutex.ReleaseMutex()
         $mutex.Dispose()

@@ -199,7 +199,7 @@ function Format-WindowStyle {
     [OutputType([string])]
     param([AllowNull()][object]$Style)
 
-    if ($null -eq $Style) { return 'unbekannt' }
+    if ($null -eq $Style) { return Get-Text 'unknown' }
     '0x{0:X8}' -f $Style
 }
 
@@ -269,13 +269,13 @@ function Step-Watcher {
                 $State.RestartPause = $setting.RestartMinSeconds * 1000
                 if ($State.Phase -eq 'Grace') {
                     $State.Phase = if ($State.Frozen) { 'Paused' } else { 'Playing' }
-                    $actions.Add(@{ Kind = 'Log'; Message = "GamePad wieder da. $(if ($State.Frozen) { 'Das Spiel ist weiter angehalten.' } else { 'Das Spiel läuft weiter.' })" })
+                    $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'GamePad is back. {0}' $(if ($State.Frozen) { Get-Text 'The game is still paused.' } else { Get-Text 'The game continues.' })) })
                 }
                 elseif ($State.Phase -eq 'Waiting' -and $State.Armed -and $State.ReadyLines -ge $setting.StartLines) {
                     # lichii.exe and eden-cli share the saves; eden-cli writes its config back when it ends.
                     if ($WatcherEvent.Blocker) {
                         if ($WatcherEvent.Blocker -ne $State.Blocker) {
-                            $actions.Add(@{ Kind = 'Log'; Message = "GamePad bereit, aber $($WatcherEvent.Blocker) läuft schon. Kein Spiel gestartet." })
+                            $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'GamePad ready, but {0} is running already. No game started.' $WatcherEvent.Blocker) })
                         }
                         $State.Blocker = [string]$WatcherEvent.Blocker
                         break
@@ -284,13 +284,13 @@ function Step-Watcher {
                     if ($State.Choose) {
                         $State.Phase = 'Choosing'
                         $State.PickerOpen = $true
-                        $actions.Add(@{ Kind = 'Log'; Message = 'GamePad bereit.' })
+                        $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'GamePad ready.') })
                         $actions.Add(@{ Kind = 'OpenPicker' })
                         break
                     }
                     $State.Phase = 'Playing'
                     $State.StartAt = $now
-                    $actions.Add(@{ Kind = 'Log'; Message = 'GamePad bereit. Das Spiel startet.' })
+                    $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'GamePad ready. The game starts.') })
                     $actions.Add(@{ Kind = 'StartGame' })
                 }
                 break
@@ -306,7 +306,7 @@ function Step-Watcher {
                 if ($WatcherEvent['Message'] -eq 'Connection stopped') {
                     $State.ToffeeRunning = $false
                     $State.RestartAt = $now + $State.RestartPause
-                    $actions.Add(@{ Kind = 'Log'; Message = "toffee-cli bekommt den Port der Brücke nicht. Meist hält ihn ein anderes Programm, etwa die Toffee-App. Neuer Versuch in $($State.RestartPause / 1000) s." })
+                    $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'toffee-cli does not get the port of the bridge. Mostly another program holds it, such as the Toffee app. Next try in {0} s.' ($State.RestartPause / 1000)) })
                     $actions.Add(@{ Kind = 'StopToffee' })
                     $State.RestartPause = [Math]::Min($State.RestartPause * 2, $setting.RestartMaxSeconds * 1000)
                     break
@@ -319,20 +319,20 @@ function Step-Watcher {
                 $State.ToffeeRunning = $false
                 $State.RestartPause = $setting.RestartMinSeconds * 1000
                 $State.RestartAt = $now + $State.RestartPause
-                $actions.Add(@{ Kind = 'Log'; Message = "toffee-cli erreicht die Brücke nicht. Neuer Versuch in $($State.RestartPause / 1000) s." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'toffee-cli does not reach the bridge. Next try in {0} s.' ($State.RestartPause / 1000)) })
                 $actions.Add(@{ Kind = 'StopToffee' })
                 break
             }
             $State.RunReady = $null
-            $message = 'GamePad weg. toffee-cli startet neu, damit das Bild zurückkommt.'
+            $message = Get-Text 'GamePad gone. toffee-cli restarts so that the picture comes back.'
             if ($State.Phase -eq 'Choosing') {
                 $State.Phase = 'Waiting'
-                $message += ' Die Spielauswahl schließt.'
+                $message += Get-Text ' The game picker closes.'
             }
             elseif ($State.Phase -in 'Playing', 'Paused') {
                 $State.Phase = 'Grace'
                 $State.GraceSince = $now
-                $message += " Nachlauf $($setting.GraceSeconds) s."
+                $message += Get-Text ' Grace period {0} s.' $setting.GraceSeconds
             }
             # Nobody is there to play the next game.
             $State.NextGame = ''
@@ -352,25 +352,25 @@ function Step-Watcher {
                 $State.RestartPause = $setting.RestartMinSeconds * 1000
             }
             $State.RestartAt = $now + $State.RestartPause
-            $reason = @{ 0 = 'beendet'; 1 = 'Fehler'; 2 = 'falscher Aufruf'; 3 = 'keine Brücke'; 4 = 'keine Quelle' }
-            $message = 'toffee-cli läuft nicht.'
+            $reason = @{ 0 = (Get-Text 'ended'); 1 = (Get-Text 'error'); 2 = (Get-Text 'wrong call'); 3 = (Get-Text 'no bridge'); 4 = (Get-Text 'no source') }
+            $message = Get-Text 'toffee-cli is not running.'
             if ($null -ne $WatcherEvent.ExitCode) {
                 $code = [int]$WatcherEvent.ExitCode
-                $message = "toffee-cli endete mit Exit-Code $code"
+                $message = Get-Text 'toffee-cli ended with exit code {0}' $code
                 if ($reason.ContainsKey($code)) { $message += " ($($reason[$code]))" }
                 $message += '.'
             }
-            $message += " Neuer Versuch in $($State.RestartPause / 1000) s."
+            $message += Get-Text ' Next try in {0} s.' ($State.RestartPause / 1000)
             $State.RestartPause = [Math]::Min($State.RestartPause * 2, $setting.RestartMaxSeconds * 1000)
             # Without toffee-cli no picture reaches the GamePad: as if it went away.
             if ($State.Phase -eq 'Choosing') {
                 $State.Phase = 'Waiting'
-                $message += ' Die Spielauswahl schließt.'
+                $message += Get-Text ' The game picker closes.'
             }
             elseif ($State.Phase -in 'Playing', 'Paused') {
                 $State.Phase = 'Grace'
                 $State.GraceSince = $now
-                $message += " Nachlauf $($setting.GraceSeconds) s."
+                $message += Get-Text ' Grace period {0} s.' $setting.GraceSeconds
             }
             $State.NextGame = ''
             $actions.Add(@{ Kind = 'Log'; Message = $message })
@@ -381,12 +381,12 @@ function Step-Watcher {
             $State.PortOpen = $false
             $State.ReadyLines = 0
             $State.RunReady = $null
-            $message = 'Eine Kopplung braucht den Port der Brücke. Der Wächter gibt ihn frei.'
+            $message = Get-Text 'A pairing needs the port of the bridge. The watcher frees it.'
             # As when toffee-cli ends: without it no picture reaches the GamePad.
             if ($State.Phase -eq 'Choosing') { $State.Phase = 'Waiting' }
             elseif ($State.Phase -in 'Playing', 'Paused') {
                 $State.Phase = 'Grace'
-                $message += if ($State.Frozen) { ' Das Spiel bleibt so lange angehalten.' } else { ' Das Spiel läuft so lange weiter.' }
+                $message += if ($State.Frozen) { Get-Text ' The game stays paused meanwhile.' } else { Get-Text ' The game keeps running meanwhile.' }
             }
             $State.NextGame = ''
             $actions.Add(@{ Kind = 'Log'; Message = $message })
@@ -397,11 +397,11 @@ function Step-Watcher {
             $State.PortLent = $false
             $State.RestartPause = $setting.RestartMinSeconds * 1000
             $State.RestartAt = $now
-            $message = 'Die Kopplung ist vorbei. toffee-cli startet wieder.'
+            $message = Get-Text 'Pairing is over. toffee-cli starts again.'
             if ($State.Phase -eq 'Grace') {
                 # Pairing alone takes about 50 s (#161), so the whole grace time starts only now.
                 $State.GraceSince = $now
-                $message += " Nachlauf $($setting.GraceSeconds) s."
+                $message += Get-Text ' Grace period {0} s.' $setting.GraceSeconds
             }
             $actions.Add(@{ Kind = 'Log'; Message = $message })
             $actions.Add(@{ Kind = 'StopPairing' })
@@ -413,14 +413,14 @@ function Step-Watcher {
             $State.PickerOpen = $true
             $State.Frozen = $true
             $State.FrozenAt = $now
-            $actions.Add(@{ Kind = 'Log'; Message = 'HOME gedrückt. Das Spiel hält an.' })
+            $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'HOME pressed. The game pauses.') })
             $actions.Add(@{ Kind = 'PauseGame' })
         }
         'GameContinued' {
             if ($State.Phase -ne 'Paused') { break }
             $State.Phase = 'Playing'
             $State.Frozen = $false
-            $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel läuft weiter, nach $([Math]::Round(($now - $State.FrozenAt) / 1000)) s Pause." })
+            $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game continues after a pause of {0} s.' ([Math]::Round(($now - $State.FrozenAt) / 1000))) })
             $actions.Add(@{ Kind = 'ResumeGame' })
         }
         'GameChosen' {
@@ -431,7 +431,7 @@ function Step-Watcher {
                 $State.Killed = $false
                 $State.Frozen = $false
                 $State.NextGame = [string]$WatcherEvent.GameProfile
-                $actions.Add(@{ Kind = 'Log'; Message = "`"$($State.NextGame)`" ist gewählt. Das laufende Spiel wird geschlossen." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text '"{0}" is chosen. The running game is being closed.' $State.NextGame) })
                 # A frozen game cannot close.
                 $actions.Add(@{ Kind = 'ResumeGame' })
                 $actions.Add(@{ Kind = 'CloseGame' })
@@ -443,15 +443,15 @@ function Step-Watcher {
             if ($WatcherEvent['Blocker']) {
                 $State.Phase = 'Waiting'
                 $State.Blocker = [string]$WatcherEvent.Blocker
-                $actions.Add(@{ Kind = 'Log'; Message = "Spiel gewählt, aber $($WatcherEvent.Blocker) läuft inzwischen. Kein Spiel gestartet." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'Game chosen, but {0} is running by now. No game started.' $WatcherEvent.Blocker) })
                 break
             }
             $State.Phase = 'Playing'
             $State.StartAt = $now
             $gameProfile = [string]$WatcherEvent['GameProfile']
-            $message = if (-not $gameProfile) { 'Das Spiel startet.' }
-            elseif ($WatcherEvent['ByTime']) { "Keine Eingabe in $($setting.ChooseSeconds) s. `"$gameProfile`" startet." }
-            else { "`"$gameProfile`" ist gewählt und startet." }
+            $message = if (-not $gameProfile) { Get-Text 'The game starts.' }
+            elseif ($WatcherEvent['ByTime']) { Get-Text 'No input for {0} s. "{1}" starts.' $setting.ChooseSeconds $gameProfile }
+            else { Get-Text '"{0}" is chosen and starts.' $gameProfile }
             $actions.Add(@{ Kind = 'Log'; Message = $message })
             $actions.Add(@{ Kind = 'StartGame'; GameProfile = $gameProfile })
         }
@@ -460,7 +460,7 @@ function Step-Watcher {
                 # Without the picker nobody could let the game go on.
                 if ($State.Phase -eq 'Paused') { $State.Phase = 'Playing' }
                 $State.Frozen = $false
-                $actions.Add(@{ Kind = 'Log'; Message = "Die Pause geht nicht: $($WatcherEvent.Message) Das Spiel läuft weiter." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'Pausing does not work: {0} The game continues.' $WatcherEvent.Message) })
                 $actions.Add(@{ Kind = 'ResumeGame' })
                 $State.PickerOpen = $false
                 $actions.Add(@{ Kind = 'ClosePicker' })
@@ -470,7 +470,7 @@ function Step-Watcher {
             # Better the game of the settings than none.
             $State.Phase = 'Playing'
             $State.StartAt = $now
-            $actions.Add(@{ Kind = 'Log'; Message = "Die Spielauswahl geht nicht: $($WatcherEvent.Message) Das Spiel aus den Einstellungen startet." })
+            $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game picker does not work: {0} The game from the settings starts.' $WatcherEvent.Message) })
             $actions.Add(@{ Kind = 'StartGame'; GameProfile = '' })
         }
         'CurtainLost' {
@@ -479,13 +479,13 @@ function Step-Watcher {
             $message = [string]$WatcherEvent.Message
             if ($message -ne $State.CurtainLoss) {
                 $State.CurtainLoss = $message
-                $actions.Add(@{ Kind = 'Log'; Message = "Die Spielanzeige ist nicht verdeckt, am GamePad kann der Desktop zu sehen sein: $message" })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game display is not covered, the desktop may be visible on the GamePad: {0}' $message) })
             }
         }
         'GameStarted' {
             if ($WatcherEvent['Display']) {
                 $State.Window = New-WatcherWindow -Display ([string]$WatcherEvent.Display) -Since $now -Fullscreen ([bool]$WatcherEvent['Fullscreen'])
-                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel startet auf der Spielanzeige $($WatcherEvent.Display) (--display $($WatcherEvent.Index))." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game starts on the game display {0} (--display {1}).' $WatcherEvent.Display $WatcherEvent.Index) })
             }
             else {
                 # Nobody watches the window of the game, so nothing would say when it covers the picker.
@@ -496,7 +496,7 @@ function Step-Watcher {
             # Like a game that ended by itself: no new start until the GamePad was away once.
             $State.Phase = 'Waiting'
             $State.Armed = $false
-            $actions.Add(@{ Kind = 'Log'; Message = "Spiel nicht gestartet: $($WatcherEvent.Message) Neuer Versuch, wenn das GamePad einmal weg war." })
+            $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'Game not started: {0} Next try after the GamePad was gone once.' $WatcherEvent.Message) })
         }
         'GameWindow' {
             $window = $State.Window
@@ -507,7 +507,7 @@ function Step-Watcher {
                     if ($now - $window.Since -ge $script:WatcherWindowSeconds * 1000) {
                         $State.Window = $null
                         $gaveUpWindow = $true
-                        $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel zeigte nach $script:WatcherWindowSeconds s kein Fenster. Ob es auf der Spielanzeige liegt, ist nicht geprüft, und minimiert holt der Wächter es nicht zurück." })
+                        $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game showed no window after {0} s. Whether it is on the game display is unchecked, and the watcher does not bring it back when it is minimized.' $script:WatcherWindowSeconds) })
                     }
                     break
                 }
@@ -518,12 +518,12 @@ function Step-Watcher {
                     $State.CloseSince = $now
                     $State.Killed = $true
                     $State.Armed = $false
-                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel öffnete auf $display statt auf der Spielanzeige $($window.Display). Es wird beendet. Neuer Start erst, wenn das GamePad einmal weg war." })
+                    $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game opened on {0} instead of the game display {1}. It is being closed. It starts again only after the GamePad was gone once.' $display $window.Display) })
                     $actions.Add(@{ Kind = 'KillGame' })
                     break
                 }
                 $window.Checked = $true
-                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt auf der Spielanzeige.' })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game is on the game display.') })
             }
             # "Show desktop" minimizes every window it can and lays the desktop window over the others: the GamePad
             # shows the empty desktop (#16). Restoring the game is not enough, it lies under the desktop, and
@@ -544,12 +544,12 @@ function Step-Watcher {
                     $window.FullscreenSeen = $true
                     if ($window.Framed) {
                         $window.Framed = $false
-                        $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist wieder im Vollbild.' })
+                        $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game is in full screen again.') })
                     }
                 }
                 elseif ($window.Fullscreen -and $window.FullscreenSeen -and -not $window.Framed -and $null -ne $style) {
                     $window.Framed = $true
-                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel hat wieder Rahmen und Titelleiste (Stil $(Format-WindowStyle -Style $style)), obwohl es im Vollbild lief. Am GamePad ist das Bild nicht mehr voll." })
+                    $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game has its frame and title bar back (style {0}), although it ran in full screen. The picture no longer fills the GamePad.' $(Format-WindowStyle -Style $style)) })
                 }
                 $stalled = $WatcherEvent['Responding'] -eq $false
                 if (-not $stalled) {
@@ -564,7 +564,7 @@ function Step-Watcher {
                     if ($null -ne $window.WaitSince) { $window.WaitSince = $now }
                     if (-not $window.StallLogged -and $now - $window.StalledSince -ge $script:WatcherStallSeconds * 1000) {
                         $window.StallLogged = $true
-                        $actions.Add(@{ Kind = 'Log'; Message = "Das Fenster des Spiels antwortet seit $script:WatcherStallSeconds s nicht, etwa weil das Spiel lädt. Der Wächter heftet es an, sobald es wieder antwortet." })
+                        $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game''s window has not responded for {0} s, for example because the game is loading. The watcher pins it as soon as it responds again.' $script:WatcherStallSeconds) })
                     }
                 }
                 elseif (-not $WatcherEvent['Pinned']) {
@@ -572,12 +572,12 @@ function Step-Watcher {
                     if ($window.Fullscreen -and -not $window.FullscreenSeen -and -not $window.PinAnyway) {
                         if ($null -eq $window.WaitSince) {
                             $window.WaitSince = $now
-                            $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist noch nicht im Vollbild (Stil $(Format-WindowStyle -Style $style)). Der Wächter heftet es erst an, wenn es so weit ist, spätestens nach $script:WatcherFullscreenSeconds s." })
+                            $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game is not in full screen yet (style {0}). The watcher pins it only then, after {1} s at the latest.' $(Format-WindowStyle -Style $style) $script:WatcherFullscreenSeconds) })
                         }
                         if ($now - $window.WaitSince -ge $script:WatcherFullscreenSeconds * 1000) {
                             # Lichii falls back on a maximized window when fullscreen fails: better pinned than covered.
                             $window.PinAnyway = $true
-                            $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist nach $script:WatcherFullscreenSeconds s noch nicht im Vollbild (Stil $(Format-WindowStyle -Style $style)). Der Wächter heftet es trotzdem an, mit Rahmen und Titelleiste." })
+                            $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game is not in full screen after {0} s (style {1}). The watcher pins it anyway, with frame and title bar.' $script:WatcherFullscreenSeconds $(Format-WindowStyle -Style $style)) })
                         }
                         else { $pin = $false }
                     }
@@ -597,32 +597,32 @@ function Step-Watcher {
                 elseif ($window.Pinned -and -not $window.Held -and -not ($window.FullscreenSeen -and -not $fullscreen)) {
                     # Pinned counts once the window shows it with the style the watcher expected.
                     $window.Held = $true
-                    $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel liegt jetzt vor allen Fenstern seiner Anzeige und lässt sich nicht minimieren, damit „Desktop anzeigen“ es nicht verdeckt.' })
+                    $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game is now in front of all windows of its display and cannot be minimized, so that "Show desktop" does not cover it.') })
                 }
             }
             elseif ($display -and -not $onGameDisplay -and $window.Pinned) {
                 $window.Pinned = $false
                 $window.Held = $false
-                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel liegt auf $display statt auf der Spielanzeige. Der Wächter löst es: nicht mehr vor allen Fenstern, wieder minimierbar." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game is on {0} instead of the game display. The watcher releases it: no longer in front of all windows, can be minimized again.' $display) })
                 $actions.Add(@{ Kind = 'UnpinGame' })
             }
             if (-not $WatcherEvent['Minimized']) {
                 if ($display -and $null -ne $window.MinimizedSince) {
                     $window.MinimizedSince = $null
                     $window.GaveUp = $false
-                    $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist wieder zu sehen.' })
+                    $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game is visible again.') })
                 }
                 break
             }
             if ($window.GaveUp -or -not $onGameDisplay -or -not $running) { break }
             if ($null -eq $window.MinimizedSince) {
                 $window.MinimizedSince = $now
-                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel wurde minimiert, etwa über „Desktop anzeigen“. Der Wächter holt es zurück, ohne ihm den Fokus zu geben.' })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game was minimized, for example by "Show desktop". The watcher brings it back without giving it the focus.') })
             }
             elseif ($now - $window.MinimizedSince -ge $script:WatcherRestoreSeconds * 1000) {
                 # Something minimizes it again and again: no endless loop, and no flicker on the GamePad.
                 $window.GaveUp = $true
-                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist nach $script:WatcherRestoreSeconds s noch minimiert. Der Wächter versucht es erst wieder, wenn es einmal zu sehen war." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game is still minimized after {0} s. The watcher only tries again once it has been visible.' $script:WatcherRestoreSeconds) })
                 break
             }
             # Again on each report while it stays minimized.
@@ -642,21 +642,21 @@ function Step-Watcher {
                 if (-not $WatcherEvent['Blocker']) {
                     $State.Phase = 'Playing'
                     $State.StartAt = $now
-                    $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist beendet. `"$next`" startet." })
+                    $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game has ended. "{0}" starts.' $next) })
                     $actions.Add(@{ Kind = 'StartGame'; GameProfile = $next })
                     break
                 }
                 # Lichii was opened on the PC during the pause. The picker comes back once it is closed.
                 $State.Blocker = [string]$WatcherEvent.Blocker
-                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel ist beendet, aber $($WatcherEvent.Blocker) läuft inzwischen. Kein Spiel gestartet." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game has ended, but {0} is running by now. No game started.' $WatcherEvent.Blocker) })
             }
             elseif ($State.Phase -eq 'Closing') {
-                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel ist beendet.' })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game has ended.') })
             }
             else {
                 # Ended by itself (Playing, Grace): no new start until the GamePad was away once.
                 $State.Armed = $false
-                $actions.Add(@{ Kind = 'Log'; Message = 'Das Spiel endete von selbst. Neuer Start erst, wenn das GamePad einmal weg war.' })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game ended by itself. It starts again only after the GamePad was gone once.') })
             }
             $State.Phase = 'Waiting'
         }
@@ -670,7 +670,7 @@ function Step-Watcher {
                 $State.Phase = 'Closing'
                 $State.CloseSince = $now
                 $State.Killed = $false
-                $actions.Add(@{ Kind = 'Log'; Message = 'Nachlauf vorbei. Das Spiel wird geschlossen.' })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The grace period is over. The game is being closed.') })
                 if ($State.Frozen) {
                     $State.Frozen = $false
                     $actions.Add(@{ Kind = 'ResumeGame' })
@@ -679,7 +679,7 @@ function Step-Watcher {
             }
             elseif ($State.Phase -eq 'Closing' -and -not $State.Killed -and $now - $State.CloseSince -ge $setting.KillSeconds * 1000) {
                 $State.Killed = $true
-                $actions.Add(@{ Kind = 'Log'; Message = "Das Spiel schloss sich nicht in $($setting.KillSeconds) s und wird hart beendet." })
+                $actions.Add(@{ Kind = 'Log'; Message = (Get-Text 'The game did not close within {0} s and is ended by force.' $setting.KillSeconds) })
                 $actions.Add(@{ Kind = 'KillGame' })
             }
         }

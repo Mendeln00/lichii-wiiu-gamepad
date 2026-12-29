@@ -17,7 +17,7 @@
         [Parameter(Mandatory)][string]$DsuServer
     )
 
-    $invalid = "Der DSU-Server `"$DsuServer`" ist keine IPv4-Adresse mit Port wie 127.0.0.1:26760. Lichii verbindet sich nur mit solchen Adressen."
+    $invalid = Get-Text 'The DSU server "{0}" is not an IPv4 address with a port such as 127.0.0.1:26760. Lichii only connects to such addresses.' $DsuServer
     if ($DsuServer -notmatch '^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{1,5})$') { throw $invalid }
     $octets = @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3], [int]$Matches[4])
     $port = [int]$Matches[5]

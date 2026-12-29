@@ -3,20 +3,27 @@
 .SYNOPSIS
     Prints whether Toffee has a release that nobody tested on the GamePad yet, and whether the watcher starts the newest.
 .DESCRIPTION
-    The setup always loads the newest release of Toffee, and this project cannot withdraw a bad one (ADR 0006). So a
-    new release should be tested soon. This asks GitHub for the releases, reads the tested version from the bill of
-    materials and which toffee-cli the watcher starts. It changes nothing. The SessionStart hook runs it.
+    The setup always loads the newest release of the repository in the bill of materials (ADR 0006), so a new one
+    should be tested soon. This asks GitHub for the releases, reads the tested version from the bill of materials and
+    which toffee-cli the watcher starts. When the repository is our fork, it also looks at its daily build. It changes
+    nothing. The SessionStart hook runs it.
 .PARAMETER BillOfMaterialsPath
     The bill of materials of the host module. Defaults to the one in this checkout.
 .PARAMETER WatcherConfigPath
     The settings of the watcher.
+.PARAMETER Fork
+    Our fork of Toffee, as owner/name.
+.PARAMETER Workflow
+    The file name of the workflow that builds there every day.
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File tools/toffee-release/Get-ToffeeReleaseStatus.ps1
 #>
 [CmdletBinding()]
 param(
     [string]$BillOfMaterialsPath,
-    [string]$WatcherConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json')
+    [string]$WatcherConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json'),
+    [string]$Fork = 'Mendeln00/toffee_wiiu',
+    [string]$Workflow = 'lichii-build.yml'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -46,6 +53,8 @@ try {
     $bridge = ([IO.File]::ReadAllText($BillOfMaterialsPath) | ConvertFrom-Json).bridge
     $releases = Invoke-GitHubApi "repos/$($bridge.repository)/releases?per_page=30"
     $installed = Get-InstalledToffeeVersion $WatcherConfigPath
+    $runs = @()
+    if ($bridge.repository -eq $Fork) { $runs = @((Invoke-GitHubApi "repos/$Fork/actions/workflows/$Workflow/runs?per_page=10").workflow_runs) }
 }
 catch {
     "Toffee: Abfrage fehlgeschlagen ($($_.Exception.Message))."
@@ -53,3 +62,4 @@ catch {
 }
 
 Get-ToffeeReleaseReport -Release @($releases) -TestedVersion $bridge.testedVersion -InstalledVersion $installed
+if ($bridge.repository -eq $Fork) { Get-ToffeeRunReport -Run $runs -Repository $Fork -Workflow $Workflow }

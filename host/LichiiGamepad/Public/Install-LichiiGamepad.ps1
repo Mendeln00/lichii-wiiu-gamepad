@@ -22,7 +22,7 @@
            game display on as the Toffee app does, and only when that fails leads through extending it by hand. Then Set-LichiiGamepadGameDisplay.
         9. Wächter: lists the game profiles with numbers, asks for one and runs Register-LichiiGamepadWatcher with the
            loaded toffee-cli and -Start.
-        10. Diagnose: Test-LichiiGamepadHost -Detailed, whose checks it returns.
+        10. Diagnosis: Test-LichiiGamepadHost -Detailed, whose checks it returns.
         Between steps 9 and 10 it deletes the folders of old versions of Toffee that nobody needs any more. The current
         one, the one the watcher starts and the previous one stay (#212).
         Before step 2 it shows the list of changes to the PC and asks. -WhatIf shows the list only.
@@ -103,22 +103,22 @@
     $notePath = Join-Path $DataPath 'setup.json'
 
     $say = { Write-Information -MessageData $args[0] -InformationAction Continue }
-    $header = { & $say "`n== Schritt $($args[0].Number) von 10: $($args[0].Title) ==" }
+    $header = { & $say (Get-Text "`n== Step {0} of 10: {1} ==" $($args[0].Number) $($args[0].Title)) }
     $readProfiles = {
         if (-not (Test-Path -LiteralPath $GameProfilePath -PathType Leaf)) { return }
         try { ConvertFrom-GameProfileList -Json ([System.IO.File]::ReadAllText($GameProfilePath)) }
         catch {
             # Step 7 makes the list anew, so a broken one is no reason to stop.
             if ($Redo -contains 'GameProfiles') { return }
-            throw "$($_.Exception.Message) Datei: $GameProfilePath. Neu anlegen: im Fenster `"Reparieren`", Spielprofile, oder Install-LichiiGamepad -Redo GameProfiles."
+            throw (Get-Text '{0} File: {1}. To create it anew: "Repair" in the window, game profiles, or Install-LichiiGamepad -Redo GameProfiles.' $_.Exception.Message $GameProfilePath)
         }
     }
     $readText = { if (Test-Path -LiteralPath $args[0] -PathType Leaf) { [System.IO.File]::ReadAllText($args[0]) } else { '' } }
 
     # --- Step 1: check the PC. Reads only. -------------------------------------------------------------------
-    & $say '== Schritt 1 von 10: PC prüfen =='
+    & $say (Get-Text '== Step 1 of 10: Check PC ==')
     try {
-        if (-not (Test-Windows64Bit)) { throw 'Die Einrichtung braucht Windows mit 64 Bit, wie Lichii und Toffee.' }
+        if (-not (Test-Windows64Bit)) { throw (Get-Text 'The setup needs 64-bit Windows, as Lichii and Toffee do.') }
         # Step 6 would stop for a running game. Better before a repair takes away its sound or its display.
         if (-not $WhatIfPreference) { Assert-LichiiNotRunning -ConfigPath $LichiiConfigPath }
         $billOfMaterials = Read-BillOfMaterials
@@ -130,29 +130,29 @@
         # Lichii: from the parameter, else from the game profiles, else asked.
         $profiles = @(& $readProfiles)
         if ($LichiiPath) {
-            if (-not (Test-Path -LiteralPath $LichiiPath -PathType Leaf)) { throw "lichii.exe wurde nicht gefunden: $LichiiPath" }
+            if (-not (Test-Path -LiteralPath $LichiiPath -PathType Leaf)) { throw (Get-Text 'lichii.exe was not found: {0}' $LichiiPath) }
         }
         else {
             $LichiiPath = @($profiles | Where-Object { $_.LichiiProgram -and $_.ExecutablePath } | ForEach-Object {
                     Join-Path (Split-Path -Parent $_.ExecutablePath) 'lichii.exe'
                 } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }) | Select-Object -First 1
             for ($try = 1; -not $LichiiPath; $try++) {
-                $answer = Resolve-LichiiPathAnswer -Answer (Read-SetupAnswer -Prompt 'Pfad zu lichii.exe oder zum Ordner von Lichii' -Kind LichiiPath)
+                $answer = Resolve-LichiiPathAnswer -Answer (Read-SetupAnswer -Prompt (Get-Text 'Path to lichii.exe or to the folder of Lichii') -Kind LichiiPath)
                 if ($answer -and (Test-Path -LiteralPath $answer -PathType Leaf)) {
                     $LichiiPath = $answer
                     break
                 }
                 $where = if ($answer) { ": $answer" } else { '' }
                 if ($try -ge 3) {
-                    throw "lichii.exe wurde nicht gefunden$where. Lichii selbst installieren, aus seiner offiziellen Quelle, einmal starten und die Einrichtung neu starten."
+                    throw (Get-Text 'lichii.exe was not found{0}. Install Lichii yourself, from its official source, start it once and start the setup again.' $where)
                 }
-                & $say "lichii.exe gibt es dort nicht$where"
+                & $say (Get-Text 'There is no lichii.exe there{0}' $where)
             }
         }
         $LichiiPath = (Resolve-Path -LiteralPath $LichiiPath).ProviderPath
         $edenCli = Join-Path (Split-Path -Parent $LichiiPath) 'eden-cli.exe'
         if (-not (Test-Path -LiteralPath $edenCli -PathType Leaf)) {
-            throw "eden-cli.exe fehlt neben lichii.exe: $edenCli. Es gehört zum Windows-Release von Lichii. Lichii vollständig entpacken."
+            throw (Get-Text 'eden-cli.exe is missing next to lichii.exe: {0}. It is part of Lichii''s Windows release. Unpack Lichii completely.' $edenCli)
         }
 
         # Lichii was started once, and has games folders.
@@ -160,16 +160,16 @@
         $entered = @(Get-LichiiGameFolder -QtConfig $qtConfig)
         $gameFolders = @($entered | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
         foreach ($folder in @($entered | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Container) })) {
-            Write-Warning "Den Spieleordner aus Lichii gibt es nicht, die Einrichtung überspringt ihn: $folder"
+            Write-Warning (Get-Text 'This games folder from Lichii does not exist, the setup skips it: {0}' $folder)
         }
         if ($gameFolders.Count -eq 0) {
-            $which = if ($entered.Count -gt 0) { 'Keinen der Spieleordner aus Lichii gibt es' } else { 'In Lichii ist kein Spieleordner eingetragen' }
-            throw "$which. In Lichii einen Spieleordner hinzufügen (Doppelklick in die Spieleliste), Lichii beenden und die Einrichtung neu starten."
+            $which = if ($entered.Count -gt 0) { Get-Text 'None of the games folders from Lichii exists' } else { Get-Text 'No games folder is entered in Lichii' }
+            throw (Get-Text '{0}. Add a games folder in Lichii (double-click the game list), close Lichii and start the setup again.' $which)
         }
 
         # The bridge: the newest release in its folder, or the one that lies in the folder given.
         $releases = @()
-        $listError = 'Dort liegt kein vollständiges Release.'
+        $listError = Get-Text 'There is no complete release there.'
         try { $releases = @(Get-BridgeRelease -Repository $bridge.Repository) }
         catch { $listError = $_.Exception.Message }
         $builds = @(Select-BridgeBuild -Bridge $bridge -Release $releases -Noted $note.Build)
@@ -185,15 +185,15 @@
         $releaseUrl = Get-BridgeReleaseUrl -Repository $build.Repository -Version $version
         $listed = @($releases | Where-Object { $_.tag_name -eq "v$version" }).Count -gt 0
         if (-not $listed) {
-            Write-Warning "Das neueste Toffee ließ sich nicht ermitteln ($($bridge.Repository) auf GitHub): $listError Die Einrichtung nimmt v$version."
+            Write-Warning (Get-Text 'The newest Toffee could not be determined ({0} on GitHub): {1} The setup takes v{2}.' $bridge.Repository $listError $version)
         }
         if ($ToffeePath) {
             $bad = @($bridgeFiles | Where-Object { $_.Status -ne 'Valid' } | ForEach-Object {
-                    if ($_.Status -eq 'Missing') { "$($_.Name) fehlt" }
-                    else { "$(Split-Path -Leaf $_.Path) hat die Prüfsumme $($_.Actual), richtig ist $($_.Sha256)" }
+                    if ($_.Status -eq 'Missing') { Get-Text '{0} is missing' $_.Name }
+                    else { Get-Text '{0} has the checksum {1}, the right one is {2}' $(Split-Path -Leaf $_.Path) $_.Actual $_.Sha256 }
                 })
             if ($bad.Count -gt 0) {
-                throw "Im Ordner $bridgeFolder stimmt Toffee $version nicht: $($bad -join '; '). Die Dateien gibt es hier: $releaseUrl"
+                throw (Get-Text 'Toffee {1} in the folder {0} is not right: {2}. The files are available here: {3}' $bridgeFolder $version ($bad -join '; ') $releaseUrl)
             }
         }
         $cli = @($bridgeFiles | Where-Object { $_.Kind -eq 'Cli' })[0].Path
@@ -203,8 +203,7 @@
         # The audio device: the app of FxSound would make it audible (Install-LichiiGamepadAudioDevice).
         $fxSound = @(Find-FxSoundApp -Program @(Get-InstalledProgram))
         if ($fxSound.Count -gt 0) {
-            throw ("Die App von FxSound ist installiert ($(($fxSound | ForEach-Object { $_.DisplayName }) -join ', ')). Sie macht das Tongerät zum Standardgerät " +
-                'und spielt es hörbar ab. Erst die App deinstallieren, dann die Einrichtung neu starten.')
+            throw (Get-Text 'The FxSound app is installed ({0}). It makes the audio device the default device and plays it aloud. Uninstall the app first, then start the setup again.' (($fxSound | ForEach-Object { $_.DisplayName }) -join ', '))
         }
         $audioState = Read-AudioDeviceState -Path $AudioDeviceStatePath
         $audioPlan = Get-AudioDeviceSetupPlan -Device @(Get-AudioDriverDevice -HardwareId $audio.HardwareId) -State $audioState -HardwareId $audio.HardwareId -Version $audio.Version
@@ -229,13 +228,13 @@
         $driverFolder = Join-Path $env:LOCALAPPDATA "LichiiGamepad\audio-driver\$($audio.Version)"
         $loadDriver = ($audioPlan.Action -eq 'Install' -or $audioAgain) -and -not (Test-AudioDriverPackage -Path $driverFolder -Audio $audio)
         if (($missing.Count -gt 0 -or $loadDriver -or $loadDisplayDriver) -and -not (Test-InternetAccess)) {
-            $message = 'GitHub ist nicht erreichbar. Von dort lädt die Einrichtung'
+            $message = Get-Text 'GitHub cannot be reached. From there the setup downloads'
             $what = @()
             if ($missing.Count -gt 0) { $what += "Toffee $version" }
-            if ($loadDriver) { $what += 'den Treiber des Tongeräts' }
-            if ($loadDisplayDriver) { $what += 'den Anzeigetreiber' }
-            $message += " $(($what -join ', ') -replace ', ([^,]+)$', ' und $1'). Die Verbindung prüfen und die Einrichtung neu starten."
-            if ($missing.Count -gt 0) { $message += " Toffee lässt sich auch von Hand laden ($releaseUrl) und mit -ToffeePath angeben." }
+            if ($loadDriver) { $what += Get-Text 'the driver of the audio device' }
+            if ($loadDisplayDriver) { $what += Get-Text 'the display driver' }
+            $message += Get-Text ' {0}. Check the connection and start the setup again.' (($what -join ', ') -replace ', ([^,]+)$', (Get-Text ' and $1'))
+            if ($missing.Count -gt 0) { $message += Get-Text ' You can also download Toffee by hand ({0}) and name its folder with -ToffeePath.' $releaseUrl }
             throw $message
         }
 
@@ -263,12 +262,12 @@
         $oldBridge = @(& $selectOldBridge)
     }
     catch {
-        throw "$($_.Exception.Message) Die Einrichtung hat nichts geändert."
+        throw (Get-Text '{0} The setup changed nothing.' $_.Exception.Message)
     }
-    & $say "Windows mit 64 Bit, Lichii in $(Split-Path -Parent $LichiiPath), $($gameFolders.Count) Spieleordner aus Lichii."
+    & $say (Get-Text '64-bit Windows, Lichii in {0}, {1} games folder(s) from Lichii.' $(Split-Path -Parent $LichiiPath) $gameFolders.Count)
     if ($listed -and -not $ToffeePath) {
-        $tested = if ($version -eq $bridge.TestedVersion) { 'am GamePad geprüft.' } else { "am GamePad geprüft ist zuletzt v$($bridge.TestedVersion)." }
-        & $say "Neuestes Toffee: v$version, $tested"
+        $tested = if ($version -eq $bridge.TestedVersion) { Get-Text 'tested on the GamePad.' } else { Get-Text 'the last one tested on the GamePad is v{0}.' $bridge.TestedVersion }
+        & $say (Get-Text 'Newest Toffee: v{0}, {1}' $version $tested)
     }
 
     $plan = @(Get-SetupPlan -State ([pscustomobject]@{
@@ -310,7 +309,7 @@
     foreach ($item in $plan) { $step[$item.Id] = $item }
 
     & $say ("`n" + (Format-SetupPlan -Step $plan) + "`n")
-    if (-not $PSCmdlet.ShouldProcess('diesem PC', 'Einrichtung mit den genannten Änderungen ausführen')) { return }
+    if (-not $PSCmdlet.ShouldProcess((Get-Text 'this PC'), (Get-Text 'Run the setup with the changes named'))) { return }
 
     $current = $null
     $stoppedWatcher = $false
@@ -328,17 +327,17 @@
         if (Test-Path -LiteralPath $args[0] -PathType Leaf) {
             $backup = '{0}.{1:yyyyMMdd-HHmmss}.bak' -f $args[0], (Get-Date)
             Move-Item -LiteralPath $args[0] -Destination $backup -Force -ErrorAction Stop
-            & $say "Die alte Datei liegt als Backup daneben: $backup"
+            & $say (Get-Text 'The old file is next to it as a backup: {0}' $backup)
         }
     }
     try {
         # --- Step 2: the bridge ----------------------------------------------------------------------------------
         $current = $step.Bridge
         & $header $current
-        if ($current.Status -eq 'Done') { & $say "Erledigt: $($current.Note)" }
+        if ($current.Status -eq 'Done') { & $say (Get-Text 'Done: {0}' $current.Note) }
         else {
             Save-BridgeRelease -State $bridgeFiles -ReleaseUrl $releaseUrl -Confirm:$false
-            & $say "Toffee $version ist geladen und geprüft: $bridgeFolder"
+            & $say (Get-Text 'Toffee {0} is downloaded and checked: {1}' $version $bridgeFolder)
         }
         $before = ConvertTo-SetupNote -Note $note
         $note.Build = $build
@@ -348,38 +347,36 @@
         # --- Step 3: flash the board -----------------------------------------------------------------------------
         $current = $step.Flash
         & $header $current
-        if ($current.Status -eq 'Done') { & $say "Erledigt: $($current.Note)" }
+        if ($current.Status -eq 'Done') { & $say (Get-Text 'Done: {0}' $current.Note) }
         else {
             # Flashing and pairing need the port of the board, which a running watcher or the Toffee app holds.
             . $stopWatcher
             if (@(Get-ToffeeAppProcess).Count -gt 0) {
-                & $say 'Die Toffee-App läuft und hält den Port des Boards. Bitte schließen, die Einrichtung wartet.'
+                & $say (Get-Text 'The Toffee app is running and holds the port of the board. Please close it, the setup waits.')
                 Wait-ToffeeAppExit
             }
             $port = Wait-BridgePort
-            & $say "Flashe die Firmware von Toffee $version auf das Board an $port. Das dauert etwa eine halbe Minute."
+            & $say (Get-Text 'Flashing the firmware of Toffee {0} onto the board on {1}. This takes about half a minute.' $version $port)
             Write-BridgeFirmware -ZipPath $firmware -Port $port -Confirm:$false
             $note.FlashedVersion = $version
             $note.FlashedFirmware = $build.FirmwareKey
             # Now the board does not have the firmware of a toffee-cli chosen by hand any more. Step 9 replaces that one.
             $note.ToffeeCliPath = $watcherToffee
             Save-SetupNote -Path $notePath -Note $note
-            & $say 'Das Board ist geflasht.'
+            & $say (Get-Text 'The board is flashed.')
         }
 
         # --- Step 4: pair the GamePad ---------------------------------------------------------------------------
         $current = $step.Pair
         & $header $current
-        if ($current.Status -eq 'Done') { & $say "Erledigt: $($current.Note)" }
+        if ($current.Status -eq 'Done') { & $say (Get-Text 'Done: {0}' $current.Note) }
         else {
             . $stopWatcher
             if (@(Get-ToffeeAppProcess).Count -gt 0) {
-                & $say 'Die Toffee-App läuft und hält den Port des Boards. Bitte schließen, die Einrichtung wartet.'
+                & $say (Get-Text 'The Toffee app is running and holds the port of the board. Please close it, the setup waits.')
                 Wait-ToffeeAppExit
             }
-            & $say ("Das Board steckt am PC, am nativen USB-Port. Das GamePad einschalten. Gleich erscheinen hier vier Symbole. Dann SYNC hinten am GamePad drücken " +
-                "und die Symbole am GamePad eingeben. Zeitlimit: $PairTimeoutSeconds s.`n" +
-                'Die Brücke vergisst ihr bisheriges GamePad schon beim Start. Bricht das Koppeln ab, koppelt ein neuer Lauf der Einrichtung erneut.')
+            & $say (Get-Text "The board is plugged into the PC, at its native USB port. Switch the GamePad on. Four symbols appear here in a moment. Then press SYNC on the back of the GamePad and enter the symbols on the GamePad. Time limit: {0} s.`nThe bridge forgets the GamePad it knew right at the start. If pairing stops halfway, a new run of the setup pairs again." $PairTimeoutSeconds)
             # The bridge forgets its GamePad right at the start of pair; until "paired" it is not paired.
             $note.Paired = $false
             Save-SetupNote -Path $notePath -Note $note
@@ -395,16 +392,16 @@
         # The messages of both commands name the next steps by hand; the setup runs them itself.
         if ($audioAgain) {
             . $stopWatcher
-            & $say 'Entferne das Tongerät und richte es neu ein. Windows fragt dafür zweimal nach (UAC, Programm: PowerShell): beide Male Ja.'
+            & $say (Get-Text 'Removing the audio device and setting it up anew. Windows asks twice for that (UAC, program: PowerShell): Yes both times.')
             Uninstall-LichiiGamepadAudioDevice -StatePath $AudioDeviceStatePath -Confirm:$false 6>&1 | Skip-InformationRecord
         }
-        elseif ($audioPlan.Action -eq 'Install') { & $say 'Richte das Tongerät ein. Windows fragt dafür nach (UAC, Programm: PowerShell): Ja.' }
+        elseif ($audioPlan.Action -eq 'Install') { & $say (Get-Text 'Setting up the audio device. Windows asks for that (UAC, program: PowerShell): Yes.') }
         $device = Install-LichiiGamepadAudioDevice -StatePath $AudioDeviceStatePath -Confirm:$false 6>&1 | Skip-InformationRecord
         if (-not $device.EndpointName) {
-            throw 'Windows meldet zum Tongerät noch kein Wiedergabegerät. Windows neu starten, dann die Einrichtung erneut starten.'
+            throw (Get-Text 'Windows reports no playback device for the audio device yet. Restart Windows, then start the setup again.')
         }
-        $lead = if ($current.Status -eq 'Done') { "Erledigt: $($current.Note)" } else { 'Das Tongerät ist eingerichtet.' }
-        & $say "$lead In Windows heißt es `"$($device.EndpointName)`"."
+        $lead = if ($current.Status -eq 'Done') { (Get-Text 'Done: {0}' $current.Note) } else { Get-Text 'The audio device is set up.' }
+        & $say (Get-Text '{0} In Windows it is called "{1}".' $lead $device.EndpointName)
 
         # --- Step 6: Lichii's settings for the GamePad -------------------------------------------------------------
         $current = $step.LichiiConfig
@@ -423,29 +420,28 @@
                 -GameProfilePath $GameProfilePath -Confirm:$false 6>&1 | Skip-InformationRecord)
         $names = @(@(& $readProfiles) | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { $_.Name })
         if ($names.Count -eq 0) {
-            throw ('In den Spieleordnern aus Lichii und ihren Unterordnern ist kein Spiel, das die Einrichtung erkennt: .xci, .xcz, .nsp oder .nsz eines Basisspiels, ' +
-                'oder ein entpacktes Spiel. Spiele dort ablegen, dann die Einrichtung erneut starten.')
+            throw (Get-Text 'The games folders from Lichii and their subfolders contain no game the setup recognizes: .xci, .xcz, .nsp or .nsz of a base game, or an unpacked game. Put games there, then start the setup again.')
         }
         if ($added.Count -gt 0) {
-            & $say ("Neue Spielprofile:`n" + (@($added | ForEach-Object { '  ' + $_.Name }) -join "`n"))
+            & $say ((Get-Text "New game profiles:`n") + (@($added | ForEach-Object { '  ' + $_.Name }) -join "`n"))
         }
-        & $say "Spielprofile in der Liste: $($names.Count). Liste: $GameProfilePath"
+        & $say (Get-Text 'Game profiles in the list: {0}. List: {1}' $names.Count $GameProfilePath)
 
         # --- Step 8: the game display -------------------------------------------------------------------------------
         $current = $step.GameDisplay
         & $header $current
-        if ($current.Status -eq 'Done') { & $say "Erledigt: $($current.Note)" }
+        if ($current.Status -eq 'Done') { & $say (Get-Text 'Done: {0}' $current.Note) }
         else {
             if ($driverAgain) { . $stopWatcher }
             if ($driverAgain -or (-not (Test-DisplayDriverDevice -HardwareId $displayDriver.HardwareId) -and -not (@(Find-GameDisplay -Display @(Get-DisplayLayout) -Name $displayName).Count -gt 0))) {
                 $folder = Save-DisplayDriverPackage -DisplayDriver $displayDriver -Path (Join-Path $DataPath "display-driver\$($displayDriver.Tag)") -Confirm:$false
-                $prompt = "Installiere den $($displayDriver.Name) $($displayDriver.Tag) mit Toffee. Windows fragt dafür nach (UAC, Programm: Toffee, Herausgeber unbekannt): Ja."
+                $prompt = Get-Text 'Installing the {0} {1} with Toffee. Windows asks for that (UAC, program: Toffee, publisher unknown): Yes.' $displayDriver.Name $displayDriver.Tag
                 if (-not (Test-DisplayDriverCurrent -HardwareId $displayDriver.HardwareId -Folder $folder)) {
-                    $prompt += "`nDanach kann die Windows-Sicherheit fragen, ob du diese Gerätesoftware installieren möchtest (Herausgeber: SignPath Foundation): Installieren."
+                    $prompt += Get-Text "`nAfter that, Windows Security may ask whether you want to install this device software (publisher: SignPath Foundation): choose Install."
                 }
                 & $say $prompt
                 Install-DisplayDriver -AppPath $app -Folder $folder -Confirm:$false
-                & $say 'Der Anzeigetreiber ist installiert.'
+                & $say (Get-Text 'The display driver is installed.')
             }
             $active = { @(Find-GameDisplay -Display @(Get-DisplayLayout) -Name $displayName).Count -gt 0 }
             if (-not (& $active)) {
@@ -458,21 +454,18 @@
                     Start-Sleep -Seconds 1
                 }
                 for ($try = 0; $code -eq 0 -and $try -lt 10 -and -not (& $active); $try++) { Start-Sleep -Seconds 1 }
-                if (& $active) { & $say "Die Spielanzeige `"$displayName`" ist eingeschaltet." }
+                if (& $active) { & $say (Get-Text 'The game display "{0}" is on.' $displayName) }
                 else { Write-Verbose "Turning the game display on gave code $code." }
             }
             if (-not (& $active)) {
                 Open-DisplaySetting
-                & $say ("Die Spielanzeige `"$displayName`" ließ sich nicht von selbst einschalten. Bitte von Hand erweitern:`n" +
-                    "  Win+P drücken und `"Erweitern`" wählen. Oder in den offenen Anzeigeeinstellungen unter `"Mehrere Bildschirme`" `"Diese Anzeigen erweitern`" wählen`n" +
-                    "  und in der Abfrage danach `"Änderungen beibehalten`" klicken, sonst stellt Windows nach 15 Sekunden zurück.`n" +
-                    '  Hauptanzeige bleibt der Bildschirm des PCs.')
+                & $say (Get-Text "The game display `"{0}`" could not be turned on automatically. Please extend it by hand:`n  Press Win+P and choose `"Extend`". Or choose `"Extend these displays`" under `"Multiple displays`" in the display settings that are open`n  and click `"Keep changes`" in the question after it, otherwise Windows reverts after 15 seconds.`n  The main display stays the screen of the PC." $displayName)
                 for ($try = 1; ; $try++) {
-                    $null = Read-SetupAnswer -Prompt 'Enter drücken, sobald die Spielanzeige erweitert ist' -Kind Continue
+                    $null = Read-SetupAnswer -Prompt (Get-Text 'Press Enter as soon as the game display is extended') -Kind Continue
                     if (& $active) { break }
                     $displays = @(Get-DisplayLayout | ForEach-Object { "$($_.Name) ($($_.GdiName))" }) -join ', '
-                    if ($try -ge 3) { throw "Die Spielanzeige `"$displayName`" ist nicht aktiv. Aktive Anzeigen: $displays." }
-                    & $say "Die Spielanzeige `"$displayName`" ist noch nicht aktiv. Aktive Anzeigen: $displays."
+                    if ($try -ge 3) { throw (Get-Text 'The game display "{0}" is not active. Active displays: {1}.' $displayName $displays) }
+                    & $say (Get-Text 'The game display "{0}" is not active yet. Active displays: {1}.' $displayName $displays)
                 }
             }
             Set-LichiiGamepadGameDisplay -WatcherConfigPath $WatcherConfigPath -Confirm:$false
@@ -491,32 +484,32 @@
         $watcherState = Get-WatcherSetupState -Setting $watcherSetting -TaskArgument (Get-WatcherTaskArgument) -ModulePath (Get-WatcherModulePath) -ToffeeCliPath $cli `
             -ProfileName $names -AudioDevice $audioDevice
         if ($watcherState.Current -and $Redo -notcontains 'Watcher' -and (-not $GameProfile -or $GameProfile -ceq $watcherState.GameProfile)) {
-            & $say "Erledigt: Der Wächter ist angemeldet. Vorgewählt ist `"$($watcherState.GameProfile)`", bis du etwas anderes spielst."
+            & $say (Get-Text 'Done: the watcher is registered. Preselected is "{0}" until you play something else.' $watcherState.GameProfile)
             if (-not (Test-WatcherRunning)) {
                 Start-WatcherTask -Confirm:$false
-                & $say 'Der Wächter läuft wieder.'
+                & $say (Get-Text 'The watcher is running again.')
             }
         }
         else {
             $choice = $null
             if ($GameProfile) {
                 if ($names -cnotcontains $GameProfile) {
-                    throw "Das Spielprofil `"$GameProfile`" gibt es nicht, oder es startet nicht eden-cli. Zur Wahl stehen:`n$(Format-GameProfileMenu -Name $names)"
+                    throw (Get-Text "There is no game profile `"{0}`", or it does not start eden-cli. You can choose from:`n{1}" $GameProfile $(Format-GameProfileMenu -Name $names))
                 }
                 $choice = $GameProfile
             }
             elseif ($watcherState.GameProfile -and $Redo -notcontains 'Watcher') {
                 $choice = $watcherState.GameProfile
-                & $say "Vorgewählt bleibt `"$choice`". Welches Spiel startet, wählst du am GamePad."
+                & $say (Get-Text 'Preselected stays "{0}". You choose on the GamePad which game starts.' $choice)
             }
             elseif ($names.Count -eq 1) {
                 $choice = $names[0]
-                & $say "Es gibt ein Spielprofil, der Wächter startet es: `"$choice`"."
+                & $say (Get-Text 'There is one game profile, the watcher starts it: "{0}".' $choice)
             }
             else {
-                & $say ("Welches Spiel ist am GamePad vorgewählt, bis du etwas anderes spielst?`n" + (Format-GameProfileMenu -Name $names))
+                & $say ((Get-Text "Which game is preselected on the GamePad until you play something else?`n") + (Format-GameProfileMenu -Name $names))
                 while (-not $choice) {
-                    $choice = Resolve-GameProfileChoice -Name $names -Answer (Read-SetupAnswer -Prompt "Nummer (1 bis $($names.Count))" -Kind GameProfile -Choice $names)
+                    $choice = Resolve-GameProfileChoice -Name $names -Answer (Read-SetupAnswer -Prompt (Get-Text 'Number (1 to {0})' $names.Count) -Kind GameProfile -Choice $names)
                 }
             }
 
@@ -534,7 +527,7 @@
                 }
             }
             Register-LichiiGamepadWatcher @register
-            & $say 'Der Wächter ist angemeldet und läuft.'
+            & $say (Get-Text 'The watcher is registered and running.')
         }
         if ($note.ToffeeCliPath -ne $cli) {
             $note.ToffeeCliPath = $cli
@@ -543,7 +536,7 @@
         $finished = $true
     }
     catch {
-        throw "Schritt $($current.Number) ($($current.Title)) ist nicht fertig: $($_.Exception.Message)`nEin neuer Lauf der Einrichtung macht hier weiter."
+        throw (Get-Text "Step {0} ({1}) is not finished: {2}`nA new run of the setup goes on from here." $current.Number $current.Title $_.Exception.Message)
     }
     finally {
         # A watcher stopped for a step runs again, also after a failure.
@@ -551,7 +544,7 @@
             try {
                 if (-not (Test-WatcherRunning)) { Start-WatcherTask -Confirm:$false }
             }
-            catch { Write-Warning "Der Wächter ließ sich nicht wieder starten: $($_.Exception.Message)" }
+            catch { Write-Warning (Get-Text 'The watcher could not be started again: {0}' $_.Exception.Message) }
         }
     }
 
@@ -561,15 +554,15 @@
     if ($oldBridge.Count -gt 0) { Remove-BridgeFolder -Folder $oldBridge -Confirm:$false }
 
     # --- Step 10: diagnose -------------------------------------------------------------------------------------------
-    & $header $step.Diagnose
+    & $header $step.Diagnosis
     $checks = @(Test-LichiiGamepadHost -LichiiPath $LichiiPath -GameProfilePath $GameProfilePath -LichiiConfigPath $LichiiConfigPath `
             -QtConfigPath $QtConfigPath -WatcherConfigPath $WatcherConfigPath -AudioDeviceStatePath $AudioDeviceStatePath -Detailed)
     $failed = @($checks | Where-Object { $_.Status -eq 'Fail' }).Count
     if ($failed -gt 0) {
-        Write-Warning "Die Diagnose meldet $failed Fehler. Fix nennt je Befund, was zu tun ist. Danach die Einrichtung erneut starten."
+        Write-Warning (Get-Text 'The diagnosis reports {0} error(s). Fix says for each finding what to do. After that, start the setup again.' $failed)
     }
     else {
-        & $say 'Die Einrichtung ist fertig. Das GamePad einschalten: Nach einigen Sekunden erscheinen deine Spiele. Tipp eins an, sonst startet nach 5 s das vorgewählte.'
+        & $say (Get-Text 'The setup is finished. Switch the GamePad on: after a few seconds your games appear. Tap one, otherwise the preselected one starts after 5 s.')
     }
     $checks
 }

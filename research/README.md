@@ -1,6 +1,6 @@
 # Recherche
 
-Hier liegen Notizen, Messungen und Werkzeuge aus der Entwicklung. **Zum Spielen und Einrichten brauchst du nichts davon**, dafür gibt es die [Anleitung für Tester](../docs/tester.md).
+Hier liegen Notizen, Messungen und Werkzeuge aus der Entwicklung. **Zum Spielen und Einrichten brauchst du nichts davon**, dafür gibt es die [Anleitung für Tester](../docs/tester.de.md).
 
 Jede Notiz nennt oben ihren Stand und ihre Quellen. Ältere Notizen beschreiben den Stand von damals. Neue Recherchen entstehen mit `/research`.
 

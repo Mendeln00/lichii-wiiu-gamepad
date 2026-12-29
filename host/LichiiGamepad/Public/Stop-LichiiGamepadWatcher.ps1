@@ -16,11 +16,11 @@
 
     $stop = $null
     if (-not [System.Threading.EventWaitHandle]::TryOpenExisting($script:WatcherStopName, [ref]$stop)) {
-        Write-Information -MessageData 'Der Wächter läuft nicht.' -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'The watcher is not running.') -InformationAction Continue
         return
     }
     try {
-        if (-not $PSCmdlet.ShouldProcess('Wächter', 'Beenden')) { return }
+        if (-not $PSCmdlet.ShouldProcess((Get-Text 'Watcher'), (Get-Text 'Stop'))) { return }
         $null = $stop.Set()
     }
     finally {
@@ -29,8 +29,8 @@
 
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
     while (Test-WatcherRunning) {
-        if ([DateTime]::UtcNow -gt $deadline) { throw "Der Wächter hat sich in $TimeoutSeconds s nicht beendet." }
+        if ([DateTime]::UtcNow -gt $deadline) { throw (Get-Text 'The watcher did not end within {0} s.' $TimeoutSeconds) }
         Start-Sleep -Milliseconds 200
     }
-    Write-Information -MessageData 'Der Wächter ist beendet.' -InformationAction Continue
+    Write-Information -MessageData (Get-Text 'The watcher has ended.') -InformationAction Continue
 }

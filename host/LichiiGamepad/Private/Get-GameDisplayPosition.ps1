@@ -41,10 +41,10 @@
         $right = $neighbor.X + $neighbor.Width
         $bottom = $neighbor.Y + $neighbor.Height
         $corners = @(
-            @{ Corner = 'unten rechts'; X = $right; Y = $bottom }
-            @{ Corner = 'oben rechts'; X = $right; Y = $neighbor.Y - $height }
-            @{ Corner = 'unten links'; X = $neighbor.X - $width; Y = $bottom }
-            @{ Corner = 'oben links'; X = $neighbor.X - $width; Y = $neighbor.Y - $height }
+            @{ Corner = (Get-Text 'bottom right'); X = $right; Y = $bottom }
+            @{ Corner = (Get-Text 'top right'); X = $right; Y = $neighbor.Y - $height }
+            @{ Corner = (Get-Text 'bottom left'); X = $neighbor.X - $width; Y = $bottom }
+            @{ Corner = (Get-Text 'top left'); X = $neighbor.X - $width; Y = $neighbor.Y - $height }
         )
         foreach ($corner in $corners) {
             if (@($Skip | Where-Object { $_.X -eq $corner.X -and $_.Y -eq $corner.Y }).Count -gt 0) { continue }

@@ -77,24 +77,22 @@ function Save-BridgeRelease {
     )
 
     $names = ($State | ForEach-Object { $_.Name }) -join ', '
-    $byHand = "Von Hand: $names von $ReleaseUrl in einen Ordner laden und Install-LichiiGamepad -ToffeePath '<Ordner>' ausführen. " +
-    'Die Einrichtung prüft dann ebenso ihre Prüfsummen.'
+    $byHand = Get-Text 'By hand: download {0} from {1} into a folder and run Install-LichiiGamepad -ToffeePath ''<folder>''. The setup then checks the checksums just the same.' $names $ReleaseUrl
     foreach ($file in @($State | Where-Object { $_.Status -ne 'Valid' })) {
-        if (-not $PSCmdlet.ShouldProcess($file.Path, "$($file.Name) laden und prüfen")) { continue }
+        if (-not $PSCmdlet.ShouldProcess($file.Path, (Get-Text 'Download and check {0}' $file.Name))) { continue }
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $file.Path) -Force
         if ($file.Status -eq 'Invalid') { Remove-Item -LiteralPath $file.Path -Force -ErrorAction Stop }
         $partial = "$($file.Path).download"
-        Write-Information -MessageData "Lade $($file.Name) …" -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'Downloading {0} …' $file.Name) -InformationAction Continue
         try { Save-WebFile -Uri $file.Url -Path $partial }
         catch {
             Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
-            throw "$($file.Name) ließ sich nicht laden: $($_.Exception.Message)`n$byHand"
+            throw (Get-Text "{0} could not be downloaded: {1}`n{2}" $file.Name $_.Exception.Message $byHand)
         }
         $actual = (Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actual -ne $file.Sha256) {
             Remove-Item -LiteralPath $partial -Force -ErrorAction SilentlyContinue
-            throw ("$($file.Name) ist nicht die richtige Datei: Ihre Prüfsumme (SHA-256) ist $actual, richtig ist $($file.Sha256). " +
-                "Die Datei ist gelöscht. Bleibt es dabei, nicht von Hand weitermachen, sondern melden.")
+            throw (Get-Text '{0} is not the right file: its checksum (SHA-256) is {1}, the right one is {2}. The file is deleted. If this keeps happening, do not go on by hand but report it.' $file.Name $actual $file.Sha256)
         }
         Move-Item -LiteralPath $partial -Destination $file.Path -Force -ErrorAction Stop
     }

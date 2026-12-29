@@ -27,7 +27,7 @@
     try { $data = ConvertFrom-Json -InputObject $Json -ErrorAction Stop }
     catch { $data = $null }
     if ($data -isnot [System.Management.Automation.PSCustomObject]) {
-        throw 'Die Notiz der Einrichtung ist kein JSON-Objekt.'
+        throw (Get-Text 'The note of the setup is not a JSON object.')
     }
     foreach ($name in 'FlashedVersion', 'FlashedFirmware', 'ToffeeCliPath', 'PreviousVersion') {
         $property = $data.PSObject.Properties[$name]
@@ -95,7 +95,7 @@ function Read-SetupNote {
     $text = ''
     if (Test-Path -LiteralPath $Path -PathType Leaf) { $text = [System.IO.File]::ReadAllText($Path) }
     try { ConvertFrom-SetupNote -Json $text }
-    catch { throw "$($_.Exception.Message) Datei: $Path. Die Datei löschen, dann flasht und koppelt die Einrichtung erneut." }
+    catch { throw (Get-Text '{0} File: {1}. Delete the file, then the setup flashes and pairs again.' $_.Exception.Message $Path) }
 }
 
 function Save-SetupNote {

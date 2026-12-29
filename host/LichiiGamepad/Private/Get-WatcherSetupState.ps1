@@ -131,7 +131,7 @@ function Start-WatcherTask {
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Low')]
     param()
 
-    if ($PSCmdlet.ShouldProcess($script:WatcherTaskName, 'Wächter starten')) {
+    if ($PSCmdlet.ShouldProcess($script:WatcherTaskName, (Get-Text 'Start the watcher'))) {
         Start-ScheduledTask -TaskName $script:WatcherTaskName -TaskPath '\'
     }
 }

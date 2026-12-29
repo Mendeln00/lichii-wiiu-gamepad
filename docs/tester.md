@@ -1,146 +1,181 @@
-# Anleitung für Tester
+# Tester guide
 
-Diese Anleitung führt dich vom Download bis zum Spiel am GamePad. Programmieren musst du nicht. Die Vorschau ist ein Pre‑Release: Sie ist unsigniert und hat [bekannte Haken](#bekannte-haken).
+**English** · [Deutsch](tester.de.md)
 
-1. [Bereitlegen, was du brauchst](#was-du-brauchst)
-2. [Herunterladen und prüfen](#herunterladen-und-prüfen)
-3. [Einrichten](#einrichten)
-4. [Spielen](#spielen)
+This guide leads you from the download to a game on the GamePad. You don't need to write any code. The preview is a pre-release: it is unsigned and has [known issues](#known-issues).
 
-Danach helfen [Wenn etwas nicht geht](#wenn-etwas-nicht-geht), [Rückmeldung](#rückmeldung) und [Entfernen](#entfernen). Fremde Wörter erklärt das [Glossar](../GLOSSARY.md).
+1. [Get what you need](#what-you-need)
+2. [Download and check](#download-and-check)
+3. [Set it up](#set-it-up)
+4. [Play](#play)
 
-## Was du brauchst
+After that, [When something does not work](#when-something-does-not-work), [Feedback](#feedback) and [Remove it](#remove-it) help. Some links lead to pages in German, they are marked.
 
-| Was | Hinweis |
+## What you need
+
+| What | Note |
 | --- | --- |
-| Wii U GamePad | geladen. Eine Wii U brauchst du nicht. |
-| Board Waveshare ESP32‑C5‑Zero | das einzige geprüfte Board. Andere ESP32‑C5‑Boards sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
-| USB‑**Daten**kabel für das Board | Manche Kabel laden nur und übertragen keine Daten. |
-| PC mit Windows 10 oder 11, 64 Bit | mit freiem USB‑Port und Internet. Du brauchst Adminrechte oder das Kennwort eines Admins. |
-| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 817. Du installierst es selbst, aus seiner offiziellen Quelle. |
+| Wii U GamePad | charged. You don't need a Wii U. |
+| Board Waveshare ESP32-C5-Zero | the only tested board. Other ESP32-C5 boards are not tested yet ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
+| USB **data** cable for the board | Some cables only charge and carry no data. |
+| PC with Windows 10 or 11, 64-bit | with a free USB port and internet access. You need admin rights or the password of an admin. |
+| [Lichii](https://github.com/zortos293/Lichii) build 596 or later | tested with build 817. You install it yourself, from its official source. |
 
-Vor der Einrichtung Lichii einmal starten und dort mindestens einen Spieleordner eintragen.
+Before the setup, start Lichii once and add at least one games folder there.
 
-Alles andere lädt die Einrichtung selbst: die Software der Brücke ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) und die Treiber für Ton und Anzeige. Von Toffee nimmt sie immer das [neueste Release](setup.md#toffee-aktuell-halten). Welche Versionen zusammen geprüft sind, steht im Text des Releases unter „Getestet mit“. Lichii, Schlüssel, Firmware und Spiele liefert das Projekt nie mit und verlinkt auch keine inoffiziellen Quellen dafür.
+The setup downloads everything else: the software of the bridge ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) and the drivers for audio and display. Of Toffee it always takes the newest build from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases). The text of the release lists under "Tested with" which versions were tested together. The project never ships Lichii, keys, firmware or games, and links no unofficial sources for them.
 
-> **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs oder Screenshots. Die Einrichtung liest keine der beiden Dateien ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)).
+> **`prod.keys` and `title.keys` are private.** They come from your own Switch. Never share them, not even in issues, logs or screenshots. The setup reads neither file.
 
-## Herunterladen und prüfen
+## Download and check
 
-Von der Seite [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) diese zwei Dateien in einen leeren Ordner laden:
+Download these two files from the [releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) into an empty folder:
 
-- `LichiiGamepad-Einrichtung-<Version>.exe`, das Programm der Einrichtung
-- `SHA256SUMS.txt`, die Prüfsummen
+- `LichiiGamepad-Setup-<version>.exe`, the setup program
+- `SHA256SUMS.txt`, the checksums
 
-Ist GitHub nicht erreichbar, liegen dieselben Dateien auf [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases). Das ZIP brauchst du nur für den [Weg in PowerShell](setup.md#befehle-in-powershell).
+If GitHub is down, the same files are on [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases). You only need the ZIP for the [way in PowerShell](#without-the-program-in-powershell).
 
-**Prüfen, ob die Datei unverändert ist:** In dem Ordner PowerShell öffnen. Unter Windows 11 geht das mit Rechtsklick in den Ordner und „Im Terminal öffnen“, unter Windows 10 im Explorer mit Datei → „Windows PowerShell öffnen“. Dann einfügen:
+**Check that the file is unchanged:** Open PowerShell in that folder. On Windows 11, right-click in the folder and choose "Open in Terminal". On Windows 10, choose File → "Open Windows PowerShell" in Explorer. Then paste:
 
 ```powershell
 foreach ($line in Get-Content .\SHA256SUMS.txt) {
     $hash, $file = $line -split '\s+\*?', 2
     if (-not (Test-Path -LiteralPath $file)) { continue }
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $hash) { "OK      $file" } else { "FALSCH  $file" }
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $hash) { "OK     $file" } else { "WRONG  $file" }
 }
 ```
 
-Jede geladene Datei muss `OK` zeigen. Steht dort `FALSCH`, die Datei löschen und neu laden. Bleibt es falsch, nutze sie nicht und [melde es](#rückmeldung).
+Every downloaded file must show `OK`. If it shows `WRONG`, delete the file and download it again. If it stays wrong, don't use it and [report it](#feedback).
 
 <details>
-<summary>Wahlweise: auch die Herkunft prüfen</summary>
+<summary>Optional: check where the file comes from</summary>
 
-GitHubs Herkunftsnachweis belegt, dass die Datei aus dem Release‑Workflow dieses Repos stammt. Dafür brauchst du die [GitHub CLI](https://cli.github.com), angemeldet mit `gh auth login`. Mehr dazu in [release.md](release.md#prüfen).
+GitHub's attestation proves that the file comes from the release workflow of this repo. You need the [GitHub CLI](https://cli.github.com), signed in with `gh auth login`.
 
 ```powershell
-gh attestation verify LichiiGamepad-Einrichtung-<Version>.exe --repo Mendeln00/lichii-wiiu-gamepad --signer-workflow Mendeln00/lichii-wiiu-gamepad/.github/workflows/release.yml
+gh attestation verify LichiiGamepad-Setup-<version>.exe --repo Mendeln00/lichii-wiiu-gamepad --signer-workflow Mendeln00/lichii-wiiu-gamepad/.github/workflows/release.yml
 ```
 
 </details>
 
-## Einrichten
+## Set it up
 
-1. Das Board mit dem USB‑Datenkabel am PC anstecken und das GamePad bereitlegen.
-2. `LichiiGamepad-Einrichtung-<Version>.exe` doppelklicken. Meist zeigt Windows „Der Computer wurde durch Windows geschützt“, weil das Programm noch unsigniert ist. Dann „Weitere Informationen“ und „Trotzdem ausführen“ wählen. Kommt keine Warnung, ist das auch in Ordnung: Windows warnt zum Beispiel nicht, wenn die Datei auf einem Laufwerk mit exFAT liegt, etwa auf einem USB‑Stick.
-3. Im Fenster „Einrichtung starten“ klicken. Links stehen die zehn Schritte, rechts, was gerade passiert.
-4. **Koppeln:** Sobald das Fenster vier Symbole zeigt, das GamePad einschalten, SYNC hinten am GamePad drücken und die Symbole am GamePad eingeben.
-5. **Windows fragt dreimal nach.** Jedes Mal zustimmen:
+1. Plug the board into the PC with the USB data cable and have the GamePad within reach.
+2. Double-click `LichiiGamepad-Setup-<version>.exe`. Windows usually shows "Windows protected your PC", because the program is not signed yet. Choose "More info" and "Run anyway". No warning is fine too: Windows does not warn when the file is on a drive with exFAT, such as a USB stick.
+3. Click your language, then "Start setup". The ten steps are on the left. On the right, you see at the top what happened so far, and below it what is going on now.
+4. **Pair:** as soon as the window shows four symbols, switch the GamePad on, press SYNC on its back and enter the symbols on the GamePad.
+5. **Windows asks three times.** Agree each time:
 
-   | Frage | Wofür | Antwort |
+   | Question | What for | Answer |
    | --- | --- | --- |
-   | Benutzerkontensteuerung: PowerShell | Tongerät für den Spielton | „Ja“ |
-   | Benutzerkontensteuerung: Toffee, Herausgeber unbekannt | Treiber der Spielanzeige | „Ja“ |
-   | Windows‑Sicherheit: Gerätesoftware von „SignPath Foundation“ | derselbe Treiber | „Installieren“, das Häkchen „immer vertrauen“ brauchst du nicht |
+   | User Account Control: PowerShell | audio device for the game sound | "Yes" |
+   | User Account Control: Toffee, unknown publisher | driver of the game display | "Yes" |
+   | Windows Security: device software from "SignPath Foundation" | the same driver | "Install", you don't need the tick at "Always trust" |
 
-6. Hast du mehrere Spiele, das Spiel wählen, das am GamePad zuerst vorgewählt ist. Danach ist es immer das zuletzt gespielte ([mehr](#spielen)).
-7. Das Fenster meldet „Fertig“.
+6. If you have several games, choose the one that is preselected on the GamePad first. After that it is always the one you played last.
+7. The window says "Finished".
 
-Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ macht dort weiter und überspringt, was schon erledigt ist.
+The language also applies to the game picker on the GamePad and to all messages. The next start highlights it, so the Enter key is enough.
 
-**Heb das Programm auf.** Damit reparierst und deinstallierst du die Einrichtung auch.
+If the setup stops, the window gives the reason. "Try again" goes on from there and skips what is done.
 
-**Du hattest schon eine ältere Vorschau?** Das neue Programm starten und „Einrichtung starten“ klicken. Deine Einstellungen und Spielprofile bleiben. Gibt es inzwischen eine andere Firmware, flasht das Programm das Board neu, und die Kopplung bleibt. Nur wenn du v0.1.0 von Hand eingerichtet hast, koppelst du das GamePad noch einmal. Läuft das Spiel wieder am GamePad, lösch das alte Programm und den Ordner mit dem alten ZIP. Das alte Programm würde auf sein altes Toffee zurückstellen.
+**Keep the program.** It also repairs and uninstalls the setup.
 
-## Spielen
+**You had an older preview?** Start the new program and click "Start setup". Your settings and game profiles stay. If there is a different firmware by now, the program flashes the board again, and the GamePad stays paired. Only if you set up v0.1.0 by hand do you have to pair the GamePad once more. When the game runs on the GamePad again, delete the old program and the folder with the old ZIP. The old program would go back to its old Toffee.
 
-- **Starten:** Das GamePad einschalten. Nach einigen Sekunden erscheinen deine Spiele. Zieh die Liste mit dem Finger und tipp eins an. Ohne Eingabe startet nach 5 Sekunden das zuletzt gespielte ([mehr](setup.md#spiel-am-gamepad-auswählen)). Der Ton kommt nur aus dem GamePad. Am PC arbeitest du weiter wie gewohnt. Der PC muss dafür wach sein, das GamePad weckt ihn nicht.
-- **Beenden:** Das GamePad ausschalten. Das Spiel endet nach etwa einer Minute. Speichere vorher im Spiel.
-- **Pause und anderes Spiel:** Kurz HOME drücken. Das Spiel bleibt stehen, und die Liste erscheint. „Weiterspielen“ führt zurück, ein anderes Spiel beendet das laufende. Speichere vorher im Spiel.
-- **Neue Spiele:** Lege sie in deinen Spieleordner und starte „Einrichtung starten“ noch einmal.
-- **Helligkeit:** HOME halten und Plus oder Minus drücken ([mehr](setup.md#helligkeit-des-gamepads)).
-- **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu. Zurück zu Lichii geht das mit „Wii U GamePad koppeln“ im Startmenü ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
+## Play
 
-## Wenn etwas nicht geht
+- **Start:** Switch the GamePad on. After a few seconds your games appear. Drag the list with your finger and tap one. Without input, the one you played last starts after 5 seconds. The sound only comes from the GamePad. You keep working on the PC as usual. The PC has to be awake, the GamePad does not wake it.
+- **Stop:** Switch the GamePad off. The game ends after about a minute. Save in the game first.
+- **Pause and other games:** Press HOME briefly. The game freezes and the list appears. "Keep playing" goes back, another game ends the running one. Save in the game first.
+- **New games:** Put them into your games folder and run "Start setup" again.
+- **Brightness:** Hold HOME and press Plus or Minus.
+- **Use the GamePad with a Wii U too:** It remembers only one pairing, so you pair it again with every change. To get back to Lichii, switch the Wii U and the GamePad off, open "Pair Wii U GamePad" in the start menu, switch the GamePad on, press SYNC on its back and enter the symbols.
 
-Für die meisten Fälle reicht das Programm der Einrichtung. Starte es, klicke „Reparieren“ und wähle, was passt:
+## When something does not work
 
-| Problem | Lösung |
+In most cases the setup program is enough. Start it, click "Repair" and tick what fits:
+
+| Problem | Solution |
 | --- | --- |
-| Das GamePad verbindet sich nicht | „GamePad neu koppeln“ |
-| Die Einrichtung findet das Board nicht | Ein anderes Kabel nehmen, viele laden nur. Sonst BOOT am Board halten, anstecken und BOOT loslassen. |
-| Das Board reagiert nicht | „Board neu flashen“ |
-| Kein Ton am GamePad | „Tongerät neu einrichten“ |
-| Kein Bild am GamePad | „Anzeigetreiber neu installieren“ |
-| Das Spiel startet nicht | Ist Lichii am PC noch offen? Dann schließen und das GamePad aus‑ und wieder einschalten. Sonst „Wächter neu anmelden“. |
-| Ein Spiel fehlt | „Spielprofile neu anlegen“ |
-| Grafik oder Steuerung sind verstellt | „Lichii am GamePad zurücksetzen“ |
-| Ein Stick wandert von selbst, oder die Figur rennt in eine Richtung nicht | „Sticks kalibrieren“, dauert etwa eine Minute. Vorher das GamePad ausschalten und warten, bis das Spiel nach etwa einer Minute beendet ist ([Ablauf](setup.md#sticks-kalibrieren)). |
-| Windows blockiert das Programm ganz | Smart App Control ist an. Dann gilt der [Weg in PowerShell](setup.md#befehle-in-powershell). |
+| The GamePad does not connect | "Pair the GamePad again" |
+| The setup does not find the board | Take another cable, many only charge. Otherwise hold BOOT on the board, plug it in and let go of BOOT. |
+| The board does not respond | "Flash the board anew" |
+| No sound on the GamePad | "Set up the audio device anew" |
+| No picture on the GamePad | "Reinstall the display driver" |
+| The game does not start | Is Lichii still open on the PC? Then close it and switch the GamePad off and on again. Otherwise "Register the watcher anew". The watcher is the program in the background that starts your games. |
+| A game is missing | "Create the game profiles anew" |
+| Graphics or controls are messed up | "Reset Lichii on the GamePad" |
+| A stick drifts, or the character does not run in one direction | "Calibrate the sticks", takes about a minute. Before that, switch the GamePad off and wait until the game has ended, after about a minute. |
+| Picture or sound stutter, the reception is weak | Move closer to the board. The ESP32-C5-Zero can also use an [external antenna](#use-an-external-antenna). |
+| Windows blocks the program completely | Smart App Control is on. Then use the [way in PowerShell](#without-the-program-in-powershell). |
 
-Hilft das nicht, [melde es](#rückmeldung).
+If that does not help, [report it](#feedback).
 
-## Bekannte Haken
+### Use an external antenna
 
-| Haken | Was du merkst |
+The ESP32-C5-Zero has a connector (IPEX) for an antenna. To use it:
+
+1. Switch the GamePad off, unplug the board, attach the antenna and plug the board in again.
+2. In PowerShell, with the [module loaded](#without-the-program-in-powershell):
+
+   ```powershell
+   Stop-LichiiGamepadWatcher
+   $cli = Get-ChildItem "$env:LOCALAPPDATA\LichiiGamepad\Toffee\*\toffee-cli-*.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
+   & $cli.FullName stream --antenna external
+   ```
+
+3. Wait for the line "Antenna: external" and press Ctrl+C. The board restarted once and keeps the choice.
+4. Sign out of Windows and in again. That starts the watcher.
+
+**Before you take the antenna off,** switch back the same way with `--antenna onboard`. Transmitting without an antenna can damage the board.
+
+### Without the program, in PowerShell
+
+Everything the program does is also there as a command. Download the ZIP of the release, unblock it before unpacking (right-click → Properties → "Unblock") and unpack it into a folder that stays. Then open PowerShell as a normal user, not as an administrator:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+Import-Module '<folder>\LichiiGamepad'
+Install-LichiiGamepad
+```
+
+`Get-Help Install-LichiiGamepad -Full` explains the options. More about each part is in [setup on the PC](setup.md) (German).
+
+## Known issues
+
+| Issue | What you notice |
 | --- | --- |
-| **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | Selten ist noch ein leichter Kratzer zu hören. |
-| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht. |
-| **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | Verlangt ein Spiel Text, erscheint keine Tastatur. Lichii gibt ohne Rückfrage „Eden“ ein. |
+| **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | A faint crackle now and then. |
+| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | For now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet. |
+| **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | When a game asks for text, no keyboard appears. Lichii enters "Eden" without asking. |
 
-**Kratzt der Ton ständig, zeigt das Bild Blockfehler oder sind beim Gyro hoch und runter vertauscht?** Dann läuft noch das Toffee einer älteren Vorschau. Das neue Programm starten und „Einrichtung starten“ klicken.
+**Does the sound crackle all the time, do blocks stay in the picture, or are up and down swapped with the gyro?** Then the Toffee of an older preview is still running. Start the new program and click "Start setup".
 
-**Die Tastatur** hängt an Lichii. Stell sie dort nicht auf „Echtes Applet“ um, sonst hängt das Spiel nach der Eingabe. Eine von zwei Korrekturen hat Lichii übernommen ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728)), die andere ist noch offen ([Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)).
+**The keyboard** depends on Lichii. Don't set it to "Real applet" there, or the game hangs after the input. Lichii has taken one of two fixes ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728)), the other is still open ([Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)).
 
-## Rückmeldung
+## Feedback
 
-Jede Rückmeldung hilft, auch „geht nicht“. Du brauchst dafür ein Konto bei GitHub.
+Every report helps, "it doesn't work" too. You need a GitHub account for it. English is welcome everywhere.
 
-- **Etwas geht nicht:** [Fehler melden](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml), mit der Version der Vorschau.
-- **Wie lief dein Board?** [Hardware‑Bericht schreiben](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): welches Board, welcher PC, was geklappt hat und was nicht.
-- **Fragen und Ideen:** [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions).
+- **Something does not work:** [report a bug](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml), with the version of the preview.
+- **How did your board do?** [File a hardware report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): which board, which PC, what worked and what didn't.
+- **Questions and ideas:** [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions).
 
-Bei Fehlern helfen Logs am meisten. **Entferne vorher Benutzernamen, Pfade und Spielnamen.** Häng nie Schlüssel, Spiele oder Dumps an.
+Logs help most with bugs. **Remove user names, paths and names of games first.** Never attach keys, games or dumps.
 
-| Log | Ordner |
+| Log | Folder |
 | --- | --- |
-| `setup.log` von der Einrichtung, `watcher.log` vom Wächter | `%LOCALAPPDATA%\LichiiGamepad` |
-| Logs von Toffee, eins pro Verbindung | `%LOCALAPPDATA%\Toffee\Toffee\logs` |
-| `eden_log.txt` von Lichii. Gleich nach dem Fehler sichern, der nächste Start benennt es um. | `%APPDATA%\lichii\log`, bei einem portablen Lichii `user\log` in seinem Ordner |
+| `setup.log` of the setup, `watcher.log` of the watcher | `%LOCALAPPDATA%\LichiiGamepad` |
+| logs of Toffee, one per connection | `%LOCALAPPDATA%\Toffee\Toffee\logs` |
+| `eden_log.txt` of Lichii. Save it right after the error, the next start renames it. | `%APPDATA%\lichii\log`, for a portable Lichii `user\log` in its folder |
 
-Einen Ordner öffnest du, indem du den Pfad in die Adresszeile des Explorers einfügst.
+To open a folder, paste the path into the address bar of Explorer.
 
-## Entfernen
+## Remove it
 
-1. Das Programm der Einrichtung starten, „Deinstallieren“ und dann „Jetzt deinstallieren“ klicken.
-2. Die Frage von Windows mit „Ja“ bestätigen. Der Bildschirm kann kurz flackern.
+1. Start the setup program, click "Uninstall" and then "Uninstall now".
+2. Answer the question of Windows with "Yes". The screen may flicker briefly.
 
-Das entfernt den Wächter, die Treiber, das Eingabeprofil in Lichii und den Ordner `%LOCALAPPDATA%\LichiiGamepad`. Willst du später weitermachen, setz das Häkchen zum Behalten der Einstellungen. Lichii, deine Spiele und Treiber, die du selbst installiert hast, bleiben ([Einzelheiten](setup.md#deinstallieren)).
+This removes the watcher, the drivers, the input profile in Lichii and the folder `%LOCALAPPDATA%\LichiiGamepad`. If you want to go on later, tick the box that keeps the settings. Lichii, your games and drivers you installed yourself stay.

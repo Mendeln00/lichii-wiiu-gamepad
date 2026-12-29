@@ -30,7 +30,7 @@
         Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
         Select-Object -First 1
     if (-not $compiler) {
-        throw "Der C#-Compiler von .NET Framework 4 fehlt (csc.exe unter $env:WINDIR\Microsoft.NET). .NET Framework 4.8 installieren."
+        throw (Get-Text 'The C# compiler of .NET Framework 4 is missing (csc.exe below {0}\Microsoft.NET). Install .NET Framework 4.8.' $env:WINDIR)
     }
     $arguments = @('/nologo', '/optimize+', "/target:$Target", "/out:$OutputPath")
     $arguments += @($Reference | ForEach-Object { "/reference:$_" })
@@ -38,6 +38,6 @@
     $arguments += $SourcePath
     $output = & $compiler @arguments 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw "C# ließ sich nicht übersetzen ($SourcePath):`n$($output -join "`n")"
+        throw (Get-Text "C# could not be compiled ({0}):`n{1}" $SourcePath ($output -join "`n"))
     }
 }

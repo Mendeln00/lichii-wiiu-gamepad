@@ -9,7 +9,10 @@ function Initialize-GamePickerNative {
     [CmdletBinding()]
     param()
 
-    if ('LichiiGamepad.GamePicker' -as [type]) { return }
+    if ('LichiiGamepad.GamePicker' -as [type]) {
+        Set-GamePickerText
+        return
+    }
     $reference = @('System.Windows.Forms', 'System.Drawing')
     if ($PSVersionTable.PSVersion.Major -ge 6) {
         # .NET spreads the same types over more assemblies, and which ones depends on its version. Only the tests run
@@ -23,6 +26,37 @@ function Initialize-GamePickerNative {
     $source = 'DisplayWindow.cs', 'GamePickerModel.cs', 'PadListener.cs', 'GamePickerWindow.cs', 'FrozenGame.cs', 'LichiiGameList.cs' |
         ForEach-Object { Join-Path $PSScriptRoot $_ }
     Add-Type -Path $source -ReferencedAssemblies $reference
+    Set-GamePickerText
+}
+
+function Set-GamePickerText {
+    <#
+    .SYNOPSIS
+        Hands the texts in the chosen language to the C# windows: the game picker (Spielauswahl) and the curtain (Vorhang).
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only texts of this session.')]
+    [CmdletBinding()]
+    param()
+
+    $text = @{
+        PickerTitle  = Get-Text 'Game picker'
+        CurtainTitle = Get-Text 'Game display'
+        DisplayLost  = Get-Text 'The game display is gone or lies somewhere else now.'
+        Question     = Get-Text 'Switch games?'
+        Loss         = Get-Text 'Anything you have not saved in “{0}” will be lost.'
+        Stay         = Get-Text 'Keep this one'
+        Switch       = Get-Text 'Switch'
+        Starting     = Get-Text 'starting …'
+        StartsIn     = Get-Text 'Starts in {0} s'
+        Start        = Get-Text 'Start'
+        KeepPlaying  = Get-Text 'Keep playing'
+        SwitchGame   = Get-Text 'Switch game'
+        Back         = Get-Text 'Back'
+        LastPlayed   = Get-Text 'Last played'
+        AllOthers    = Get-Text 'All others, A to Z'
+        Paused       = Get-Text 'Paused'
+    }
+    foreach ($name in $text.Keys) { [LichiiGamepad.WindowText]::$name = $text[$name] }
 }
 
 function Test-GamePickerSetting {

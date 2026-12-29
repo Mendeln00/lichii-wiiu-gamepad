@@ -1,16 +1,131 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" width="100%" alt="Am Monitor wird weitergearbeitet, während das Spiel von einer virtuellen Anzeige über eine Brücke auf das GamePad läuft">
+<img src="docs/assets/banner.svg" width="100%" alt="Work goes on at the monitor while the game runs from a virtual display over a bridge to the GamePad">
 
 # Lichii × Wii U GamePad
 
-**Spiel auf dem GamePad, arbeite am PC weiter. Ganz ohne Wii U.**
+**Play on the GamePad, keep working on the PC. No Wii U needed.**
 
-[![CI](https://github.com/Mendeln00/lichii-wiiu-gamepad/actions/workflows/ci.yml/badge.svg)](https://github.com/Mendeln00/lichii-wiiu-gamepad/actions/workflows/ci.yml) ![Status: im Aufbau](https://img.shields.io/badge/Status-im%20Aufbau-f59e0b) [![Lizenz: GPL-3.0-or-later](https://img.shields.io/badge/Lizenz-GPL--3.0--or--later-blue)](LICENSE) ![Code: 100 % KI](https://img.shields.io/badge/Code-100%25%20KI-8A2BE2)
+[![CI](https://github.com/Mendeln00/lichii-wiiu-gamepad/actions/workflows/ci.yml/badge.svg)](https://github.com/Mendeln00/lichii-wiiu-gamepad/actions/workflows/ci.yml) ![Status: in progress](https://img.shields.io/badge/status-in%20progress-f59e0b) [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE) ![Code: 100% AI](https://img.shields.io/badge/code-100%25%20AI-8A2BE2)
 
-[Deutsch](#deutsch) · [English](#english)
+[English](#english) · [Deutsch](#deutsch)
 
 </div>
+
+## English
+
+Got a GamePad gathering dust? Here it shows video and audio from the Switch emulator [Lichii](https://github.com/zortos293/Lichii) and controls the game. You don't need a Wii U: a small **bridge** on a USB port of the PC does the radio work and poses as the console.
+
+[How it works](#how-it-works) · [Quick start](#quick-start) · [Status](#status) · [Contribute](#contribute) · [Docs](#docs)
+
+> [!NOTE]
+> **You can already play, with [known issues](#status).** To try it, get the [tester preview](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). The [tester guide](docs/tester.md) leads from the download to a game on the GamePad, no coding required.
+
+<!-- -->
+
+> [!IMPORTANT]
+> **100% AI code.** [Claude Code](https://claude.com/claude-code) writes the code and docs. The maintainer sets the direction, reviews and tests on real hardware. If AI-generated code is not for you, no hard feelings.
+
+### How it works
+
+```mermaid
+flowchart TD
+  L["🖥️ PC<br/>Lichii on its own display"]
+  B["📡 Bridge<br/>poses as a Wii U"]
+  G["🎮 GamePad"]
+  L -- "video + audio" --> B
+  B -- "5 GHz Wi-Fi" --> G
+  G -- "input" --> B
+  B -- "DSU" --> L
+```
+
+- 🎮 **Switch on and play.** Switch the GamePad on and pick your game there. Switch it off, and the game ends after about a minute.
+- 🖥️ **Your PC stays free.** Lichii runs on its own invisible display with its own audio. It leaves your mouse, keyboard and music alone.
+- 🕹️ **Full controls.** Buttons, sticks, touch and gyro control Lichii, and only Lichii.
+
+The bridge is a board with an ESP32-C5 plus the software [Toffee](https://github.com/Gavwalsh15/toffee_wiiu). More in the [architecture notes](docs/architecture.md) (German).
+
+### Quick start
+
+**What you need:**
+
+- a Wii U GamePad, charged
+- the board Waveshare ESP32-C5-Zero with a USB **data** cable
+- a PC with Windows 10 or 11, 64-bit
+- [Lichii](https://github.com/zortos293/Lichii) build 596 or later, launched at least once and with your games folder added
+
+**Set it up:**
+
+1. **Download** `LichiiGamepad-Setup-<version>.exe` from the [releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). To check it, compare the result of `Get-FileHash` with `SHA256SUMS.txt`.
+2. **Start it:** plug in the board and double-click the program. SmartScreen usually warns, since the preview is unsigned: "More info", then "Run anyway". Click your language, then "Start setup". It downloads what it needs and sets up board and PC.
+3. **Pair:** when four symbols appear, switch the GamePad on, press SYNC on its back and enter the symbols.
+4. **Say yes three times:** Windows asks for permission for PowerShell (audio device) and for Toffee (display driver), then whether to install the display driver from "SignPath Foundation".
+5. **Play:** switch the GamePad on. After a few seconds it shows your games. Tap one.
+
+Keep the program: "Repair" redoes single parts or calibrates the sticks, "Uninstall" removes everything again. The [tester guide](docs/tester.md) has the details.
+
+From the repo, the same works in PowerShell, as a normal user:
+
+```powershell
+git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
+cd lichii-wiiu-gamepad
+Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
+Install-LichiiGamepad
+```
+
+`Set-LichiiGamepadLanguage -Language de` switches all messages to German. `Get-Help <command> -Full` explains each command.
+
+> [!CAUTION]
+> `prod.keys` and `title.keys` are private. Never share them, not even in issues, logs or screenshots. This project reads neither file.
+
+### Status
+
+**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, picking a game on the GamePad, also in the middle of a game with HOME, using the PC as usual meanwhile, and setup, repair and removal by double-click.
+
+**Known issues:**
+
+- **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): a faint crackle now and then.
+- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): for now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet.
+- **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
+
+**Which Toffee it runs:** The setup always loads the newest build of Toffee from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases): the newest official release plus two fixes that Toffee does not have yet. After a picture error, the GamePad no longer waits about 0.3 seconds too long for a clean picture now and then ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), and the choice of the antenna works ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)). Once Toffee has both, the setup goes back to the official release.
+
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 817, Toffee v3.0.0-lichii.1, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
+
+What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
+
+### Contribute
+
+What helps most right now is **real hardware**. No coding required. English is welcome everywhere.
+
+- 🔧 [File a hardware report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): which ESP32-C5 board works with Toffee and the GamePad? "It doesn't" counts too.
+- 🐞 [Report a bug](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Attach Toffee's logs (`%LOCALAPPDATA%\Toffee\Toffee\logs`) and `eden_log.txt`, after removing user names, paths and game names.
+- 💬 [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions): questions, ideas, GamePad protocol knowledge
+- 🛠️ [CONTRIBUTING.md](CONTRIBUTING.md): code, tests, reviews
+
+### Docs
+
+This page and the tester guide are in English and German, the other docs are written in German:
+
+| You want to … | Read |
+| --- | --- |
+| get started | [tester guide](docs/tester.md) |
+| repair, change or set up something by hand | [setup on the PC](docs/setup.md) |
+| look up a term | [glossary](GLOSSARY.md) |
+| know how it works | [architecture](docs/architecture.md), [bridge](bridge/README.md), [button mapping](docs/input-mapping.md) |
+| know why it is built this way | [decisions](docs/adr/), [research](research/README.md), [related projects](docs/related-projects.md) |
+
+In the repo: `host/` PowerShell module for the PC · `bridge/` bridge · `docs/` documentation · `research/` research and measuring tools · `tools/` tools for the repo · `wiiu/` plan B with a Wii U, on hold
+
+Mirror with code, tags and releases: [gitlab.com/Mendeln00/lichii-wiiu-gamepad](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad)
+
+### License
+
+[GPL-3.0-or-later](LICENSE). Not an official Nintendo product and not affiliated with Nintendo; Wii U is a trademark of Nintendo.
+
+The setup downloads the "FxSound Audio Enhancer" driver by [FxSound](https://www.fxsound.com), unmodified and Microsoft-signed, with FxSound's permission. It is licensed under the AGPL-3.0 and the Microsoft Limited Public License 1.1 ([source code](https://github.com/fxsound2/fxsound-driver/tree/v14.1.0.0)). This project is not affiliated with FxSound. See [NOTICE](NOTICE).
+
+---
 
 ## Deutsch
 
@@ -19,7 +134,7 @@ Das GamePad liegt nur herum? Hier zeigt es Bild und Ton vom Switch‑Emulator [L
 [So funktioniert's](#so-funktionierts) · [Schnellstart](#schnellstart) · [Stand](#stand) · [Mitmachen](#mitmachen) · [Doku](#doku)
 
 > [!NOTE]
-> **Spielen geht schon, mit [bekannten Haken](#stand).** Zum Ausprobieren gibt es die [Tester‑Vorschau](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). Die [Anleitung für Tester](docs/tester.md) führt vom Download bis zum Spiel am GamePad, ganz ohne Programmieren.
+> **Spielen geht schon, mit [bekannten Haken](#stand).** Zum Ausprobieren gibt es die [Tester‑Vorschau](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). Die [Anleitung für Tester](docs/tester.de.md) führt vom Download bis zum Spiel am GamePad, ganz ohne Programmieren.
 
 <!-- -->
 
@@ -56,12 +171,12 @@ Die Brücke besteht aus einem Board mit ESP32‑C5 und der Software [Toffee](htt
 
 **So geht's:**
 
-1. `LichiiGamepad-Einrichtung-<Version>.exe` aus den [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) laden.
-2. Das Board anstecken, das Programm doppelklicken und „Einrichtung starten“ wählen. Es lädt alles Nötige und richtet Board und PC ein.
+1. `LichiiGamepad-Setup-<Version>.exe` aus den [Releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases) laden.
+2. Das Board anstecken und das Programm doppelklicken. Auf „Deutsch“ klicken, dann auf „Einrichtung starten“. Es lädt alles Nötige und richtet Board und PC ein.
 3. Zum Koppeln die vier Symbole aus dem Fenster am GamePad eingeben.
 4. Das GamePad einschalten und spielen.
 
-Welche Fragen Windows dabei stellt und was du antwortest, steht in der [Anleitung für Tester](docs/tester.md). Heb das Programm auf: Es repariert die Einrichtung auch und deinstalliert sie wieder.
+Welche Fragen Windows dabei stellt und was du antwortest, steht in der [Anleitung für Tester](docs/tester.de.md). Heb das Programm auf: Es repariert die Einrichtung auch und deinstalliert sie wieder.
 
 Aus dem Repo geht dasselbe in PowerShell, als normaler Benutzer:
 
@@ -69,6 +184,7 @@ Aus dem Repo geht dasselbe in PowerShell, als normaler Benutzer:
 git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
 cd lichii-wiiu-gamepad
 Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
+Set-LichiiGamepadLanguage -Language de   # Deutsch, sonst ist alles auf Englisch
 Install-LichiiGamepad
 ```
 
@@ -85,9 +201,9 @@ Install-LichiiGamepad
 - **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht.
 - **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): Verlangt ein Spiel Text, erscheint keine Tastatur, und Namen werden „Eden“. Das liegt an Lichii.
 
-**Welches Toffee läuft:** Die Einrichtung lädt immer das neueste [Release von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases). Unsere Korrekturen für Ton, Bild und Gyro stecken dort seit v3.0.0. Die Vorschau v0.3.0 lädt sie noch aus unserem Fork, ältere Vorschauen haben sie nicht.
+**Welches Toffee läuft:** Die Einrichtung lädt immer den neuesten Toffee‑Build aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases): das neueste offizielle Release mit zwei Korrekturen, die Toffee noch nicht hat. Nach einem Bildfehler wartet das GamePad nicht mehr ab und zu rund 0,3 Sekunden zu lange auf ein sauberes Bild ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), und die Wahl der Antenne wirkt ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)). Hat Toffee beide, nimmt die Einrichtung wieder das offizielle Release.
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 817, Toffee v3.0.0, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 817, Toffee v3.0.0-lichii.1, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
 
 Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
@@ -104,7 +220,7 @@ Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 
 | Du willst … | Dann lies |
 | --- | --- |
-| loslegen | [Anleitung für Tester](docs/tester.md) |
+| loslegen | [Anleitung für Tester](docs/tester.de.md) |
 | etwas reparieren, umstellen oder von Hand einrichten | [Einrichtung am PC](docs/setup.md) |
 | einen Begriff nachschlagen | [Glossar](GLOSSARY.md) |
 | wissen, wie es funktioniert | [Architektur](docs/architecture.md), [Brücke](bridge/README.md), [Tastenbelegung](docs/input-mapping.md) |
@@ -119,118 +235,3 @@ Spiegel mit Code, Tags und Releases: [gitlab.com/Mendeln00/lichii-wiiu-gamepad](
 [GPL‑3.0‑or‑later](LICENSE). Kein offizielles Nintendo‑Produkt, nicht mit Nintendo verbunden; Wii U ist eine Marke von Nintendo.
 
 Die Einrichtung lädt den Treiber „FxSound Audio Enhancer“ von [FxSound](https://www.fxsound.com), unverändert und von Microsoft signiert, mit Erlaubnis von FxSound. Er steht unter der AGPL‑3.0 und der Microsoft Limited Public License 1.1 ([Quellcode](https://github.com/fxsound2/fxsound-driver/tree/v14.1.0.0)). Das Projekt ist nicht mit FxSound verbunden. Mehr in [NOTICE](NOTICE).
-
----
-
-## English
-
-Got a GamePad gathering dust? Here it shows video and audio from the Switch emulator [Lichii](https://github.com/zortos293/Lichii) and controls the game. You don't need a Wii U: a small **bridge** on a USB port of the PC does the radio work and poses as the console.
-
-[How it works](#how-it-works) · [Quick start](#quick-start) · [Status](#status) · [Contribute](#contribute) · [Docs](#docs)
-
-> [!NOTE]
-> **You can already play, with [known issues](#status).** To try it, get the [tester preview](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). The [quick start](#quick-start) leads from the download to a game on the GamePad, no coding required.
-
-<!-- -->
-
-> [!IMPORTANT]
-> **100% AI code.** [Claude Code](https://claude.com/claude-code) writes the code and docs. The maintainer sets the direction, reviews and tests on real hardware. If AI-generated code is not for you, no hard feelings.
-
-### How it works
-
-```mermaid
-flowchart TD
-  L["🖥️ PC<br/>Lichii on its own display"]
-  B["📡 Bridge<br/>poses as a Wii U"]
-  G["🎮 GamePad"]
-  L -- "video + audio" --> B
-  B -- "5 GHz Wi-Fi" --> G
-  G -- "input" --> B
-  B -- "DSU" --> L
-```
-
-- 🎮 **Switch on and play.** Switching the GamePad on starts the game, switching it off ends it after about a minute.
-- 🖥️ **Your PC stays free.** Lichii runs on its own invisible display with its own audio. It leaves your mouse, keyboard and music alone.
-- 🕹️ **Full controls.** Buttons, sticks, touch and gyro control Lichii, and only Lichii.
-
-The bridge is a board with an ESP32-C5 plus the software [Toffee](https://github.com/Gavwalsh15/toffee_wiiu). More in the [architecture notes](docs/architecture.md) (German).
-
-### Quick start
-
-**What you need:**
-
-- a Wii U GamePad, charged
-- the board Waveshare ESP32-C5-Zero with a USB **data** cable
-- a PC with Windows 10 or 11, 64-bit
-- [Lichii](https://github.com/zortos293/Lichii) build 596 or later, launched at least once and with your games folder added
-
-**Set it up.** The window of the setup is in German, so the buttons are given in quotes:
-
-1. **Download** `LichiiGamepad-Einrichtung-<version>.exe` from the [releases](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases). To check it, compare the result of `Get-FileHash` with `SHA256SUMS.txt`.
-2. **Start it:** plug in the board and double-click the program. SmartScreen usually warns, since the preview is unsigned: "More info", then "Run anyway". Then choose "Einrichtung starten" (start setup). It downloads what it needs and sets up board and PC.
-3. **Pair:** when four symbols appear, switch the GamePad on, press SYNC on its back and enter the symbols.
-4. **Say yes three times:** Windows asks for permission for PowerShell (audio device) and for Toffee (display driver), then whether to install the display driver from "SignPath Foundation".
-5. **Play:** switch the GamePad on. The game starts after a few seconds.
-
-Keep the program: "Reparieren" repairs single parts, picks another game or calibrates the sticks, "Deinstallieren" removes everything again.
-
-From the repo, the same works in PowerShell, as a normal user:
-
-```powershell
-git clone https://github.com/Mendeln00/lichii-wiiu-gamepad.git
-cd lichii-wiiu-gamepad
-Import-Module .\host\LichiiGamepad\LichiiGamepad.psd1
-Install-LichiiGamepad
-```
-
-The messages are in German, but `Get-Help <command> -Full` explains each command in English.
-
-> [!CAUTION]
-> `prod.keys` and `title.keys` are private. Never share them, not even in issues, logs or screenshots. This project reads neither file.
-
-### Status
-
-**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, picking a game on the GamePad, also in the middle of a game with HOME, using the PC as usual meanwhile, and setup, repair and removal by double-click.
-
-**Known issues:**
-
-- **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): a faint crackle now and then.
-- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): for now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet.
-- **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
-
-**Which Toffee it runs:** The setup always loads the newest [release of Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases). It has had our fixes for audio, picture and gyro since v3.0.0. The preview v0.3.0 still loads them from our fork, older previews do not have them.
-
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 817, Toffee v3.0.0, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
-
-What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
-
-### Contribute
-
-What helps most right now is **real hardware**. No coding required. English is welcome everywhere.
-
-- 🔧 [File a hardware report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): which ESP32-C5 board works with Toffee and the GamePad? "It doesn't" counts too.
-- 🐞 [Report a bug](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Attach Toffee's logs (`%LOCALAPPDATA%\Toffee\Toffee\logs`) and `eden_log.txt`, after removing user names, paths and game names.
-- 💬 [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions): questions, ideas, GamePad protocol knowledge
-- 🛠️ [CONTRIBUTING.md](CONTRIBUTING.md): code, tests, reviews
-
-### Docs
-
-Apart from this page, the docs are written in German:
-
-| You want to … | Read |
-| --- | --- |
-| get started | [tester guide](docs/tester.md) |
-| repair, change or set up something by hand | [setup on the PC](docs/setup.md) |
-| look up a term | [glossary](GLOSSARY.md) |
-| know how it works | [architecture](docs/architecture.md), [bridge](bridge/README.md), [button mapping](docs/input-mapping.md) |
-| know why it is built this way | [decisions](docs/adr/), [research](research/README.md), [related projects](docs/related-projects.md) |
-
-In the repo: `host/` PowerShell module for the PC · `bridge/` bridge · `docs/` documentation · `research/` research and measuring tools · `tools/` tools for the repo · `wiiu/` plan B with a Wii U, on hold
-
-Mirror with code, tags and releases: [gitlab.com/Mendeln00/lichii-wiiu-gamepad](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad)
-
-### License
-
-[GPL-3.0-or-later](LICENSE). Not an official Nintendo product and not affiliated with Nintendo; Wii U is a trademark of Nintendo.
-
-The setup downloads the "FxSound Audio Enhancer" driver by [FxSound](https://www.fxsound.com), unmodified and Microsoft-signed, with FxSound's permission. It is licensed under the AGPL-3.0 and the Microsoft Limited Public License 1.1 ([source code](https://github.com/fxsound2/fxsound-driver/tree/v14.1.0.0)). This project is not affiliated with FxSound. See [NOTICE](NOTICE).

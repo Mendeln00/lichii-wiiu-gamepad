@@ -3,23 +3,26 @@
     .SYNOPSIS
         Opens the window of the setup: sets up this PC, repairs the setup or removes it, or only pairs the GamePad.
     .DESCRIPTION
-        LichiiGamepad-Einrichtung.exe starts it after a double-click. The window lists the ten steps of
+        LichiiGamepad-Setup.exe starts it after a double-click. The window lists the ten steps of
         Install-LichiiGamepad and asks with its own controls: lichii.exe in a file dialog, the game of the watcher
-        in a list, "Weiter" when the game display has to be extended by hand. The pairing symbols appear in large
-        type. The setup runs in a runspace of its own, so the window stays responsive. "Abbrechen" stops it as
-        Ctrl+C does; after a stop or a failure, "Erneut versuchen" starts a new run, which goes on where the last
+        in a list, "Continue" when the game display has to be extended by hand. The pairing symbols appear in large
+        type. The setup runs in a runspace of its own, so the window stays responsive. "Cancel" stops it as
+        Ctrl+C does; after a stop or a failure, "Try again" starts a new run, which goes on where the last
         one stopped. Windows asks three times on a fresh PC: through UAC for the audio device and for the display driver,
         and then whether to install the device software of the display driver's publisher, SignPath Foundation.
-        Once a setup ran, the window also offers "Reparieren", which does the ticked parts of the setup anew
-        (Install-LichiiGamepad -Redo), and "Deinstallieren" (Uninstall-LichiiGamepad). "Sticks kalibrieren" on the
-        page "Reparieren" is a run of its own: it ends the watcher, connects the GamePad, measures the sticks, shows
+        Once a setup ran, the window also offers "Repair", which does the ticked parts of the setup anew
+        (Install-LichiiGamepad -Redo), and "Uninstall" (Uninstall-LichiiGamepad). "Calibrate the sticks" on the
+        page "Repair" is a run of its own: it ends the watcher, connects the GamePad, measures the sticks, shows
         each arrow in large type and starts the watcher again, also after a stop or a failure.
         The log goes to %LOCALAPPDATA%\LichiiGamepad\setup.log. The four logs before it stay as setup.1.log to
         setup.4.log.
         With -Pair the window only pairs the GamePad while the watcher runs (Start-LichiiGamepadPairing), and starts with
-        that right away. The shortcut "Wii U GamePad koppeln" in the start menu opens it so (#161). It asks first only
+        that right away. The shortcut "Pair Wii U GamePad" in the start menu opens it so (#161). It asks first only
         while a game runs at the GamePad: then the GamePad is paired already. It writes no log; the watcher's log says
         when it lent the port.
+        The first page asks for the language, English or German. The one of the last time is preselected, at first
+        English. The click on a language saves it for the watcher and the shortcut as well
+        (Set-LichiiGamepadLanguage) and goes on; -Pair takes it without asking.
         Needs a thread in STA, as powershell.exe and pwsh run by default.
     .PARAMETER Pair
         Only pair the GamePad.
@@ -41,9 +44,9 @@
     )
 
     if ([System.Threading.Thread]::CurrentThread.GetApartmentState() -ne [System.Threading.ApartmentState]::STA) {
-        throw 'Das Fenster der Einrichtung braucht einen STA-Thread, etwa powershell.exe -STA.'
+        throw (Get-Text 'The window of the setup needs an STA thread, such as powershell.exe -STA.')
     }
-    $whatIf = -not $PSCmdlet.ShouldProcess('diesem PC', 'Einrichtung im Fenster ausführen')
+    $whatIf = -not $PSCmdlet.ShouldProcess((Get-Text 'this PC'), (Get-Text 'Run the setup in the window'))
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     Initialize-DisplayNative
     [LichiiGamepad.DisplayNative]::SetProcessDpiAware()
@@ -63,31 +66,28 @@
     $timer = New-Object System.Windows.Forms.Timer
     $timer.Interval = 150
 
+    $showLanguage = {
+        # In both languages, for whoever cannot read the preselected one.
+        $window.Headline.Text = 'Language / Sprache'
+        $window.Detail.Text = Get-Text 'The setup, the game picker on the GamePad and all messages use it.'
+        Set-SetupWindowMode -Window $window -Mode Language
+        Set-SetupWindowLanguageFocus -Window $window -Language (Get-TextLanguage)
+    }
+
     $showStart = {
         $window.Present = Test-SetupPresent -Path $dataPath
         $run.Action = 'Install'
         $run.Option = @()
         Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
         Clear-SetupWindowMessage -Window $window
-        $window.Headline.Text = if ($whatIf) { 'Nur ansehen: Die Einrichtung zeigt ihre Änderungen und ändert nichts.' }
-        elseif ($window.Present) { 'Auf diesem PC lief die Einrichtung schon' }
-        else { 'Bereit' }
+        $window.Headline.Text = if ($whatIf) { Get-Text 'Only look: the setup shows its changes and changes nothing.' }
+        elseif ($window.Present) { Get-Text 'The setup has run on this PC before' }
+        else { Get-Text 'Ready' }
         $window.Detail.Text = if ($window.Present) {
-            "$($bullet)Einrichtung starten: prüft alle Schritte und ergänzt, was fehlt. Auch für eine neue Version.`n" +
-            "$($bullet)Reparieren: macht einzelne Teile neu, wenn etwas nicht geht, oder kalibriert die Sticks.`n" +
-            "$($bullet)Deinstallieren: entfernt, was die Einrichtung angelegt hat."
+            Get-Text "{0}Start setup: checks every step and adds what is missing. Also for a new version.`n{1}Repair: redoes single parts when something does not work, or calibrates the sticks.`n{2}Uninstall: removes what the setup created." $bullet $bullet $bullet
         }
         else {
-            "Die Einrichtung richtet diesen PC in einem Lauf ein: Sie lädt Toffee, flasht das Board, koppelt das GamePad, " +
-            "richtet Tongerät, Lichii, Spielprofile und Spielanzeige ein und meldet den Wächter an.`n`n" +
-            "Vor dem Start:`n" +
-            "$($bullet)Lichii ist installiert, war einmal offen und kennt einen Spieleordner mit Spielen.`n" +
-            "$($bullet)Das Board der Brücke steckt mit einem Datenkabel am nativen USB-Port des PCs.`n" +
-            "$($bullet)Das GamePad ist geladen und liegt bereit.`n`n" +
-            "Windows fragt unterwegs dreimal nach:`n" +
-            "$($bullet)UAC für das Tongerät (Programm: PowerShell): Ja`n" +
-            "$($bullet)UAC für den Anzeigetreiber (Programm: Toffee, Herausgeber unbekannt): Ja`n" +
-            "$($bullet)direkt danach nach `"SignPath Foundation`", dem Herausgeber des Anzeigetreibers: Installieren"
+            Get-Text "One run sets up this PC: it downloads Toffee, flashes the board, pairs the GamePad, sets up audio device, Lichii, game profiles and game display, and registers the watcher.`n`nBefore you start:`n{0}Lichii is installed, has been opened once and knows a games folder with games.`n{1}The board of the bridge is plugged into the PC, at its native USB port, with a data cable.`n{2}The GamePad is charged and within reach.`n`nWindows asks three times on the way:`n{3}UAC for the audio device (program: PowerShell): Yes`n{4}UAC for the display driver (program: Toffee, publisher unknown): Yes`n{5}right after that for `"SignPath Foundation`", the publisher of the display driver: Install" $bullet $bullet $bullet $bullet $bullet $bullet
         }
         Set-SetupWindowMode -Window $window -Mode Ready
     }
@@ -95,8 +95,8 @@
     $showRepair = {
         Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
         Clear-SetupWindowMessage -Window $window
-        $window.Headline.Text = 'Reparieren'
-        $window.Detail.Text = "Die Einrichtung prüft alle Schritte und ergänzt, was fehlt. Hier ankreuzen, was sie zusätzlich neu machen soll. Windows fragt über UAC nach, für das Tongerät zweimal, für den Anzeigetreiber einmal. Ein Spiel am GamePad vorher beenden. `"Sticks kalibrieren`" läuft für sich allein."
+        $window.Headline.Text = Get-Text 'Repair'
+        $window.Detail.Text = Get-Text 'The setup checks every step and adds what is missing. Tick what it should redo as well. Windows asks through UAC, twice for the audio device, once for the display driver. End a game on the GamePad first. "Calibrate the sticks" runs on its own.'
         Set-SetupWindowOption -Window $window -Option @(Get-SetupOption -Action Repair)
         Set-SetupWindowMode -Window $window -Mode Repair
     }
@@ -104,23 +104,20 @@
     $showRemove = {
         Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle -Removal)
         Clear-SetupWindowMessage -Window $window
-        $window.Headline.Text = 'Deinstallieren'
-        $window.Detail.Text = (
-            "Das entfernt, was die Einrichtung auf diesem PC angelegt hat: Wächter, Tongerät, Anzeigetreiber mit der Spielanzeige, das Eingabeprofil in Lichii, " +
-            "das geladene Toffee, Spielprofile und Einstellungen. Lichii und deine Spiele bleiben.`n`n" +
-            'Windows fragt einmal nach (UAC). Ein Spiel am GamePad vorher beenden.')
+        $window.Headline.Text = Get-Text 'Uninstall'
+        $window.Detail.Text = Get-Text "This removes what the setup created on this PC: watcher, audio device, display driver with the game display, the input profile in Lichii, the downloaded Toffee, game profiles and settings. Lichii and your games stay.`n`nWindows asks once (UAC). End a game on the GamePad first."
         Set-SetupWindowOption -Window $window -Option @(Get-SetupOption -Action Remove)
         Set-SetupWindowMode -Window $window -Mode Remove
     }
 
     $showPair = {
         $run.Action = 'Pair'
-        $window.Form.Text = 'Lichii auf dem Wii U GamePad: koppeln'
-        $window.Title.Text = 'GamePad mit der Brücke koppeln'
+        $window.Form.Text = Get-Text 'Lichii on the Wii U GamePad: pairing'
+        $window.Title.Text = Get-Text 'Pair the GamePad with the bridge'
         Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle -Pairing)
         if (Get-Process -Name 'eden-cli' -ErrorAction SilentlyContinue) {
-            $window.Headline.Text = 'Am GamePad läuft noch ein Spiel'
-            $window.Detail.Text = 'Das GamePad ist also schon gekoppelt. Eine neue Kopplung trennt es, das Spiel läuft so lange weiter.'
+            $window.Headline.Text = Get-Text 'A game is still running on the GamePad'
+            $window.Detail.Text = Get-Text 'So the GamePad is paired already. Pairing again disconnects it, the game keeps running meanwhile.'
             Set-SetupWindowMode -Window $window -Mode Pair
         }
         # Only once the window is there: the bridge forgets its GamePad right at the start.
@@ -130,10 +127,10 @@
     $startRun = {
         Set-SetupWindowStepList -Window $window -Title (
             Get-SetupStepTitle -Removal:($run.Action -eq 'Remove') -Calibration:($run.Action -eq 'Calibrate') -Pairing:($run.Action -eq 'Pair'))
-        if ($window.Log.TextLength -gt 0) { $window.Log.AppendText("`r`n") }
-        $name = @{ Install = 'Einrichtung'; Repair = 'Reparatur'; Remove = 'Deinstallation'; Calibrate = 'Stick-Kalibrierung'; Pair = 'Kopplung' }[$run.Action]
-        $window.Log.AppendText("--- $name vom $(Get-Date -Format 'dd.MM.yyyy HH:mm:ss') ---`r`n")
-        $window.Headline.Text = "Die $name läuft"
+        $before = if (Get-SetupWindowLog -Window $window) { "`n" } else { '' }
+        $name = @{ Install = (Get-Text 'Setup'); Repair = (Get-Text 'Repair run'); Remove = (Get-Text 'Removal'); Calibrate = (Get-Text 'Stick calibration'); Pair = (Get-Text 'Pairing') }[$run.Action]
+        Add-SetupWindowLog -Window $window -Text "$before$(Get-Text '--- {0} of {1} ---' $name $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'))"
+        $window.Headline.Text = Get-Text '{0} in progress' $name
         $window.Detail.Text = ''
         Clear-SetupWindowMessage -Window $window
         $run.Sync = [hashtable]::Synchronized(@{ Request = $null; Answer = $null })
@@ -141,7 +138,7 @@
         $powershell = [System.Management.Automation.PowerShell]::Create()
         $powershell.Runspace = [System.Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
         $powershell.Runspace.Open()
-        [void]$powershell.AddScript($script:SetupEngineScript).AddArgument($modulePath).AddArgument($run.Sync).AddArgument($call.Command).AddArgument($call.Parameter)
+        [void]$powershell.AddScript($script:SetupEngineScript).AddArgument($modulePath).AddArgument($run.Sync).AddArgument($call.Command).AddArgument($call.Parameter).AddArgument((Get-TextLanguage))
         $run.PowerShell = $powershell
         $run.Information = 0
         $run.Warning = 0
@@ -153,7 +150,7 @@
     $stopRun = {
         if (-not $run.PowerShell) { return }
         Set-SetupWindowMode -Window $window -Mode Stopping
-        $window.Headline.Text = 'Wird abgebrochen ...'
+        $window.Headline.Text = Get-Text 'Cancelling ...'
         [void]$run.PowerShell.BeginStop($null, $null)
     }
 
@@ -179,64 +176,68 @@
         $window.Symbols.Visible = $false
         if ($stopped) {
             & $endStep 'Failed'
-            $window.Headline.Text = 'Abgebrochen'
+            $window.Headline.Text = Get-Text 'Cancelled'
             $window.Detail.Text = switch ($run.Action) {
-                'Calibrate' { 'Eine neue Kalibrierung beginnt von vorn.' }
-                'Pair' { 'Der Wächter hat den Port der Brücke wieder. Die Brücke hat ihr altes GamePad meist schon vergessen: "Erneut versuchen" koppelt es neu.' }
-                default { 'Ein neuer Lauf macht dort weiter, wo dieser aufhörte.' }
+                'Calibrate' { Get-Text 'A new calibration starts from the beginning.' }
+                'Pair' { Get-Text 'The watcher has the port of the bridge back. The bridge has mostly forgotten its old GamePad already: "Try again" pairs it anew.' }
+                default { Get-Text 'A new run goes on where this one stopped.' }
             }
-            $window.Log.AppendText("Abgebrochen.`r`n")
+            Add-SetupWindowLog -Window $window -Text (Get-Text 'Cancelled.')
             Set-SetupWindowMode -Window $window -Mode Failed
         }
         elseif ($failure) {
             & $endStep 'Failed'
             $window.Headline.Text = @{
-                Install = 'Die Einrichtung ist nicht fertig'; Repair = 'Die Reparatur ist nicht fertig'
-                Remove = 'Die Deinstallation ist nicht fertig'; Calibrate = 'Die Sticks sind nicht kalibriert'
-                Pair = 'Das GamePad ist nicht gekoppelt'
+                Install = (Get-Text 'The setup is not finished'); Repair = (Get-Text 'The repair is not finished')
+                Remove = (Get-Text 'Uninstalling is not finished'); Calibrate = (Get-Text 'The sticks are not calibrated')
+                Pair = (Get-Text 'The GamePad is not paired')
             }[$run.Action]
             $window.Detail.Text = $failure
-            $window.Log.AppendText("Fehler: $($failure -replace '\r?\n', "`r`n")`r`n")
+            Add-SetupWindowLog -Window $window
+            $window.Current = Get-Text 'Error: {0}' $failure
             Set-SetupWindowMode -Window $window -Mode Failed
         }
         elseif ($whatIf) {
             & $endStep 'Done'
-            $window.Headline.Text = 'Nur angesehen'
-            $window.Detail.Text = 'Die Liste der Änderungen steht unten. Geändert hat die Einrichtung nichts.'
+            $window.Headline.Text = Get-Text 'Only looked'
+            Add-SetupWindowLog -Window $window
+            $window.Detail.Text = Get-Text 'The list of changes is above. The setup changed nothing.'
             Set-SetupWindowMode -Window $window -Mode Done
         }
         elseif ($run.Action -eq 'Remove') {
             # The last message of Uninstall-LichiiGamepad, with what stays, still stands under the headline.
             & $endStep 'Done'
-            $window.Headline.Text = 'Deinstalliert'
+            $window.Headline.Text = Get-Text 'Uninstalled'
             Set-SetupWindowMode -Window $window -Mode Removed
         }
         elseif ($run.Action -eq 'Pair') {
             # The last message of Start-LichiiGamepadPairing, when the game starts, still stands under the headline.
             & $endStep 'Done'
-            $window.Headline.Text = 'Das GamePad ist gekoppelt'
+            $window.Headline.Text = Get-Text 'The GamePad is paired'
             Set-SetupWindowMode -Window $window -Mode Done
         }
         elseif ($run.Action -eq 'Calibrate') {
             # The table and the last messages still stand there: saved with a backup, and the watcher runs again.
             & $endStep 'Done'
-            $window.Headline.Text = 'Die Sticks sind kalibriert'
+            $window.Headline.Text = Get-Text 'The sticks are calibrated'
             Set-SetupWindowMode -Window $window -Mode Done
         }
         else {
             & $endStep 'Done'
             $checks = @($output | Where-Object { $null -ne $_ -and $_.PSObject.Properties['Status'] })
             $problems = Format-SetupCheckFailure -Check $checks
-            if ($problems) { $window.Log.AppendText("Befunde der Diagnose:`r`n$($problems -replace '\r?\n', "`r`n")`r`n") }
+            Add-SetupWindowLog -Window $window
+            if ($problems) { $window.Current = Get-Text "Findings of the diagnosis:`n{0}" $problems }
             if (@($checks | Where-Object { $_.Status -eq 'Fail' }).Count -gt 0) {
                 Set-SetupWindowStep -Window $window -Number 10 -Status Failed
-                $window.Headline.Text = 'Fertig, aber die Diagnose meldet Fehler'
+                $window.Headline.Text = Get-Text 'Finished, but the diagnosis reports errors'
                 $window.Detail.Text = $problems
                 Set-SetupWindowMode -Window $window -Mode Failed
             }
             else {
-                $window.Headline.Text = 'Fertig'
-                $window.Detail.Text = 'Das GamePad einschalten: Nach einigen Sekunden erscheinen deine Spiele. Tipp eins an, sonst startet nach 5 s das vorgewählte.'
+                Add-SetupWindowLog -Window $window
+                $window.Headline.Text = Get-Text 'Finished'
+                $window.Detail.Text = Get-Text 'Switch the GamePad on: after a few seconds your games appear. Tap one, otherwise the preselected one starts after 5 s.'
                 Set-SetupWindowMode -Window $window -Mode Done
             }
         }
@@ -244,7 +245,7 @@
         if ($run.Action -eq 'Repair') { $run.Option = @(Select-SetupRedo -Redo $run.Option -StepStatus $window.StepStatus) }
         # After a removal the log would bring the folder back. Pairings would push the logs of the setup out.
         if (-not $whatIf -and $run.Action -ne 'Pair' -and $window.Mode -ne 'Removed') {
-            Save-SetupLog -Path $logPath -Text $window.Log.Text -Rotate:(-not $run.LogSaved) -Confirm:$false
+            Save-SetupLog -Path $logPath -Text (Get-SetupWindowLog -Window $window) -Rotate:(-not $run.LogSaved) -Confirm:$false
             $run.LogSaved = $true
         }
         if ($run.Closing) { $window.Form.Close() }
@@ -272,11 +273,11 @@
                 switch ($request.Kind) {
                     'LichiiPath' {
                         $timer.Stop()
-                        $window.Headline.Text = 'Wo liegt Lichii?'
-                        $window.Detail.Text = 'Die Einrichtung findet lichii.exe nicht von selbst. Bitte lichii.exe im Ordner von Lichii wählen.'
+                        $window.Headline.Text = Get-Text 'Where is Lichii?'
+                        $window.Detail.Text = Get-Text 'The setup does not find lichii.exe by itself. Please choose lichii.exe in the folder of Lichii.'
                         $dialog = New-Object System.Windows.Forms.OpenFileDialog
-                        $dialog.Title = 'lichii.exe wählen'
-                        $dialog.Filter = 'lichii.exe|lichii.exe|Programme (*.exe)|*.exe'
+                        $dialog.Title = Get-Text 'Choose lichii.exe'
+                        $dialog.Filter = "lichii.exe|lichii.exe|$(Get-Text 'Programs')|*.exe"
                         if ($dialog.ShowDialog($window.Form) -eq [System.Windows.Forms.DialogResult]::OK) {
                             $run.LichiiPath = $dialog.FileName
                             $run.Sync.Answer = $dialog.FileName
@@ -292,8 +293,8 @@
                         $window.Choice.Items.Clear()
                         foreach ($name in @($request.Choice)) { [void]$window.Choice.Items.Add($name) }
                         if ($window.Choice.Items.Count -gt 0) { $window.Choice.SelectedIndex = 0 }
-                        $window.Headline.Text = 'Welches Spiel ist zuerst vorgewählt?'
-                        $window.Detail.Text = 'Geht das GamePad an, zeigt es deine Spiele. Dieses ist vorgewählt, bis du ein anderes spielst.'
+                        $window.Headline.Text = Get-Text 'Which game is preselected first?'
+                        $window.Detail.Text = Get-Text 'When the GamePad goes on, it shows your games. This one is preselected until you play another.'
                         Set-SetupWindowMode -Window $window -Mode GameProfile
                         [void]$window.Choice.Focus()
                     }
@@ -306,6 +307,23 @@
                 & $finishRun
             }
         })
+
+    foreach ($button in $window.Language) {
+        # The arrow keys and Tab move the highlight, Enter and a click choose.
+        $button.Add_Enter({ Set-SetupWindowLanguageFocus -Window $window -Language $this.Tag })
+        $button.Add_Click({
+                Set-TextLanguage -Language $this.Tag
+                Update-SetupWindowLanguage -Window $window
+                # Not saved is no reason to stop: this run has its language, the next one asks again.
+                if (-not $whatIf) {
+                    try { Set-LichiiGamepadLanguage -Language $this.Tag -Confirm:$false -InformationAction SilentlyContinue }
+                    catch { Write-Warning $_.Exception.Message }
+                }
+                & $showStart
+                # Otherwise the focus lands on "Close".
+                $window.Form.ActiveControl = $window.Primary
+            })
+    }
 
     $window.Primary.Add_Click({
             switch ($window.Mode) {
@@ -340,12 +358,12 @@
 
     $confirmStop = {
         $text = switch ($run.Action) {
-            'Calibrate' { 'Die Kalibrierung ist noch nicht fertig. Abbrechen? Eine neue beginnt später von vorn.' }
-            'Pair' { 'Das GamePad ist noch nicht gekoppelt. Abbrechen? Bis zur nächsten Kopplung verbindet es sich nicht mit der Brücke.' }
-            default { 'Der Lauf ist noch nicht fertig. Abbrechen? Ein neuer Lauf macht später dort weiter.' }
+            'Calibrate' { Get-Text 'The calibration is not finished yet. Cancel? A new one starts from the beginning later.' }
+            'Pair' { Get-Text 'The GamePad is not paired yet. Cancel? Until it is paired again, it does not connect to the bridge.' }
+            default { Get-Text 'The run is not finished yet. Cancel? A new run goes on from there later.' }
         }
         $answer = [System.Windows.Forms.MessageBox]::Show($window.Form, $text,
-            'Abbrechen', [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
+            (Get-Text 'Cancel'), [System.Windows.Forms.MessageBoxButtons]::YesNo, [System.Windows.Forms.MessageBoxIcon]::Question)
         $answer -eq [System.Windows.Forms.DialogResult]::Yes
     }
     $window.Secondary.Add_Click({
@@ -367,7 +385,7 @@
             }
         })
 
-    if ($Pair) { & $showPair } else { & $showStart }
+    if ($Pair) { & $showPair } else { & $showLanguage }
     try { [void]$window.Form.ShowDialog() }
     finally {
         $timer.Dispose()

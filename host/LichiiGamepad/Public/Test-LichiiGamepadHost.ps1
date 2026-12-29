@@ -51,5 +51,5 @@
 
     $failed = @($checks | Where-Object Status -eq 'Fail').Count
     $warned = @($checks | Where-Object Status -eq 'Warn').Count
-    Write-Information -MessageData "Ergebnis: $failed Fehler, $warned Warnungen, $($checks.Count - $failed - $warned) OK." -InformationAction Continue
+    Write-Information -MessageData (Get-Text 'Result: {0} errors, {1} warnings, {2} OK.' $failed $warned ($checks.Count - $failed - $warned)) -InformationAction Continue
 }
