@@ -552,7 +552,7 @@ Was er tut und warum er etwas nicht tut, steht in `%LOCALAPPDATA%\LichiiGamepad\
 
 **Startmenü:** `Wii U GamePad koppeln` öffnet das Fenster zum [Koppeln](#zwischen-wii-u-und-lichii-wechseln). Der Eintrag startet denselben Starter.
 
-**Aufgabe:** Dazu kommt `LichiiGamepadWatcher-<SID>` in der Aufgabenplanung, eine je Windows‑Konto ([#170](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/170)). Sie lädt das Modul aus dem Ordner, in dem es beim Anmelden lag. Hast du den Ordner verschoben, das Modul von dort laden und `Install-LichiiGamepad` aufrufen. Das behält deine Einstellungen. Sind zwei Konten zugleich angemeldet, bekommt nur ein Wächter den Port des Boards.
+**Aufgabe:** Dazu kommt `LichiiGamepadWatcher-<SID>` in der Aufgabenplanung, eine je Windows‑Konto ([#170](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/170)). Sie läuft mit normaler Priorität, `toffee-cli` und Lichii erben sie. Sie lädt das Modul aus dem Ordner, in dem es beim Anmelden lag. Hast du den Ordner verschoben, das Modul von dort laden und `Install-LichiiGamepad` aufrufen. Das behält deine Einstellungen. Sind zwei Konten zugleich angemeldet, bekommt nur ein Wächter den Port des Boards.
 
 **Zeiten:** Ändern lassen sie sich mit `-StartLines`, `-ChooseSeconds` (Countdown der Spielauswahl), `-GraceSeconds` (Nachlauf), `-KillSeconds`, `-RestartMinSeconds` und `-RestartMaxSeconds`.
 

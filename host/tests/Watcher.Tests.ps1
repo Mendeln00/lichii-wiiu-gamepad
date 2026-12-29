@@ -2490,6 +2490,15 @@ Describe 'Register-LichiiGamepadWatcher' {
         Should -Invoke -ModuleName LichiiGamepad Start-ScheduledTask -Times 0 -Exactly
     }
 
+    It 'gives the watcher and what it starts the priority of ordinary programs' {
+        Register-LichiiGamepadWatcher -GameProfile '<Spiel>' -ToffeeCliPath $script:Toffee -GameProfilePath $script:ProfileList -LichiiConfigPath $script:GamepadConfig -ConfigPath $script:Config
+
+        # 4 to 6 are NORMAL_PRIORITY_CLASS. 7, what a task gets without a priority, is BELOW_NORMAL_PRIORITY_CLASS.
+        Should -Invoke -ModuleName LichiiGamepad Register-ScheduledTask -Times 1 -Exactly -ParameterFilter {
+            $Settings.Priority -ge 4 -and $Settings.Priority -le 6
+        }
+    }
+
     It 'takes over the task of <Name> from before #170: removes it = <Removed>' -ForEach @(
         @{ Name = 'the own account'; UserId = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name; Removed = $true }
         @{ Name = 'another account'; UserId = 'NT AUTHORITY\SYSTEM'; Removed = $false }
