@@ -14,6 +14,12 @@ $script:WatcherDefault = [ordered]@{
     RestartMaxSeconds = 60
 }
 
+# How long a paused game stays after the power button switched the GamePad off, instead of the grace time. That is no lost
+# connection, and a frozen game cannot be closed by hand meanwhile.
+$script:WatcherPowerOffSeconds = 5
+# How long after the last change of the power button a GamePad that goes away counts as switched off. It reports the
+# release up to 1 s before (watcher logs of 2026-12-29).
+$script:WatcherPowerButtonSeconds = 3
 # How long the watcher waits for the window of the game before it gives up checking its display (#120).
 $script:WatcherWindowSeconds = 30
 # How long the game picker stays at most after the choice, in front of a game that does not get pinned (#19). A game may
@@ -108,6 +114,10 @@ function New-WatcherState {
         Blocker       = ''
         # Since when the GamePad is away (Grace) and since when the game was asked to close (Closing).
         GraceSince    = 0.0
+        # How long this time, in seconds.
+        GraceLength   = $merged.GraceSeconds
+        # When the power button of the GamePad went down or up the last time, in this run of toffee-cli.
+        PowerAt       = $null
         CloseSince    = 0.0
         Killed        = $false
         # The window of the running game while the watcher watches it (New-WatcherWindow), otherwise $null.
@@ -214,6 +224,7 @@ function Step-Watcher {
           Blocker (lichii.exe or eden-cli that runs, or '').
         - ToffeeExited: toffee-cli ended by itself, with ExitCode.
         - GameExited: eden-cli ended, by itself or after CloseGame or KillGame, with Blocker as with Status.
+        - PowerButton: the power button of the GamePad went down or up.
         - HomePressed: a short press on HOME. The caller listens for it while State.HomeWanted is set.
         - GameChosen: the game picker has a result, with GameProfile (its name, or nothing for the game of the
           settings), ByTime (nobody chose, the time ran out) and Blocker as with Status.
@@ -330,10 +341,19 @@ function Step-Watcher {
                 $message += Get-Text ' The game picker closes.'
             }
             elseif ($State.Phase -in 'Playing', 'Paused') {
+                $switchedOff = $State.Phase -eq 'Paused' -and $null -ne $State.PowerAt -and $now - $State.PowerAt -le $script:WatcherPowerButtonSeconds * 1000
                 $State.Phase = 'Grace'
                 $State.GraceSince = $now
-                $message += Get-Text ' Grace period {0} s.' $setting.GraceSeconds
+                if ($switchedOff) {
+                    $State.GraceLength = [Math]::Min($script:WatcherPowerOffSeconds, $setting.GraceSeconds)
+                    $message += Get-Text ' It was switched off during the pause, the game closes in {0} s.' $State.GraceLength
+                }
+                else {
+                    $State.GraceLength = $setting.GraceSeconds
+                    $message += Get-Text ' Grace period {0} s.' $State.GraceLength
+                }
             }
+            $State.PowerAt = $null
             # Nobody is there to play the next game.
             $State.NextGame = ''
             $State.RunSince = $now
@@ -370,8 +390,10 @@ function Step-Watcher {
             elseif ($State.Phase -in 'Playing', 'Paused') {
                 $State.Phase = 'Grace'
                 $State.GraceSince = $now
-                $message += Get-Text ' Grace period {0} s.' $setting.GraceSeconds
+                $State.GraceLength = $setting.GraceSeconds
+                $message += Get-Text ' Grace period {0} s.' $State.GraceLength
             }
+            $State.PowerAt = $null
             $State.NextGame = ''
             $actions.Add(@{ Kind = 'Log'; Message = $message })
         }
@@ -401,11 +423,13 @@ function Step-Watcher {
             if ($State.Phase -eq 'Grace') {
                 # Pairing alone takes about 50 s (#161), so the whole grace time starts only now.
                 $State.GraceSince = $now
-                $message += Get-Text ' Grace period {0} s.' $setting.GraceSeconds
+                $State.GraceLength = $setting.GraceSeconds
+                $message += Get-Text ' Grace period {0} s.' $State.GraceLength
             }
             $actions.Add(@{ Kind = 'Log'; Message = $message })
             $actions.Add(@{ Kind = 'StopPairing' })
         }
+        'PowerButton' { $State.PowerAt = $now }
         'HomePressed' {
             # The game may have ended in the same moment.
             if (-not $State.HomeWanted) { break }
@@ -666,7 +690,7 @@ function Step-Watcher {
                 $State.RunSince = $now
                 $actions.Add(@{ Kind = 'StartToffee' })
             }
-            if ($State.Phase -eq 'Grace' -and -not $State.PortLent -and $now - $State.GraceSince -ge $setting.GraceSeconds * 1000) {
+            if ($State.Phase -eq 'Grace' -and -not $State.PortLent -and $now - $State.GraceSince -ge $State.GraceLength * 1000) {
                 $State.Phase = 'Closing'
                 $State.CloseSince = $now
                 $State.Killed = $false

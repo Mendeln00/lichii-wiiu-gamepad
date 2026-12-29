@@ -87,7 +87,7 @@ Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ ma
 ## Spielen
 
 - **Starten:** Das GamePad einschalten. Nach einigen Sekunden erscheinen deine Spiele. Zieh die Liste mit dem Finger und tipp eins an. Ohne Eingabe startet nach 5 Sekunden das zuletzt gespielte ([mehr](setup.md#spiel-am-gamepad-auswählen)). Der Ton kommt nur aus dem GamePad. Am PC arbeitest du weiter wie gewohnt. Der PC muss dafür wach sein, das GamePad weckt ihn nicht.
-- **Beenden:** Das GamePad ausschalten. Das Spiel endet nach etwa einer Minute. Speichere vorher im Spiel.
+- **Beenden:** Das GamePad ausschalten. Das Spiel endet nach etwa einer Minute. Schneller geht es, wenn du vorher HOME drückst: Dann endet es nach wenigen Sekunden. Speichere vorher im Spiel.
 - **Pause und anderes Spiel:** Kurz HOME drücken. Das Spiel bleibt stehen, und die Liste erscheint. „Weiterspielen“ führt zurück, ein anderes Spiel beendet das laufende. Speichere vorher im Spiel.
 - **Neue Spiele:** Lege sie in deinen Spieleordner und starte „Einrichtung starten“ noch einmal.
 - **Helligkeit:** HOME halten und Plus oder Minus drücken ([mehr](setup.md#helligkeit-des-gamepads)).

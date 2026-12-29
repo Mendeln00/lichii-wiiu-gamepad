@@ -134,6 +134,7 @@ function Start-LichiiGamepadWatcher {
                     }
                     elseif ($toffeeEvent) {
                         Write-WatcherLog -Path $LogPath -Message "toffee-cli: $($toffeeEvent.Message)"
+                        if ($toffeeEvent.Event -eq 'powerButton') { $queue.Enqueue(@{ Kind = 'PowerButton'; Time = $clock.Elapsed.TotalMilliseconds }) }
                     }
                 }
             }

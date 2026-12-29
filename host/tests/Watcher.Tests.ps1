@@ -50,6 +50,8 @@
     function Get-GameExit([double]$At, [string]$Blocker = '') { @{ Kind = 'GameExited'; Time = $At * 1000; Blocker = $Blocker } }
     # A short press on HOME, and the player goes back into the paused game (#19).
     function Get-HomePress([double]$At) { @{ Kind = 'HomePressed'; Time = $At * 1000 } }
+    # The power button of the GamePad goes down or up.
+    function Get-PowerButton([double]$At) { @{ Kind = 'PowerButton'; Time = $At * 1000 } }
     function Get-Continuation([double]$At) { @{ Kind = 'GameContinued'; Time = $At * 1000 } }
     # The game started, meant for the game display Display (a GDI name) as Lichii's display number Index.
     # Fullscreen: its profile starts eden-cli with -f.
@@ -1488,6 +1490,41 @@ Describe 'Step-Watcher' {
                 Should -Be (@('10 PauseGame') + $Expected + '80 ResumeGame' + '80 CloseGame' + '80 ClosePicker')
         }
 
+        It 'closes a paused game 5 s after the GamePad was switched off, not after the grace time' {
+            $events = @((Get-HomePress 10), (Get-PowerButton 16), (Get-PowerButton 19.5), (Get-Status 20 $false), (Get-Tick 24), (Get-Tick 25))
+            Invoke-Watcher (Get-PlayingWatcher) $events | Should -Be '10 PauseGame', '20 RestartToffee', '25 ResumeGame', '25 CloseGame', '25 ClosePicker'
+            Get-WatcherLog (Get-PlayingWatcher) $events | Select-Object -Skip 1 | Should -Be @(
+                'GamePad weg. toffee-cli startet neu, damit das Bild zurückkommt. Es wurde in der Pause ausgeschaltet, das Spiel schließt in 5 s.'
+                'Nachlauf vorbei. Das Spiel wird geschlossen.'
+            )
+        }
+
+        It 'keeps the whole grace time <Name>' -ForEach @(
+            @{ Name = 'when the power button was used long before the GamePad went away'; Paused = $true; Power = 16 }
+            @{ Name = 'when the GamePad is switched off without a pause'; Paused = $false; Power = 19.5 }
+        ) {
+            $state = Get-PlayingWatcher
+            $events = @(if ($Paused) { Get-HomePress 10 }) + (Get-PowerButton $Power) + (Get-Status 20 $false) + (Get-Tick 79)
+            Invoke-Watcher $state $events | Should -Not -Contain '79 CloseGame'
+            $state.Phase | Should -Be 'Grace'
+            Invoke-Watcher $state @(Get-Tick 80) | Should -Contain '80 CloseGame'
+        }
+
+        It 'goes on with the pause when the GamePad is back within the 5 s, and waits the whole grace time the next time' {
+            $state = Get-PlayingWatcher
+            Invoke-Watcher $state @((Get-HomePress 10), (Get-PowerButton 19.5), (Get-Status 20 $false), (Get-Status 24 $true), (Get-Tick 30)) |
+                Should -Be '10 PauseGame', '20 RestartToffee'
+            $state.Phase | Should -Be 'Paused'
+            Invoke-Watcher $state @((Get-Status 40 $false), (Get-Tick 99)) | Should -Be '40 RestartToffee'
+            Invoke-Watcher $state @(Get-Tick 100) | Should -Contain '100 CloseGame'
+        }
+
+        It 'waits no longer than the grace time of the setting' {
+            $state = Get-PlayingWatcher
+            $state.Setting.GraceSeconds = 2
+            Invoke-Watcher $state @((Get-HomePress 10), (Get-PowerButton 19.5), (Get-Status 20 $false), (Get-Tick 22)) | Should -Contain '22 CloseGame'
+        }
+
         It 'takes nothing from the picker in the grace time' {
             Invoke-Watcher (Get-PlayingWatcher) @((Get-HomePress 10), (Get-Status 20 $false), (Get-Continuation 21), (Get-GameChoice 21 'Anderes Spiel'), (Get-Tick 22)) |
                 Should -Be '10 PauseGame', '20 RestartToffee'
@@ -2051,6 +2088,35 @@ print $script:On
             Find-LogLine $result.Log '*Keine Eingabe in 0.5 s. "<Spiel>" startet.*' | Should -BeGreaterOrEqual 0 -Because $log
             Find-LogLine $result.Log '*Die Spielauswahl geht nicht*' | Should -Be -1 -Because $log
             $result.GameTrace[0] | Should -Be "started: --display 1 --config $script:GameConfig -f -g D:\Spiele\<Spiel>.xci" -Because $log
+        }
+
+        It 'closes a paused game soon after the power button switched the GamePad off' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            $result = Invoke-WatcherRun -TwoGames -GamePad -GraceSeconds 60 -ToffeeArgument $script:ToGameDisplay -Scenario @"
+$script:Ready
+wait-log Das Spiel liegt jetzt vor allen Fenstern
+sleep 500
+press Home
+wait-log Das Spiel ist angehalten.
+sleep 300
+print {"event":"powerButton","message":"Power button pressed","pressed":true}
+print {"event":"powerButton","message":"Power button released","pressed":false}
+print $script:Off
+---
+print $script:Off
+wait-log Das Spiel ist beendet.
+stop
+"@
+
+            $log = $result.Log -join "`n"
+            $at = 0
+            foreach ($pattern in '*toffee-cli: Power button released*', '*Es wurde in der Pause ausgeschaltet, das Spiel schlie*t in 5 s.*', '*Nachlauf vorbei.*', '*Das Spiel ist beendet.*') {
+                $next = Find-LogLine $result.Log $pattern $at
+                $next | Should -BeGreaterOrEqual 0 -Because "the log should say $pattern after line $at`n$log"
+                $at = $next + 1
+            }
+            $result.GameTrace[-1] | Should -Be 'closed'
         }
 
         It 'pauses the game with HOME, lets it go on, and changes to another one (#19)' {

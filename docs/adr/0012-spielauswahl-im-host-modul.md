@@ -37,6 +37,7 @@ Ergänzt am 2026‑12‑27.
 - **Was in der Pause gedrückt wird, erreicht das Spiel nicht.** Windows hebt für das eingefrorene Lichii DSU‑Daten auf: unter Windows 11 bis zu 64 KB, gemessen die ersten 3,7 s der Pause, unter Windows Server 2025 das Doppelte. Danach bekäme das Spiel sie auf einmal. Der Wächter füllt diesen Speicher deshalb gleich nach dem Einfrieren mit wertlosen Paketen, die Lichii verwirft.
 - **Das nächste Spiel startet erst, wenn das alte ganz beendet ist.** Beide nutzen dieselben Spielstände. Windows meldet ein Programm schon als beendet, während es noch etwa 50 ms lang Speicher und Dateien freigibt. Der Wächter wartet das ab.
 - **Fällt das GamePad in der Pause aus, bleibt das Spiel im Nachlauf eingefroren.** Kommt es zurück, ist die Auswahl noch offen.
+- **Wer das GamePad in der Pause ausschaltet, wartet nur 5 s** (Nachtrag 2026‑12‑29). Der Nachlauf schützt vor Abbrüchen der Verbindung, nicht vor einer Entscheidung. Und ein eingefrorenes Lichii lässt sich am PC nicht von Hand schließen. Als ausgeschaltet zählt es, wenn sich die Power‑Taste höchstens 3 s vorher bewegt hat. In den Logs lag das Loslassen bis zu 1 s davor. Bricht die Verbindung ab, meldet Toffee keine Taste, laut Quelltext (`input_controller.cpp`), nicht gemessen. Ohne Pause gilt weiter der ganze Nachlauf, damit Aus‑ und Wiedereinschalten kein Spiel kostet.
 
 ## Verworfene Wege
 

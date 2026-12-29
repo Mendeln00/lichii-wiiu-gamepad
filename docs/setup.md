@@ -565,7 +565,8 @@ Was du in der Auswahl drückst, kommt im Spiel nicht an. HOME wirkt, sobald das 
 
 - **Einschalten:** Er lässt `toffee-cli` laufen. Meldet es das GamePad als bereit, zeigt er die Spielauswahl auf der Spielanzeige und startet dort das gewählte Spiel.
 - **Kein Desktop am GamePad:** Solange kein Spiel läuft, verdeckt er die Spielanzeige mit einer dunklen Fläche, dem **Vorhang**.
-- **Ausschalten:** Er wartet 60 Sekunden, den **Nachlauf**. Kommt das GamePad in dieser Zeit zurück, läuft das Spiel weiter. War es mit HOME angehalten, bleibt es das. Sonst schließt er es, und wenn es nach 20 Sekunden noch da ist, beendet er es hart.
+- **Ausschalten:** Er wartet 60 Sekunden, den **Nachlauf**. Kommt das GamePad in dieser Zeit zurück, läuft das Spiel weiter. War es mit HOME angehalten, bleibt es das. Danach schließt er es, und wenn es nach 20 Sekunden noch da ist, beendet er es hart.
+- **Schnell beenden:** Drückst du erst HOME und schaltest dann das GamePad mit der Power‑Taste aus, schließt er das Spiel schon nach 5 Sekunden. Bricht in der Pause nur die Verbindung ab, bleibt es beim Nachlauf. Solange das Spiel angehalten ist, reagiert Lichii am PC nicht auf „Fenster schließen“.
 - **Kein Spiel startet er**, solange Lichii schon läuft, die Spielanzeige fehlt oder das Tongerät fehlt. Sonst landeten Bild oder Ton am PC. Beendest du ein Spiel selbst, startet er es erst wieder, nachdem das GamePad einmal aus war.
 - **„Desktop anzeigen“ am PC** stört das Spiel nicht: Er hält es auf der Spielanzeige immer im Vordergrund, ohne dir den Fokus zu nehmen.
 
