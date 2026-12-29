@@ -12,6 +12,10 @@
         The game that stands still.
     .PARAMETER PendingPath
         The file of Save-PendingStickCalibration.
+    .PARAMETER RumblePath
+        The file of Save-RumbleChoice.
+    .PARAMETER Rumble
+        Whether the GamePad may rumble now.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Creates an in-memory object only.')]
     [CmdletBinding()]
@@ -20,10 +24,12 @@
         [Parameter(Mandatory)][object]$Window,
         [Parameter(Mandatory)][string]$GameProfilePath,
         [Parameter(Mandatory)][string]$GameProfile,
-        [Parameter(Mandatory)][string]$PendingPath
+        [Parameter(Mandatory)][string]$PendingPath,
+        [Parameter(Mandatory)][string]$RumblePath,
+        [Parameter(Mandatory)][bool]$Rumble
     )
 
-    $menu = @{ Window = $Window; Title = $GameProfile; PendingPath = $PendingPath; Sticks = $null; Problem = ''; Calibration = $null; Measuring = $false }
+    $menu = @{ Window = $Window; Title = $GameProfile; PendingPath = $PendingPath; Sticks = $null; Problem = ''; Calibration = $null; Measuring = $false; RumblePath = $RumblePath; Rumble = $Rumble }
     try {
         $menu.Sticks = Get-MenuStickState -GameProfilePath $GameProfilePath -GameProfile $GameProfile -PendingPath $PendingPath
         $Window.SetCalibration($menu.Sticks.Centre.lstick, $menu.Sticks.Centre.rstick, $menu.Sticks.Calibrated, $menu.Sticks.Waits)
@@ -58,6 +64,15 @@ function Update-QuickMenu {
             'Brightness' {
                 try { if ($Toffee) { Send-ToffeeCommand -Toffee $Toffee -Command "brightness $value" } }
                 catch { Get-Text 'The brightness could not be changed: {0}' $_.Exception.Message }
+            }
+            'Rumble' {
+                $Menu.Rumble = $value -eq 'on'
+                try {
+                    if ($Toffee) { Send-ToffeeCommand -Toffee $Toffee -Command "rumble $value" }
+                    Save-RumbleChoice -Path $Menu.RumblePath -Rumble $Menu.Rumble
+                    if ($Menu.Rumble) { Get-Text 'Vibration turned on at the GamePad.' } else { Get-Text 'Vibration turned off at the GamePad.' }
+                }
+                catch { Get-Text 'The vibration could not be switched: {0}' $_.Exception.Message }
             }
             'Screenshot' {
                 try {

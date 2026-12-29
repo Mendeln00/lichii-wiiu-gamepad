@@ -31,6 +31,11 @@ namespace LichiiGamepad
         public int Volume;
         // 1 to 5. 0 when this toffee-cli does not tell it; then it cannot change it either.
         public int Brightness;
+        // Whether the GamePad rumbles when a game wants it. Null when this toffee-cli does not tell it; then it cannot
+        // switch it either.
+        public bool? Rumble;
+
+        public PadPower Copy() { return (PadPower)MemberwiseClone(); }
     }
 
     // The calibration of a stick, in Lichii's unit: 1 is the stop.
@@ -90,8 +95,8 @@ namespace LichiiGamepad
 
         // A finger may miss a bar by this much.
         private const double BarSlack = 10;
-        // The status of toffee-cli comes once per second: until then it still tells the brightness from before.
-        private const double BrightnessWait = 1500;
+        // The status of toffee-cli comes once per second: until then it still tells what was before a change here.
+        private const double StatusWait = 1500;
         private const double SilenceLimit = 500;
         // How slowly the picture of the movement follows the sensor, which trembles.
         private const double TiltTime = 80;
@@ -99,7 +104,7 @@ namespace LichiiGamepad
         private readonly HomePress home = new HomePress();
         private readonly StickDirection stick = new StickDirection();
         private readonly Queue<string> requests = new Queue<string>();
-        private double now, lastSample, noticeUntil, brightnessAt = double.MinValue;
+        private double now, lastSample, noticeUntil, brightnessAt = double.MinValue, rumbleAt = double.MinValue;
         // Buttons and finger that were down when the menu opened do not count until they are released.
         private bool primed, ignoreTouch, touching;
         private PadButtons held;
@@ -163,12 +168,18 @@ namespace LichiiGamepad
             get { return power; }
             set
             {
-                if (value != null && power != null && value.Brightness > 0 && now - brightnessAt < BrightnessWait) { value.Brightness = power.Brightness; }
+                if (value != null && power != null)
+                {
+                    if (value.Brightness > 0 && now - brightnessAt < StatusWait) { value.Brightness = power.Brightness; }
+                    if (value.Rumble.HasValue && now - rumbleAt < StatusWait) { value.Rumble = power.Rumble; }
+                }
                 power = value;
                 if (!CanDim && Selected == 0) { Selected = 1; }
             }
         }
         public bool CanDim { get { return power != null && power.Brightness > 0; } }
+        // Otherwise its tile only lets the GamePad vibrate for a moment.
+        public bool CanSwitchRumble { get { return power != null && power.Rumble.HasValue; } }
 
         public StickCentre Left { get; private set; }
         public StickCentre Right { get; private set; }
@@ -195,8 +206,8 @@ namespace LichiiGamepad
         public string Notice { get; private set; }
         public bool Measuring { get { return Page == CalibrationPage.Still || Page == CalibrationPage.Press; } }
 
-        // What the window or the watcher has to do: "Brightness 4", "Vibration", "Screenshot", "Calibrate", "Cancel", "Save".
-        // Null when there is nothing.
+        // What the window or the watcher has to do: "Brightness 4", "Rumble on", "Rumble off", "Vibration" (for a moment),
+        // "Screenshot", "Calibrate", "Cancel", "Save". Null when there is nothing.
         public string TakeRequest() { return requests.Count > 0 ? requests.Dequeue() : null; }
 
         public void Tick(double time)
@@ -414,7 +425,8 @@ namespace LichiiGamepad
                 case MenuTarget.Calibrate: Open(MenuTab.Calibrate); break;
                 case MenuTarget.Vibration:
                     Selected = 1;
-                    requests.Enqueue("Vibration");
+                    if (CanSwitchRumble) { SwitchRumble(!power.Rumble.Value); }
+                    else { requests.Enqueue("Vibration"); }
                     break;
                 case MenuTarget.Screenshot:
                     Selected = 2;
@@ -454,15 +466,20 @@ namespace LichiiGamepad
         {
             level = Math.Max(1, Math.Min(5, level));
             if (level == power.Brightness) { return; }
-            PadPower next = new PadPower();
-            next.Battery = power.Battery;
-            next.Charging = power.Charging;
-            next.Headphones = power.Headphones;
-            next.Volume = power.Volume;
-            next.Brightness = level;
-            power = next;
+            power = power.Copy();
+            power.Brightness = level;
             brightnessAt = now;
             requests.Enqueue("Brightness " + level);
+        }
+
+        // On: the player feels at once that it works.
+        private void SwitchRumble(bool on)
+        {
+            power = power.Copy();
+            power.Rumble = on;
+            rumbleAt = now;
+            requests.Enqueue(on ? "Rumble on" : "Rumble off");
+            if (on) { requests.Enqueue("Vibration"); }
         }
 
         private void Open(MenuTab tab)

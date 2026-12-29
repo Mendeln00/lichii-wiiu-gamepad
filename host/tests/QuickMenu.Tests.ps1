@@ -34,12 +34,13 @@
     function Rest($Menu, [double]$Milliseconds, $Sample = (Get-Sample)) {
         for ($i = 0; $i -lt $Milliseconds; $i += 20) { Send $Menu $Sample }
     }
-    function Get-Power([int]$Brightness = 3, [int]$Battery = 5, [switch]$Charging) {
+    function Get-Power([int]$Brightness = 3, [int]$Battery = 5, [switch]$Charging, $Rumble) {
         $power = [LichiiGamepad.PadPower]::new()
         $power.Battery = $Battery
         $power.Charging = $Charging
         $power.Volume = 128
         $power.Brightness = $Brightness
+        $power.Rumble = $Rumble
         $power
     }
     # The menu as HOME opened it, everything released. Tab: what ZR was pressed for.
@@ -184,6 +185,47 @@ Describe 'QuickMenuModel' {
             Push $menu 'Up'
             $menu.Selected | Should -Be 1
             $menu.TakeRequest() | Should -BeNullOrEmpty
+        }
+    }
+
+    Context 'vibration' {
+        BeforeAll {
+            function Get-RumbleMenu($Rumble) {
+                $menu = Get-Menu
+                $menu.Power = Get-Power -Rumble $Rumble
+                $menu
+            }
+            function Read-Request($Menu) { while ($request = $Menu.TakeRequest()) { $request } }
+        }
+
+        It 'switches off with <Name>, and on again with a short vibration as a sign' -ForEach @(@{ Name = 'a tap'; Tap = $true }, @{ Name = 'A'; Tap = $false }) {
+            $menu = Get-RumbleMenu $true
+            if (-not $Tap) { Push $menu 'Right' }
+            if ($Tap) { Tap $menu 420 300 } else { Push $menu 'A' }
+            $menu.Power.Rumble | Should -BeFalse
+            Read-Request $menu | Should -Be 'Rumble off'
+            if ($Tap) { Tap $menu 420 300 } else { Push $menu 'A' }
+            $menu.Power.Rumble | Should -BeTrue
+            Read-Request $menu | Should -Be 'Rumble on', 'Vibration'
+            $menu.Selected | Should -Be 1
+        }
+
+        It 'keeps the choice while the status still tells the old one, and follows the status afterwards' {
+            $menu = Get-RumbleMenu $true
+            Tap $menu 420 300
+            $menu.Power = Get-Power -Rumble $true
+            $menu.Power.Rumble | Should -BeFalse
+            Rest $menu 1600
+            $menu.Power = Get-Power -Rumble $true
+            $menu.Power.Rumble | Should -BeTrue
+        }
+
+        It 'only vibrates for a moment when this toffee-cli cannot switch it' {
+            $menu = Get-RumbleMenu $null
+            $menu.CanSwitchRumble | Should -BeFalse
+            Tap $menu 420 300
+            Read-Request $menu | Should -Be 'Vibration'
+            $menu.Power.Rumble | Should -BeNullOrEmpty
         }
     }
 
@@ -418,6 +460,10 @@ Describe 'QuickMenuPainter' {
         (Read-Picture (Get-Menu) @size).Cut | Should -BeNullOrEmpty
         (Read-Picture (Get-Menu -Brightness 0) @size).Cut | Should -BeNullOrEmpty
         $menu = Get-Menu
+        foreach ($rumble in $true, $false) {
+            $menu.Power = Get-Power -Rumble $rumble
+            (Read-Picture $menu @size).Cut | Should -BeNullOrEmpty
+        }
         $menu.Power = Get-Power 5 0 -Charging
         foreach ($notice in $text.Notice) {
             $menu.ShowNotice($notice)
@@ -464,6 +510,21 @@ Describe 'QuickMenuPainter' {
         # The current tab, the tile with the focus, bar 3 and bar 4, the tile beside it.
         $colour = (Read-Picture (Get-Menu) @((100, 30), (40, 250), (155, 310), (198, 310), (310, 250)) $Width $Height).Colour
         $colour | Should -Be $Yellow, $Yellow, '43,33,0', '184,148,44', '27,63,75'
+    }
+
+    It 'shows whether the GamePad vibrates, with waves beside the GamePad or without' {
+        # The left stick of the drawn GamePad and the outer wave beside it. At last the same with the focus on the tile.
+        $points = (390, 306), (347, 312)
+        $menu = Get-Menu
+        $menu.Power = Get-Power -Rumble $true
+        $on = Read-Picture $menu $points
+        $on.Colour | Should -Be '243,248,247', '243,248,247'
+        $menu.Power = Get-Power -Rumble $false
+        $off = Read-Picture $menu $points
+        $off.Colour | Should -Be '51,96,109', '27,63,75'
+        $off.Signature | Should -Not -BeExactly $on.Signature
+        Push $menu 'Right'
+        (Read-Picture $menu $points).Colour | Should -Be '184,148,44', $script:Yellow
     }
 
     It 'shows a button that is down, one that was, and the finger where it is' {
@@ -517,6 +578,7 @@ Describe 'Update-QuickMenu' {
         function Invoke-Update($Menu, $Toffee = $null) { & $Module { param($Menu, $Toffee) Update-QuickMenu -Menu $Menu -Toffee $Toffee } $Menu $Toffee }
         function Get-FakeMenu($Window) {
             @{ Window = $Window; Title = 'Spiel'; PendingPath = (Join-Path $TestDrive 'pending.json'); Problem = 'Kein DSU.'; Calibration = $null; Measuring = $false
+                RumblePath = (Join-Path $TestDrive 'quick-menu.json'); Rumble = $true
                 Sticks = [pscustomobject]@{ ConfigPath = 'D:\x.ini'; Centre = @{ lstick = 0, 0, 0.15; rstick = 0, 0, 0.15 } }
             }
         }
@@ -529,6 +591,25 @@ Describe 'Update-QuickMenu' {
         Should -Invoke Send-ToffeeCommand -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Command -eq 'brightness 4' }
         Mock Send-ToffeeCommand -ModuleName LichiiGamepad { throw 'Weg.' }
         Invoke-Update (Get-FakeMenu (Get-FakeWindow 'Brightness 4')) $toffee | Should -BeLike 'Die Helligkeit ließ sich nicht ändern: Weg.'
+    }
+
+    It 'switches the vibration and keeps the choice, also when toffee-cli has just ended' {
+        Mock Send-ToffeeCommand -ModuleName LichiiGamepad { }
+        $toffee = [pscustomobject]@{ Process = 1 }
+        $menu = Get-FakeMenu (Get-FakeWindow 'Rumble off')
+        Invoke-Update $menu $toffee | Should -Be 'Vibration am GamePad ausgeschaltet.'
+        Should -Invoke Send-ToffeeCommand -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Command -eq 'rumble off' }
+        $menu.Rumble | Should -BeFalse
+        & $Module { param($Path) Read-RumbleChoice -Path $Path } $menu.RumblePath | Should -BeFalse
+        $menu.Window = Get-FakeWindow 'Rumble on'
+        Invoke-Update $menu | Should -Be 'Vibration am GamePad eingeschaltet.'
+        $menu.Rumble | Should -BeTrue
+        & $Module { param($Path) Read-RumbleChoice -Path $Path } $menu.RumblePath | Should -BeTrue
+        Mock Send-ToffeeCommand -ModuleName LichiiGamepad { throw 'Weg.' }
+        $menu.Window = Get-FakeWindow 'Rumble off'
+        Invoke-Update $menu $toffee | Should -Be 'Die Vibration ließ sich nicht umschalten: Weg.'
+        # The next status line of toffee-cli brings it up again (Sync-Rumble).
+        $menu.Rumble | Should -BeFalse
     }
 
     It 'says where the screenshot is, or that there is none' {
@@ -563,6 +644,29 @@ Describe 'Update-QuickMenu' {
         Invoke-Update $menu | Should -Be 'Die Sticks lassen sich im Schnellmenü nicht kalibrieren: Kein DSU.'
         $window.Told | Should -Be 'stop Die Sticks lassen sich hier nicht kalibrieren.'
         $menu.Measuring | Should -BeFalse
+    }
+}
+
+Describe 'The choice of vibration' {
+    It 'is on without a file and with a damaged one' {
+        $path = Join-Path $TestDrive 'none.json'
+        & $Module { param($Path) Read-RumbleChoice -Path $Path } $path | Should -BeTrue
+        foreach ($text in '', '{', '[]', '{"version":1}', '{"rumble":"no"}') {
+            [System.IO.File]::WriteAllText($path, $text)
+            & $Module { param($Path) Read-RumbleChoice -Path $Path } $path | Should -BeTrue -Because $text
+        }
+    }
+
+    It 'goes to toffee-cli when that says otherwise: status <Status>, choice <Choice>' -ForEach @(
+        @{ Status = $true; Choice = $false; Command = 'rumble off' }, @{ Status = $false; Choice = $true; Command = 'rumble on' }
+        @{ Status = $true; Choice = $true; Command = $null }, @{ Status = $false; Choice = $false; Command = $null }
+        @{ Status = $null; Choice = $false; Command = $null }
+    ) {
+        Mock Send-ToffeeCommand -ModuleName LichiiGamepad { }
+        $expected = $Command
+        & $Module { param($Status, $Choice) Sync-Rumble -Toffee ([pscustomobject]@{ Process = 1 }) -Power ([pscustomobject]@{ Rumble = $Status }) -Rumble $Choice } $Status $Choice | Should -BeNullOrEmpty
+        Should -Invoke Send-ToffeeCommand -ModuleName LichiiGamepad -Times ([int][bool]$expected) -Exactly
+        if ($expected) { Should -Invoke Send-ToffeeCommand -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Command -eq $expected } }
     }
 }
 

@@ -38,6 +38,7 @@
             Headphones = $names -contains 'headphones' -and $object.headphones -eq $true
             Volume     = & $number 'volume'
             Brightness = & $number 'brightness'
+            Rumble     = if ($names -contains 'rumble' -and $object.rumble -is [bool]) { $object.rumble } else { $null }
         }
     }
     [pscustomobject]@{

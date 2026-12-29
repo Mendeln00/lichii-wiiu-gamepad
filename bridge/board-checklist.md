@@ -377,7 +377,7 @@ Aus [#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220), [ADR 00
 - [ ] Kurz HOME: Das Spiel steht, das Schnellmenü erscheint, kein Desktop dazwischen. B, HOME und „Weiterspielen“ führen an dieselbe Stelle zurück.
 - [ ] X führt zur Spielauswahl, B von dort zurück ins Schnellmenü. Ein anderes Spiel startet nach der Rückfrage.
 - [ ] Übersicht: Akku, Lautstärke, Kopfhörer und die Lage des GamePads stimmen und folgen.
-- [ ] „Vibration“ lässt das GamePad kurz vibrieren.
+- [ ] „Vibration“ schaltet ein und aus. Beim Einschalten vibriert das GamePad kurz. Ausgeschaltet bleibt es im Spiel still, auch nach Aus und An des GamePads. Das braucht ein `toffee-cli` mit dem Befehl `rumble`. Ohne ihn lässt das Feld das GamePad nur kurz vibrieren.
 - [ ] „Screenshot“ legt das Bild des Spiels unter `Bilder\Lichii GamePad` ab, nicht schwarz und ohne Menü.
 - [ ] Helligkeit antippen ändert sie sofort. Das braucht ein `toffee-cli` mit dem Befehl `brightness`. Ohne ihn nennt das Feld HOME mit Plus oder Minus.
 - [ ] Eingaben: Jede Taste, beide Sticks und der Finger erscheinen richtig. Gesperrt lösen HOME, ZL und ZR nichts aus.

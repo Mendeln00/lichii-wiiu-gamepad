@@ -88,7 +88,7 @@ If the setup stops, the window gives the reason. "Try again" goes on from there 
 
 - **Start:** Switch the GamePad on. After a few seconds your games appear. Drag the list with your finger and tap one. Without input, the one you played last starts after 5 seconds. The sound only comes from the GamePad. You keep working on the PC as usual. The PC has to be awake, the GamePad does not wake it.
 - **Stop:** Switch the GamePad off. The game ends after about a minute. It is faster if you press HOME first: then it ends after a few seconds. Save in the game first.
-- **Pause:** Press HOME briefly. The game freezes and the quick menu appears. B goes back into the game. The menu shows battery and volume, saves a screenshot to your PC, tests buttons, sticks and touch, and calibrates the sticks.
+- **Pause:** Press HOME briefly. The game freezes and the quick menu appears. B goes back into the game. The menu shows battery and volume, switches the vibration on and off, saves a screenshot to your PC, tests buttons, sticks and touch, and calibrates the sticks.
 - **Other games:** Press HOME, then X. The list appears. Another game ends the running one, so save in the game first.
 - **New games:** Put them into your games folder and run "Start setup" again.
 - **Brightness:** Hold HOME and press Plus or Minus.

@@ -358,7 +358,7 @@ namespace LichiiGamepad
         }
 
         // See PadPower.
-        public void SetPower(int battery, bool charging, bool headphones, int volume, int brightness)
+        public void SetPower(int battery, bool charging, bool headphones, int volume, int brightness, bool? rumble)
         {
             PadPower power = new PadPower();
             power.Battery = battery;
@@ -366,6 +366,7 @@ namespace LichiiGamepad
             power.Headphones = headphones;
             power.Volume = volume;
             power.Brightness = brightness;
+            power.Rumble = rumble;
             news.Enqueue(delegate (QuickMenuModel menu) { menu.Power = power; });
         }
 
@@ -458,7 +459,7 @@ namespace LichiiGamepad
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
                 timer.Interval = 15;
                 timer.Tick += delegate { Advance(); };
-                pad = new PadListener(owner.dsuPort, owner.clock, delegate (PadSample sample, double time)
+                pad = new PadListener(owner.dsuPort, owner.clock, owner.paused, delegate (PadSample sample, double time)
                 {
                     owner.samples.Enqueue(new KeyValuePair<double, PadSample>(time, sample));
                 });

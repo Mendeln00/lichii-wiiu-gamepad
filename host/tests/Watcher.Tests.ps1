@@ -138,6 +138,8 @@ Describe 'ConvertFrom-ToffeeLine' {
         $line = '{"battery":4,"batteryRaw":200,"brightness":2,"charging":false,"dsuClients":1,"event":"status","headphones":true,"message":"x","pluggedIn":false,"ready":true,"streaming":true,"volume":128}'
         $power = (& $script:ConvertLine -Line $line).Power
         $power.Battery, $power.Charging, $power.Headphones, $power.Volume, $power.Brightness | Should -Be 4, $false, $true, 128, 2
+        $power.Rumble | Should -BeNullOrEmpty
+        foreach ($on in $true, $false) { (& $script:ConvertLine -Line ($line -replace '"ready"', "`"rumble`":$("$on".ToLower()),`"ready`"")).Power.Rumble | Should -Be $on }
         # Toffee up to v3.0.0 does not tell the brightness, and no toffee-cli tells anything while the GamePad is off.
         (& $script:ConvertLine -Line ($line -replace '"brightness":2,', '')).Power.Brightness | Should -Be 0
         (& $script:ConvertLine -Line '{"event":"status","message":"x","ready":false}').Power | Should -BeNullOrEmpty
@@ -1972,6 +1974,7 @@ public static class WatcherTestWindow
                 Log         = @(Get-Content -LiteralPath (Join-Path $run 'watcher.log') -Encoding UTF8)
                 ToffeeTrace = @(Get-Content -LiteralPath "$scenarioFile.trace" -ErrorAction SilentlyContinue)
                 GameTrace   = @(Get-Content -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue)
+                RumbleFile  = Get-Content -LiteralPath (Join-Path $run 'quick-menu.json') -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json
                 LastPlayed  = Get-Content -LiteralPath (Join-Path $run 'last-played.json') -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json
             }
         }
@@ -2241,6 +2244,35 @@ stop
             $after = [System.IO.File]::ReadAllText($script:GameConfig)
             $after | Should -Match 'player_8_lstick="?engine:cemuhookudp,.*axis_y:1,deadzone:0\.\d+,range:\d\.\d+,offset_x:-0\.10\d+,offset_y:-0\.00\d+'
             @($result.GameTrace | Where-Object { $_ -like 'started:*' }) | Should -HaveCount 2
+        }
+
+        It 'switches the vibration off from the quick menu, and again for a toffee-cli that has forgotten it (#220)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            $status = '{"battery":5,"brightness":3,"charging":false,"dsuClients":1,"event":"status","headphones":false,"message":"GamePad ready","ready":true,"rumble":RUMBLE,"streaming":true,"volume":90}'
+            $on = $status -creplace 'RUMBLE', 'true'
+            $off = $status -creplace 'RUMBLE', 'false'
+            $result = Invoke-WatcherRun -TwoGames -GamePad -ToffeeArgument $script:ToGameDisplay -Scenario @"
+print $on
+sleep 100
+print $on
+wait-log Das Spiel liegt jetzt vor allen Fenstern
+sleep 500
+press Home
+wait-log Das Spiel ist angehalten.
+sleep 300
+press Right
+press Circle
+wait-log Vibration am GamePad ausgeschaltet.
+print $off
+sleep 300
+print $on
+sleep 500
+stop
+"@
+            $log = $result.Log -join "`n"
+            @($result.ToffeeTrace | Where-Object { $_ -like 'command:*' }) | Should -Be 'command: rumble off', 'command: rumble off' -Because $log
+            $result.RumbleFile.rumble | Should -BeFalse -Because $log
         }
 
         It 'lets a paused game go on when the watcher stops (#19)' {

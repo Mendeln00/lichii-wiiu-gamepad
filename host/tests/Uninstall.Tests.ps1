@@ -40,13 +40,13 @@ Describe 'Get-DisplayDriverRemovalPlan' {
 Describe 'Select-SetupDataItem' {
     BeforeAll {
         $script:Names = 'Toffee', 'audio-driver', 'display-driver', 'Modul', 'LichiiGamepadWatcher.exe', 'setup.log', 'setup.1.log', 'watcher.log', 'watcher.log.1',
-        'game-profiles.json', 'game-profiles.json.20261218-181759.bak', 'lichii-gamepad.ini', 'lichii-gamepad.ini.20261218-181759.bak', 'watcher.json', 'last-played.json', 'stick-calibration.json', 'setup.json',
+        'game-profiles.json', 'game-profiles.json.20261218-181759.bak', 'lichii-gamepad.ini', 'lichii-gamepad.ini.20261218-181759.bak', 'watcher.json', 'last-played.json', 'stick-calibration.json', 'quick-menu.json', 'setup.json',
         'audio-device.json', 'Meine Notizen.txt', 'Toffee alt'
     }
 
     It 'deletes only what the module writes itself' {
         $data = Invoke-InModule { param($Name) Select-SetupDataItem -Name $Name } @{ Name = $Names }
-        $data.Remove | Should -Be $Names[0..16]
+        $data.Remove | Should -Be $Names[0..17]
         $data.Keep | Should -HaveCount 0
         $data.Other | Should -Be @('Meine Notizen.txt', 'Toffee alt')
     }
@@ -54,7 +54,7 @@ Describe 'Select-SetupDataItem' {
     It 'keeps the settings with KeepSettings' {
         $data = Invoke-InModule { param($Name) Select-SetupDataItem -Name $Name -KeepSettings } @{ Name = $Names }
         $data.Remove | Should -Be $Names[0..8]
-        $data.Keep | Should -Be $Names[9..16]
+        $data.Keep | Should -Be $Names[9..17]
     }
 }
 

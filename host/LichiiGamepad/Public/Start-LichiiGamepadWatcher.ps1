@@ -72,6 +72,8 @@ function Start-LichiiGamepadWatcher {
     $null = $stop.Reset()
     $lastPlayedPath = Join-Path (Split-Path -Parent $ConfigPath) 'last-played.json'
     $calibrationPath = Join-Path (Split-Path -Parent $ConfigPath) $script:PendingStickCalibrationName
+    $rumblePath = Join-Path (Split-Path -Parent $ConfigPath) $script:RumbleChoiceName
+    $rumble = Read-RumbleChoice -Path $rumblePath
     $toffee = $null
     $game = $null
     $picker = $null
@@ -133,7 +135,9 @@ function Start-LichiiGamepadWatcher {
                     if ($toffeeEvent -and $toffeeEvent.Event -eq 'status') {
                         if ($toffeeEvent.Power) {
                             $power = $toffeeEvent.Power
-                            if ($menu) { $menu.Window.SetPower($power.Battery, $power.Charging, $power.Headphones, $power.Volume, $power.Brightness) }
+                            $problem = Sync-Rumble -Toffee $toffee -Power $power -Rumble $rumble
+                            if ($problem) { Write-WatcherLog -Path $LogPath -Message $problem }
+                            if ($menu) { $menu.Window.SetPower($power.Battery, $power.Charging, $power.Headphones, $power.Volume, $power.Brightness, $power.Rumble) }
                         }
                         if ($null -ne $toffeeEvent.Ready) {
                             $queue.Enqueue(@{
@@ -200,6 +204,7 @@ function Start-LichiiGamepadWatcher {
             $chosen = if ($picker) { $picker.Window.Chosen } else { -1 }
             if ($menu) {
                 foreach ($message in @(Update-QuickMenu -Menu $menu -Toffee $toffee)) { Write-WatcherLog -Path $LogPath -Message $message }
+                $rumble = $menu.Rumble
             }
             if ($picker -and $picker.Window.Error) {
                 $queue.Enqueue(@{ Kind = 'PickerFailed'; Time = $clock.Elapsed.TotalMilliseconds; Message = $picker.Window.Error })
@@ -281,8 +286,9 @@ function Start-LichiiGamepadWatcher {
                                 $frozen = Suspend-WatcherGame -ProcessId $game.Id
                                 if ($frozen.Problem) { Write-WatcherLog -Path $LogPath -Message (Get-Text 'Buttons pressed during the pause may reach the game afterwards: {0}' $frozen.Problem) }
                                 $picker = Open-GamePicker -Setting $setting -LastPlayedPath $lastPlayedPath -Paused $gameName
-                                $menu = New-QuickMenu -Window $picker.Window -GameProfilePath $setting.GameProfilePath -GameProfile $gameName -PendingPath $calibrationPath
-                                if ($power) { $picker.Window.SetPower($power.Battery, $power.Charging, $power.Headphones, $power.Volume, $power.Brightness) }
+                                $menu = New-QuickMenu -Window $picker.Window -GameProfilePath $setting.GameProfilePath -GameProfile $gameName -PendingPath $calibrationPath `
+                                    -RumblePath $rumblePath -Rumble $rumble
+                                if ($power) { $picker.Window.SetPower($power.Battery, $power.Charging, $power.Headphones, $power.Volume, $power.Brightness, $power.Rumble) }
                                 Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game is paused. The quick menu is open.')
                             }
                             catch {

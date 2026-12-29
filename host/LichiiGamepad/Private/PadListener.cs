@@ -16,12 +16,15 @@ namespace LichiiGamepad
         private readonly int port;
         private readonly Stopwatch clock;
         private readonly Action<PadSample, double> take;
+        private readonly bool calm;
         private volatile bool stop;
         // Until when the motor runs, in milliseconds of the clock. 0 while nobody wants it.
         private long rumbleUntil;
 
-        public PadListener(int port, Stopwatch clock, Action<PadSample, double> take)
+        // calm: stops the motor first. A game that freezes while it rumbles cannot do that itself, and Toffee waits 5 s.
+        public PadListener(int port, Stopwatch clock, bool calm, Action<PadSample, double> take)
         {
+            this.calm = calm;
             this.port = port;
             this.clock = clock;
             this.take = take;
@@ -51,7 +54,7 @@ namespace LichiiGamepad
                 udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
                 udp.Client.ReceiveTimeout = 200;
                 double asked = double.MinValue;
-                bool rumbling = false;
+                bool rumbling = calm;
                 while (!stop)
                 {
                     double now = clock.Elapsed.TotalMilliseconds;
@@ -94,7 +97,7 @@ namespace LichiiGamepad
 
         public HomeKey(int dsuPort)
         {
-            pad = new PadListener(dsuPort, Stopwatch.StartNew(), delegate (PadSample sample, double time)
+            pad = new PadListener(dsuPort, Stopwatch.StartNew(), false, delegate (PadSample sample, double time)
             {
                 if (press.Input(sample, time)) { pressed.TrySetResult(true); }
             });

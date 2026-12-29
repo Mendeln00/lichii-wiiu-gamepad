@@ -48,6 +48,8 @@ namespace LichiiGamepad
         public static string BrightnessKeys = "Hold HOME and press Plus or Minus";
         public static string Vibration = "Vibration";
         public static string VibrationHint = "Vibrate for a moment";
+        public static string SwitchedOn = "On";
+        public static string SwitchedOff = "Off";
         public static string Screenshot = "Screenshot";
         public static string ScreenshotHint = "Save the last picture on the PC";
         public static string LeftStick = "Left";

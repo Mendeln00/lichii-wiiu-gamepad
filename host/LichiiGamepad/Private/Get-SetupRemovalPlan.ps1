@@ -59,7 +59,7 @@ function Select-SetupDataItem {
     )
 
     $program = '^(Toffee|audio-driver|display-driver|Modul|LichiiGamepadWatcher\.exe|setup(\.\d+)?\.log|language\.txt|watcher\.log(\.1)?)$'
-    $setting = '^((game-profiles\.json|lichii-gamepad\.ini)(\.\d{8}-\d{6}\.bak)?|watcher\.json|last-played\.json|stick-calibration\.json|setup\.json)$'
+    $setting = '^((game-profiles\.json|lichii-gamepad\.ini)(\.\d{8}-\d{6}\.bak)?|watcher\.json|last-played\.json|stick-calibration\.json|quick-menu\.json|setup\.json)$'
     $result = [pscustomobject][ordered]@{ Remove = @(); Keep = @(); Other = @() }
     foreach ($item in $Name) {
         if ($item -match $program) { $result.Remove += $item }

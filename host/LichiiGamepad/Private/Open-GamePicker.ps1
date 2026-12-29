@@ -77,6 +77,8 @@ function Set-GamePickerText {
         BrightnessKeys   = Get-Text 'Hold HOME and press Plus or Minus'
         Vibration        = Get-Text 'Vibration'
         VibrationHint    = Get-Text 'Vibrate for a moment'
+        SwitchedOn       = Get-Text 'On'
+        SwitchedOff      = Get-Text 'Off'
         Screenshot       = Get-Text 'Screenshot'
         ScreenshotHint   = Get-Text 'Save the last picture on the PC'
         LeftStick        = Get-Text 'Left'

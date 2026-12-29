@@ -25,6 +25,9 @@ namespace LichiiGamepad
             "ZL", "L", "R", "ZR", "\u2191", "\u2193", "X", "Y", "\u2190", "\u2192", "A", "B", "L3", "\u2212", "+", "R3"
         };
 
+        // What is off on a tile with the focus.
+        private static readonly Color FocusDim = Color.FromArgb(184, 148, 44);
+
         private readonly string game;
         private readonly StringFormat block, right;
 
@@ -47,7 +50,7 @@ namespace LichiiGamepad
                 Length(400 * model.Share), model.Hint, model.Asking, model.RestartAnswer, model.RestartFocused, model.Notice, model.CalibrationWaits));
             if (model.Power != null)
             {
-                text.Append("|").Append(string.Join("|", model.Power.Battery, model.Power.Charging, model.Power.Headphones, model.Power.Volume, model.Power.Brightness));
+                text.Append("|").Append(string.Join("|", model.Power.Battery, model.Power.Charging, model.Power.Headphones, model.Power.Volume, model.Power.Brightness, model.Power.Rumble));
             }
             bool wizard = model.Page != CalibrationPage.None;
             if (!wizard && model.Tab != MenuTab.Calibrate) { text.Append("|").Append(model.Roll).Append("|").Append(model.Pitch); }
@@ -176,7 +179,7 @@ namespace LichiiGamepad
                 {
                     RectangleF place = TileArea(0, 1, QuickMenuModel.BarsLeft + bar * QuickMenuModel.BarStep, QuickMenuModel.BarsTop, QuickMenuModel.BarWidth, QuickMenuModel.BarsHeight);
                     bool on = bar < power.Brightness;
-                    Color colour = focused ? (on ? OnFocus : Color.FromArgb(184, 148, 44)) : (on ? Ink : Line);
+                    Color colour = focused ? (on ? OnFocus : FocusDim) : (on ? Ink : Line);
                     FillRound(graphics, place, Length(5), colour);
                     if (model.Pressed == MenuTarget.Brightness1 + bar)
                     {
@@ -189,7 +192,12 @@ namespace LichiiGamepad
             else { TileBlock(graphics, 0, WindowText.BrightnessKeys, Soft); }
 
             PaintTile(graphics, model, 1, 1, WindowText.Vibration, MenuTarget.Vibration);
-            TileBlock(graphics, 1, WindowText.VibrationHint, model.Selected == 1 ? OnFocus : Soft);
+            if (model.CanSwitchRumble)
+            {
+                PaintRumble(graphics, TileArea(1, 1, 78, 58, 100, 44), power.Rumble.Value, model.Selected == 1);
+                TileText(graphics, 1, 1, 106, power.Rumble.Value ? WindowText.SwitchedOn : WindowText.SwitchedOff, model.Selected == 1 ? OnFocus : Soft);
+            }
+            else { TileBlock(graphics, 1, WindowText.VibrationHint, model.Selected == 1 ? OnFocus : Soft); }
             PaintTile(graphics, model, 2, 1, WindowText.Screenshot, MenuTarget.Screenshot);
             TileBlock(graphics, 2, WindowText.ScreenshotHint, model.Selected == 2 ? OnFocus : Soft);
 
@@ -197,6 +205,32 @@ namespace LichiiGamepad
                 "X", WindowText.PickerTitle, model.Pressed == MenuTarget.Picker);
             PaintPill(graphics, Area(QuickMenuModel.ButtonRight, QuickMenuModel.ButtonTop, QuickMenuModel.ButtonWidth, QuickMenuModel.ButtonHeight),
                 "B", WindowText.KeepPlaying, model.Pressed == MenuTarget.Continue);
+        }
+
+        // The GamePad: with waves on both sides while games may let it vibrate, otherwise alone and dim.
+        private void PaintRumble(Graphics graphics, RectangleF pad, bool on, bool focused)
+        {
+            Color colour = focused ? (on ? OnFocus : FocusDim) : (on ? Ink : Line);
+            using (Pen pen = new Pen(colour, Length(3)))
+            using (Brush stick = new SolidBrush(colour))
+            using (GraphicsPath body = Round(pad, Length(14)))
+            using (GraphicsPath screen = Round(new RectangleF(pad.X + Length(24), pad.Y + Length(9), pad.Width - Length(48), pad.Height - Length(18)), Length(3)))
+            {
+                pen.StartCap = LineCap.Round;
+                pen.EndCap = LineCap.Round;
+                graphics.DrawPath(pen, body);
+                graphics.DrawPath(pen, screen);
+                float middleX = pad.X + pad.Width / 2, middleY = pad.Y + pad.Height / 2;
+                foreach (int side in new int[] { -1, 1 })
+                {
+                    graphics.FillEllipse(stick, middleX + side * Length(37) - Length(4), pad.Y + Length(12), Length(8), Length(8));
+                    for (int wave = 0; on && wave < 2; wave++)
+                    {
+                        float x = middleX + side * (pad.Width / 2 + Length(12 + wave * 13)), half = Length(11 + wave * 7);
+                        graphics.DrawCurve(pen, new PointF[] { new PointF(x, middleY - half), new PointF(x + side * Length(5), middleY), new PointF(x, middleY + half) }, 0.8f);
+                    }
+                }
+            }
         }
 
         private void PaintPill(Graphics graphics, RectangleF place, string key, string text, bool pressed)

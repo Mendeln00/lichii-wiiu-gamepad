@@ -579,11 +579,13 @@ Drück im Spiel kurz auf HOME. Das Spiel friert ein, auch der Ton, und das **Sch
 | X oder „Spielauswahl“ | öffnet die Liste der Spiele |
 | ZL und ZR oder Reiter antippen | blättert zwischen Übersicht, Eingaben und Kalibrieren |
 
-- **Übersicht:** Oben stehen Akku, Lautstärke und die Lage des GamePads. Die unteren drei Felder tippst du an: Helligkeit auf eine der fünf Stufen, Vibration zum Ausprobieren, Screenshot für das Bild, bei dem das Spiel stehen blieb. Er landet am PC unter `Bilder\Lichii GamePad`.
+- **Übersicht:** Oben stehen Akku, Lautstärke und die Lage des GamePads. Die unteren drei Felder tippst du an: Helligkeit auf eine der fünf Stufen, Vibration zum Ein- und Ausschalten, Screenshot für das Bild, bei dem das Spiel stehen blieb. Er landet am PC unter `Bilder\Lichii GamePad`.
 - **Eingaben:** zeigt, was am GamePad gerade gedrückt, bewegt und berührt wird. Was du schon gedrückt hast, bleibt heller. HOME, ZL und ZR prüfst du, nachdem du unten auf „Sperren“ getippt hast. Noch ein Tipp darauf entsperrt.
 - **Kalibrieren:** zeigt, ob ein Stick neben der Mitte ruht, und [misst beide neu](#sticks-kalibrieren).
 
-Die Helligkeit braucht ein `toffee-cli`, das Befehle annimmt. Toffee v3.0.0 kann das noch nicht. Das Feld nennt dann die [Tasten dafür](#helligkeit-des-gamepads).
+Schaltest du die Vibration ein, vibriert das GamePad kurz zur Bestätigung. Die Wahl gilt für alle Spiele und bleibt, auch wenn GamePad oder PC aus waren.
+
+Helligkeit und Vibration brauchen ein `toffee-cli`, das Befehle annimmt. Toffee v3.0.0 kann das noch nicht. Das Feld Helligkeit nennt dann die [Tasten dafür](#helligkeit-des-gamepads), und das Feld Vibration lässt das GamePad nur kurz vibrieren.
 
 ### So arbeitet der Wächter
 
@@ -604,6 +606,7 @@ Was er tut und warum er etwas nicht tut, steht in `%LOCALAPPDATA%\LichiiGamepad\
 - `watcher.json`: die Einstellungen
 - `last-played.json`: wann welches Spiel am GamePad zuletzt startete, für die Reihenfolge der Spielauswahl
 - `stick-calibration.json`: eine Kalibrierung aus dem Schnellmenü, bis sie in der GamePad‑Konfiguration steht
+- `quick-menu.json`: ob das GamePad vibrieren darf, so wie im Schnellmenü gewählt
 - `LichiiGamepadWatcher.exe`: ein kleiner Starter ohne Fenster, am PC gebaut mit dem C#‑Compiler von .NET Framework
 - `watcher.log`: das Log. Über 1 MB wandert es nach `watcher.log.1`.
 

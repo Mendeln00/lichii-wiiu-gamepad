@@ -1115,7 +1115,8 @@ Describe 'Show-GamePickerWindow' {
         # Plays the bridge: waits for the first request of a client and sends it the buttons, each for 40 ms.
         function Send-Button([System.Net.Sockets.UdpClient]$Socket, [string[]]$Buttons) {
             $client = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
-            $request = $Socket.Receive([ref]$client)
+            # Over a paused game the window also stops the motor.
+            do { $request = $Socket.Receive([ref]$client) } while ([BitConverter]::ToUInt32($request, 16) -eq 0x110002)
             [DsuProbe.Protocol]::ParseRequest($request, $request.Length).Error | Should -BeNullOrEmpty
             foreach ($button in $Buttons) {
                 $packet = Get-PadPacket -Buttons $button
@@ -1181,7 +1182,7 @@ Describe 'Show-GamePickerWindow' {
         $window = $null
         try {
             $window = Open-TestPicker -Seconds 0.1 -Port $socket.Client.LocalEndPoint.Port -Paused
-            $window.SetPower(5, $false, $false, 100, 3)
+            $window.SetPower(5, $false, $false, 100, 3, $null)
             Send-Button $socket 'None', 'None', 'Up', 'None'
             $window.Requested.Wait(5000) | Should -BeTrue
             $window.TakeRequest() | Should -Be 'Brightness 4'
@@ -1219,21 +1220,25 @@ Describe 'Show-GamePickerWindow' {
         finally { $window.Close() }
     }
 
-    It 'lets the GamePad vibrate for a moment (#220)' {
+    It 'lets the GamePad vibrate for a moment, <Name> (#220)' -ForEach @(
+        @{ Name = 'as a try'; Rumble = $null; Request = $null }, @{ Name = 'as a sign that it is switched on'; Rumble = $false; Request = 'Rumble on' }
+    ) {
         $socket = Open-Bridge
         $window = $null
         try {
             $window = Open-TestPicker -Seconds 0.1 -Port $socket.Client.LocalEndPoint.Port -Paused
+            $window.SetPower(5, $false, $false, 100, 3, $Rumble)
             Send-Button $socket 'None', 'None', 'Right', 'None', 'A', 'None'
             $strength = @()
             $client = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
             $clock = [System.Diagnostics.Stopwatch]::StartNew()
-            while ($strength.Count -lt 2 -and $clock.ElapsedMilliseconds -lt 5000) {
+            while ($strength.Count -lt 3 -and $clock.ElapsedMilliseconds -lt 5000) {
                 $message = $socket.Receive([ref]$client)
                 if ([BitConverter]::ToUInt32($message, 16) -eq 0x110002) { $strength += $message[29] }
             }
-            $strength | Should -Be 255, 0
-            $window.TakeRequest() | Should -BeNullOrEmpty
+            # First it stops what the frozen game left on.
+            $strength | Should -Be 0, 255, 0
+            $window.TakeRequest() | Should -Be $Request
         }
         finally {
             if ($window) { $window.Close() }
