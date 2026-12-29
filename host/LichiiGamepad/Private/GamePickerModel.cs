@@ -32,6 +32,12 @@ namespace LichiiGamepad
         // 0 to 255, centre 128, up is plus.
         public int LeftX = 128;
         public int LeftY = 128;
+        public int RightX = 128;
+        public int RightY = 128;
+        // In g. The GamePad lies flat with its screen up at 0, -1, 0. X grows to the right edge down, Z to the upper edge up.
+        public double AccelX;
+        public double AccelY = -1;
+        public double AccelZ;
         public bool Touched;
         // 0 to 1, from the upper left corner of the screen.
         public double TouchX;
@@ -53,21 +59,39 @@ namespace LichiiGamepad
             if (packet[38] != 0) { sample.Buttons |= PadButtons.Home; }
             sample.LeftX = packet[40];
             sample.LeftY = packet[41];
+            sample.RightX = packet[42];
+            sample.RightY = packet[43];
             sample.Touched = packet[56] != 0;
             sample.TouchX = Math.Min(1, BitConverter.ToUInt16(packet, 58) / TouchMaxX);
             sample.TouchY = Math.Min(1, BitConverter.ToUInt16(packet, 60) / TouchMaxY);
+            sample.AccelX = BitConverter.ToSingle(packet, 76);
+            sample.AccelY = BitConverter.ToSingle(packet, 80);
+            sample.AccelZ = BitConverter.ToSingle(packet, 84);
             return sample;
         }
 
         // Asks for the pad data of all pads, as Lichii does. A server sends it for some seconds after each request.
-        public static byte[] BuildRequest(uint clientId)
+        public static byte[] BuildRequest(uint clientId) { return BuildMessage(clientId, 0x100002, 8); }
+
+        // Sets the motor of the GamePad, 0 to 255. A server stops it by itself when nothing follows for some seconds.
+        // The message is not part of the official protocol, Toffee and Lichii both know it.
+        public static byte[] BuildRumble(uint clientId, byte strength)
         {
-            byte[] packet = new byte[28];
+            byte[] packet = BuildMessage(clientId, 0x110002, 10);
+            packet[29] = strength;
+            BitConverter.GetBytes(Crc(packet)).CopyTo(packet, 8);
+            return packet;
+        }
+
+        // The data begins with 8 bytes that name the pad; as zeros they mean all pads.
+        private static byte[] BuildMessage(uint clientId, uint type, int data)
+        {
+            byte[] packet = new byte[20 + data];
             packet[0] = (byte)'D'; packet[1] = (byte)'S'; packet[2] = (byte)'U'; packet[3] = (byte)'C';
             BitConverter.GetBytes((ushort)1001).CopyTo(packet, 4);
-            BitConverter.GetBytes((ushort)12).CopyTo(packet, 6);
+            BitConverter.GetBytes((ushort)(4 + data)).CopyTo(packet, 6);
             BitConverter.GetBytes(clientId).CopyTo(packet, 12);
-            BitConverter.GetBytes(0x100002u).CopyTo(packet, 16);
+            BitConverter.GetBytes(type).CopyTo(packet, 16);
             BitConverter.GetBytes(Crc(packet)).CopyTo(packet, 8);
             return packet;
         }
@@ -133,13 +157,37 @@ namespace LichiiGamepad
         }
     }
 
+    // The left stick as a D-pad.
+    public sealed class StickDirection
+    {
+        // The stick counts as a direction from here on, and until it is back below the second value.
+        private const int On = 70, Off = 45;
+        private PadButtons current;
+
+        public PadButtons Read(PadSample sample)
+        {
+            int x = sample.LeftX - 128, y = sample.LeftY - 128;
+            int limit = current == PadButtons.None ? On : Off;
+            if (Math.Max(Math.Abs(x), Math.Abs(y)) < limit) { current = PadButtons.None; }
+            // A stick that is out keeps its direction, so a slanted one does not jump between two.
+            else if (current == PadButtons.None)
+            {
+                if (Math.Abs(y) >= Math.Abs(x)) { current = y > 0 ? PadButtons.Up : PadButtons.Down; }
+                else { current = x > 0 ? PadButtons.Right : PadButtons.Left; }
+            }
+            return current;
+        }
+
+        public void Reset() { current = PadButtons.None; }
+    }
+
     // The list and its input. Lengths count in points of the GamePad's screen, 854 x 480, times in milliseconds.
     public sealed class PickerModel
     {
         public const double Width = 854, Height = 480;
         public const double CoverLeft = 28, CoverTop = 28, CoverSize = 276;
         public const double ButtonTop = 324, ButtonHeight = 56;
-        // Below it the button B, back into the paused game.
+        // Below it the button B, back to the quick menu.
         public const double BackTop = 388;
         // The question before another game replaces the paused one: a panel with two buttons.
         public const double QuestionLeft = 117, QuestionTop = 119, QuestionWidth = 620, QuestionHeight = 242;
@@ -151,8 +199,6 @@ namespace LichiiGamepad
         private const int PageRows = 6;
         // A held direction goes on after a pause, then this often.
         private const double RepeatDelay = 400, RepeatPause = 110;
-        // The stick counts as a direction from here on, and until it is back below the second value.
-        private const int StickOn = 70, StickOff = 45;
         // A finger that moves less than this taps, otherwise it drags.
         private const double DragThreshold = 12;
         // The list goes on after a drag: speed over the last milliseconds, points per second.
@@ -171,7 +217,7 @@ namespace LichiiGamepad
         // Buttons and finger that were down when the picker opened do not count until they are released.
         private bool primed;
         private PadButtons held;
-        private PadButtons stick;
+        private readonly StickDirection stick = new StickDirection();
         private PadButtons repeat;
         private double repeatAt;
 
@@ -195,7 +241,8 @@ namespace LichiiGamepad
         public PickerModel(int count, int recent, int selected, double autoStartSeconds)
             : this(count, recent, selected, autoStartSeconds, false) { }
 
-        // paused: HOME opened the list over a running game. That game waits in the first row, and nothing starts by itself.
+        // paused: the quick menu opened the list over a game that stands still. That game waits in the first row, and nothing
+        // starts by itself.
         public PickerModel(int count, int recent, int selected, double autoStartSeconds, bool paused)
         {
             if (count < 1) { throw new ArgumentOutOfRangeException("count"); }
@@ -223,13 +270,15 @@ namespace LichiiGamepad
         public bool Paused { get; private set; }
         // True once the player goes back into the paused game.
         public bool Continued { get; private set; }
+        // True once the player goes back to the quick menu.
+        public bool Returned { get; private set; }
         // The row of the game that would replace the paused one while the question is open, otherwise -1.
         public int Asking { get; private set; }
         // Which answer has the focus: false "Keep this one", true "Switch".
         public bool SwitchFocused { get; private set; }
         // The answer under the finger, 0 or 1, -1 for none.
         public int PressedAnswer { get; private set; }
-        public bool ShowsBack { get { return Paused && Selected != 0; } }
+        public bool ShowsBack { get { return Paused; } }
         // True when nobody chose and the time ran out.
         public bool ChosenByTime { get; private set; }
         // The row under the finger, -1 for none.
@@ -276,7 +325,7 @@ namespace LichiiGamepad
             }
             double step = Math.Max(0, time - now);
             now = time;
-            if (Chosen >= 0 || Continued) { return; }
+            if (Chosen >= 0 || Continued || Returned) { return; }
 
             if (time - lastSample > SilenceLimit) { Release(); }
             if (AutoStartLeft >= 0)
@@ -312,7 +361,7 @@ namespace LichiiGamepad
         // What the GamePad reports. Call Tick with the same time first.
         public void Input(PadSample sample, double time)
         {
-            if (Chosen >= 0 || Continued) { return; }
+            if (Chosen >= 0 || Continued || Returned) { return; }
             bool homePressed = home.Input(sample, time);
             if (!sample.Connected)
             {
@@ -326,7 +375,7 @@ namespace LichiiGamepad
                 if (sample.Buttons == PadButtons.None && !sample.Touched) { FinishLeaving(); }
                 return;
             }
-            PadButtons down = sample.Buttons | ReadStick(sample);
+            PadButtons down = sample.Buttons | stick.Read(sample);
             if (!primed)
             {
                 primed = true;
@@ -337,9 +386,11 @@ namespace LichiiGamepad
 
             PadButtons pressed = down & ~held;
             held = down;
-            if (Paused && (homePressed || (pressed & PadButtons.B) != 0))
+            bool back = (pressed & PadButtons.B) != 0;
+            if (Paused && (homePressed || back))
             {
                 if (Asking >= 0) { CloseQuestion(); }
+                else if (back) { Returned = true; }
                 else { Leave(0); }
                 return;
             }
@@ -439,7 +490,7 @@ namespace LichiiGamepad
             if (!canTap) { return; }
             if (row >= 0) { Pick(row); }
             else if (onButton && IsButton(touchX, touchY)) { Pick(Selected); }
-            else if (onBack && IsBack(touchX, touchY)) { Leave(0); }
+            else if (onBack && IsBack(touchX, touchY)) { Returned = true; }
         }
 
         private void InputQuestion(PadSample sample, PadButtons pressed)
@@ -540,7 +591,7 @@ namespace LichiiGamepad
             Dragging = false;
             Pressed = -1;
             PressedAnswer = -1;
-            stick = PadButtons.None;
+            stick.Reset();
             repeat = PadButtons.None;
             if (leaving >= 0) { FinishLeaving(); }
         }
@@ -617,20 +668,6 @@ namespace LichiiGamepad
             if (x >= AnswerLeft && x <= AnswerLeft + AnswerWidth) { return 0; }
             double second = AnswerLeft + AnswerWidth + AnswerGap;
             return x >= second && x <= second + AnswerWidth ? 1 : -1;
-        }
-
-        private PadButtons ReadStick(PadSample sample)
-        {
-            int x = sample.LeftX - 128, y = sample.LeftY - 128;
-            int limit = stick == PadButtons.None ? StickOn : StickOff;
-            if (Math.Max(Math.Abs(x), Math.Abs(y)) < limit) { stick = PadButtons.None; }
-            // A stick that is out keeps its direction, so a slanted one does not jump between two.
-            else if (stick == PadButtons.None)
-            {
-                if (Math.Abs(y) >= Math.Abs(x)) { stick = y > 0 ? PadButtons.Up : PadButtons.Down; }
-                else { stick = x > 0 ? PadButtons.Right : PadButtons.Left; }
-            }
-            return stick;
         }
 
         private static PadButtons First(PadButtons pressed)

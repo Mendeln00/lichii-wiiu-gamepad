@@ -83,7 +83,7 @@ $files = Get-ReleaseFile -Path (Invoke-RepoGit -Argument 'ls-files')
 $commit = [string](Invoke-RepoGit -Argument 'rev-parse', 'HEAD')
 $time = [DateTimeOffset]::Parse([string](Invoke-RepoGit -Argument 'log', '-1', '--format=%cI'), [System.Globalization.CultureInfo]::InvariantCulture)
 
-# The tester guide at the tag, or at the commit for a dry run, so it fits the module in the ZIP.
+# The tester guide and the privacy page at the tag, or at the commit for a dry run, so they fit the module in the ZIP.
 $ref = if ($Tag) { $Tag } else { $commit }
 $values = @{
     'version'           = $release.Version
@@ -92,6 +92,8 @@ $values = @{
     'repository'        = $Repository
     'tester-guide'      = "https://github.com/$Repository/blob/$ref/docs/tester.md"
     'tester-guide-de'   = "https://github.com/$Repository/blob/$ref/docs/tester.de.md"
+    'privacy'           = "https://github.com/$Repository/blob/$ref/docs/privacy.md"
+    'privacy-de'        = "https://github.com/$Repository/blob/$ref/docs/privacy.de.md"
     'bill-of-materials' = Format-ReleaseBillOfMaterials -BillOfMaterials $bom
 }
 $readTemplate = { param($Name) [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot $Name), $utf8) }

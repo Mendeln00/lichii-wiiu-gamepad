@@ -399,6 +399,13 @@ Das hilft, wenn
 
 Beides kommt bei älteren GamePads vor: Der Stick federt nicht genau in die Mitte zurück, und auf einer Seite fehlt ihm dann der Weg. Die Kalibrierung misst deine Sticks und stellt Mitte, Deadzone und Bereich dafür ein.
 
+**Am GamePad**, mitten im Spiel:
+
+1. Im Spiel kurz HOME drücken und mit ZR zu „Kalibrieren“ blättern. Dort steht, ob ein Stick neben der Mitte ruht.
+2. A drücken, das GamePad hinlegen und die Sticks 3 Sekunden nicht berühren.
+3. Zu jedem Pfeil beide Sticks bis zum Anschlag drücken und loslassen, zwei Runden.
+4. „Speichern und weiterspielen“ wählen. Die neuen Werte gelten ab dem nächsten Start des Spiels. „Speichern und Spiel neu starten“ übernimmt sie sofort. Was du im Spiel nicht gespeichert hast, geht dabei verloren.
+
 **Im Fenster der Einrichtung**, ohne PowerShell:
 
 1. Läuft am GamePad ein Spiel, dort speichern und das GamePad ausschalten. Nach etwa einer Minute ist das Spiel beendet. Auch Lichii am PC schließen.
@@ -560,20 +567,39 @@ Nach dem Einschalten zeigt das GamePad deine Spiele, die **Spielauswahl**. Oben 
 
 Jede andere Eingabe hält nur den Countdown an. Kommt das GamePad im Nachlauf zurück, läuft das Spiel ohne Auswahl weiter.
 
-**Im Spiel zurück zur Auswahl:** Drück kurz auf HOME. Das Spiel friert ein, auch der Ton, und die Liste erscheint.
+**Im Spiel zurück zur Auswahl:** Drück kurz auf HOME, dann im [Schnellmenü](#schnellmenü-im-spiel) auf X.
 
 ![Spielauswahl im angehaltenen Spiel: links die Liste mit „Weiterspielen“, rechts die Rückfrage „Spiel wechseln?“ (Beispiel mit erfundenen Spielen)](assets/spielauswahl-pause.png)
 
 | Am GamePad | Wirkung |
 | --- | --- |
-| „Weiterspielen“, HOME oder B | führt zurück ins Spiel, genau an dieselbe Stelle |
+| „Weiterspielen“ oder HOME | führt zurück ins Spiel, genau an dieselbe Stelle |
+| B oder „Zurück“ | führt zurück ins Schnellmenü |
 | Ein anderes Spiel wählen | fragt nach und wechselt erst nach „Wechseln“. Was du nicht gespeichert hast, geht verloren. |
-
-Was du in der Auswahl drückst, kommt im Spiel nicht an. HOME wirkt, sobald das Spiel sein erstes Bild zeigt.
 
 **Namen und Titelbilder** kommen aus Lichiis Spieleliste. Fehlt ein Spiel dort, steht der Name des Spielprofils da, ohne Bild. Neue Spiele brauchen ein [Spielprofil](#spielprofile-anlegen), dann erscheinen sie beim nächsten Einschalten.
 
-**Keine Auswahl** gibt es bei nur einem Spielprofil, und wenn `toffee-cli` ohne `--dsu` oder ohne `--display` läuft. Dann startet gleich das Spiel aus den Einstellungen des Wächters. Mit nur einem Spielprofil hält HOME das Spiel trotzdem an.
+**Keine Auswahl** gibt es bei nur einem Spielprofil, und wenn `toffee-cli` ohne `--dsu` oder ohne `--display` läuft. Dann startet gleich das Spiel aus den Einstellungen des Wächters. Mit nur einem Spielprofil öffnet HOME das Schnellmenü trotzdem.
+
+### Schnellmenü im Spiel
+
+Drück im Spiel kurz auf HOME. Das Spiel friert ein, auch der Ton, und das **Schnellmenü** erscheint. HOME wirkt, sobald das Spiel sein erstes Bild zeigt. Was du im Menü drückst, kommt im Spiel nicht an.
+
+![Schnellmenü am GamePad, vier Bilder: die Übersicht mit Akku, Lautstärke, Bewegung, Helligkeit, Vibration und Screenshot, die Eingaben mit Sticks und Tasten, das Kalibrieren und ein Pfeil während der Messung](assets/schnellmenue.png)
+
+| Am GamePad | Wirkung |
+| --- | --- |
+| B, HOME oder „Weiterspielen“ | führt zurück ins Spiel, genau an dieselbe Stelle |
+| X oder „Spielauswahl“ | öffnet die Liste der Spiele |
+| ZL und ZR oder Reiter antippen | blättert zwischen Übersicht, Eingaben und Kalibrieren |
+
+- **Übersicht:** Oben stehen Akku, Lautstärke und die Lage des GamePads. Die unteren drei Felder tippst du an: Helligkeit auf eine der fünf Stufen, Vibration zum Ein- und Ausschalten, Screenshot für das Bild, bei dem das Spiel stehen blieb. Er landet am PC unter `Bilder\Lichii GamePad`.
+- **Eingaben:** zeigt, was am GamePad gerade gedrückt, bewegt und berührt wird. Was du schon gedrückt hast, bleibt heller. HOME, ZL und ZR prüfst du, nachdem du unten auf „Sperren“ getippt hast. Noch ein Tipp darauf entsperrt.
+- **Kalibrieren:** zeigt, ob ein Stick neben der Mitte ruht, und [misst beide neu](#sticks-kalibrieren).
+
+Schaltest du die Vibration ein, vibriert das GamePad kurz zur Bestätigung. Die Wahl gilt für alle Spiele und bleibt, auch wenn GamePad oder PC aus waren.
+
+Helligkeit und Vibration brauchen ein `toffee-cli`, das Befehle annimmt. Das kann der [Toffee‑Build](../bridge/README.md#toffee) der Einrichtung ab `v3.0.0-lichii.2`, das offizielle Toffee v3.0.0 noch nicht. Das Feld Helligkeit nennt dann die [Tasten dafür](#helligkeit-des-gamepads), und das Feld Vibration lässt das GamePad nur kurz vibrieren.
 
 ### So arbeitet der Wächter
 
@@ -593,6 +619,8 @@ Was er tut und warum er etwas nicht tut, steht in `%LOCALAPPDATA%\LichiiGamepad\
 
 - `watcher.json`: die Einstellungen
 - `last-played.json`: wann welches Spiel am GamePad zuletzt startete, für die Reihenfolge der Spielauswahl
+- `stick-calibration.json`: eine Kalibrierung aus dem Schnellmenü, bis sie in der GamePad‑Konfiguration steht
+- `quick-menu.json`: ob das GamePad vibrieren darf, so wie im Schnellmenü gewählt
 - `LichiiGamepadWatcher.exe`: ein kleiner Starter ohne Fenster, am PC gebaut mit dem C#‑Compiler von .NET Framework
 - `watcher.log`: das Log. Über 1 MB wandert es nach `watcher.log.1`.
 
@@ -610,7 +638,9 @@ Was er tut und warum er etwas nicht tut, steht in `%LOCALAPPDATA%\LichiiGamepad\
 
 **Spielauswahl:** Sie ist ein Fenster des Wächters auf der Spielanzeige und liest das GamePad per DSU, neben Lichii. Nach der Wahl zeigt sie „startet …“, bis das Spiel sein erstes Bild zeichnet, höchstens 90 s. Das erkennt der Wächter an der Bildrate in Lichiis Fenstertitel. Steht dort nach 10 s keine, legt er das Spiel trotzdem nach vorn. Lässt sie sich nicht öffnen, startet das Spiel aus den Einstellungen, und der Grund steht im Log. Titelbilder und Namen liest sie aus `cache\game_list\scan.v1` in Lichiis Ordner, das letzte Spielen am PC aus `cache\launched.json`. Das Format gehört Lichii. Ändert es sich, zeigt die Auswahl nur Namen ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)).
 
-**HOME im Spiel:** Der Wächter hält alle Threads von Lichii an. Unter Windows 11 läuft das Spiel von selbst weiter, falls der Wächter dabei abstürzt. Windows 10 kann das nicht: Dort bliebe es eingefroren, und du beendest `eden-cli` im Task‑Manager. Lässt sich das Spiel nicht anhalten oder die Auswahl nicht öffnen, läuft es weiter, und der Grund steht im Log ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)).
+**HOME im Spiel:** Der Wächter hält alle Threads von Lichii an. Unter Windows 11 läuft das Spiel von selbst weiter, falls der Wächter dabei abstürzt. Windows 10 kann das nicht: Dort bliebe es eingefroren, und du beendest `eden-cli` im Task‑Manager. Lässt sich das Spiel nicht anhalten oder das Schnellmenü nicht öffnen, läuft es weiter, und der Grund steht im Log ([ADR 0012](adr/0012-spielauswahl-im-host-modul.md)).
+
+**Kalibrierung aus dem Schnellmenü:** `eden-cli` schreibt seine Konfiguration beim Beenden neu und überschriebe die Werte. Der Wächter hebt sie deshalb in `stick-calibration.json` auf und trägt sie ein, sobald das Spiel beendet ist, spätestens vor dem nächsten Start ([ADR 0013](adr/0013-schnellmenue-im-spiel.md)).
 
 **Vorhang:** Er liegt auf der Spielanzeige, sobald `toffee-cli` die Brücke hat, und verschwindet mit dem ersten Bild des Spiels. Er fehlt, wenn die Toffee‑App die Brücke hat, wenn Lichii schon am PC läuft und beim Koppeln. Beendest du ein Spiel selbst, siehst du am GamePad den Desktop, bis es einmal aus war. Ohne `--display` gibt es keinen Vorhang.
 
@@ -640,7 +670,7 @@ Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeArgument '--ds
 
 ### Helligkeit des GamePads
 
-**Am GamePad:** HOME halten und Plus oder Minus drücken. Das Spiel bekommt diese Tasten ebenfalls. `toffee-cli` merkt sich die Stufe nicht, beim nächsten Einschalten gilt wieder Stufe 3 von 5.
+**Am GamePad:** HOME halten und Plus oder Minus drücken. Das Spiel bekommt diese Tasten ebenfalls. Nimmt `toffee-cli` Befehle an, geht es auch im [Schnellmenü](#schnellmenü-im-spiel). `toffee-cli` merkt sich die Stufe nicht, beim nächsten Einschalten gilt wieder Stufe 3 von 5.
 
 **Dauerhaft:** in Toffees Konfigurationsdatei. Wo sie liegt, zeigt `toffee-cli profiles`:
 

@@ -29,6 +29,56 @@ namespace LichiiGamepad
         public static string LastPlayed = "Last played";
         public static string AllOthers = "All others, A to Z";
         public static string Paused = "Paused";
+
+        // The quick menu.
+        public static string MenuTitle = "Quick menu";
+        public static string Overview = "Overview";
+        public static string Inputs = "Inputs";
+        public static string Calibrate = "Calibrate";
+        public static string Battery = "Battery";
+        public static string BatteryLevel = "{0} of 6";
+        public static string Charging = "Charging";
+        public static string Unknown = "Unknown";
+        public static string Volume = "Volume";
+        public static string Speakers = "Speakers";
+        public static string Headphones = "Headphones";
+        public static string Motion = "Motion";
+        public static string Brightness = "Brightness";
+        public static string BrightnessLevel = "Level {0} of 5";
+        public static string BrightnessKeys = "Hold HOME and press Plus or Minus";
+        public static string Vibration = "Vibration";
+        public static string VibrationHint = "Vibrate for a moment";
+        public static string SwitchedOn = "On";
+        public static string SwitchedOff = "Off";
+        public static string Screenshot = "Screenshot";
+        public static string ScreenshotHint = "Save the last picture on the PC";
+        public static string LeftStick = "Left";
+        public static string RightStick = "Right";
+        public static string Lock = "Lock to test HOME, ZL and ZR";
+        public static string Locked = "Locked. Tap to unlock";
+        public static string RestsCentred = "rests in the center";
+        public static string RestsBeside = "rests {0} % off";
+        public static string SticksFine = "Both sticks are fine.";
+        public static string LeftDrifts = "The left stick rests beside the center.";
+        public static string RightDrifts = "The right stick rests beside the center.";
+        public static string BothDrift = "Both sticks rest beside the center.";
+        public static string DashedHint = "Dashed: the game ignores movements inside.";
+        public static string CalibrationWaits = "Saved. The game uses the values from its next start.";
+        public static string CalibrateNow = "Calibrate now";
+        public static string CalibrateTitle = "Calibrate sticks";
+        public static string StepOf = "Step {0} of 3";
+        public static string LayDown = "Put the GamePad down, do not touch the sticks";
+        public static string LayDownTime = "for 3 seconds";
+        public static string PushBoth = "Push both sticks to the arrow";
+        public static string LetGo = "then let go";
+        public static string Cancel = "Cancel";
+        public static string Discard = "Discard";
+        public static string Measured = "Measured";
+        public static string SaveAndPlay = "Save and keep playing";
+        public static string SaveAndRestart = "Save and restart game";
+        public static string NextStart = "The game uses the values from its next start.";
+        public static string RestartQuestion = "Restart the game?";
+        public static string Restart = "Restart";
     }
 
     // As the watcher sees it. All members are safe to call from its thread.

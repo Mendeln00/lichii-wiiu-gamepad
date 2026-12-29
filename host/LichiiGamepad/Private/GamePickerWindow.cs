@@ -1,10 +1,11 @@
 // The window of the game picker (Spielauswahl, issue #19) on the game display. toffee-cli streams it to the GamePad like
-// a game. With HOME it opens over a game that stands still meanwhile (FrozenGame.cs).
-// GamePickerModel.cs decides what an input does, DisplayWindow.cs keeps the window on the display.
+// a game. With HOME it opens over a game that stands still meanwhile (FrozenGame.cs) and shows the quick menu first
+// (issue #220). GamePickerModel.cs and QuickMenuModel.cs decide what an input does, DisplayWindow.cs keeps the window on the display.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -25,16 +26,8 @@ namespace LichiiGamepad
     }
 
     // Draws the model. Kept apart from the window, so a test can draw into a bitmap.
-    public sealed class PickerPainter : IDisposable
+    public sealed class PickerPainter : ScreenPainter
     {
-        public static readonly Color Back = Color.FromArgb(15, 42, 51);
-        private static readonly Color Deep = Color.FromArgb(7, 22, 27);
-        private static readonly Color Panel = Color.FromArgb(27, 63, 75);
-        private static readonly Color Line = Color.FromArgb(51, 96, 109);
-        private static readonly Color Ink = Color.FromArgb(243, 248, 247);
-        private static readonly Color Soft = Color.FromArgb(179, 204, 209);
-        private static readonly Color Focus = Color.FromArgb(255, 210, 74);
-        private static readonly Color OnFocus = Color.FromArgb(43, 33, 0);
         private static readonly Color[] Plain =
         {
             Color.FromArgb(138, 75, 47), Color.FromArgb(47, 111, 138), Color.FromArgb(107, 74, 140), Color.FromArgb(61, 122, 77),
@@ -45,35 +38,14 @@ namespace LichiiGamepad
         private const int CoversKept = 24;
 
         private readonly PickerGame[] games;
-        private readonly double unit, left, top;
-        private readonly int width, height, step;
+        private readonly int step;
         private readonly Bitmap[] thumbs;
         private readonly Dictionary<int, Bitmap> covers = new Dictionary<int, Bitmap>();
-        private readonly Font textFont, boldFont, smallFont, keyFont, titleFont, thumbFont;
-        private readonly StringFormat oneLine, centred;
 
-        public PickerPainter(PickerGame[] games, int width, int height)
+        public PickerPainter(PickerGame[] games, int width, int height) : base(width, height)
         {
             this.games = games;
-            this.width = width;
-            this.height = height;
-            unit = Math.Min(width / PickerModel.Width, height / PickerModel.Height);
-            left = (width - PickerModel.Width * unit) / 2;
-            top = (height - PickerModel.Height * unit) / 2;
             step = ScrollStep(height);
-            textFont = NewFont(20, FontStyle.Regular);
-            boldFont = NewFont(20, FontStyle.Bold);
-            smallFont = NewFont(16, FontStyle.Regular);
-            keyFont = NewFont(18, FontStyle.Bold);
-            titleFont = NewFont(30, FontStyle.Bold);
-            thumbFont = NewFont(16, FontStyle.Bold);
-            oneLine = new StringFormat(StringFormatFlags.NoWrap);
-            oneLine.Trimming = StringTrimming.EllipsisCharacter;
-            oneLine.LineAlignment = StringAlignment.Center;
-            centred = new StringFormat();
-            centred.Trimming = StringTrimming.EllipsisCharacter;
-            centred.Alignment = StringAlignment.Center;
-            centred.LineAlignment = StringAlignment.Center;
             thumbs = new Bitmap[games.Length];
         }
 
@@ -97,68 +69,29 @@ namespace LichiiGamepad
 
         public void Paint(Graphics graphics, PickerModel model)
         {
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            graphics.TextRenderingHint = TextRenderingHint.AntiAlias;
             if (model.Chosen >= 0)
             {
                 PaintStart(graphics, model.Chosen);
                 return;
             }
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.TextRenderingHint = TextRenderingHint.AntiAlias;
             graphics.Clear(Back);
             PaintList(graphics, model);
             PaintSide(graphics, model);
-            if (model.Asking >= 0) { PaintQuestion(graphics, model); }
-        }
-
-        // Before another game replaces the paused one.
-        private void PaintQuestion(Graphics graphics, PickerModel model)
-        {
-            using (Brush shade = new SolidBrush(Color.FromArgb(209, 6, 20, 25)))
-            using (Brush panel = new SolidBrush(Panel))
-            using (Brush ink = new SolidBrush(Ink))
+            if (model.Asking >= 0)
             {
-                graphics.FillRectangle(shade, 0, 0, width, height);
-                using (GraphicsPath shape = Round(Area(PickerModel.QuestionLeft, PickerModel.QuestionTop, PickerModel.QuestionWidth, PickerModel.QuestionHeight), Length(18)))
-                {
-                    graphics.FillPath(panel, shape);
-                }
-                double wide = PickerModel.QuestionWidth - 2 * (PickerModel.AnswerLeft - PickerModel.QuestionLeft);
-                graphics.DrawString(WindowText.Question, titleFont, ink, Area(PickerModel.AnswerLeft, 143, wide, 42), oneLine);
-                RectangleF text = Area(PickerModel.AnswerLeft, 191, wide, 64);
-                graphics.DrawString(LossText(graphics, text.Size), textFont, ink, text);
-            }
-            PaintAnswer(graphics, model, 0, WindowText.Stay);
-            PaintAnswer(graphics, model, 1, WindowText.Switch);
-        }
-
-        // A long title gets shorter, so what happens to the game stays readable.
-        private string LossText(Graphics graphics, SizeF room)
-        {
-            string title = games[0].Title;
-            for (int length = title.Length; ; length--)
-            {
-                string name = length == title.Length ? title : title.Substring(0, length).TrimEnd() + "\u2026";
-                string text = string.Format(WindowText.Loss, name);
-                if (length <= 1 || graphics.MeasureString(text, textFont, (int)room.Width).Height <= room.Height) { return text; }
+                // Before another game replaces the paused one.
+                PaintQuestion(graphics, WindowText.Question, LossText(graphics, games[0].Title), WindowText.Stay, WindowText.Switch,
+                    model.PressedAnswer >= 0 ? model.PressedAnswer : (model.SwitchFocused ? 1 : 0));
             }
         }
 
-        private void PaintAnswer(Graphics graphics, PickerModel model, int answer, string text)
+        // Says that a game starts.
+        public void PaintStart(Graphics graphics, int game)
         {
-            RectangleF place = Area(PickerModel.AnswerLeft + answer * (PickerModel.AnswerWidth + PickerModel.AnswerGap),
-                PickerModel.AnswerTop, PickerModel.AnswerWidth, PickerModel.AnswerHeight);
-            bool focused = model.PressedAnswer >= 0 ? model.PressedAnswer == answer : model.SwitchFocused == (answer == 1);
-            using (GraphicsPath shape = Round(place, Length(12)))
-            using (Brush ground = new SolidBrush(focused ? Focus : Back))
-            using (Brush words = new SolidBrush(focused ? OnFocus : Ink))
-            {
-                graphics.FillPath(ground, shape);
-                graphics.DrawString(text, boldFont, words, place, Centred(true));
-            }
-        }
-
-        private void PaintStart(Graphics graphics, int game)
-        {
+            graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            graphics.TextRenderingHint = TextRenderingHint.AntiAlias;
             graphics.Clear(Deep);
             Bitmap cover = Cover(game);
             RectangleF place = Area((PickerModel.Width - StartCover) / 2, 90, StartCover, StartCover);
@@ -204,23 +137,6 @@ namespace LichiiGamepad
             }
         }
 
-        // A button of the GamePad as a circle, and what it does, in the middle of the place.
-        private void PaintKey(Graphics graphics, RectangleF place, string letter, Color circleColour, Color letterColour, string text, Font font, Color textColour)
-        {
-            float key = Length(32), gap = Length(12);
-            float words = graphics.MeasureString(text, font, PointF.Empty, oneLine).Width;
-            float x = place.X + (place.Width - key - gap - words) / 2;
-            RectangleF circle = new RectangleF(x, place.Y + (place.Height - key) / 2, key, key);
-            using (Brush ground = new SolidBrush(circleColour))
-            using (Brush sign = new SolidBrush(letterColour))
-            using (Brush ink = new SolidBrush(textColour))
-            {
-                graphics.FillEllipse(ground, circle);
-                graphics.DrawString(letter, keyFont, sign, circle, Centred(false));
-                graphics.DrawString(text, font, ink, new RectangleF(x + key + gap, place.Y, words + gap, place.Height), oneLine);
-            }
-        }
-
         private void PaintList(Graphics graphics, PickerModel model)
         {
             using (Brush ink = new SolidBrush(Ink))
@@ -254,7 +170,7 @@ namespace LichiiGamepad
                         float tag = Length(108);
                         RectangleF label = new RectangleF(place.Right - tag - Length(12), place.Y + (place.Height - Length(26)) / 2, tag, Length(26));
                         graphics.FillRectangle(selected ? onFocus : focus, label);
-                        graphics.DrawString(WindowText.Paused, thumbFont, selected ? focus : onFocus, label, Centred(true));
+                        graphics.DrawString(WindowText.Paused, smallBoldFont, selected ? focus : onFocus, label, Centred(true));
                         end = place.Right - label.X + Length(8);
                     }
                     graphics.DrawString(games[row].Title, selected ? boldFont : textFont, selected ? onFocus : ink,
@@ -275,7 +191,7 @@ namespace LichiiGamepad
         // Made when the row comes into view: a long list opens as fast as a short one.
         private Bitmap Thumb(int game)
         {
-            if (thumbs[game] == null) { thumbs[game] = NewCover(game, ThumbSize, 6, thumbFont, true); }
+            if (thumbs[game] == null) { thumbs[game] = NewCover(game, ThumbSize, 6, smallBoldFont, true); }
             return thumbs[game];
         }
 
@@ -364,45 +280,14 @@ namespace LichiiGamepad
             return result;
         }
 
-        private StringFormat Centred(bool singleLine)
+        protected override void Dispose(bool disposing)
         {
-            centred.FormatFlags = singleLine ? StringFormatFlags.NoWrap : 0;
-            return centred;
-        }
-
-        private Font NewFont(double size, FontStyle style) { return new Font("Segoe UI", (float)(size * unit), style, GraphicsUnit.Pixel); }
-
-        private int Length(double points) { return (int)Math.Round(points * unit); }
-
-        private RectangleF Area(double x, double y, double w, double h)
-        {
-            return new RectangleF((float)Math.Round(left + x * unit), (float)Math.Round(top + y * unit), Length(w), Length(h));
-        }
-
-        private static GraphicsPath Round(RectangleF area, float radius)
-        {
-            float size = Math.Max(1, Math.Min(2 * radius, Math.Min(area.Width, area.Height)));
-            GraphicsPath path = new GraphicsPath();
-            path.AddArc(area.X, area.Y, size, size, 180, 90);
-            path.AddArc(area.Right - size, area.Y, size, size, 270, 90);
-            path.AddArc(area.Right - size, area.Bottom - size, size, size, 0, 90);
-            path.AddArc(area.X, area.Bottom - size, size, size, 90, 90);
-            path.CloseFigure();
-            return path;
-        }
-
-        // From a pixel to 0 to 1 on the GamePad's screen and back to points: only needed where the display has another
-        // shape than the GamePad. toffee-cli stretches the display over the whole screen.
-        public double PointX(double share) { return (share * width - left) / unit; }
-        public double PointY(double share) { return (share * height - top) / unit; }
-
-        public void Dispose()
-        {
-            foreach (Bitmap thumb in thumbs) { if (thumb != null) { thumb.Dispose(); } }
-            foreach (Bitmap cover in covers.Values) { cover.Dispose(); }
-            foreach (Font font in new Font[] { textFont, boldFont, smallFont, keyFont, titleFont, thumbFont }) { font.Dispose(); }
-            oneLine.Dispose();
-            centred.Dispose();
+            if (disposing)
+            {
+                foreach (Bitmap thumb in thumbs) { if (thumb != null) { thumb.Dispose(); } }
+                foreach (Bitmap cover in covers.Values) { cover.Dispose(); }
+            }
+            base.Dispose(disposing);
         }
     }
 
@@ -420,6 +305,14 @@ namespace LichiiGamepad
         private volatile int chosen = -1;
         private volatile bool byTime;
         private volatile bool continued;
+        // What the quick menu wants from the watcher and what the watcher tells it.
+        private readonly object gate = new object();
+        private readonly Queue<string> requests = new Queue<string>();
+        private TaskCompletionSource<bool> requested = new TaskCompletionSource<bool>();
+        private readonly ConcurrentQueue<Action<QuickMenuModel>> news = new ConcurrentQueue<Action<QuickMenuModel>>();
+        private readonly ConcurrentQueue<double[]> measured = new ConcurrentQueue<double[]>();
+        // What the game display showed when the window opened, null when Windows did not hand it over.
+        private Bitmap screenshot;
 
         // The number of the chosen game, -1 while the list is open. The window then says that the game starts.
         public int Chosen { get { return chosen; } }
@@ -430,8 +323,92 @@ namespace LichiiGamepad
         // Completes with Chosen or Continued.
         public Task Decided { get { return decided.Task; } }
 
+        // Completes when TakeRequest has something.
+        public Task Requested { get { lock (gate) { return requested.Task; } } }
+
+        // The next wish of the quick menu, see QuickMenuModel.TakeRequest. Null when there is none.
+        public string TakeRequest()
+        {
+            lock (gate)
+            {
+                if (requests.Count == 0) { return null; }
+                string request = requests.Dequeue();
+                if (requests.Count == 0) { requested = new TaskCompletionSource<bool>(); }
+                return request;
+            }
+        }
+
+        private void Request(string request)
+        {
+            lock (gate)
+            {
+                requests.Enqueue(request);
+                requested.TrySetResult(true);
+            }
+        }
+
+        // What the sticks reported since the last call, while the quick menu measures them: time in milliseconds, then left
+        // X and Y, right X and Y as bytes.
+        public double[][] TakeSamples()
+        {
+            List<double[]> taken = new List<double[]>();
+            double[] sample;
+            while (measured.TryDequeue(out sample)) { taken.Add(sample); }
+            return taken.ToArray();
+        }
+
+        // See PadPower.
+        public void SetPower(int battery, bool charging, bool headphones, int volume, int brightness, bool? rumble)
+        {
+            PadPower power = new PadPower();
+            power.Battery = battery;
+            power.Charging = charging;
+            power.Headphones = headphones;
+            power.Volume = volume;
+            power.Brightness = brightness;
+            power.Rumble = rumble;
+            news.Enqueue(delegate (QuickMenuModel menu) { menu.Power = power; });
+        }
+
+        // The sticks as X, Y and deadzone. See QuickMenuModel.SetCalibration.
+        public void SetCalibration(double[] left, double[] right, bool calibrated, bool waits)
+        {
+            news.Enqueue(delegate (QuickMenuModel menu) { menu.SetCalibration(Centre(left), Centre(right), calibrated, waits); });
+        }
+
+        public void ShowMeasuring(CalibrationPage page, int step, int steps, double share, string hint)
+        {
+            news.Enqueue(delegate (QuickMenuModel menu) { menu.ShowMeasuring(page, step, steps, share, hint); });
+        }
+
+        public void ShowResult(double[] left, double[] right, string[] lines)
+        {
+            news.Enqueue(delegate (QuickMenuModel menu) { menu.ShowResult(Centre(left), Centre(right), lines); });
+        }
+
+        public void StopMeasuring(string notice) { news.Enqueue(delegate (QuickMenuModel menu) { menu.StopMeasuring(notice); }); }
+
+        public void ShowNotice(string text) { news.Enqueue(delegate (QuickMenuModel menu) { menu.ShowNotice(text); }); }
+
+        private static StickCentre Centre(double[] values)
+        {
+            StickCentre centre = new StickCentre();
+            centre.X = values[0];
+            centre.Y = values[1];
+            centre.Deadzone = values[2];
+            return centre;
+        }
+
+        // Writes the picture of the game as a PNG. Returns false when there is none.
+        public bool SaveScreenshot(string path)
+        {
+            if (screenshot == null) { return false; }
+            screenshot.Save(path, ImageFormat.Png);
+            return true;
+        }
+
         // Shows the picker on a display, in physical pixels, and returns once it is there. paused: the first game stands
-        // still below it.
+        // still below it, and the quick menu comes first.
         public static GamePicker Open(PickerGame[] games, int recent, int selected, double autoStartSeconds, bool paused,
             int x, int y, int width, int height, int dsuPort)
         {
@@ -456,25 +433,59 @@ namespace LichiiGamepad
         private sealed class PickerForm : CoverForm
         {
             private readonly GamePicker owner;
-            private readonly PickerModel model;
             private readonly PickerPainter painter;
             private readonly PadListener pad;
             private readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+            private PickerModel model;
+            // Both null unless a game stands still. The menu stays while the list is open: the player may come back.
+            private readonly QuickMenuModel menu;
+            private readonly QuickMenuPainter menuPainter;
+            private bool menuOpen;
             private string shown = "";
 
             public PickerForm(GamePicker owner) : base(owner.area)
             {
                 this.owner = owner;
-                model = new PickerModel(owner.games.Length, owner.recent, owner.selected, owner.autoStartSeconds, owner.paused);
                 painter = new PickerPainter(owner.games, owner.area.Width, owner.area.Height);
-                Text = WindowText.PickerTitle;
+                if (owner.paused)
+                {
+                    owner.screenshot = TakeScreenshot(owner.area);
+                    menu = new QuickMenuModel();
+                    menuPainter = new QuickMenuPainter(owner.games[0].Title, owner.area.Width, owner.area.Height);
+                    menuOpen = true;
+                    Text = WindowText.MenuTitle;
+                }
+                else { OpenList(); }
                 SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
                 timer.Interval = 15;
                 timer.Tick += delegate { Advance(); };
-                pad = new PadListener(owner.dsuPort, owner.clock, delegate (PadSample sample, double time)
+                pad = new PadListener(owner.dsuPort, owner.clock, owner.paused, delegate (PadSample sample, double time)
                 {
                     owner.samples.Enqueue(new KeyValuePair<double, PadSample>(time, sample));
                 });
+            }
+
+            // Before this window lies over the game.
+            private static Bitmap TakeScreenshot(Rectangle area)
+            {
+                Bitmap picture = new Bitmap(area.Width, area.Height, PixelFormat.Format24bppRgb);
+                try
+                {
+                    using (Graphics graphics = Graphics.FromImage(picture)) { graphics.CopyFromScreen(area.Location, Point.Empty, area.Size); }
+                    return picture;
+                }
+                catch (Win32Exception)
+                {
+                    picture.Dispose();
+                    return null;
+                }
+            }
+
+            private void OpenList()
+            {
+                model = new PickerModel(owner.games.Length, owner.recent, owner.selected, owner.autoStartSeconds, owner.paused);
+                menuOpen = false;
+                Text = WindowText.PickerTitle;
             }
 
             public override void ShowOnTop()
@@ -487,27 +498,20 @@ namespace LichiiGamepad
 
             private void Advance()
             {
+                Action<QuickMenuModel> change;
+                while (owner.news.TryDequeue(out change)) { if (menu != null) { change(menu); } }
                 KeyValuePair<double, PadSample> next;
                 while (owner.samples.TryDequeue(out next))
                 {
                     next.Value.TouchX = painter.PointX(next.Value.TouchX) / PickerModel.Width;
                     next.Value.TouchY = painter.PointY(next.Value.TouchY) / PickerModel.Height;
-                    model.Tick(next.Key);
-                    model.Input(next.Value, next.Key);
+                    Take(next.Value, next.Key);
                 }
-                model.Tick(owner.clock.Elapsed.TotalMilliseconds);
-                if (model.Chosen >= 0 && owner.chosen < 0)
-                {
-                    owner.byTime = model.ChosenByTime;
-                    owner.chosen = model.Chosen;
-                    owner.decided.TrySetResult(true);
-                }
-                if (model.Continued && !owner.continued)
-                {
-                    owner.continued = true;
-                    owner.decided.TrySetResult(true);
-                }
-                string signature = painter.Signature(model);
+                double now = owner.clock.Elapsed.TotalMilliseconds;
+                if (menuOpen) { menu.Tick(now); }
+                else { model.Tick(now); }
+                Report();
+                string signature = menuOpen ? (menu.Restarted ? "starts" : menuPainter.Signature(menu)) : painter.Signature(model);
                 if (signature != shown)
                 {
                     shown = signature;
@@ -515,7 +519,53 @@ namespace LichiiGamepad
                 }
             }
 
-            protected override void OnPaint(PaintEventArgs e) { painter.Paint(e.Graphics, model); }
+            private void Take(PadSample sample, double time)
+            {
+                if (!menuOpen)
+                {
+                    model.Tick(time);
+                    model.Input(sample, time);
+                    if (model.Returned)
+                    {
+                        menu.Return();
+                        menuOpen = true;
+                        Text = WindowText.MenuTitle;
+                    }
+                    return;
+                }
+                menu.Tick(time);
+                menu.Input(sample, time);
+                if (menu.Measuring && sample.Connected) { owner.measured.Enqueue(new double[] { time, sample.LeftX, sample.LeftY, sample.RightX, sample.RightY }); }
+                for (string request = menu.TakeRequest(); request != null; request = menu.TakeRequest())
+                {
+                    if (request == "Vibration") { pad.Rumble(600); }
+                    else { owner.Request(request); }
+                }
+                if (menu.PickerWanted) { OpenList(); }
+            }
+
+            // Tells the watcher the decision, once.
+            private void Report()
+            {
+                if (owner.chosen >= 0 || owner.continued) { return; }
+                if (menuOpen ? menu.Continued : model.Continued) { owner.continued = true; }
+                // The game that stands still comes first in the list, and it closes and starts like any other choice.
+                else if (menuOpen && menu.Restarted) { owner.chosen = 0; }
+                else if (!menuOpen && model.Chosen >= 0)
+                {
+                    owner.byTime = model.ChosenByTime;
+                    owner.chosen = model.Chosen;
+                }
+                else { return; }
+                owner.decided.TrySetResult(true);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                if (!menuOpen) { painter.Paint(e.Graphics, model); }
+                else if (menu.Restarted) { painter.PaintStart(e.Graphics, 0); }
+                else { menuPainter.Paint(e.Graphics, menu); }
+            }
 
             protected override void Dispose(bool disposing)
             {
@@ -524,6 +574,7 @@ namespace LichiiGamepad
                     timer.Dispose();
                     pad.Dispose();
                     painter.Dispose();
+                    if (menuPainter != null) { menuPainter.Dispose(); }
                 }
                 base.Dispose(disposing);
             }

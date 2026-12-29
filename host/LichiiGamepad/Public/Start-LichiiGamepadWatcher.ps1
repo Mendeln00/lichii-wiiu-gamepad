@@ -12,8 +12,10 @@ function Start-LichiiGamepadWatcher {
         starts the chosen game profile (Spielprofil), or after 5 s without input the one played last (#19). It starts
         the game profile from watcher.json at once when there is only one, or when toffee-cli runs without --dsu or
         without --display. It notes in last-played.json, next to watcher.json, when each game started last.
-        A short press on HOME freezes the game and shows the game picker over it: the player goes back into the game or
-        starts another one, which closes the running one (#19).
+        A short press on HOME freezes the game and shows the quick menu (Schnellmenü) over it: the state of the GamePad,
+        its inputs, brightness, vibration, a screenshot and the calibration of the sticks (#220). From there the player
+        goes back into the game or to the game picker, and starts another one, which closes the running one (#19).
+        A stick calibration goes into the GamePad config once the game has ended.
         While no game runs, a dark curtain (Vorhang) covers the game display, so the GamePad never shows the desktop.
         The curtain and the picker stay in front until the game draws its first picture.
         When ready stays false for the grace time (60 s), it closes the game like its window, and ends it
@@ -69,6 +71,9 @@ function Start-LichiiGamepadWatcher {
     $stop = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $script:WatcherStopName)
     $null = $stop.Reset()
     $lastPlayedPath = Join-Path (Split-Path -Parent $ConfigPath) 'last-played.json'
+    $calibrationPath = Join-Path (Split-Path -Parent $ConfigPath) $script:PendingStickCalibrationName
+    $rumblePath = Join-Path (Split-Path -Parent $ConfigPath) $script:RumbleChoiceName
+    $rumble = Read-RumbleChoice -Path $rumblePath
     $toffee = $null
     $game = $null
     $picker = $null
@@ -78,6 +83,9 @@ function Start-LichiiGamepadWatcher {
     $gameName = ''
     $frozen = $null
     $homeKey = $null
+    # The open quick menu, and what the last status line said about the GamePad.
+    $menu = $null
+    $power = $null
     try {
         $setting = Get-WatcherSetting -Path $ConfigPath
         Write-WatcherLog -Path $LogPath -Message (Get-Text 'Watcher started. Game profile "{0}", toffee-cli: {1} {2}' $setting.GameProfile $setting.ToffeeCliPath $(Join-CommandLineArgument -Argument (@('stream', '--json') + $setting.ToffeeArguments)))
@@ -94,7 +102,10 @@ function Start-LichiiGamepadWatcher {
                 $waiting = @($toffee.ReadTask)
                 if ($homeKey) { $waiting += $homeKey.Pressed }
                 if ($picker -and $state.Phase -in 'Choosing', 'Paused') { $waiting += $picker.Window.Decided }
-                $null = [System.Threading.Tasks.Task]::WaitAny([System.Threading.Tasks.Task[]]$waiting, 250)
+                if ($menu) { $waiting += $menu.Window.Requested }
+                # The sticks answer the player at once while they are measured.
+                $pause = if ($menu -and $menu.Measuring) { 40 } else { 250 }
+                $null = [System.Threading.Tasks.Task]::WaitAny([System.Threading.Tasks.Task[]]$waiting, $pause)
                 if ($toffee.ReadTask.IsCompleted) {
                     $line = $toffee.ReadTask.Result
                     $toffee.ReadTask = $null
@@ -122,6 +133,12 @@ function Start-LichiiGamepadWatcher {
                 elseif ($null -ne $line) {
                     $toffeeEvent = ConvertFrom-ToffeeLine -Line $line
                     if ($toffeeEvent -and $toffeeEvent.Event -eq 'status') {
+                        if ($toffeeEvent.Power) {
+                            $power = $toffeeEvent.Power
+                            $problem = Sync-Rumble -Toffee $toffee -Power $power -Rumble $rumble
+                            if ($problem) { Write-WatcherLog -Path $LogPath -Message $problem }
+                            if ($menu) { $menu.Window.SetPower($power.Battery, $power.Charging, $power.Headphones, $power.Volume, $power.Brightness, $power.Rumble) }
+                        }
                         if ($null -ne $toffeeEvent.Ready) {
                             $queue.Enqueue(@{
                                     Kind    = 'Status'
@@ -147,7 +164,9 @@ function Start-LichiiGamepadWatcher {
                 $game.Dispose()
                 $game = $null
                 $gameWindow = [IntPtr]::Zero
-                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds; Blocker = Get-WatcherBlocker -Except $endedId })
+                $blocker = Get-WatcherBlocker -Except $endedId
+                if ($blocker -ne 'eden-cli') { Write-WaitingCalibration -Path $calibrationPath -LogPath $LogPath }
+                $queue.Enqueue(@{ Kind = 'GameExited'; Time = $clock.Elapsed.TotalMilliseconds; Blocker = $blocker })
             }
             elseif ($game -and $state.Window -and -not $state.Frozen) {
                 $windowEvent = @{ Kind = 'GameWindow'; Display = $null; Minimized = $false; Pinned = $false; Responding = $true; Style = $null; Drawing = $null }
@@ -180,18 +199,26 @@ function Start-LichiiGamepadWatcher {
                 $homeKey.Dispose()
                 $homeKey = $null
             }
+            # The decision first, then the wishes: whoever saves and leaves at once has asked for the saving before.
+            $continued = $picker -and $picker.Window.Continued
+            $chosen = if ($picker) { $picker.Window.Chosen } else { -1 }
+            if ($menu) {
+                foreach ($message in @(Update-QuickMenu -Menu $menu -Toffee $toffee)) { Write-WatcherLog -Path $LogPath -Message $message }
+                $rumble = $menu.Rumble
+            }
             if ($picker -and $picker.Window.Error) {
                 $queue.Enqueue(@{ Kind = 'PickerFailed'; Time = $clock.Elapsed.TotalMilliseconds; Message = $picker.Window.Error })
                 $picker = $null
+                $menu = $null
             }
             elseif ($picker -and $state.Phase -in 'Choosing', 'Paused') {
                 $time = $clock.Elapsed.TotalMilliseconds
-                if ($picker.Window.Continued) { $queue.Enqueue(@{ Kind = 'GameContinued'; Time = $time }) }
-                elseif ($picker.Window.Chosen -ge 0) {
+                if ($continued) { $queue.Enqueue(@{ Kind = 'GameContinued'; Time = $time }) }
+                elseif ($chosen -ge 0) {
                     $queue.Enqueue(@{
                             Kind        = 'GameChosen'
                             Time        = $time
-                            GameProfile = $picker.Names[$picker.Window.Chosen]
+                            GameProfile = $picker.Names[$chosen]
                             ByTime      = $picker.Window.ChosenByTime
                             Blocker     = Get-WatcherBlocker
                         })
@@ -228,7 +255,10 @@ function Start-LichiiGamepadWatcher {
                             }
                             if ($action.Kind -eq 'StopToffee') { break }
                             try {
-                                $toffee = Invoke-ToffeeCli -FilePath $setting.ToffeeCliPath -Argument $setting.ToffeeArguments
+                                $arguments = @($setting.ToffeeArguments)
+                                # A new run would begin with the brightness of the settings again. The last option counts.
+                                if ($power -and $power.Brightness -gt 0) { $arguments += '--brightness', "$($power.Brightness)" }
+                                $toffee = Invoke-ToffeeCli -FilePath $setting.ToffeeCliPath -Argument $arguments
                             }
                             catch {
                                 Write-WatcherLog -Path $LogPath -Message (Get-Text 'toffee-cli could not be started: {0}' $_.Exception.Message)
@@ -256,7 +286,10 @@ function Start-LichiiGamepadWatcher {
                                 $frozen = Suspend-WatcherGame -ProcessId $game.Id
                                 if ($frozen.Problem) { Write-WatcherLog -Path $LogPath -Message (Get-Text 'Buttons pressed during the pause may reach the game afterwards: {0}' $frozen.Problem) }
                                 $picker = Open-GamePicker -Setting $setting -LastPlayedPath $lastPlayedPath -Paused $gameName
-                                Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game is paused. The game picker shows {0} games.' $picker.Names.Count)
+                                $menu = New-QuickMenu -Window $picker.Window -GameProfilePath $setting.GameProfilePath -GameProfile $gameName -PendingPath $calibrationPath `
+                                    -RumblePath $rumblePath -Rumble $rumble
+                                if ($power) { $picker.Window.SetPower($power.Battery, $power.Charging, $power.Headphones, $power.Volume, $power.Brightness, $power.Rumble) }
+                                Write-WatcherLog -Path $LogPath -Message (Get-Text 'The game is paused. The quick menu is open.')
                             }
                             catch {
                                 $queue.Enqueue(@{ Kind = 'PickerFailed'; Time = $clock.Elapsed.TotalMilliseconds; Message = $_.Exception.Message })
@@ -270,6 +303,7 @@ function Start-LichiiGamepadWatcher {
                         'ClosePicker' {
                             if ($picker) { $picker.Window.Close() }
                             $picker = $null
+                            $menu = $null
                         }
                         'OpenCurtain' {
                             try { $curtain = Open-DisplayCurtain -Name $setting.GameDisplay }
@@ -291,6 +325,8 @@ function Start-LichiiGamepadWatcher {
                                     $started.Display = $display.GdiName
                                     $started.Index = $index
                                 }
+                                # From before a restart of the PC, for example.
+                                Write-WaitingCalibration -Path $calibrationPath -LogPath $LogPath
                                 $launch = Invoke-WatcherGame -GameProfilePath $setting.GameProfilePath -GameProfile $gameProfile -DisplayIndex $index
                                 $game = $launch.Process
                                 $gameName = $gameProfile

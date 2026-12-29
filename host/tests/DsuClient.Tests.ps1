@@ -80,12 +80,16 @@ Describe 'DSU client' {
     }
 
     It 'receives the stick values of a DSU server' {
-        # Longer than a second, so that the repeated request carries the test over a hiccup of the
-        # machine: Read-DsuPadSample asks once and then only every second, so a window below that
-        # leaves nothing at all when the first request or its answer comes too late. At 100 Hz, half
-        # a second of the window is plenty for the 20 samples below.
+        # Until the samples are there, not for a fixed time: the machine may stall for seconds, as on CI, and a
+        # window shorter than that stays empty.
         $client = & $OpenClient -DsuServer "127.0.0.1:$($Server.Port)"
-        try { $samples = @(& $ReadSample -Client $client -Milliseconds 1500) }
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $samples = @()
+        try {
+            while ($samples.Count -le 20 -and $clock.Elapsed.TotalSeconds -lt 15) {
+                $samples += @(& $ReadSample -Client $client -Milliseconds 250)
+            }
+        }
         finally { & $CloseClient -Client $client }
         $samples.Count | Should -BeGreaterThan 20
         foreach ($sample in $samples) {

@@ -69,6 +69,17 @@ Describe 'Hide-DiagnosisPrivateData' {
         Hide-Text 'Sample Quest and D:\My Games\Sample Quest.nsp' | Should -BeExactly '<game 2> and <game 2>.nsp'
     }
 
+    It 'hides the name of a game in the file name of a screenshot, which leaves out what Windows does not allow there' {
+        $value = $Known.PSObject.Copy()
+        $long = 'Long: ' + 'Quest ' * 20 + 'End'
+        $value.Game = @([pscustomobject]@{ Name = 'Gone: Part 2?'; Path = ''; TitleId = '' }, [pscustomobject]@{ Name = $long; Path = ''; TitleId = '' })
+        foreach ($number in 1, 2) {
+            $file = Invoke-InModule { param($Title) Get-ScreenshotPath -Folder 'C:\Users\Erika\Pictures\Lichii GamePad' -Title $Title -Time ([datetime]'2026-12-29 21:30:47') } @{ Title = $value.Game[$number - 1].Name }
+            Hide-Text "Screenshot saved: $file" -Value $value -Quoted |
+                Should -BeExactly "Screenshot saved: C:\Users\<user>\Pictures\Lichii GamePad\<game $number> 2026-12-29 21-30-47.png"
+        }
+    }
+
     It 'hides games that are in no list any more: <Text>' -ForEach @(
         @{ Text = 'D:\Old\Gone Game.nsz is missing'; Expected = '<game 4>.nsz is missing' }
         @{ Text = 'Gone Game [0100123456789000][v65536] added'; Expected = '<game 4> added' }
