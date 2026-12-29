@@ -66,7 +66,8 @@ The board keeps its firmware and the pairing with your GamePad.
 - **In it are** versions and the result of the diagnosis, the logs of the setup and the watcher, up to 15 logs of Toffee and the last two of Lichii. They also show your processor, graphics card, Windows version and Lichii's settings.
 - **Replaced by placeholders** are the names of you, your PC and your games, title IDs, folders of games and of Lichii, the ID of your Windows account, mail addresses, audio devices and microphones that are not part of the setup, MAC addresses, addresses in your home network, accounts, passwords, tokens, keys and other long IDs.
 - **Never in it are** keys, firmware, games, saves, whole settings files and recordings of the picture.
-- **Look through it before you attach it.** A name that your PC has listed nowhere is not always recognized.
+- **How the program knows what to replace:** Only while it makes the package, it looks up on your PC what your Windows user, the PC, your games with their folders and your audio devices are called. It looks in Windows, in its own files and in Lichii's settings and list of games. It sends none of this.
+- **Look through the package before you attach it.** Names that are not listed there are not always recognized, such as the name of another person.
 
 **Issues and discussions on GitHub are public.** Everyone can read and copy what you write or attach, even without an account. GitHub uploads a file as soon as you drag it into the text field, not only when you send the report.
 
