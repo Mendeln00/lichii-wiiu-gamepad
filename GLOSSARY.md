@@ -21,7 +21,7 @@ Die ESP32‑C5‑Platine der Brücke am USB des Hosts. Sie koppelt das GamePad u
 _Avoid_: Dongle (das ist der WLAN‑Stick im Linux‑Weg), Stick, ESP
 
 **Toffee‑Build**:
-Eine Vorabversion von Toffee aus unserem Fork, etwa `v0.2.2-lichii.2`: das Release mit unseren Korrekturen, solange Toffee sie noch nicht hatte. Seit Toffee v3.0.0 abgelöst, die Einrichtung lädt wieder das offizielle Toffee.
+Eine Vorabversion von Toffee aus unserem Fork, etwa `v3.0.0-lichii.1`: das neueste Release mit unseren Korrekturen, solange Toffee sie noch nicht hat. Die Einrichtung lädt immer den neuesten.
 _Avoid_: eigenes Toffee, Patch‑Version, Fork (das ist das Repo, aus dem er kommt)
 
 **Konsole**:
@@ -131,5 +131,5 @@ Der Lauf von `Uninstall-LichiiGamepad`, der vom Host entfernt, was die Einrichtu
 _Avoid_: Uninstaller, Rückbau
 
 **Programm der Einrichtung**:
-`LichiiGamepad-Einrichtung-<Version>.exe` aus dem Release. Ein Doppelklick entpackt das Host‑Modul und öffnet das Fenster für Einrichtung, Reparatur und Deinstallation (`Show-LichiiGamepadSetup`).
+`LichiiGamepad-Setup-<Version>.exe` aus dem Release. Ein Doppelklick entpackt das Host‑Modul und öffnet das Fenster für Einrichtung, Reparatur und Deinstallation (`Show-LichiiGamepadSetup`).
 _Avoid_: Installer, Setup, Launcher

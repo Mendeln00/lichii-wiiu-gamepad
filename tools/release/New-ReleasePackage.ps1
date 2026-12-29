@@ -91,6 +91,7 @@ $values = @{
     'setup-program'     = $release.SetupProgram
     'repository'        = $Repository
     'tester-guide'      = "https://github.com/$Repository/blob/$ref/docs/tester.md"
+    'tester-guide-de'   = "https://github.com/$Repository/blob/$ref/docs/tester.de.md"
     'bill-of-materials' = Format-ReleaseBillOfMaterials -BillOfMaterials $bom
 }
 $readTemplate = { param($Name) [System.IO.File]::ReadAllText((Join-Path $PSScriptRoot $Name), $utf8) }

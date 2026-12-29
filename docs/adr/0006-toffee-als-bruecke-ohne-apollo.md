@@ -112,3 +112,21 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 - **Toffee kommt wieder aus der offiziellen Quelle**, wie es [ADR 0008](0008-verbreitung-ueber-github-releases.md) für fremde Teile vorsieht. Die Sicherheit der Tester hängt damit am GitHub‑Konto von Toffee statt am Fork.
 - **Die Releases im Fork bleiben stehen**, denn die Vorschau v0.3.0 der Einrichtung lädt nur von dort. Der tägliche Lauf wird abgeschaltet.
 - Braucht es wieder eine Korrektur, die Toffee noch nicht hat, ist der Weg über den Fork in den beiden Nachträgen davor beschrieben.
+
+## Nachtrag 2026-12-29: Wieder der Toffee‑Build
+
+**Anlass:** Zwei Korrekturen fehlen in Toffee v3.0.0. Beim Zusammenführen von Toffee#18 ging eine Zeile verloren, deshalb wirkt die Wahl der Antenne nicht ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)). Und eine Anfrage des GamePads nach einem neuen Vollbild kann verloren gehen ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)). Beide liegen als PR bei Toffee. Wann sie erscheinen, ist offen. Der Maintainer will sie mit v0.4.1 ausliefern.
+
+**Entscheidung:** Der Fork baut wieder, und die Stückliste zeigt auf ihn. Es gilt der Nachtrag 2026‑12‑25, mit diesen Unterschieden:
+
+- **In `stack.txt` stehen nur Toffee#24 und Toffee#25.** Der erste Build ist `v3.0.0-lichii.1`.
+- **Geflasht wird weiter nach der Prüfsumme des Firmware‑Pakets,** wie seit dem Nachtrag 2026‑12‑28. Einen Firmware‑Schlüssel gibt es nicht wieder. Jeder neue Build flasht also einmal, das dauert eine halbe Minute.
+- **Die Diagnose** meldet einen älteren Build aus dem Fork nur als Hinweis, denn seit `v0.2.2-lichii.1` sprechen alle Protokoll 5.
+- **Releases im Fork werden nie gelöscht.** Einen schlechten Build ersetzt der nächste ([bridge/README.md](../../bridge/README.md#einen-neuen-build-prüfen)).
+
+**Folgen:**
+
+- PCs mit v0.4.0 flasht die Einrichtung einmal neu. Kopplung und Einstellungen bleiben.
+- Die Vorschau v0.3.0 lädt den neuesten Build aus dem Fork, also auch diesen.
+- Die Sicherheit der Tester hängt wieder am GitHub‑Konto des Forks.
+- Enthält ein Release von Toffee beide Korrekturen, zeigt die Stückliste per PR wieder auf das offizielle Toffee.

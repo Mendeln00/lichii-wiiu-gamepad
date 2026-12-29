@@ -15,7 +15,7 @@ Gerade das Erweitern scheiterte. Windows stellt nach 15 Sekunden zurück, wenn d
 
 ## Entscheidung
 
-- **Programm der Einrichtung.** Jedes Release bringt `LichiiGamepad-Einrichtung-<Version>.exe` mit.
+- **Programm der Einrichtung.** Jedes Release bringt `LichiiGamepad-Setup-<Version>.exe` mit (bis v0.4.0 `LichiiGamepad-Einrichtung-<Version>.exe`).
   - Ein kleiner Starter in C# (`tools/release/SetupLauncher.cs`), gebaut mit dem C#‑Compiler von .NET Framework 4 wie der Starter des Wächters.
   - Er trägt das ZIP des Release als Ressource und entpackt es einmal je Inhalt nach `%LOCALAPPDATA%\LichiiGamepad\Modul\<Version>-<Prüfsumme>`. Von dort lädt auch der Wächter das Modul.
   - Dann startet er Windows PowerShell 5.1 ohne Konsole mit `Start-SetupWindow.ps1` aus dem Modul.
@@ -26,6 +26,8 @@ Gerade das Erweitern scheiterte. Windows stellt nach 15 Sekunden zurück, wenn d
 - **Drei Abfragen von Windows:** UAC für das Tongerät, UAC für den Anzeigetreiber und danach die „Windows‑Sicherheit“, ob der Gerätesoftware von „SignPath Foundation“ zu trauen ist. Die dritte zeigte erst der Hardwaretest. Sie kommt nur, wenn Windows den Treiber noch nicht hat, beim Reparieren also nicht (Hardwaretest vom 2026‑12‑19). In der zweiten steht Toffee mit unbekanntem Herausgeber, denn Toffee installiert den Treiber und ist nicht signiert. Das Fenster kündigt die Abfragen vorher an. Alles andere läuft als normaler Benutzer.
 - **Reparieren und Deinstallieren im selben Programm** (Nachtrag 2026‑12‑19). Reparieren ist die Einrichtung mit `-Redo`: Sie macht die angekreuzten Teile neu und prüft den Rest wie sonst. Deinstallieren ist `Uninstall-LichiiGamepad`. Es entfernt nur, was die Einrichtung selbst angelegt hat, beide Treiber hinter einer UAC‑Abfrage. Den Anzeigetreiber erkennt es daran, dass seine INF in Windows byte‑gleich mit der des geladenen Pakets ist, denn die Toffee‑App installiert denselben Treiber. Im Ordner der Einrichtung löscht es nur Namen, die das Modul selbst vergibt.
 - **Sticks kalibrieren als eigener Lauf** (Nachtrag 2026‑12‑25, [#217](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/217)). Der Eintrag steht unter „Reparieren“, ist aber kein Teil von `-Redo` und lässt sich nur allein ankreuzen: Nach einer Reparatur startet der Wächter bei eingeschaltetem GamePad ein Spiel, und dann geht keine Messung. Das Fenster hält den Wächter an, verbindet das GamePad mit dessen Argumenten für `toffee-cli`, ruft `Set-LichiiGamepadStickCalibration` auf und startet den Wächter in jedem Fall wieder. Es zeigt nur an, was dieser Befehl meldet.
+- **Ein Programm für beide Sprachen** (Nachtrag 2026‑12‑29). Die erste Seite fragt nach der Sprache, Englisch ist vorgewählt, danach die vom letzten Mal. Zwei Programme hätten jedes Release verdoppelt, und die Wahl gilt auch für Wächter und Spielauswahl, die nicht aus dem Programm starten. Die englischen Texte stehen im Code (`Get-Text`), die deutschen in `texts.de.json`. Fehlt eine Übersetzung, erscheint der englische Text, und ein Test schlägt fehl.
+- **Das Fenster liest sich von oben nach unten** (Nachtrag 2026‑12‑29). Oben steht der Verlauf, darunter, was gerade passiert oder wie der Lauf ausging, darunter die Schaltflächen. Vorher stand der Stand oben und der neueste Text unten.
 
 ## Verworfene Wege
 

@@ -2,15 +2,15 @@
 
 Ziel ist der **Direktmodus**: Das GamePad wird ohne Wii U gekoppelt und von der Brücke bedient ([ADR 0005](adr/0005-direktmodus-als-ziel.md)). Das klappt schon. Woran wir noch arbeiten, zeigt die Spalte „Stand“. Jeder Meilenstein liefert für sich etwas Prüfbares, seine Tickets liegen als GitHub‑Issues im gleichnamigen [Milestone](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
-| # | Meilenstein | Ergebnis | Stand (2026‑12‑28) | Hängt ab von |
+| # | Meilenstein | Ergebnis | Stand (2026‑12‑29) | Hängt ab von |
 | --- | --- | --- | --- | --- |
 | M0 | **Fundament** | Repo, Skills, Doku, CI, Host‑Modul mit Diagnose | ✅ fertig | — |
 | M1 | **Host bereit** | Die Spielanzeige ist isoliert, Lichii nimmt DSU an, der Spielton ist getrennt | ✅ fertig | M0 |
 | M2 | **GamePad koppeln ohne Wii U** | Die Brücke koppelt das GamePad ohne Konsole und zeigt ein Testbild. Das war der riskanteste Teil und kam deshalb zuerst. | ✅ fertig | M0 |
-| M3 | **Bild und Ton zum GamePad** | Toffee bringt Spielanzeige und Spielton ohne Bild‑ und Tonfehler zum GamePad. | Läuft. Blockfehler und Kratzen sind behoben, die Korrekturen stecken in [Toffee v3.0.0](../bridge/README.md#toffee). Offen ist eine Anfrage des GamePads, die in Toffee verloren gehen kann ([#189](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/189)), die Korrektur liegt als [Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25) bei Toffee. | M1, M2 |
+| M3 | **Bild und Ton zum GamePad** | Toffee bringt Spielanzeige und Spielton ohne Bild‑ und Tonfehler zum GamePad. | Läuft. Blockfehler und Kratzen sind behoben, die Korrekturen stecken in [Toffee v3.0.0](../bridge/README.md#toffee). Offen ist eine Anfrage des GamePads, die in Toffee verloren gehen kann ([#189](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/189)), die Korrektur liegt als [Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25) bei Toffee und steckt schon im [Toffee‑Build](../bridge/README.md#toffee) unseres Forks. | M1, M2 |
 | M4 | **Eingabe an Lichii** | Tasten, Sticks, Gyro und Touch gehen von der Brücke per DSU an Lichii | ✅ fertig. Tasten, Sticks, Touch und Gyro sind am GamePad geprüft. Die Korrektur fürs Gyro steckt in [Toffee v3.0.0](../bridge/README.md#toffee). | M2 |
 | M5 | **Isolation und Komfort** | Der PC bleibt nutzbar, Einrichtung per Doppelklick, Spielprofile, Tastenbelegung | Das meiste ist fertig, auch die Spielauswahl am GamePad mit HOME im Spiel ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19)). Offen sind die Tastatur im Spiel ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) und ein zweites Board ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). | M3, M4 |
-| M6 | **Upstream** | Verbesserungen gehen als PRs an Lichii und Toffee | Läuft. Toffee hat alle eingereichten Korrekturen übernommen, zwei weitere liegen als PR bei Lichii. | M4 |
+| M6 | **Upstream** | Verbesserungen gehen als PRs an Lichii und Toffee | Läuft. Toffee hat die meisten Korrekturen übernommen, Toffee#24 und Toffee#25 liegen noch dort, weitere bei Lichii. | M4 |
 | Plan B | **Wii U als Relay** | Nur falls der Direktmodus scheitert: moonlight‑wiiu auf der Konsole, Fork mit DSU‑Server | ruht | — |
 
 ## Prinzipien

@@ -173,10 +173,10 @@ Describe 'Format-ReleaseBillOfMaterials' {
     It 'shows the tested combination of the repo as a table' {
         $table = Format-ReleaseBillOfMaterials -BillOfMaterials $script:Bom
         $lines = @($table -split "`n")
-        $lines[0] | Should -BeExactly '| Teil | Version | Woher |'
+        $lines[0] | Should -BeExactly '| Part | Version | Source |'
         $lines[1] | Should -BeExactly '| --- | --- | --- |'
         $lines.Count | Should -Be 7
-        $table | Should -Match ([regex]::Escape("Build $($script:Bom.Lichii.TestedBuild), mindestens $($script:Bom.Lichii.MinBuild)"))
+        $table | Should -Match ([regex]::Escape("build $($script:Bom.Lichii.TestedBuild), at least $($script:Bom.Lichii.MinBuild)"))
         $table | Should -Match ([regex]::Escape("https://github.com/$($script:Bom.Bridge.Repository)/releases/tag/v$($script:Bom.Bridge.TestedVersion)"))
         $table | Should -Match ([regex]::Escape("https://github.com/$($script:Bom.Audio.Package.Repository)/tree/$($script:Bom.Audio.Package.Commit)/$($script:Bom.Audio.Package.Path)"))
         $table | Should -Match ([regex]::Escape("https://github.com/$($script:Bom.Audio.Source.Repository)/tree/$($script:Bom.Audio.Source.Tag)"))
@@ -195,7 +195,7 @@ Describe 'Format-ReleaseBillOfMaterials' {
         $bom = $script:Bom.PSObject.Copy()
         $bom.Boards = [string[]]@('Board A', 'Board | B')
         $line = @((Format-ReleaseBillOfMaterials -BillOfMaterials $bom) -split "`n") -like '| Board *'
-        $line | Should -BeExactly '| Board | Board A, Board \| B | Einkaufsliste |'
+        $line | Should -BeExactly '| Board | Board A, Board \| B | shopping list |'
     }
 }
 
@@ -309,10 +309,13 @@ Describe 'New-ReleasePackage.ps1' {
         }
     }
 
-    It 'links the tester guide at the commit, without a tag' {
-        $guide = "https://github.com/owner/project/blob/$script:Commit/docs/tester.md"
-        $script:Readme | Should -Match ([regex]::Escape($guide))
-        $script:Notes | Should -Match ([regex]::Escape($guide))
+    It 'links the tester guide in both languages at the commit, without a tag' {
+        foreach ($name in 'tester.md', 'tester.de.md') {
+            Join-Path $script:Root "docs\$name" | Should -Exist
+            $guide = "https://github.com/owner/project/blob/$script:Commit/docs/$name"
+            $script:Readme | Should -Match ([regex]::Escape($guide))
+            $script:Notes | Should -Match ([regex]::Escape($guide))
+        }
     }
 
     It 'fills every placeholder of the templates' {

@@ -1,12 +1,13 @@
 # Einrichtung am PC
 
-Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows‑PC, den **Host**. **Zum Loslegen brauchst du es nicht**, dafür reicht die [Anleitung für Tester](tester.md). Begriffe erklärt das [Glossar](../GLOSSARY.md).
+Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows‑PC, den **Host**. **Zum Loslegen brauchst du es nicht**, dafür reicht die [Anleitung für Tester](tester.de.md) ([English](tester.md)). Begriffe erklärt das [Glossar](../GLOSSARY.md).
 
 | Du willst … | Abschnitt |
 | --- | --- |
 | alles auf einmal einrichten | [Einrichtung in einem Lauf](#einrichtung-in-einem-lauf) |
 | etwas in Ordnung bringen oder entfernen | [Reparieren](#reparieren), [Deinstallieren](#deinstallieren) |
 | wissen, welches Toffee läuft, oder ein anderes einstellen | [Toffee aktuell halten](#toffee-aktuell-halten) |
+| die Sprache oder die Antenne umstellen | [Sprache](#sprache), [Antenne wählen](#antenne-wählen) |
 | das GamePad auch an einer Wii U nutzen | [Zwischen Wii U und Lichii wechseln](#zwischen-wii-u-und-lichii-wechseln) |
 | einzelne Befehle nutzen oder von Hand einrichten | [Befehle in PowerShell](#befehle-in-powershell) |
 | einen Teil genau verstehen oder anpassen | [Spielprofile](#spielprofile-anlegen), [Lichii](#einstellungen-fürs-gamepad), [Sticks](#sticks-kalibrieren), [Ton](#spielton-auf-ein-eigenes-gerät-legen), [Spielanzeige](#spielanzeige-einrichten), [Wächter](#gamepad-einschalten-startet-das-spiel), [Helligkeit](#helligkeit-des-gamepads) |
@@ -17,7 +18,7 @@ Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows�
 | --- | --- | --- |
 | Windows | 10 oder 11, 64 Bit | |
 | Lichii | Build 596, geprüft mit 817 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
-| Toffee | v3.0.0, damit geprüft | Ältere Releases haben Fehler bei Ton, Bild und Gyro und erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
+| Toffee | v3.0.0, geprüft mit dem [Toffee‑Build](#toffee-aktuell-halten) der Stückliste | Ältere Releases haben Fehler bei Ton, Bild und Gyro und erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
 | Board | Waveshare ESP32‑C5‑Zero | Andere sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 
 Die geprüfte Kombination steht in der Stückliste [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json). Eine Wii U, Apollo und VB‑CABLE brauchst du nicht.
@@ -26,7 +27,7 @@ Die geprüfte Kombination steht in der Stückliste [`bill-of-materials.json`](..
 
 Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordner eintragen. Das Board mit einem USB‑Datenkabel am nativen USB‑Port anstecken und das GamePad bereitlegen.
 
-- **Per Doppelklick:** `LichiiGamepad-Einrichtung-<Version>.exe` aus dem Release starten. Schritt für Schritt steht das in der [Anleitung für Tester](tester.md#einrichten).
+- **Per Doppelklick:** `LichiiGamepad-Setup-<Version>.exe` aus dem Release starten. Schritt für Schritt steht das in der [Anleitung für Tester](tester.de.md#einrichten).
 - **In PowerShell**, mit [geladenem Modul](#modul-laden-und-pc-prüfen):
 
   ```powershell
@@ -39,7 +40,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 | Schritt | Was passiert | Befehl dahinter |
 | --- | --- | --- |
 | 1. PC prüfen | Sucht Lichii, prüft Windows, Lichiis Einstellungen, die Spieleordner und die Verbindung zu GitHub. Ändert nichts. | |
-| 2. Brücke laden | Lädt App, `toffee-cli` und Firmware des neuesten [Releases von Toffee](#toffee-aktuell-halten) und prüft ihre Prüfsummen. Ablage: `%LOCALAPPDATA%\LichiiGamepad\Toffee\<Version>` | |
+| 2. Brücke laden | Lädt App, `toffee-cli` und Firmware des neuesten [Toffee‑Builds](#toffee-aktuell-halten) und prüft ihre Prüfsummen. Ablage: `%LOCALAPPDATA%\LichiiGamepad\Toffee\<Version>` | |
 | 3. Board flashen | Wartet auf das Board und flasht die Firmware. Läuft die Toffee‑App, wartet sie, bis die App zu ist. | `esptool write_flash` |
 | 4. GamePad koppeln | Zeigt die vier Symbole. Zeitlimit 300 s, `-PairTimeoutSeconds` ändert es. | `toffee-cli pair --json` |
 | 5. Tongerät | Richtet das stille Gerät für den Spielton ein. Windows fragt über UAC nach (PowerShell). | `Install-LichiiGamepadAudioDevice` |
@@ -60,7 +61,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 - **Toffee lässt sich nicht laden:** Die Einrichtung nennt die Seite des Releases. Die drei Dateien dort von Hand laden und den Ordner angeben: `Install-LichiiGamepad -ToffeePath '<Ordner>'`. Die Prüfsummen gelten auch dann. Auch ein [älteres Release](#ein-älteres-toffee-einstellen) ab v3.0.0 geht so, ein anderes Toffee nimmt sie nicht an.
 - **Spieleordner** liest sie aus Lichiis `qt-config.ini`. Unterordner durchsucht sie immer, auch wenn Lichii sie auslässt. Einen Ordner, den es nicht gibt, überspringt sie mit einer Warnung.
 - **Flashen und Koppeln** hinterlassen am PC keine Spur. Deshalb vermerkt die Einrichtung sie in `%LOCALAPPDATA%\LichiiGamepad\setup.json`.
-- **Neu flasht** ein zweiter Lauf nur, wenn das neueste Release von Toffee ein anderes Firmware‑Paket hat oder der Wächter ein von Hand gewähltes `toffee-cli` startet. Die Kopplung bleibt dabei.
+- **Neu flasht** ein zweiter Lauf nur, wenn der neueste Toffee‑Build ein anderes Firmware‑Paket hat oder der Wächter ein von Hand gewähltes `toffee-cli` startet. Die Kopplung bleibt dabei.
 - **Alte Versionen von Toffee** löscht sie, sobald der Wächter umgestellt ist. Die aktuelle und die vorige bleiben, ebenso Ordner mit anderen Dateien darin und der Ordner von `-ToffeePath`.
 - **Den Wächter** meldet ein zweiter Lauf nur neu an, wenn sich der Ordner von `toffee-cli`, das Tongerät oder der Ordner des Moduls geändert hat. Spiel, eigene Argumente und eigene Zeiten bleiben dabei.
 - **Board nicht gefunden:** Sie wartet drei Minuten. Erscheint das Board auch mit einem Datenkabel nicht im Geräte‑Manager unter „Anschlüsse (COM & LPT)“, BOOT halten, anstecken und BOOT loslassen.
@@ -69,6 +70,16 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 `Get-Help Install-LichiiGamepad -Full` nennt alle Parameter.
 
 </details>
+
+### Sprache
+
+Das Fenster der Einrichtung fragt bei jedem Start zuerst nach der Sprache, Englisch oder Deutsch. Vorgewählt ist die vom letzten Mal, beim ersten Start Englisch. Sie gilt auch für die Spielauswahl am GamePad, das Log des Wächters, die Verknüpfung im Startmenü und die Befehle in PowerShell. In PowerShell stellt man sie so um:
+
+```powershell
+Set-LichiiGamepadLanguage -Language de   # oder en
+```
+
+Die Wahl steht in `%LOCALAPPDATA%\LichiiGamepad\language.txt`. Ein laufender Wächter übernimmt sie beim nächsten Start.
 
 ### Reparieren
 
@@ -95,7 +106,7 @@ Alle anderen Schritte prüft der Lauf wie sonst. Den Wächter hält er selbst an
 Uninstall-LichiiGamepad            # -WhatIf zeigt nur die Liste
 ```
 
-- **Weg sind:** der Wächter mit der Verknüpfung „Wii U GamePad koppeln“, das Tongerät, der Anzeigetreiber mit der Spielanzeige und seinem Ordner `C:\VirtualDisplayDriver`, das Eingabeprofil `WiiU GamePad` in Lichii und in `%LOCALAPPDATA%\LichiiGamepad` alles, was das Host‑Modul dort abgelegt hat. Treiber entfernt sie nur, wenn sie von der Einrichtung stammen.
+- **Weg sind:** der Wächter mit der Verknüpfung „Wii U GamePad koppeln“ (auf Englisch „Pair Wii U GamePad“), das Tongerät, der Anzeigetreiber mit der Spielanzeige und seinem Ordner `C:\VirtualDisplayDriver`, das Eingabeprofil `WiiU GamePad` in Lichii und in `%LOCALAPPDATA%\LichiiGamepad` alles, was das Host‑Modul dort abgelegt hat. Treiber entfernt sie nur, wenn sie von der Einrichtung stammen.
 - **Es bleiben:** Lichii mit seinen eigenen Einstellungen, deine Spiele, Toffees Daten in `%LOCALAPPDATA%\Toffee`, die Firmware auf dem Board, das Programm der Einrichtung und ein von Hand entpacktes ZIP.
 - **Für später behalten:** `-KeepSettings`, im Fenster ein Häkchen, behält Spielprofile und Einstellungen.
 
@@ -103,17 +114,37 @@ In Windows steht die Einrichtung nicht unter „Installierte Apps“. Heb das Pr
 
 ## Toffee aktuell halten
 
-**Die Einrichtung lädt immer das neueste Release von [Toffee](https://github.com/Gavwalsh15/toffee_wiiu).** Du musst nichts umstellen. Kommt später ein neues heraus, klick noch einmal auf „Einrichtung starten“: Sie lädt es, flasht das Board, falls ein anderes Firmware‑Paket dabei ist, und stellt den Wächter um. Die Kopplung bleibt.
+**Die Einrichtung lädt immer den neuesten Toffee‑Build aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases).** Das ist das neueste Release von [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) mit den Korrekturen, die dort noch fehlen ([welche](../bridge/README.md#toffee)). Der Fork baut ihn von selbst, sobald Toffee ein neues Release hat. Du musst nichts umstellen. Kommt später ein neues heraus, klick noch einmal auf „Einrichtung starten“: Sie lädt es, flasht das Board, falls ein anderes Firmware‑Paket dabei ist, und stellt den Wächter um. Die Kopplung bleibt.
 
 Ein ganz neues Release ist vielleicht noch nicht am GamePad geprüft. Welches es zuletzt war, zeigt die Einrichtung an und steht in der [Stückliste](../host/LichiiGamepad/bill-of-materials.json). Dieses nimmt sie auch, wenn GitHub die Liste der Releases nicht hergibt und sie noch kein neueres geladen hat.
 
-**Die Vorschau v0.3.0** hat Toffee noch aus unserem Fork geladen, mit Korrekturen für Ton, Bild und Gyro. Sie stecken seit v3.0.0 in Toffee selbst ([mehr](../bridge/README.md#toffee)). Beim Umstieg flasht die Einrichtung das Board einmal.
+**Die Vorschau v0.4.0** hat das offizielle Toffee geladen. Darin wirkt die [Wahl der Antenne](#antenne-wählen) noch nicht. Beim Umstieg flasht die Einrichtung das Board einmal, die Kopplung bleibt.
+
+### Antenne wählen
+
+Das ESP32‑C5‑Zero hat neben der eigenen Antenne einen Anschluss (IPEX) für eine externe. So schaltest du um:
+
+1. Das GamePad ausschalten, das Board abziehen, die Antenne anschließen und das Board wieder anstecken.
+2. In PowerShell, mit [geladenem Modul](#modul-laden-und-pc-prüfen):
+
+   ```powershell
+   Stop-LichiiGamepadWatcher
+   $cli = Get-ChildItem "$env:LOCALAPPDATA\LichiiGamepad\Toffee\*\toffee-cli-*.exe" | Sort-Object LastWriteTime | Select-Object -Last 1
+   & $cli.FullName stream --antenna external
+   ```
+
+3. Auf die Zeile „Antenna: external“ warten und Strg+C drücken. Das Board startet dabei einmal neu und merkt sich die Wahl, auch über das Flashen hinweg.
+4. Bei Windows ab‑ und wieder anmelden, das startet den Wächter.
+
+In der Toffee‑App steht dieselbe Wahl unter „Settings“ → „Bridge antenna“.
+
+**Bevor du die Antenne abnimmst,** genauso mit `--antenna onboard` zurückstellen. Senden ohne Antenne kann das Funkteil beschädigen. Das Gleiche gilt vor dem Wechsel auf das offizielle Toffee v3.0.0: Seine Firmware kennt die Wahl noch nicht.
 
 ### Ein älteres Toffee einstellen
 
 Das brauchst du nur, wenn das neueste Release Probleme macht. Es geht ab v3.0.0.
 
-1. Von der Seite [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) diese drei Dateien in einen Ordner laden, der bleibt, denn der Wächter startet `toffee-cli` von dort:
+1. Von der Seite [Releases des Forks](https://github.com/Mendeln00/toffee_wiiu/releases) oder den [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) diese drei Dateien in einen Ordner laden, der bleibt, denn der Wächter startet `toffee-cli` von dort:
    - `toffee-<Version>-windows-x64.exe`
    - `toffee-cli-<Version>-windows-x64.exe`
    - `toffee-<Version>-firmware.zip`
@@ -128,7 +159,7 @@ Das brauchst du nur, wenn das neueste Release Probleme macht. Es geht ab v3.0.0.
 
 **Gut zu wissen:**
 
-- **Ohne `-ToffeePath`** geht die Einrichtung beim nächsten Lauf zurück auf das neueste Release, auch beim Reparieren.
+- **Ohne `-ToffeePath`** geht die Einrichtung beim nächsten Lauf zurück auf den neuesten Toffee‑Build, auch beim Reparieren.
 - **Warnung in `Test-LichiiGamepadHost`:** Es meldet dann vielleicht eine andere Version von `toffee-cli` als die geprüfte. Das ist hier richtig.
 
 ## Zwischen Wii U und Lichii wechseln
@@ -140,7 +171,7 @@ Das GamePad merkt sich nur eine Kopplung. Nach jedem Wechsel koppelst du es desh
 **Zurück zu Lichii:**
 
 1. Wii U und GamePad ausschalten.
-2. Am PC im Startmenü **Wii U GamePad koppeln** öffnen. Das Fenster zeigt nach wenigen Sekunden vier Symbole.
+2. Am PC im Startmenü **Wii U GamePad koppeln** öffnen, auf Englisch **Pair Wii U GamePad**. Das Fenster zeigt nach wenigen Sekunden vier Symbole.
 3. Das GamePad einschalten, hinten SYNC drücken und die Symbole eingeben. Danach erscheint die [Spielauswahl](#spiel-am-gamepad-auswählen).
 
 Mit einem Rechtsklick lässt sich der Eintrag an die Taskleiste anheften. Dann reicht am PC ein Klick.
@@ -204,7 +235,7 @@ Test-LichiiGamepadHost -Detailed
 
 `Install-LichiiGamepad` nimmt dir das alles ab. Wer es lieber selbst macht, geht in dieser Reihenfolge vor:
 
-1. **Brücke:** App und `toffee-cli` des neuesten [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) in einen festen Ordner laden und mit `SHA256SUMS.txt` [prüfen](tester.md#herunterladen-und-prüfen). In der App:
+1. **Brücke:** App und `toffee-cli` des neuesten [Toffee‑Builds](https://github.com/Mendeln00/toffee_wiiu/releases) in einen festen Ordner laden und mit `SHA256SUMS.txt` [prüfen](tester.de.md#herunterladen-und-prüfen). In der App:
    - „Flash ESP“ → „Flash firmware“ flasht das Board.
    - „Connect“ → „Pair new GamePad“ koppelt das GamePad.
    - „Settings“ → „GamePad as a monitor“ → „Install the driver“ installiert den Anzeigetreiber.

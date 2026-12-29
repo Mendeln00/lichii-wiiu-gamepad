@@ -21,7 +21,7 @@ Deine eigenen Beiträge darfst du von Hand oder mit KI schreiben. Wichtig ist nu
 | **Code oder Doku verbessern** | Pull Request, gern zu Issues mit [`help wanted`](https://github.com/Mendeln00/lichii-wiiu-gamepad/labels/help%20wanted) oder [`good first issue`](https://github.com/Mendeln00/lichii-wiiu-gamepad/labels/good%20first%20issue) |
 | **Reviews** | Offene PRs lesen und kommentieren |
 
-Du kannst auf **Deutsch oder Englisch** schreiben. _English is welcome everywhere._ Die Doku im Repo ist auf Deutsch, Code und Code‑Kommentare auf Englisch.
+Du kannst auf **Deutsch oder Englisch** schreiben. _English is welcome everywhere._ README und Anleitung für Tester gibt es in beiden Sprachen, die übrige Doku ist auf Deutsch, Code und Code‑Kommentare sind auf Englisch.
 
 ## Ablauf für Code und Doku
 

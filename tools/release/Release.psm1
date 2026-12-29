@@ -204,13 +204,13 @@ function Format-ReleaseBillOfMaterials {
     $displayUrl = "https://github.com/$($display.Repository)/releases/tag/$($display.Tag)"
 
     @(
-        '| Teil | Version | Woher |'
+        '| Part | Version | Source |'
         '| --- | --- | --- |'
-        "| Lichii | Build $($lichii.TestedBuild), mindestens $($lichii.MinBuild) | installierst du selbst |"
-        "| Brücke: $(& $cell $bridge.Name) (App, ``toffee-cli``, Firmware) | v$($bridge.TestedVersion), mindestens v$($bridge.MinVersion) | [Release v$($bridge.TestedVersion)]($bridgeUrl) |"
-        "| Tongerät: $(& $cell $audio.Name) | $($audio.Version) | Treiberpaket aus [$($package.Repository)@$($package.Commit.Substring(0, 7))]($packageUrl), Quellcode [$($source.Repository) $($source.Tag)]($sourceUrl) |"
-        "| Anzeigetreiber: $(& $cell $display.Name) | $($display.Tag) | [Release $($display.Tag)]($displayUrl) |"
-        "| Board | $(& $cell ($BillOfMaterials.Boards -join ', ')) | Einkaufsliste |"
+        "| Lichii | build $($lichii.TestedBuild), at least $($lichii.MinBuild) | you install it yourself |"
+        "| Bridge: $(& $cell $bridge.Name) (app, ``toffee-cli``, firmware) | v$($bridge.TestedVersion), at least v$($bridge.MinVersion) | [release v$($bridge.TestedVersion)]($bridgeUrl) |"
+        "| Audio device: $(& $cell $audio.Name) | $($audio.Version) | driver package from [$($package.Repository)@$($package.Commit.Substring(0, 7))]($packageUrl), source code [$($source.Repository) $($source.Tag)]($sourceUrl) |"
+        "| Display driver: $(& $cell $display.Name) | $($display.Tag) | [release $($display.Tag)]($displayUrl) |"
+        "| Board | $(& $cell ($BillOfMaterials.Boards -join ', ')) | shopping list |"
     ) -join "`n"
 }
 
