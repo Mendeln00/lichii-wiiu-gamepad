@@ -309,12 +309,12 @@ Describe 'New-ReleasePackage.ps1' {
         }
     }
 
-    It 'links the tester guide in both languages at the commit, without a tag' {
-        foreach ($name in 'tester.md', 'tester.de.md') {
+    It 'links the tester guide and the privacy page in both languages at the commit, without a tag' {
+        foreach ($name in 'tester.md', 'tester.de.md', 'privacy.md', 'privacy.de.md') {
             Join-Path $script:Root "docs\$name" | Should -Exist
-            $guide = "https://github.com/owner/project/blob/$script:Commit/docs/$name"
-            $script:Readme | Should -Match ([regex]::Escape($guide))
-            $script:Notes | Should -Match ([regex]::Escape($guide))
+            $page = "https://github.com/owner/project/blob/$script:Commit/docs/$name"
+            $script:Readme | Should -Match ([regex]::Escape($page))
+            $script:Notes | Should -Match ([regex]::Escape($page))
         }
     }
 

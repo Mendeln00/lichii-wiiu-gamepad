@@ -13,7 +13,7 @@ So entsteht ein Release. Entschieden in [ADR 0008](adr/0008-verbreitung-ueber-gi
 
 `New-ReleasePackage.ps1` baut das Programm mit dem C#‑Compiler von .NET Framework 4, also nur unter Windows. Es ist nicht byte‑gleich reproduzierbar, das ZIP darin schon. Ein Test prüft, dass es genau das ZIP des Release trägt.
 
-Für alle vier Dateien legt der Workflow einen Herkunftsnachweis an, mit GitHubs Artifact Attestations. Der Text des Releases kommt aus der Vorlage [`tools/release/release-notes.md`](../tools/release/release-notes.md): was drin ist, die Stückliste als Tabelle, der Link zur Anleitung für Tester ([Englisch](tester.md), [Deutsch](tester.de.md)) und die bekannten Haken. Er ist zuerst englisch, dann deutsch, ebenso die Liesmich. Die Liesmich im ZIP kommt aus [`tools/release/zip-readme.txt`](../tools/release/zip-readme.txt). Die Links zur Anleitung zeigen auf den Tag des Releases, beim Probelauf auf den Commit.
+Für alle vier Dateien legt der Workflow einen Herkunftsnachweis an, mit GitHubs Artifact Attestations. Der Text des Releases kommt aus der Vorlage [`tools/release/release-notes.md`](../tools/release/release-notes.md): was drin ist, die Stückliste als Tabelle, die Links zur Anleitung für Tester ([Englisch](tester.md), [Deutsch](tester.de.md)) und zum Datenschutz ([Englisch](privacy.md), [Deutsch](privacy.de.md)) und die bekannten Haken. Er ist zuerst englisch, dann deutsch, ebenso die Liesmich. Die Liesmich im ZIP kommt aus [`tools/release/zip-readme.txt`](../tools/release/zip-readme.txt). Diese Links zeigen auf den Tag des Releases, beim Probelauf auf den Commit.
 
 ## Was ins ZIP darf
 
@@ -27,7 +27,7 @@ Das Skript nimmt nur Dateien, die Git verfolgt. Liegt im Modulordner eine Datei 
 ## Ablauf
 
 1. **Version:** `ModuleVersion` in `host/LichiiGamepad/LichiiGamepad.psd1` setzen, per PR. Bis 1.0 gilt 0.x, und jede 0.x erscheint als Pre‑Release (research/distribution.md, Abschnitt 7).
-2. **Text:** In `tools/release/release-notes.md` den Abschnitt „Neu seit …“ für die neue Version schreiben und die bekannten Haken auf den Stand bringen, per PR. Die Liesmich im ZIP, `tools/release/zip-readme.txt`, dabei gegenlesen. Beide auf Englisch und Deutsch, mit demselben Inhalt. In `README.md`, `docs/tester.md`, `docs/tester.de.md` und `docs/setup.md` dabei streichen, was nur für die vorige Vorschau gilt. Die Stückliste trägt der Workflow selbst ein.
+2. **Text:** In `tools/release/release-notes.md` den Abschnitt „Neu seit …“ für die neue Version schreiben und die bekannten Haken auf den Stand bringen, per PR. Die Liesmich im ZIP, `tools/release/zip-readme.txt`, dabei gegenlesen. Beide auf Englisch und Deutsch, mit demselben Inhalt. In `README.md`, `docs/tester.md`, `docs/privacy.md` mit ihren deutschen Fassungen und `docs/setup.md` dabei streichen, was nur für die vorige Vorschau gilt. Die Stückliste trägt der Workflow selbst ein.
 3. **Probelauf:** In GitHub unter Actions → Release → „Run workflow“ auf `main` starten, oder:
 
    ```powershell

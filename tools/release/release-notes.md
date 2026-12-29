@@ -6,6 +6,8 @@ Host module `LichiiGamepad` {{version}}: play Lichii on the Wii U GamePad, witho
 
 **Set it up:** Download `{{setup-program}}` and double-click it. The program leads through the setup in one window. Windows asks three times on the way: twice through UAC, and once whether to install the display driver from "SignPath Foundation". The same program repairs the setup and removes it again, so keep it. It is not signed yet, so SmartScreen usually warns at the first start: "More info", then "Run anyway".
 
+**Privacy:** The program sends no statistics and no error reports. What it downloads and what it keeps on your PC is on the [privacy page]({{privacy}}).
+
 ## New since v0.4.0
 
 - **English and German:** The setup asks for your language first, English is preselected. The game picker on the GamePad, the start menu entry and all messages use it too. README and tester guide are now in both languages.
@@ -53,6 +55,8 @@ Host‑Modul `LichiiGamepad` {{version}}: Lichii auf dem Wii U GamePad spielen, 
 > **Vorschau für Tester.** Unsigniert und mit bekannten Haken (unten). Die [Anleitung für Tester]({{tester-guide-de}}) führt vom Download bis zum Spiel am GamePad.
 
 **Einrichten:** `{{setup-program}}` laden und doppelklicken, als Sprache „Deutsch“ wählen. Das Programm führt in einem Fenster durch die Einrichtung, Windows fragt dabei dreimal nach: zweimal über UAC und einmal, ob der Anzeigetreiber von „SignPath Foundation“ installiert werden soll. Dasselbe Programm repariert die Einrichtung und deinstalliert sie wieder, also heb es auf. Weil es noch unsigniert ist, warnt SmartScreen meist beim ersten Start: „Weitere Informationen“, dann „Trotzdem ausführen“.
+
+**Datenschutz:** Das Programm sendet keine Statistik und keine Fehlerberichte. Was es lädt und was es auf deinem PC ablegt, steht auf der [Seite zum Datenschutz]({{privacy-de}}).
 
 ### Neu seit v0.4.0
 

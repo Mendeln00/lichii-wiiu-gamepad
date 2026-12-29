@@ -105,12 +105,13 @@ What helps most right now is **real hardware**. No coding required. English is w
 
 ### Docs
 
-This page and the tester guide are in English and German, the other docs are written in German:
+This page, the tester guide and the privacy page are in English and German, the other docs are written in German:
 
 | You want to … | Read |
 | --- | --- |
 | get started | [tester guide](docs/tester.md) |
 | repair, change or set up something by hand | [setup on the PC](docs/setup.md) |
+| know what the program downloads and what it keeps on your PC | [privacy](docs/privacy.md) |
 | look up a term | [glossary](GLOSSARY.md) |
 | know how it works | [architecture](docs/architecture.md), [bridge](bridge/README.md), [button mapping](docs/input-mapping.md) |
 | know why it is built this way | [decisions](docs/adr/), [research](research/README.md), [related projects](docs/related-projects.md) |
@@ -222,6 +223,7 @@ Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 | --- | --- |
 | loslegen | [Anleitung für Tester](docs/tester.de.md) |
 | etwas reparieren, umstellen oder von Hand einrichten | [Einrichtung am PC](docs/setup.md) |
+| wissen, was das Programm lädt und auf deinem PC ablegt | [Datenschutz](docs/privacy.de.md) |
 | einen Begriff nachschlagen | [Glossar](GLOSSARY.md) |
 | wissen, wie es funktioniert | [Architektur](docs/architecture.md), [Brücke](bridge/README.md), [Tastenbelegung](docs/input-mapping.md) |
 | wissen, warum es so gebaut ist | [Entscheidungen](docs/adr/), [Recherchen](research/README.md), [verwandte Projekte](docs/related-projects.md) |

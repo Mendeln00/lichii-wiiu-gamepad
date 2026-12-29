@@ -7,6 +7,9 @@ play Lichii on the Wii U GamePad, without a Wii U.
 Tester guide, from the download to a game on the GamePad:
 {{tester-guide}}
 
+Privacy, what the setup downloads and what it keeps on your PC:
+{{privacy}}
+
 Contents
 --------
 
@@ -33,6 +36,9 @@ Damit spielst du Lichii auf dem Wii U GamePad, ohne Wii U.
 
 Anleitung für Tester, vom Download bis zum Spiel am GamePad:
 {{tester-guide-de}}
+
+Datenschutz, was die Einrichtung lädt und was sie auf deinem PC ablegt:
+{{privacy-de}}
 
 Alle Meldungen sind zuerst auf Englisch. So stellst du sie auf Deutsch um:
 Set-LichiiGamepadLanguage -Language de
