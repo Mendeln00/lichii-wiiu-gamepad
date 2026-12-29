@@ -223,34 +223,27 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Message | Should -Match 'geprüft ist v0\.3\.0'
         }
 
-        # The setup always takes the newest build, so a newer one is as it should be.
+        # The setup always takes the newest release, so a newer one is as it should be.
         It 'passes a toffee-cli newer than the tested version, comparing by number, and names both' {
             $check = Get-Check (New-VersionState -Toffee '0.10.0') 'toffee-version'
             $check.Status | Should -Be 'Pass'
             $check.Message | Should -BeLike '*v0.10.0*neuer*v0.3.0*'
         }
 
-        # The versions of the bill of materials since #209: builds of the fork (ADR 0006).
-        It 'compares builds of the fork by their number, after the release they start from: <Version> is a <Status>' -ForEach @(
-            @{ Version = '0.2.0'; Status = 'Fail' }
+        # The preview v0.3.0 set up builds of the fork (ADR 0006), which speak the same protocol as Toffee v3.0.0.
+        It 'compares by number, and only warns for a build of the fork: <Version> is a <Status>' -ForEach @(
             @{ Version = '0.2.2'; Status = 'Fail' }
-            @{ Version = '0.2.2-lichii.1'; Status = 'Fail' }
             @{ Version = '0.2.2-lichii.2'; Status = 'Warn' }
-            @{ Version = '0.2.2-lichii.9'; Status = 'Warn' }
-            @{ Version = '0.2.2-lichii.10'; Status = 'Pass' }
-            @{ Version = '0.2.2-lichii.11'; Status = 'Pass' }
-            @{ Version = '0.2.3-lichii.1'; Status = 'Pass' }
-            # An official release does not have the fixes of the fork.
-            @{ Version = '0.2.3'; Status = 'Warn' }
+            @{ Version = '3.0.0'; Status = 'Pass' }
+            @{ Version = '3.0.1'; Status = 'Pass' }
             # Own builds: only their release tells their age.
-            @{ Version = '0.2.2-dev'; Status = 'Warn' }
-            @{ Version = '0.2.2-lichii.1.ton2'; Status = 'Warn' }
-            @{ Version = '0.2.1-dev'; Status = 'Fail' }
+            @{ Version = '3.0.0-dev'; Status = 'Warn' }
+            @{ Version = '0.2.2-dev'; Status = 'Fail' }
         ) {
             $state = New-VersionState -Toffee $Version
             $state.BillOfMaterials = [pscustomobject]@{
                 Lichii = $script:TestBom.Lichii
-                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Mendeln00/toffee_wiiu'; MinVersion = '0.2.2-lichii.2'; TestedVersion = '0.2.2-lichii.10' }
+                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0' }
             }
             (Get-Check $state 'toffee-version').Status | Should -Be $Status
         }

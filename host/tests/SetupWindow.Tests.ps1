@@ -78,8 +78,8 @@ Describe 'ConvertFrom-SetupMessage and the stick calibration' {
 Describe 'Get-SetupStepTitle, Format-SetupStepItem and Format-SetupCheckFailure' {
     It 'names the steps as the plan of the setup does' {
         $state = [pscustomobject]@{
-            BridgeVersion = '0.2.2-lichii.2'; BridgeRepository = 'Mendeln00/toffee_wiiu'; FirmwareKey = '25e24925750bfe37'
-            BridgeFolder = 'C:\Daten\Toffee\0.2.2-lichii.2'; BridgeFromToffeePath = $false; BridgeMissing = @('a')
+            BridgeVersion = '3.0.0'; BridgeRepository = 'Gavwalsh15/toffee_wiiu'; FirmwareKey = 'c' * 64
+            BridgeFolder = 'C:\Daten\Toffee\3.0.0'; BridgeFromToffeePath = $false; BridgeMissing = @('a')
             FlashedFirmware = $null; WatcherToffee = $null; KnownToffee = @()
             FlashedVersion = $null; Paired = $false; Redo = @(); WatcherRunning = $false
             AudioAction = 'Install'; AudioCreated = $false; AudioName = 'FxSound Audio Enhancer'; AudioVersion = '14.1.0.0'; AudioHardwareId = 'Root\FXVAD'

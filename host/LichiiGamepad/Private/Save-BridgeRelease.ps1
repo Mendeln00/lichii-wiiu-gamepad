@@ -1,10 +1,10 @@
 ﻿function Get-BridgeFolderState {
     <#
     .SYNOPSIS
-        Checks the files of the bridge (Brücke) in a folder against the checksums of their build. Read-only.
+        Checks the files of the bridge (Brücke) in a folder against the checksums of their release. Read-only.
     .DESCRIPTION
         Thin wrapper: looks for each file under its name, and with -ShortName also under its short name
-        (Get-BridgeFile), and compares its SHA-256 with the one of the build. A matching file wins over one that
+        (Get-BridgeFile), and compares its SHA-256 with the one of the release. A matching file wins over one that
         does not match. Returns each file with Path (where it lies, else where it belongs), Status (Valid,
         Missing or Invalid) and Actual (its checksum, or $null).
     .PARAMETER Path
@@ -61,7 +61,7 @@ function Save-BridgeRelease {
         Loads the files of the bridge (Brücke) that are missing or wrong in their folder, and checks each one.
     .DESCRIPTION
         Thin wrapper around Save-WebFile. Each file first goes to "<name>.download" next to its place and gets
-        its name only when its SHA-256 is the one of its build (Select-BridgeBuild). A file with another checksum is
+        its name only when its SHA-256 is the one of its release (Select-BridgeBuild). A file with another checksum is
         deleted, so nothing unchecked stays (ADR 0008). A wrong file under the name is deleted before loading.
         Throws with the way by hand when a file cannot be loaded, for example while the release is missing
         upstream.

@@ -8,7 +8,7 @@ Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(gemesse
 
 Stände: Toffee [v0.2.2][tf-tag], der Fork‑Branch [`lichii-gamepad`][fork] bei `da5dded`, Lichii `nx2` bei `74b5271`.
 
-**Nachtrag 2026‑12‑25:** Akku und Rumble stecken jetzt im [Toffee‑Build](../bridge/README.md#toffee-und-der-toffeebuild), der täglich im Fork entsteht. Er löst den Branch `lichii-gamepad` ab, von dem hier die Rede ist. Lichii hat die Vibration übernommen ([Lichii#3733](https://github.com/zortos293/Lichii/pull/3733)), sie ist ab der nächsten Nightly dabei.
+**Nachtrag 2026‑12‑25:** Akku und Rumble stecken jetzt im [Toffee‑Build](../bridge/README.md#toffee), der täglich im Fork entsteht. Er löst den Branch `lichii-gamepad` ab, von dem hier die Rede ist. Lichii hat die Vibration übernommen ([Lichii#3733](https://github.com/zortos293/Lichii/pull/3733)), sie ist ab der nächsten Nightly dabei.
 
 ## Ergebnis
 

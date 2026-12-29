@@ -10,11 +10,11 @@
         Lichii's settings, the game profiles and the game display are always Pending: their commands compare and
         change only what differs, and say so. Flashing and pairing leave nothing on the PC; the note of the setup
         (setup.json) says whether they are done. Redo repeats steps that are done, to repair them.
-        The board is flashed when its firmware changes, not when only the version of Toffee does: builds with the
-        same firmware key have the same firmware. It is also flashed when the watcher starts a toffee-cli that the
+        The board is flashed when its firmware package changes, not when only the version of Toffee does: the same
+        firmware key means the same package (New-BridgeBuild). It is also flashed when the watcher starts a toffee-cli that the
         setup does not know. Somebody chose it by hand and may have flashed its firmware, and with a firmware that
         does not fit the GamePad does not connect (ADR 0006, #209).
-        Old builds of Toffee are an entry of their own, Cleanup, between steps 9 and 10. It has no number and is
+        Old versions of Toffee are an entry of their own, Cleanup, between steps 9 and 10. It has no number and is
         there only when a folder is to be deleted (#212).
     .PARAMETER State
         What the setup found on the PC:
@@ -178,7 +178,7 @@
     $old = @($State.OldBridge | Where-Object { $_ })
     if ($old.Count -gt 0) {
         [pscustomobject][ordered]@{
-            Number = $null; Id = 'Cleanup'; Title = 'Alte Toffee-Builds löschen'; Status = 'Pending'; Note = ''
+            Number = $null; Id = 'Cleanup'; Title = 'Alte Toffee-Versionen löschen'; Status = 'Pending'; Note = ''
             Change = @($old | ForEach-Object { 'Toffee {0} ({1} MB), sobald der Wächter umgestellt ist: {2}' -f $_.Name, [math]::Round($_.Length / 1MB), $_.Path })
         }
     }
