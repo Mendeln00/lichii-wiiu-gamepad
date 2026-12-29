@@ -130,6 +130,10 @@ _Avoid_: Reset, Neuinstallation
 Der Lauf von `Uninstall-LichiiGamepad`, der vom Host entfernt, was die Einrichtung angelegt hat. Lichii, Spiele und fremde Treiber bleiben.
 _Avoid_: Uninstaller, Rückbau
 
+**Diagnosepaket**:
+Die ZIP‑Datei für einen Fehlerbericht, mit dem Ergebnis der Diagnose und den Protokollen von Einrichtung, Wächter, Toffee und Lichii. Persönliche Angaben sind darin durch Platzhalter ersetzt (`Save-LichiiGamepadDiagnosis`, im Fenster „Diagnosepaket“). Gesendet wird es nie von selbst.
+_Avoid_: Support‑Paket, Dump, Telemetrie
+
 **Programm der Einrichtung**:
 `LichiiGamepad-Setup-<Version>.exe` aus dem Release. Ein Doppelklick entpackt das Host‑Modul und öffnet das Fenster für Einrichtung, Reparatur und Deinstallation (`Show-LichiiGamepadSetup`).
 _Avoid_: Installer, Setup, Launcher

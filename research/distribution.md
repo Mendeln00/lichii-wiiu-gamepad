@@ -148,6 +148,8 @@ Festgelegt in [#151](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/151
 
 Ein Befehl packt die Diagnose, das Toffee‑Log (`%LOCALAPPDATA%\Toffee\Toffee\logs`, [setup.md][tf-setup]) und `eden_log.txt` zusammen. Er entfernt Schlüssel, Benutzernamen in Pfaden und Spielnamen. Das Paket hängt man an einen Bugreport. (Schluss)
 
+Gebaut in [#237](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/237), als Befehl und als Knopf im Fenster der Einrichtung: [docs/setup.md](../docs/setup.md#diagnosepaket).
+
 ### Doku und Einkaufsliste
 
 - Schnellstart auf Deutsch und Englisch

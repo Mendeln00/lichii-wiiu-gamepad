@@ -1,6 +1,6 @@
 ﻿# What Show-LichiiGamepadSetup runs in a runspace of its own: Install-LichiiGamepad, Uninstall-LichiiGamepad,
-# Start-LichiiGamepadPairing or Invoke-StickCalibrationRun, which the module does not export, with the questions sent to
-# the window.
+# Start-LichiiGamepadPairing, Save-LichiiGamepadDiagnosis or Invoke-StickCalibrationRun, which the module does not
+# export, with the questions sent to the window.
 # A string, not a script block, so it belongs to that runspace and not to the one of the window.
 $script:SetupEngineScript = @'
 param($ModulePath, $Sync, $Command, $Parameters, $Language)
@@ -26,7 +26,7 @@ function New-SetupWindow {
         Builds the window of the setup without showing it.
     .DESCRIPTION
         Returns a hashtable with its controls, Form, Title, Steps, Headline, Detail, Symbols, Result, Hint, Choice, Option,
-        Language (a button each), Log, Primary, Secondary, Repair and Remove, and its state, Mode, StepTitle, StepStatus, Present (something of
+        Language (a button each), Log, Primary, Secondary, Diagnosis, Repair and Remove, and its state, Mode, StepTitle, StepStatus, Present (something of
         the setup is on this PC), Guided (Detail says what to do in the whole step, so messages go to Hint),
         HintIsNew (no arrow came after the hint) and Current (what stands under the log and is not in it yet).
         Show-LichiiGamepadSetup gives them their behaviour.
@@ -49,7 +49,8 @@ function New-SetupWindow {
     $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi
     $form.Font = & $font 10
     $form.ClientSize = New-Object System.Drawing.Size(920, 640)
-    $form.MinimumSize = New-Object System.Drawing.Size(720, 520)
+    # As wide as the row of buttons with all five.
+    $form.MinimumSize = New-Object System.Drawing.Size(820, 520)
     $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
     $form.BackColor = [System.Drawing.Color]::White
     $form.Padding = & $padding 20 16 20 16
@@ -258,21 +259,22 @@ function New-SetupWindow {
     $buttons.Controls.Add($primary)
     $form.AcceptButton = $primary
 
-    # From right to left, so these two stand left of the others, with a gap.
+    # From right to left, so these three stand left of the others, with a gap.
+    $diagnosis = New-Object System.Windows.Forms.Button
     $remove = New-Object System.Windows.Forms.Button
     $repair = New-Object System.Windows.Forms.Button
-    foreach ($button in $remove, $repair) {
+    foreach ($button in $diagnosis, $remove, $repair) {
         $button.AutoSize = $true
         $button.MinimumSize = New-Object System.Drawing.Size(120, 36)
         $button.Margin = & $padding 0 0 10 0
         $button.Visible = $false
         $buttons.Controls.Add($button)
     }
-    $remove.Margin = & $padding 0 0 24 0
+    $diagnosis.Margin = & $padding 0 0 24 0
 
     $window = @{
         Form = $form; Title = $title; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Result = $result; Hint = $hint
-        Choice = $choice; Option = $option; Log = $log; Primary = $primary; Secondary = $secondary; Repair = $repair; Remove = $remove
+        Choice = $choice; Option = $option; Log = $log; Primary = $primary; Secondary = $secondary; Repair = $repair; Remove = $remove; Diagnosis = $diagnosis
         Mode = 'Ready'; StepTitle = $stepTitle; StepStatus = $stepStatus; Present = $false; Guided = $false; HintIsNew = $false
         SymbolFont = $symbolFont; Panel = $panel; Current = ''; Language = @($language); LanguagePanel = $languages
     }
@@ -320,6 +322,7 @@ function Update-SetupWindowLanguage {
     $Window.Title.Text = Get-Text 'Set up Lichii on the Wii U GamePad'
     $Window.Remove.Text = Get-Text 'Uninstall'
     $Window.Repair.Text = Get-Text 'Repair'
+    $Window.Diagnosis.Text = Get-Text 'Diagnosis package'
     Set-SetupWindowStepList -Window $Window -Title (Get-SetupStepTitle)
 }
 
@@ -489,6 +492,7 @@ function Set-SetupWindowMode {
         choose what to repair, or to keep. Running: a run goes on. Continue: it waits for "Continue". GameProfile: it waits for the game of the watcher. Failed: it
         stopped, a new run goes on. Done: it is finished. Stopping: it stops. Removed: the setup is gone from this
         PC, and with it the module the next run would need, so only closing is left.
+        After a failure the window always offers the diagnosis package, also when nothing of the setup is there yet.
     .PARAMETER Window
         The window (New-SetupWindow).
     .PARAMETER Mode
@@ -506,12 +510,13 @@ function Set-SetupWindowMode {
     $Window.Choice.Visible = $Mode -eq 'GameProfile'
     $Window.Option.Visible = $Mode -in 'Repair', 'Remove'
     foreach ($button in $Window.Repair, $Window.Remove) { $button.Visible = $Window.Present -and $Mode -in 'Ready', 'Failed', 'Done' }
+    $Window.Diagnosis.Visible = $Mode -eq 'Failed' -or ($Window.Present -and $Mode -in 'Ready', 'Done')
     $label = @{ Ready = (Get-Text 'Start setup'); Pair = (Get-Text 'Pair anyway'); Repair = (Get-Text 'Start repair'); Remove = (Get-Text 'Uninstall now'); Continue = (Get-Text 'Continue'); GameProfile = (Get-Text 'Use this game'); Failed = (Get-Text 'Try again') }
     $Window.Primary.Visible = $label.ContainsKey($Mode)
     if ($label.ContainsKey($Mode)) { $Window.Primary.Text = $label[$Mode] }
     # A button that shows for the first time in an open window goes to another place among the others. From right to left.
     $place = 0
-    foreach ($button in $Window.Secondary, $Window.Primary, $Window.Remove, $Window.Repair) {
+    foreach ($button in $Window.Secondary, $Window.Primary, $Window.Diagnosis, $Window.Remove, $Window.Repair) {
         $button.Parent.Controls.SetChildIndex($button, $place)
         $place++
     }
@@ -645,11 +650,12 @@ function Get-SetupRunParameter {
         With -ShowOnly the run only shows its changes (WhatIf). Otherwise the click on "Start setup" stands
         for the confirmation. A lichii.exe chosen in an earlier run of the same window goes along: until step 7 has
         made game profiles, nothing else names Lichii, and "Try again" would ask again.
-        The stick calibration takes neither. The pairing takes only the watcher's settings.
+        The stick calibration takes neither. The pairing takes only the watcher's settings. The diagnosis package
+        appears in Explorer once it is saved.
         Returns Command and Parameter.
     .PARAMETER Action
         Install, Repair (Install-LichiiGamepad -Redo), Remove (Uninstall-LichiiGamepad), Calibrate
-        (Invoke-StickCalibrationRun) or Pair (Start-LichiiGamepadPairing).
+        (Invoke-StickCalibrationRun), Pair (Start-LichiiGamepadPairing) or Diagnose (Save-LichiiGamepadDiagnosis).
     .PARAMETER Option
         The ticked options (Id of Get-SetupOption).
     .PARAMETER WatcherConfigPath
@@ -658,7 +664,7 @@ function Get-SetupRunParameter {
     [CmdletBinding()]
     [OutputType([pscustomobject])]
     param(
-        [ValidateSet('Install', 'Repair', 'Remove', 'Calibrate', 'Pair')][string]$Action = 'Install',
+        [ValidateSet('Install', 'Repair', 'Remove', 'Calibrate', 'Pair', 'Diagnose')][string]$Action = 'Install',
         [AllowEmptyCollection()][string[]]$Option = @(),
         [switch]$ShowOnly,
         [string]$LichiiPath,
@@ -666,6 +672,10 @@ function Get-SetupRunParameter {
     )
     $parameters = if ($ShowOnly) { @{ WhatIf = $true } } else { @{ Confirm = $false } }
     if ($Action -eq 'Calibrate') { return [pscustomobject]@{ Command = 'Invoke-StickCalibrationRun'; Parameter = $parameters } }
+    if ($Action -eq 'Diagnose') {
+        $parameters.Show = $true
+        return [pscustomobject]@{ Command = 'Save-LichiiGamepadDiagnosis'; Parameter = $parameters }
+    }
     if ($Action -eq 'Pair') {
         if ($WatcherConfigPath) { $parameters.ConfigPath = $WatcherConfigPath }
         return [pscustomobject]@{ Command = 'Start-LichiiGamepadPairing'; Parameter = $parameters }

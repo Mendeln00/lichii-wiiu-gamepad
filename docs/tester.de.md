@@ -133,15 +133,15 @@ Jede Rückmeldung hilft, auch „geht nicht“. Du brauchst dafür ein Konto bei
 - **Wie lief dein Board?** [Hardware‑Bericht schreiben](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): welches Board, welcher PC, was geklappt hat und was nicht.
 - **Fragen und Ideen:** [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions).
 
-Bei Fehlern helfen Logs am meisten. **Entferne vorher Benutzernamen, Pfade und Spielnamen.** Häng nie Schlüssel, Spiele oder Dumps an.
+**Häng an einen Fehlerbericht das Diagnosepaket an.** Darin sind die Protokolle von Einrichtung, Wächter, Toffee und Lichii und das, was die Einrichtung an deinem PC feststellt:
 
-| Log | Ordner |
-| --- | --- |
-| `setup.log` von der Einrichtung, `watcher.log` vom Wächter | `%LOCALAPPDATA%\LichiiGamepad` |
-| Logs von Toffee, eins pro Verbindung | `%LOCALAPPDATA%\Toffee\Toffee\logs` |
-| `eden_log.txt` von Lichii. Gleich nach dem Fehler sichern, der nächste Start benennt es um. | `%APPDATA%\lichii\log`, bei einem portablen Lichii `user\log` in seinem Ordner |
+1. Mach es gleich nach dem Fehler, bevor du ein anderes Spiel startest. Lichii hebt nur die Protokolle seiner letzten zwei Starts auf.
+2. Das Programm der Einrichtung starten und „Diagnosepaket“ klicken. Nach einigen Sekunden liegt die ZIP‑Datei auf deinem Desktop, der Explorer zeigt sie an.
+3. Die Dateien durchsehen und die ZIP‑Datei in deinen Bericht ziehen. Issues auf GitHub sind öffentlich.
 
-Einen Ordner öffnest du, indem du den Pfad in die Adresszeile des Explorers einfügst.
+Das Programm sendet nichts. Deinen Namen, den Namen des PCs, Spielnamen, Spieleordner, Adressen von Geräten, Token und Schlüssel ersetzt es durch Platzhalter wie `<user>` und `<game 1>`. `README.txt` im Paket zählt sie auf. Häng selbst nie Schlüssel, Spiele oder Dumps an.
+
+Bis v0.4.1 fehlt der Knopf. Häng dort `setup.log` und `watcher.log` aus `%LOCALAPPDATA%\LichiiGamepad`, das neueste Log aus `%LOCALAPPDATA%\Toffee\Toffee\logs` und `eden_log.txt` aus `%APPDATA%\lichii\log` an, und entferne vorher Benutzernamen, Pfade und Spielnamen.
 
 ## Entfernen
 
