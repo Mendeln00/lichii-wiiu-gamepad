@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
 
     $script:BomPath = Join-Path $PSScriptRoot '..\LichiiGamepad\bill-of-materials.json'
     $script:ReadmePath = Join-Path $PSScriptRoot '..\..\README.md'
@@ -33,8 +34,8 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         $bom.Lichii.TestedBuild | Should -BeOfType [int]
         $bom.Lichii.MinBuild | Should -BeLessOrEqual $bom.Lichii.TestedBuild
         $bom.Bridge.Name | Should -Be 'Toffee'
-        # The official Toffee, which has the fixes of the fork since v3.0.0 (ADR 0006).
-        $bom.Bridge.Repository | Should -Be 'Gavwalsh15/toffee_wiiu'
+        # The builds of the fork while official Toffee lacks a fix the GamePad needs (ADR 0006).
+        $bom.Bridge.Repository | Should -Be 'Mendeln00/toffee_wiiu'
         # The first release that speaks protocol 5 with the board, like the firmware the setup flashes.
         $bom.Bridge.MinVersion | Should -Be '3.0.0'
         # App, toffee-cli and firmware come from one release (bridge/README.md).

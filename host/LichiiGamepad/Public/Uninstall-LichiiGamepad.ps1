@@ -42,13 +42,13 @@
 
     $titles = @(Get-SetupStepTitle -Removal)
     $say = { Write-Information -MessageData $args[0] -InformationAction Continue }
-    $header = { & $say "`n== Schritt $($args[0]) von $($titles.Count): $($titles[$args[0] - 1]) ==" }
+    $header = { & $say (Get-Text "`n== Step {0} of {1}: {2} ==" $($args[0]) $titles.Count $($titles[$args[0] - 1])) }
 
     # --- Step 1: look at what is there. Reads only. ----------------------------------------------------------
-    & $say "== Schritt 1 von $($titles.Count): $($titles[0]) =="
+    & $say (Get-Text '== Step 1 of {0}: {1} ==' $titles.Count $($titles[0]))
     try {
         if (-not $WhatIfPreference -and (Get-Process -Name 'eden-cli' -ErrorAction SilentlyContinue)) {
-            throw 'Am GamePad läuft noch ein Spiel (eden-cli). Erst das Spiel beenden, dann erneut deinstallieren.'
+            throw (Get-Text 'A game is still running on the GamePad (eden-cli). End the game first, then uninstall again.')
         }
         $watcherPresent = (Test-WatcherRunning) -or [bool](Get-WatcherTaskArgument) -or (Test-Path -LiteralPath (Join-Path $DataPath 'LichiiGamepadWatcher.exe') -PathType Leaf)
 
@@ -63,7 +63,7 @@
                 Where-Object { $_.Name -match '^WiiU GamePad\.ini(\.\d{8}-\d{6}\.bak)?$' })
         $data = Select-SetupDataItem -Name @(Get-ChildItem -LiteralPath $DataPath -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) -KeepSettings:$KeepSettings
     }
-    catch { throw "$($_.Exception.Message) Es wurde nichts geändert." }
+    catch { throw (Get-Text '{0} Nothing was changed.' $_.Exception.Message) }
 
     $driverNote = @()
     if ($audio) { $driverNote += @($audio.Plan.Warnings) + @($audio.Plan.Notes) }
@@ -82,7 +82,7 @@
     $pending = @($plan | Where-Object { $_.Status -eq 'Pending' } | ForEach-Object { $_.Id })
 
     & $say ("`n" + (Format-SetupPlan -Step $plan -Removal) + "`n")
-    if (-not $PSCmdlet.ShouldProcess('diesem PC', 'Die genannten Teile der Einrichtung entfernen')) { return }
+    if (-not $PSCmdlet.ShouldProcess((Get-Text 'this PC'), (Get-Text 'Remove the named parts of the setup'))) { return }
 
     $number = 2
     try {
@@ -91,7 +91,7 @@
         if ($pending -contains 'Watcher') {
             # Its message says that the settings stay, which step 5 decides.
             Unregister-LichiiGamepadWatcher -ConfigPath $watcherConfigPath -Confirm:$false 6>&1 | Skip-InformationRecord
-            & $say 'Der Wächter ist beendet und abgemeldet.'
+            & $say (Get-Text 'The watcher is stopped and unregistered.')
         }
         else { & $say $plan[1].Note }
 
@@ -100,7 +100,7 @@
         & $header $number
         $result = $null
         if ($pending -contains 'Driver') {
-            & $say 'Windows fragt einmal nach (UAC). Mit Ja bestätigen. Das Entfernen kann eine Minute dauern, der Bildschirm flackert dabei kurz.'
+            & $say (Get-Text 'Windows asks once (UAC). Confirm with Yes. Removing may take a minute, the screen flickers briefly.')
             $result = Invoke-DriverAdminStep -Step DriverRemove -Parameter @{
                 AudioDevice   = if ($audio) { $audio.Parameter } else { $null }
                 DisplayDriver = $display.Parameter
@@ -111,8 +111,8 @@
             Complete-AudioDeviceRemoval -Removal $audio -Result $(if ($result) { $result.AudioDevice } else { $null }) -StatePath $audioStatePath
         }
         if ($result -and $result.DisplayDriver) {
-            & $say 'Der Anzeigetreiber ist entfernt.'
-            if ($result.DisplayDriver.RebootRequired) { Write-Warning 'Windows muss neu starten, damit der Anzeigetreiber ganz verschwindet.' }
+            & $say (Get-Text 'The display driver is removed.')
+            if ($result.DisplayDriver.RebootRequired) { Write-Warning (Get-Text 'Windows has to restart for the display driver to disappear completely.') }
         }
         if ($pending -notcontains 'Driver') { & $say $plan[2].Note }
 
@@ -121,7 +121,7 @@
         & $header $number
         if ($pending -contains 'InputProfile') {
             foreach ($file in $inputProfiles) { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop }
-            & $say 'Das Eingabeprofil des GamePads ist gelöscht.'
+            & $say (Get-Text 'The GamePad''s input profile is deleted.')
         }
         else { & $say $plan[3].Note }
 
@@ -130,22 +130,21 @@
         & $header $number
         $running = { @(Get-ToffeeAppProcess | Where-Object { $_.Path -and $_.Path.StartsWith("$DataPath\", [System.StringComparison]::OrdinalIgnoreCase) }).Count -gt 0 }
         if (& $running) {
-            & $say 'Die Toffee-App aus dem Ordner der Einrichtung läuft noch. Bitte schließen, die Deinstallation wartet.'
+            & $say (Get-Text 'The Toffee app from the folder of the setup is still running. Please close it, uninstalling waits.')
             while (& $running) { Start-Sleep -Seconds 1 }
         }
         if ($pending -contains 'Data') { Remove-SetupData -Path $DataPath -Name $data.Remove }
         else { & $say $plan[4].Note }
     }
     catch {
-        throw "Schritt $number ($($titles[$number - 1])) ist nicht fertig: $($_.Exception.Message)`nEin neuer Lauf macht hier weiter."
+        throw (Get-Text "Step {0} ({1}) is not finished: {2}`nA new run goes on from here." $number $($titles[$number - 1]) $_.Exception.Message)
     }
 
-    if ($data.Other.Count -gt 0) { Write-Warning "In $DataPath bleibt liegen, was nicht von der Einrichtung stammt: $($data.Other -join ', ')." }
+    if ($data.Other.Count -gt 0) { Write-Warning (Get-Text 'What is not from the setup stays in {0}: {1}.' $DataPath ($data.Other -join ', ')) }
     if ($data.Keep.Count -gt 0) {
-        & $say "Deinstalliert. Deine Spielprofile und Einstellungen bleiben in $DataPath. Eine neue Einrichtung nimmt sie wieder auf."
+        & $say (Get-Text 'Uninstalled. Your game profiles and settings stay in {0}. A new setup picks them up again.' $DataPath)
     }
     else {
-        & $say ('Deinstalliert. Lichii, deine Spiele und Toffees eigene Daten bleiben auf dem PC. Das GamePad ist noch mit dem Board gekoppelt: ' +
-            'Für eine Wii U dort neu koppeln.')
+        & $say (Get-Text 'Uninstalled. Lichii, your games and Toffee''s own data stay on the PC. The GamePad is still paired with the board: to use it with a Wii U, pair it there again.')
     }
 }

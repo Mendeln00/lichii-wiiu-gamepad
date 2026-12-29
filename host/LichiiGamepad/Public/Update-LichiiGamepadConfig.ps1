@@ -27,7 +27,7 @@
 
     $configFile = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($LichiiConfigPath)
     if (Test-QtConfigPath -Path $configFile) {
-        throw "Das ist Lichiis eigene qt-config.ini, keine GamePad-Konfiguration: $configFile. Sie wird nur gelesen."
+        throw (Get-Text 'This is Lichii''s own qt-config.ini, not a GamePad configuration: {0}. It is only read.' $configFile)
     }
     Assert-LichiiNotRunning -ConfigPath $configFile
     $qtText = Read-LichiiQtConfig -Path $QtConfigPath
@@ -38,14 +38,14 @@
     $after = ConvertTo-LichiiGamepadConfig -QtConfigText $qtText -CurrentText $before
 
     if ($exists -and $after -ceq $before) {
-        Write-Information -MessageData 'Die GamePad-Konfiguration ist bereits aktuell.' -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'The GamePad configuration is up to date already.') -InformationAction Continue
         return
     }
-    $action = 'GamePad-Konfiguration aus qt-config.ini anlegen'
-    if ($exists) { $action = 'Abschnitte aus qt-config.ini neu übernehmen (mit Backup)' }
+    $action = Get-Text 'Create the GamePad configuration from qt-config.ini'
+    if ($exists) { $action = Get-Text 'Take the sections over from qt-config.ini anew (with a backup)' }
     if ($PSCmdlet.ShouldProcess($configFile, $action)) {
         $backup = Save-LichiiConfigFile -Path $configFile -Text $after
-        $message = "Gespeichert: $configFile."
+        $message = Get-Text 'Saved: {0}.' $configFile
         if ($backup) { $message += " Backup: $backup" }
         Write-Information -MessageData $message -InformationAction Continue
     }

@@ -19,6 +19,7 @@
         'Save-LichiiGamepadAudioDriver'
         'Set-LichiiGamepadGameDisplay'
         'Set-LichiiGamepadInputProfile'
+        'Set-LichiiGamepadLanguage'
         'Set-LichiiGamepadLichiiConfig'
         'Set-LichiiGamepadStickCalibration'
         'Show-LichiiGamepadSetup'

@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
     $module = Get-Module LichiiGamepad
     $script:SelectDisplay = & $module { Get-Command Select-GameDisplay }
     $script:MergeDisplay = & $module { Get-Command Merge-DisplayArgument }

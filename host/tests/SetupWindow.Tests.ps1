@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
     function Invoke-InModule {
@@ -166,7 +167,62 @@ Describe 'The window of the setup' {
         $Window.Steps.Items[1] | Should -BeLike "$([char]0x25B6)*Brücke laden"
         $Window.Headline.Text | Should -Be 'Schritt 2 von 10: Brücke laden'
         $Window.Detail.Text | Should -Be ''
-        $Window.Log.Text | Should -Be "== Schritt 1 von 10: PC prüfen ==`r`nWindows mit 64 Bit.`r`n`r`n== Schritt 2 von 10: Brücke laden ==`r`n"
+        # What the headline and the text say does not stand in the log above them a second time.
+        $Window.Log.Text | Should -Be "== Schritt 1 von 10: PC prüfen ==`r`nWindows mit 64 Bit.`r`n"
+        Invoke-InModule { param($Window) Get-SetupWindowLog -Window $Window } @{ Window = $Window } |
+            Should -Be "== Schritt 1 von 10: PC prüfen ==`r`nWindows mit 64 Bit.`r`n`r`n== Schritt 2 von 10: Brücke laden ==`r`n"
+    }
+
+    It 'moves a message up into the log when the next one comes' {
+        $send = { param($Text) Invoke-InModule { param($Window, $Text) Add-SetupWindowMessage -Window $Window -Text $Text } @{ Window = $Window; Text = $Text } }
+        & $send '== Schritt 2 von 10: Brücke laden =='
+        & $send 'Lade toffee.exe …'
+        $Window.Detail.Text | Should -Be 'Lade toffee.exe …'
+        $Window.Log.Text | Should -Be ''
+        & $send 'Lade toffee-cli.exe …'
+        $Window.Detail.Text | Should -Be 'Lade toffee-cli.exe …'
+        $Window.Log.Text | Should -Be "== Schritt 2 von 10: Brücke laden ==`r`nLade toffee.exe …`r`n"
+    }
+
+    It 'shows the log above the headline during a run and after it, and not on the pages before it' {
+        $rows = $Window.Panel.RowStyles
+        $Window.Panel.GetRow($Window.Log) | Should -BeLessThan $Window.Panel.GetRow($Window.Headline)
+        $rows[0].Height | Should -Be 0
+        $rows[8].Height | Should -Be 100
+        Invoke-InModule {
+            param($Window)
+            Add-SetupWindowLog -Window $Window -Text '--- Einrichtung ---'
+            Set-SetupWindowMode -Window $Window -Mode Running
+        } @{ Window = $Window }
+        $rows[0].Height | Should -Be 100
+        $rows[8].Height | Should -Be 0
+        Invoke-InModule { param($Window) Set-SetupWindowMode -Window $Window -Mode Done } @{ Window = $Window }
+        $rows[0].Height | Should -Be 100
+        foreach ($mode in 'Repair', 'Remove', 'Ready') {
+            Invoke-InModule { param($Window, $Mode) Set-SetupWindowMode -Window $Window -Mode $Mode } @{ Window = $Window; Mode = $mode }
+            $rows[0].Height | Should -Be 0
+        }
+    }
+
+    It 'asks for the language with a page as high as its two lines, and speaks the one that is chosen' {
+        [void]$Window.Choice.Items.Add('English')
+        [void]$Window.Choice.Items.Add('Deutsch')
+        Invoke-InModule { param($Window) Set-SetupWindowMode -Window $Window -Mode Language } @{ Window = $Window }
+        $Window.Choice.Height | Should -BeLessThan 80
+        $Window.Primary.Text | Should -Be 'Weiter'
+        try {
+            Invoke-InModule {
+                param($Window)
+                Set-TextLanguage -Language en
+                Update-SetupWindowLanguage -Window $Window
+                Set-SetupWindowMode -Window $Window -Mode Language
+            } @{ Window = $Window }
+            $Window.Primary.Text | Should -Be 'Continue'
+            $Window.Repair.Text | Should -Be 'Repair'
+            $Window.Title.Text | Should -Be 'Set up Lichii on the Wii U GamePad'
+            $Window.Steps.Items[9] | Should -BeLike '*10  Diagnosis'
+        }
+        finally { Invoke-InModule { Set-TextLanguage -Language de } }
     }
 
     It 'shows the pairing symbols large, and short messages under the headline' {
@@ -187,7 +243,7 @@ Describe 'The window of the setup' {
             Add-SetupWindowMessage -Window $Window -Text (@(1..8 | ForEach-Object { "Zeile $_" }) -join "`n")
             Add-SetupWindowMessage -Window $Window -Text 'Mehrere Ports sehen nach einem Board aus.' -Warning
         } @{ Window = $Window }
-        $Window.Log.Text | Should -BeLike "*Zeile 8`r`nWarnung: Mehrere Ports*"
+        $Window.Log.Text | Should -Be "Kurz.`r`n$(@(1..8 | ForEach-Object { "Zeile $_`r`n" }) -join '')"
         $Window.Detail.Text | Should -Be 'Warnung: Mehrere Ports sehen nach einem Board aus.'
     }
 

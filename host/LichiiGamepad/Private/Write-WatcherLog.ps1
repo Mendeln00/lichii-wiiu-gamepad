@@ -22,6 +22,6 @@
     }
     catch {
         # The watcher keeps running without a log.
-        Write-Warning "Log nicht geschrieben ($Path): $($_.Exception.Message)"
+        Write-Warning (Get-Text 'Log not written ({0}): {1}' $Path $_.Exception.Message)
     }
 }

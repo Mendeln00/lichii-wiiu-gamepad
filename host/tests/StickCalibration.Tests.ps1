@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
     $module = Get-Module LichiiGamepad
     $script:Calibrate = & $module { Get-Command ConvertTo-LichiiStickCalibration }
     $script:Margin = 8 / 127

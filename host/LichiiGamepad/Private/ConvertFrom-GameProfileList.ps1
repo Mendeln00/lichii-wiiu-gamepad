@@ -19,9 +19,9 @@
     process {
         if ([string]::IsNullOrWhiteSpace($Json)) { return }
         try { $document = $Json | ConvertFrom-Json -ErrorAction Stop }
-        catch { throw "Die Liste der Spielprofile ist kein gültiges JSON: $($_.Exception.Message)" }
+        catch { throw (Get-Text 'The list of game profiles is no valid JSON: {0}' $_.Exception.Message) }
         if ($document -isnot [System.Management.Automation.PSCustomObject]) {
-            throw 'Die Liste der Spielprofile ist kein JSON-Objekt mit "profiles".'
+            throw (Get-Text 'The list of game profiles is not a JSON object with "profiles".')
         }
         # Under strict mode .PSObject.Properties.Name throws on an object without properties; the indexer does not.
         if ($null -eq $document.PSObject.Properties['profiles']) { return }

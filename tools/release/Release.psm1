@@ -66,7 +66,7 @@ function Get-ReleaseVersion {
         The version of a release is ModuleVersion of LichiiGamepad.psd1 (research/distribution.md, section 3), as
         major.minor.patch (SemVer). Returns Version, Tag ("v" and the version), Prerelease (true until 1.0, for 0.x,
         research/distribution.md, section 7), Package, the file name of the ZIP, and SetupProgram, the file name of
-        the program of the setup (LichiiGamepad-Einrichtung, ADR 0010).
+        the program of the setup (LichiiGamepad-Setup, ADR 0010).
         Throws when ModuleVersion is no major.minor.patch, or when a tag is given that is not "v" and ModuleVersion.
     .PARAMETER ModuleVersion
         ModuleVersion of LichiiGamepad.psd1.
@@ -97,7 +97,7 @@ function Get-ReleaseVersion {
         Tag          = $expected
         Prerelease   = $major -eq 0
         Package      = "lichii-wiiu-gamepad-$ModuleVersion.zip"
-        SetupProgram = "LichiiGamepad-Einrichtung-$ModuleVersion.exe"
+        SetupProgram = "LichiiGamepad-Setup-$ModuleVersion.exe"
     }
 }
 

@@ -14,13 +14,13 @@
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Json)
 
     try { $data = ConvertFrom-Json -InputObject $Json -ErrorAction Stop }
-    catch { throw "Die Notiz zum Tongerät ist kein gültiges JSON: $($_.Exception.Message)" }
+    catch { throw (Get-Text 'The note about the audio device is no valid JSON: {0}' $_.Exception.Message) }
 
     $value = {
         param([string]$Name)
         if ($data -is [pscustomobject] -and $data.PSObject.Properties[$Name]) { $data.PSObject.Properties[$Name].Value }
     }
-    if (-not (& $value 'instanceId')) { throw 'In der Notiz zum Tongerät fehlt instanceId.' }
+    if (-not (& $value 'instanceId')) { throw (Get-Text 'The note about the audio device lacks instanceId.') }
 
     [pscustomobject][ordered]@{
         InstanceId    = [string](& $value 'instanceId')

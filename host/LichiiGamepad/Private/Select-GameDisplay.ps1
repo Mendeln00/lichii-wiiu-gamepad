@@ -32,14 +32,14 @@
     $matching = @(Find-GameDisplay -Display $ordered -Name $Name)
 
     if ($matching.Count -eq 0) {
-        $active = if ($Display.Count -gt 0) { & $describe $Display } else { 'keine' }
-        throw "Die Spielanzeige `"$Name`" ist nicht aktiv. Aktive Anzeigen: $active. Toffees Anzeige in den Windows-Anzeigeeinstellungen erweitern."
+        $active = if ($Display.Count -gt 0) { & $describe $Display } else { Get-Text 'none' }
+        throw (Get-Text 'The game display "{0}" is not active. Active displays: {1}. Extend Toffee''s display in the display settings of Windows.' $Name $active)
     }
     if ($matching.Count -gt 1) {
-        throw "Mehrere Anzeigen passen zur Spielanzeige `"$Name`": $(& $describe @($Display | Where-Object { $matching -contains $_ })). Den Namen in den Argumenten für toffee-cli genauer angeben."
+        throw (Get-Text 'Several displays match the game display "{0}": {1}. Give a more precise name in the arguments for toffee-cli.' $Name $(& $describe @($Display | Where-Object { $matching -contains $_ })))
     }
     if ($matching[0].Primary) {
-        throw "Die Spielanzeige `"$Name`" ($($matching[0].GdiName)) ist die Hauptanzeige. Das Spiel läge auf dem Bildschirm des PCs. Eine andere Anzeige zur Hauptanzeige machen."
+        throw (Get-Text 'The game display "{0}" ({1}) is the main display. The game would be on the screen of the PC. Make another display the main display.' $Name $($matching[0].GdiName))
     }
 
     $result = [ordered]@{}

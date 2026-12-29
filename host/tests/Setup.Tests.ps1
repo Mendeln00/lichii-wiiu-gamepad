@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
 
     function Invoke-InModule {
         param([scriptblock]$ScriptBlock, [hashtable]$Parameters = @{})
@@ -197,6 +198,12 @@ Describe 'Select-BridgeBuild' {
         @{ Case = 'a release below the smallest version'; Tag = 'v0.2.2'; Extra = @{} }
     ) {
         (Select-TestBuild -Release @((New-TestRelease $Tag @Extra), (New-TestRelease 'v3.0.0'))).Version | Should -Be '3.0.0'
+    }
+
+    # The fork publishes every build as a pre-release (ADR 0006).
+    It 'takes the builds of the fork although they are pre-releases, after the release they start from' {
+        $releases = @((New-TestRelease 'v3.0.0-lichii.2' -Prerelease), (New-TestRelease 'v3.0.0'), (New-TestRelease 'v3.0.0-lichii.10' -Prerelease), (New-TestRelease 'v3.0.1-rc1' -Prerelease))
+        (Select-TestBuild -Release $releases).Version | Should -Be @('3.0.0-lichii.10', '3.0.0-lichii.2', '3.0.0')
     }
 
     It 'takes the checksum of the firmware package as firmware key, so a new package is flashed' {
@@ -1076,7 +1083,7 @@ Describe 'Install-LichiiGamepad' {
     }
 
     # What the setup of the preview v0.3.0 left: a build of the fork, noted with the key its release named.
-    It 'moves a PC with a Toffee build of the fork to the official Toffee: flashes once, keeps pairing and game, and has nothing left to do' {
+    It 'moves a PC with an older Toffee build of the fork to the newest: flashes once, keeps pairing and game, and has nothing left to do' {
         Set-DoneState
         $script:Bridge = 'Missing'
         $forkCli = Join-Path $Data 'Toffee\0.2.2-lichii.2\toffee-cli-v0.2.2-lichii.2-windows-x64.exe'
@@ -1091,13 +1098,13 @@ Describe 'Install-LichiiGamepad' {
         Mock Register-LichiiGamepadWatcher -ModuleName LichiiGamepad { Set-WatcherToffee -Path $ToffeeCliPath; $script:WatcherRunning = $true }
 
         $text = Get-RecordText -Output (Invoke-Setup 6>&1) -Type ([System.Management.Automation.InformationRecord])
-        $text | Should -BeLike "*Toffee $Version von GitHub laden (Gavwalsh15/toffee_wiiu)*bisher die Firmware von Toffee 0.2.2-lichii.2*"
+        $text | Should -BeLike "*Toffee $Version von GitHub laden (Mendeln00/toffee_wiiu)*bisher die Firmware von Toffee 0.2.2-lichii.2*"
         $text | Should -Not -BeLike '*von Hand*'
         Should -Invoke Write-BridgeFirmware -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ZipPath -eq $script:Firmware }
         Should -Invoke Invoke-ToffeePairing -ModuleName LichiiGamepad -Times 0 -Exactly
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $ToffeeCliPath -eq $script:Cli -and $GameProfile -eq 'Spiel A' }
         $note = Read-TestNote
-        $note.build.repository | Should -Be 'Gavwalsh15/toffee_wiiu'
+        $note.build.repository | Should -Be 'Mendeln00/toffee_wiiu'
         $note.previousVersion | Should -Be '0.2.2-lichii.2'
 
         $script:Bridge = 'Valid'
@@ -1111,7 +1118,7 @@ Describe 'Install-LichiiGamepad' {
         $Answers.Enqueue('1')
         $text = Get-RecordText -Output (Invoke-Setup 6>&1) -Type ([System.Management.Automation.InformationRecord])
         $text | Should -BeLike "*Neuestes Toffee: v$NewVersion*geprüft*v$Version*"
-        Should -Invoke Get-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Repository -eq 'Gavwalsh15/toffee_wiiu' }
+        Should -Invoke Get-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $Repository -eq 'Mendeln00/toffee_wiiu' }
         Should -Invoke Save-BridgeRelease -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter {
             $ReleaseUrl -like "*/tag/v$($script:NewVersion)" -and @($State | Where-Object { $_.Name -like "*-v$($script:NewVersion)-*" }).Count -eq 3
         }

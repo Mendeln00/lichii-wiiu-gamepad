@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
 
     # A game profile as ConvertFrom-GameProfileList returns it: by default one with eden-cli.
     function New-TestProfile {
@@ -244,6 +245,23 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $state.BillOfMaterials = [pscustomobject]@{
                 Lichii = $script:TestBom.Lichii
                 Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0' }
+            }
+            (Get-Check $state 'toffee-version').Status | Should -Be $Status
+        }
+
+        It 'knows the builds of the fork when the bill of materials names one: <Version> is a <Status>' -ForEach @(
+            @{ Version = '3.0.0-lichii.1'; Status = 'Pass' }
+            @{ Version = '3.0.0-lichii.2'; Status = 'Pass' }
+            @{ Version = '3.0.1-lichii.1'; Status = 'Pass' }
+            # The preview v0.4.0 took the official release, which lacks the fixes.
+            @{ Version = '3.0.0'; Status = 'Warn' }
+            @{ Version = '0.2.2-lichii.2'; Status = 'Warn' }
+            @{ Version = '0.2.2'; Status = 'Fail' }
+        ) {
+            $state = New-VersionState -Toffee $Version
+            $state.BillOfMaterials = [pscustomobject]@{
+                Lichii = $script:TestBom.Lichii
+                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Mendeln00/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0-lichii.1' }
             }
             (Get-Check $state 'toffee-version').Status | Should -Be $Status
         }

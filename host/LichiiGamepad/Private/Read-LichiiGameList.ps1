@@ -42,9 +42,9 @@ function Read-LichiiGameList {
         if (Test-Path -LiteralPath $list -PathType Leaf) {
             $result.Games = @([LichiiGamepad.LichiiGameList]::Read([System.IO.File]::ReadAllBytes($list)))
         }
-        else { $result.Problem = "Die Datei $list fehlt." }
+        else { $result.Problem = Get-Text 'The file {0} is missing.' $list }
     }
-    catch { $result.Problem = "Die Datei $list ist nicht lesbar: $($_.Exception.GetBaseException().Message)" }
+    catch { $result.Problem = Get-Text 'The file {0} is not readable: {1}' $list $($_.Exception.GetBaseException().Message) }
     try {
         $launched = Join-Path $CachePath 'launched.json'
         if (Test-Path -LiteralPath $launched -PathType Leaf) {

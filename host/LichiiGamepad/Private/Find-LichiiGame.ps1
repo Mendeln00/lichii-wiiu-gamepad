@@ -68,14 +68,14 @@
                 $kindUnknown = -not $named
             }
             elseif ($title.Kind -ne 'Base') {
-                $detail = @("Quelle: $($title.Source)")
+                $detail = @(Get-Text 'source: {0}' $title.Source)
                 if ($null -ne $title.TitleId) { $detail = @('Titel-ID {0:X16}' -f $title.TitleId) + $detail }
                 $detail = $detail -join ', '
                 if ($named) {
-                    Write-Warning "Kein Spielprofil für $($item.Name), obwohl -BaseGame sie nennt: Sie ist als $($title.Kind) erkannt, nicht als Basisspiel ($detail)."
+                    Write-Warning (Get-Text 'No game profile for {0}, although -BaseGame names it: it is recognized as {1}, not as a base game ({2}).' $item.Name $title.Kind $detail)
                 }
                 else {
-                    Write-Verbose "Übersprungen, $($title.Kind) ($detail): $($item.Name)"
+                    Write-Verbose (Get-Text 'Skipped, {0} ({1}): {2}' $title.Kind $detail $item.Name)
                 }
                 continue
             }

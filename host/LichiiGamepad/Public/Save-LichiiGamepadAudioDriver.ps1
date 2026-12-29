@@ -30,7 +30,7 @@
 
     $audio = (Read-BillOfMaterials).Audio
     if ($audio.Device -ne 'fxsound') {
-        throw "Die Stückliste nennt als Tongerät `"$($audio.Device)`". Laden kann dieser Befehl nur den Treiber von FxSound."
+        throw (Get-Text 'The bill of materials names "{0}" as the audio device. This command can only download FxSound''s driver.' $audio.Device)
     }
     if (-not $Path) { $Path = Join-Path $env:LOCALAPPDATA "LichiiGamepad\audio-driver\$($audio.Version)" }
     # .NET resolves a relative path against the process folder, not against the current PowerShell location.
@@ -40,40 +40,39 @@
     $files = @(Get-AudioDriverFile -Audio $audio)
     $infName = @($files | Where-Object { $_.Kind -eq 'Driver' -and $_.Name -like '*.inf' })[0].Name
     $package = [pscustomobject][ordered]@{ Path = $Path; Version = $audio.Version; InfPath = Join-Path $Path $infName }
-    $label = "Treiberpaket von FxSound $($audio.Version)"
+    $label = Get-Text 'FxSound driver package {0}' $audio.Version
 
     # Already there and intact: nothing to load.
     if (Test-AudioDriverPackage -Path $Path -Audio $audio) {
-        Write-Information -MessageData "Das $label liegt geprüft bereit: $Path" -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'The {0} is there already, checked: {1}' $label $Path) -InformationAction Continue
         return $package
     }
 
-    $byHand = "Von Hand: Diese Dateien in einen Ordner laden und Save-LichiiGamepadAudioDriver -SourcePath '<Ordner>' ausführen:`n" +
+    $byHand = (Get-Text "By hand: download these files into a folder and run Save-LichiiGamepadAudioDriver -SourcePath '<folder>':`n") +
     (($files | ForEach-Object { $_.Url }) -join "`n")
     $contents = foreach ($file in $files) {
         if ($SourcePath) {
             $source = Join-Path $SourcePath $file.Name
             if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
-                throw "Im Ordner `"$SourcePath`" fehlt $($file.Name). Die Datei gibt es hier: $($file.Url)"
+                throw (Get-Text 'The folder "{0}" lacks {1}. The file is available here: {2}' $SourcePath $file.Name $file.Url)
             }
             $bytes = [System.IO.File]::ReadAllBytes($source)
         }
         else {
             try { $bytes = Get-WebFileContent -Uri $file.Url }
-            catch { throw "$($file.Name) ließ sich nicht laden: $($_.Exception.Message)`n$byHand" }
+            catch { throw (Get-Text "{0} could not be downloaded: {1}`n{2}" $file.Name $_.Exception.Message $byHand) }
         }
         $content = Get-AudioDriverFileContent -File $file -Bytes $bytes
         if (-not $content.Valid) {
-            throw ("$($file.Name) ist nicht die geprüfte Datei: Ihre Prüfsumme (SHA-256) ist $($content.Sha256), die Stückliste nennt $($file.Sha256). " +
-                'Es wurde nichts gespeichert.')
+            throw (Get-Text '{0} is not the tested file: its checksum (SHA-256) is {1}, the bill of materials names {2}. Nothing was saved.' $file.Name $content.Sha256 $file.Sha256)
         }
         $content
     }
 
-    if ($PSCmdlet.ShouldProcess($Path, "$label speichern ($(($files | ForEach-Object { $_.Name }) -join ', '))")) {
+    if ($PSCmdlet.ShouldProcess($Path, (Get-Text 'Save {0} ({1})' $label (($files | ForEach-Object { $_.Name }) -join ', ')))) {
         $null = New-Item -ItemType Directory -Path $Path -Force
         foreach ($content in $contents) { [System.IO.File]::WriteAllBytes((Join-Path $Path $content.Name), $content.Bytes) }
-        Write-Information -MessageData "Das $label ist geprüft und gespeichert: $Path" -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'The {0} is checked and saved: {1}' $label $Path) -InformationAction Continue
         $package
     }
 }

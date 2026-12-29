@@ -3,7 +3,7 @@
 # the window.
 # A string, not a script block, so it belongs to that runspace and not to the one of the window.
 $script:SetupEngineScript = @'
-param($ModulePath, $Sync, $Command, $Parameters)
+param($ModulePath, $Sync, $Command, $Parameters, $Language)
 $ErrorActionPreference = 'Stop'
 $module = Import-Module -Name $ModulePath -Force -PassThru
 # Hands a question to the window and waits for its answer. The window takes Request and sets Answer.
@@ -16,7 +16,7 @@ $handler = {
     $Sync.Answer = $null
     $answer
 }.GetNewClosure()
-& $module { param($Handler) $script:SetupPromptHandler = $Handler } $handler
+& $module { param($Handler, $Language) $script:SetupPromptHandler = $Handler; Set-TextLanguage $Language } $handler $Language
 & $module { param($Command, $Parameters) & $Command @Parameters } $Command $Parameters
 '@
 
@@ -27,8 +27,11 @@ function New-SetupWindow {
     .DESCRIPTION
         Returns a hashtable with its controls, Form, Title, Steps, Headline, Detail, Symbols, Result, Hint, Choice, Option,
         Log, Primary, Secondary, Repair and Remove, and its state, Mode, StepTitle, StepStatus, Present (something of
-        the setup is on this PC), Guided (Detail says what to do in the whole step, so messages go to Hint) and
-        HintIsNew (no arrow came after the hint). Show-LichiiGamepadSetup gives them their behaviour.
+        the setup is on this PC), Guided (Detail says what to do in the whole step, so messages go to Hint),
+        HintIsNew (no arrow came after the hint) and Current (what stands under the log and is not in it yet).
+        Show-LichiiGamepadSetup gives them their behaviour.
+        The window reads from top to bottom: the log with what happened so far, below it what is going on now or how
+        the run ended, below that the buttons. Without a log the text starts at the top (Update-SetupWindowLayout).
         Needs System.Windows.Forms and System.Drawing loaded.
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Builds controls only, changes nothing on the system.')]
@@ -44,7 +47,6 @@ function New-SetupWindow {
     $form.SuspendLayout()
     $form.AutoScaleDimensions = New-Object System.Drawing.SizeF(96, 96)
     $form.AutoScaleMode = [System.Windows.Forms.AutoScaleMode]::Dpi
-    $form.Text = 'Lichii auf dem Wii U GamePad: Einrichtung'
     $form.Font = & $font 10
     $form.ClientSize = New-Object System.Drawing.Size(920, 640)
     $form.MinimumSize = New-Object System.Drawing.Size(720, 520)
@@ -64,7 +66,6 @@ function New-SetupWindow {
     $form.Controls.Add($root)
 
     $title = New-Object System.Windows.Forms.Label
-    $title.Text = 'Lichii auf dem Wii U GamePad einrichten'
     $title.Font = & $font 16 'Segoe UI Semibold'
     $title.AutoSize = $true
     $title.Margin = & $padding 0 0 0 14
@@ -117,9 +118,12 @@ function New-SetupWindow {
     $panel = New-Object System.Windows.Forms.TableLayoutPanel
     $panel.Dock = [System.Windows.Forms.DockStyle]::Fill
     $panel.ColumnCount = 1
-    $panel.RowCount = 8
+    $panel.RowCount = 9
     $panel.Margin = & $padding 0 0 0 0
     [void]$panel.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 100)))
+    # The log above, the text in the middle, and below it the room that is left. Update-SetupWindowLayout gives the
+    # height to one of the two.
+    [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Absolute, 0)))
     foreach ($row in 1..7) { [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize))) }
     [void]$panel.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::Percent, 100)))
     $root.Controls.Add($panel, 1, 1)
@@ -129,14 +133,14 @@ function New-SetupWindow {
     $headline.AutoSize = $true
     $headline.Anchor = $wide
     $headline.Margin = & $padding 0 0 0 6
-    $panel.Controls.Add($headline, 0, 0)
+    $panel.Controls.Add($headline, 0, 1)
 
     # Wraps at the width of the column: AutoSize with the anchor on both sides.
     $detail = New-Object System.Windows.Forms.Label
     $detail.AutoSize = $true
     $detail.Anchor = $wide
     $detail.Margin = & $padding 0 0 0 12
-    $panel.Controls.Add($detail, 0, 1)
+    $panel.Controls.Add($detail, 0, 2)
 
     # The pairing symbols, or the arrow of the stick calibration: read with the GamePad in hand, so larger.
     $symbolFont = @{ Pairing = & $font 40 'Segoe UI Symbol'; Arrow = & $font 90 'Segoe UI Symbol' }
@@ -145,7 +149,7 @@ function New-SetupWindow {
     $symbols.AutoSize = $true
     $symbols.Margin = & $padding 0 0 0 12
     $symbols.Visible = $false
-    $panel.Controls.Add($symbols, 0, 2)
+    $panel.Controls.Add($symbols, 0, 3)
 
     # Old and new values of the stick calibration, a table in columns.
     $result = New-Object System.Windows.Forms.Label
@@ -154,7 +158,7 @@ function New-SetupWindow {
     $result.UseMnemonic = $false
     $result.Margin = & $padding 0 0 0 12
     $result.Visible = $false
-    $panel.Controls.Add($result, 0, 3)
+    $panel.Controls.Add($result, 0, 4)
 
     # What happened during a step of the stick calibration, below what to do, so the arrow keeps its place.
     $hint = New-Object System.Windows.Forms.Label
@@ -163,7 +167,7 @@ function New-SetupWindow {
     $hint.Anchor = $wide
     $hint.Margin = & $padding 0 0 0 12
     $hint.Visible = $false
-    $panel.Controls.Add($hint, 0, 4)
+    $panel.Controls.Add($hint, 0, 5)
 
     $choice = New-Object System.Windows.Forms.ListBox
     $choice.Font = & $font 11
@@ -172,7 +176,7 @@ function New-SetupWindow {
     $choice.Anchor = $wide
     $choice.Margin = & $padding 0 0 0 12
     $choice.Visible = $false
-    $panel.Controls.Add($choice, 0, 5)
+    $panel.Controls.Add($choice, 0, 6)
 
     # What to repair, or what to keep (Get-SetupOption).
     $option = New-Object System.Windows.Forms.CheckedListBox
@@ -184,7 +188,7 @@ function New-SetupWindow {
     $option.Anchor = $wide
     $option.Margin = & $padding 0 0 0 12
     $option.Visible = $false
-    $panel.Controls.Add($option, 0, 6)
+    $panel.Controls.Add($option, 0, 7)
 
     $log = New-Object System.Windows.Forms.TextBox
     $log.Multiline = $true
@@ -194,8 +198,9 @@ function New-SetupWindow {
     $log.Dock = [System.Windows.Forms.DockStyle]::Fill
     $log.Font = & $font 9 'Consolas'
     $log.BackColor = [System.Drawing.Color]::FromArgb(249, 249, 249)
-    $log.Margin = & $padding 0 0 0 0
-    # The text under the headline, the symbols and the list of games take their height from the log. It then keeps its
+    $log.Margin = & $padding 0 0 0 14
+    $log.Visible = $false
+    # The text below, the symbols and the list of games take their height from the log. It then keeps its
     # first line, so without this its last lines would lie below the edge. Posted, not called: within the event the
     # text box still scrolls by its old height.
     $scrollToEnd = [Action]{
@@ -204,7 +209,7 @@ function New-SetupWindow {
         $log.ScrollToCaret()
     }.GetNewClosure()
     $log.Add_SizeChanged({ if ($log.IsHandleCreated) { [void]$log.BeginInvoke($scrollToEnd) } }.GetNewClosure())
-    $panel.Controls.Add($log, 0, 7)
+    $panel.Controls.Add($log, 0, 0)
 
     $buttons = New-Object System.Windows.Forms.FlowLayoutPanel
     $buttons.FlowDirection = [System.Windows.Forms.FlowDirection]::RightToLeft
@@ -215,7 +220,6 @@ function New-SetupWindow {
     $root.SetColumnSpan($buttons, 2)
 
     $secondary = New-Object System.Windows.Forms.Button
-    $secondary.Text = 'Schließen'
     $secondary.AutoSize = $true
     $secondary.MinimumSize = New-Object System.Drawing.Size(120, 36)
     $secondary.Margin = & $padding 10 0 0 0
@@ -234,9 +238,7 @@ function New-SetupWindow {
 
     # From right to left, so these two stand left of the others, with a gap.
     $remove = New-Object System.Windows.Forms.Button
-    $remove.Text = 'Deinstallieren'
     $repair = New-Object System.Windows.Forms.Button
-    $repair.Text = 'Reparieren'
     foreach ($button in $remove, $repair) {
         $button.AutoSize = $true
         $button.MinimumSize = New-Object System.Drawing.Size(120, 36)
@@ -250,9 +252,10 @@ function New-SetupWindow {
         Form = $form; Title = $title; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Result = $result; Hint = $hint
         Choice = $choice; Option = $option; Log = $log; Primary = $primary; Secondary = $secondary; Repair = $repair; Remove = $remove
         Mode = 'Ready'; StepTitle = $stepTitle; StepStatus = $stepStatus; Present = $false; Guided = $false; HintIsNew = $false
-        SymbolFont = $symbolFont
+        SymbolFont = $symbolFont; Panel = $panel; Current = ''
     }
-    Set-SetupWindowStepList -Window $window -Title (Get-SetupStepTitle)
+    Update-SetupWindowLanguage -Window $window
+    Set-SetupWindowMode -Window $window -Mode Ready
     $form.ResumeLayout($true)
     $window
 }
@@ -278,6 +281,89 @@ function Set-SetupWindowStepList {
     $Window.StepTitle.AddRange($Title)
     $Window.Steps.Items.Clear()
     for ($i = 0; $i -lt $Title.Count; $i++) { [void]$Window.Steps.Items.Add((Format-SetupStepItem -Number ($i + 1) -Title $Title[$i] -Status Pending)) }
+}
+
+function Update-SetupWindowLanguage {
+    <#
+    .SYNOPSIS
+        Writes the texts of the window of the setup that belong to no page in the chosen language: titles, steps and buttons.
+    .PARAMETER Window
+        The window (New-SetupWindow).
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only controls of the window.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][hashtable]$Window)
+
+    $Window.Form.Text = Get-Text 'Lichii on the Wii U GamePad: setup'
+    $Window.Title.Text = Get-Text 'Set up Lichii on the Wii U GamePad'
+    $Window.Remove.Text = Get-Text 'Uninstall'
+    $Window.Repair.Text = Get-Text 'Repair'
+    Set-SetupWindowStepList -Window $Window -Title (Get-SetupStepTitle)
+}
+
+function Update-SetupWindowLayout {
+    <#
+    .SYNOPSIS
+        Shows the log above the text of the window of the setup, or lets the text start at the top.
+    .DESCRIPTION
+        The log shows during a run and after it, once it has text. The pages before a run have no use for it. A guided
+        step, as those of the stick calibration, needs the room for its arrow, which then also keeps its place.
+        With the log the text keeps the height of three lines, so the headline does not jump with every message.
+    .PARAMETER Window
+        The window (New-SetupWindow).
+    #>
+    [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only controls of the window.')]
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][hashtable]$Window)
+
+    $show = $Window.Log.TextLength -gt 0 -and -not $Window.Guided -and $Window.Mode -notin 'Language', 'Ready', 'Pair', 'Repair', 'Remove'
+    $Window.Log.Visible = $show
+    $Window.Detail.MinimumSize = New-Object System.Drawing.Size(0, $(if ($show) { 3 * $Window.Detail.Font.Height } else { 0 }))
+    $height = [System.Windows.Forms.SizeType]::Percent, [System.Windows.Forms.SizeType]::Absolute
+    if (-not $show) { [array]::Reverse($height) }
+    $rows = $Window.Panel.RowStyles
+    foreach ($place in @(0, $height[0]), @(($rows.Count - 1), $height[1])) {
+        $rows[$place[0]].SizeType = $place[1]
+        $rows[$place[0]].Height = if ($place[1] -eq [System.Windows.Forms.SizeType]::Percent) { 100 } else { 0 }
+    }
+}
+
+function Add-SetupWindowLog {
+    <#
+    .SYNOPSIS
+        Moves what stands under the log of the window of the setup into it, and adds a text.
+    .PARAMETER Window
+        The window (New-SetupWindow).
+    .PARAMETER Text
+        The text to add, or nothing.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][hashtable]$Window,
+        [string]$Text
+    )
+
+    foreach ($part in $Window.Current, $Text) {
+        if ($part) { $Window.Log.AppendText(($part -replace '\r?\n', "`r`n") + "`r`n") }
+    }
+    $Window.Current = ''
+    $Window.Log.SelectionStart = $Window.Log.TextLength
+    $Window.Log.ScrollToCaret()
+}
+
+function Get-SetupWindowLog {
+    <#
+    .SYNOPSIS
+        Returns the whole log of the window of the setup, with what stands under it and is not in it yet.
+    .PARAMETER Window
+        The window (New-SetupWindow).
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][hashtable]$Window)
+
+    $current = if ($Window.Current) { ($Window.Current -replace '\r?\n', "`r`n") + "`r`n" } else { '' }
+    $Window.Log.Text + $current
 }
 
 function Clear-SetupWindowMessage {
@@ -323,7 +409,7 @@ function Set-SetupWindowTick {
     if ($Checked) {
         foreach ($other in @(Get-SetupOptionConflict -Option $Option -Index $Index)) { $Window.Option.SetItemChecked($other, $false) }
     }
-    if ($Option[$Index].Id -eq 'StickCalibration') { $Window.Primary.Text = if ($Checked) { 'Kalibrierung starten' } else { 'Reparatur starten' } }
+    if ($Option[$Index].Id -eq 'StickCalibration') { $Window.Primary.Text = if ($Checked) { Get-Text 'Start calibration' } else { Get-Text 'Start repair' } }
 }
 
 function Set-SetupWindowOption {
@@ -352,7 +438,7 @@ function Set-SetupWindowMode {
     .SYNOPSIS
         Switches the buttons and the lists of the window of the setup to a mode.
     .DESCRIPTION
-        Ready: before the first run. Pair: before a pairing that has to ask first. Repair and Remove: the page to
+        Language: the choice of the language. Ready: before the first run. Pair: before a pairing that has to ask first. Repair and Remove: the page to
         choose what to repair, or to keep. Running: a run goes on. Continue: it waits for "Weiter". GameProfile: it waits for the game of the watcher. Failed: it
         stopped, a new run goes on. Done: it is finished. Stopping: it stops. Removed: the setup is gone from this
         PC, and with it the module the next run would need, so only closing is left.
@@ -365,20 +451,23 @@ function Set-SetupWindowMode {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][hashtable]$Window,
-        [Parameter(Mandatory)][ValidateSet('Ready', 'Pair', 'Repair', 'Remove', 'Running', 'Continue', 'GameProfile', 'Failed', 'Done', 'Stopping', 'Removed')][string]$Mode
+        [Parameter(Mandatory)][ValidateSet('Language', 'Ready', 'Pair', 'Repair', 'Remove', 'Running', 'Continue', 'GameProfile', 'Failed', 'Done', 'Stopping', 'Removed')][string]$Mode
     )
 
     $Window.Mode = $Mode
-    $Window.Choice.Visible = $Mode -eq 'GameProfile'
+    $Window.Choice.Visible = $Mode -in 'Language', 'GameProfile'
+    # As high as its lines for the two languages, for the games with room to scroll.
+    $Window.Choice.Height = if ($Mode -eq 'Language') { $Window.Choice.ItemHeight * $Window.Choice.Items.Count + 6 } else { 170 }
     $Window.Option.Visible = $Mode -in 'Repair', 'Remove'
     foreach ($button in $Window.Repair, $Window.Remove) { $button.Visible = $Window.Present -and $Mode -in 'Ready', 'Failed', 'Done' }
-    $label = @{ Ready = 'Einrichtung starten'; Pair = 'Trotzdem koppeln'; Repair = 'Reparatur starten'; Remove = 'Jetzt deinstallieren'; Continue = 'Weiter'; GameProfile = 'Dieses Spiel nehmen'; Failed = 'Erneut versuchen' }
+    $label = @{ Language = (Get-Text 'Continue'); Ready = (Get-Text 'Start setup'); Pair = (Get-Text 'Pair anyway'); Repair = (Get-Text 'Start repair'); Remove = (Get-Text 'Uninstall now'); Continue = (Get-Text 'Continue'); GameProfile = (Get-Text 'Use this game'); Failed = (Get-Text 'Try again') }
     $Window.Primary.Visible = $label.ContainsKey($Mode)
     if ($label.ContainsKey($Mode)) { $Window.Primary.Text = $label[$Mode] }
-    $Window.Secondary.Text = if ($Mode -in 'Running', 'Continue', 'GameProfile', 'Stopping') { 'Abbrechen' }
-    elseif ($Mode -in 'Repair', 'Remove') { 'Zurück' }
-    else { 'Schließen' }
+    $Window.Secondary.Text = if ($Mode -in 'Running', 'Continue', 'GameProfile', 'Stopping') { Get-Text 'Cancel' }
+    elseif ($Mode -in 'Repair', 'Remove') { Get-Text 'Back' }
+    else { Get-Text 'Close' }
     $Window.Secondary.Enabled = $Mode -ne 'Stopping'
+    Update-SetupWindowLayout -Window $Window
 }
 
 function Set-SetupWindowStep {
@@ -410,9 +499,11 @@ function Add-SetupWindowMessage {
     .SYNOPSIS
         Shows a message of a run in the window of the setup.
     .DESCRIPTION
-        Every message goes to the log. The header of a step marks the step before as done and this one as running,
-        and becomes the headline. The pairing symbols appear in large type. Any other message of up to six lines
-        appears under the headline; longer ones, such as the list of changes, only in the log.
+        The header of a step marks the step before as done and this one as running, and becomes the headline. The
+        pairing symbols appear in large type. Any other message of up to six lines appears under the headline; longer
+        ones, such as the list of changes, only in the log.
+        The log above the headline shows what was before: a message moves up into it when the next one comes, so no
+        text stands there twice (Current, Add-SetupWindowLog).
         A step that says what to do in the whole step, as those of the stick calibration, keeps that under the
         headline. Its other messages appear as the hint. The arrow to press comes in large type, and the hint before
         it stays until the next arrow. The hint collects the messages between two arrows, one per stick, and all
@@ -433,11 +524,17 @@ function Add-SetupWindowMessage {
 
     $message = ConvertFrom-SetupMessage -Text $Text
     $logText = $message.Text
-    if ($Warning) { $logText = "Warnung: $logText" }
-    if ($message.Kind -eq 'Step' -and $Window.Log.TextLength -gt 0) { $logText = "`n$logText" }
-    $Window.Log.AppendText(($logText -replace '\r?\n', "`r`n") + "`r`n")
-    $Window.Log.SelectionStart = $Window.Log.TextLength
-    $Window.Log.ScrollToCaret()
+    if ($Warning) { $logText = Get-Text 'Warning: {0}' $logText }
+    $long = @($logText -split "`n").Count -gt 6
+    if ($message.Kind -eq 'Step') {
+        Add-SetupWindowLog -Window $Window
+        if ($Window.Log.TextLength -gt 0) { $logText = "`n$logText" }
+    }
+    # The headline already says what the header of the step says. The first message goes with it.
+    elseif ($Window.Current -match '^\s*== [^\r\n]+ ==$' -and -not $long) { $logText = "$($Window.Current)`n$logText" }
+    else { Add-SetupWindowLog -Window $Window }
+    $Window.Current = $logText
+    if ($long) { Add-SetupWindowLog -Window $Window }
 
     switch ($message.Kind) {
         'Step' {
@@ -446,7 +543,7 @@ function Add-SetupWindowMessage {
             }
             Set-SetupWindowStep -Window $Window -Number $message.Number -Status Running
             Clear-SetupWindowMessage -Window $Window
-            $Window.Headline.Text = "Schritt $($message.Number) von $($message.Total): $($message.Title)"
+            $Window.Headline.Text = Get-Text 'Step {0} of {1}: {2}' $message.Number $message.Total $message.Title
             $Window.Detail.Text = $message.Detail
             $Window.Guided = [bool]$message.Detail
         }
@@ -469,22 +566,23 @@ function Add-SetupWindowMessage {
             $Window.Symbols.Visible = $true
             $names = if ($message.Names) { " ($($message.Names))" } else { '' }
             # SYNC works only on a GamePad that was just switched on (research/wechsel-wii-u-und-lichii.md, F4).
-            $Window.Detail.Text = "Das GamePad einschalten. Ist es schon an, aus- und wieder einschalten. Dann hinten SYNC drücken und diese Symbole$names eingeben."
+            $Window.Detail.Text = Get-Text 'Switch the GamePad on. If it is on already, switch it off and on again. Then press SYNC on its back and enter these symbols{0}.' $names
         }
         default {
-            $text = if ($Warning) { "Warnung: $($message.Text)" } else { $message.Text }
+            $text = if ($Warning) { Get-Text 'Warning: {0}' $message.Text } else { $message.Text }
             if ($Window.Guided) {
                 $text = $text.Trim()
                 $collect = $Window.Hint.Text -and ($Window.Result.Text -or ($Window.Symbols.Text -and $Window.HintIsNew))
                 $Window.Hint.Text = if ($collect) { "$($Window.Hint.Text)`n$text" } else { $text }
                 $Window.Hint.Visible = $true
                 $Window.HintIsNew = $true
-                return
+                break
             }
             $Window.Symbols.Visible = $false
-            if (@($text -split "`n").Count -le 6) { $Window.Detail.Text = $text }
+            $Window.Detail.Text = if ($long) { '' } else { $text }
         }
     }
+    Update-SetupWindowLayout -Window $Window
 }
 
 function Get-SetupRunParameter {
@@ -569,7 +667,7 @@ function Save-SetupLog {
         [switch]$Rotate
     )
 
-    if (-not $PSCmdlet.ShouldProcess($Path, 'Protokoll der Einrichtung schreiben')) { return }
+    if (-not $PSCmdlet.ShouldProcess($Path, (Get-Text 'Write the log of the setup'))) { return }
     try {
         $null = New-Item -ItemType Directory -Path (Split-Path -Parent $Path) -Force
         if ($Rotate) {
@@ -581,5 +679,5 @@ function Save-SetupLog {
         }
         [System.IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding $true))
     }
-    catch { Write-Warning "Das Protokoll der Einrichtung ließ sich nicht schreiben ($Path): $($_.Exception.Message)" }
+    catch { Write-Warning (Get-Text 'The log of the setup could not be written ({0}): {1}' $Path $_.Exception.Message) }
 }

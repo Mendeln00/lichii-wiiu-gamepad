@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
 
     # Lichii's own mapping for a UDP controller (UDPClient::GetButtonMappingForDevice, Lichii fdc7cdaf).
     $script:LocalPad = 'engine:cemuhookudp,guid:0000000000000000000000007f000001,port:26760,pad:0'

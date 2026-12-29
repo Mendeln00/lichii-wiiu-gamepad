@@ -73,8 +73,7 @@
     if (-not $DsuServer -and $servers.Count -gt 0) { $DsuServer = $servers[0] }
     $index = [array]::IndexOf($servers, $DsuServer)
     if ($index -lt 0) {
-        throw ("Lichii fragt den DSU-Server `"$DsuServer`" nicht ab (udp_input_servers: `"$setting`"). " +
-            "Zuerst Set-LichiiGamepadLichiiConfig -DsuServer '<Adresse:Port>' ausführen, dann erneut.")
+        throw (Get-Text 'Lichii does not ask the DSU server "{0}" (udp_input_servers: "{1}"). First run Set-LichiiGamepadLichiiConfig -DsuServer ''<address:port>'', then try again.' $DsuServer $setting)
     }
     $profileDir = Join-Path $lichiiDir 'input'
     $profileFile = Join-Path $profileDir "$ProfileName.ini"
@@ -106,7 +105,7 @@
             $profileChanged = $false
         }
         elseif (-not $Force) {
-            throw "Ein anderes Eingabeprofil `"$ProfileName`" gibt es schon: $profileFile. Mit -Force überschreiben (mit Backup) oder einen anderen -ProfileName wählen."
+            throw (Get-Text 'There is another input profile "{0}" already: {1}. Overwrite it with -Force (with a backup) or choose another -ProfileName.' $ProfileName $profileFile)
         }
     }
 
@@ -128,12 +127,12 @@
     $configChanged = -not $config.Exists -or $after -cne $before
 
     if (-not $profileChanged -and -not $configChanged) {
-        Write-Information -MessageData "Das Eingabeprofil `"$ProfileName`" ist bereits eingerichtet und Spieler 1 zugewiesen." -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'The input profile "{0}" is set up already and assigned to player 1.' $ProfileName) -InformationAction Continue
         return
     }
 
     $target = "$profileFile; $configFile"
-    if ($PSCmdlet.ShouldProcess($target, "Eingabeprofil `"$ProfileName`" anlegen und Spieler 1 zuweisen (mit Backup)")) {
+    if ($PSCmdlet.ShouldProcess($target, (Get-Text 'Create input profile "{0}" and assign it to player 1 (with a backup)' $ProfileName))) {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
         $backups = @()
         if ($profileChanged) {
@@ -143,7 +142,7 @@
             $backups += @(Save-LichiiConfigFile -Path $configFile -Text $after -Stamp $stamp)
         }
         $backups = @($backups | Where-Object { $_ })
-        $message = "Gespeichert: Eingabeprofil `"$ProfileName`" für Spieler 1."
+        $message = Get-Text 'Saved: input profile "{0}" for player 1.' $ProfileName
         if ($backups.Count -gt 0) { $message += " Backup: $($backups -join '; ')" }
         Write-Information -MessageData $message -InformationAction Continue
     }

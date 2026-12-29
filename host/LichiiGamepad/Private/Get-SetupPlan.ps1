@@ -41,14 +41,14 @@
     # 2: the bridge
     $missing = @($State.BridgeMissing | Where-Object { $_ })
     if ($State.BridgeFromToffeePath) {
-        $bridge = & $step 2 'Bridge' 'Brücke laden' 'Done' -Note "Toffee $version liegt in $($State.BridgeFolder), die Prüfsummen stimmen."
+        $bridge = & $step 2 'Bridge' (Get-Text 'Download bridge') 'Done' -Note (Get-Text 'Toffee {0} is in {1}, the checksums match.' $version $State.BridgeFolder)
     }
     elseif ($missing.Count -eq 0) {
-        $bridge = & $step 2 'Bridge' 'Brücke laden' 'Done' -Note "Toffee $version liegt geprüft in $($State.BridgeFolder)."
+        $bridge = & $step 2 'Bridge' (Get-Text 'Download bridge') 'Done' -Note (Get-Text 'Toffee {0} is in {1}, checked.' $version $State.BridgeFolder)
     }
     else {
-        $bridge = & $step 2 'Bridge' 'Brücke laden' 'Pending' -Change @(
-            "Toffee $version von GitHub laden ($($State.BridgeRepository)) und die Prüfsummen vergleichen: $($missing -join ', '). Ablage: $($State.BridgeFolder)"
+        $bridge = & $step 2 'Bridge' (Get-Text 'Download bridge') 'Pending' -Change @(
+            Get-Text 'Download Toffee {0} from GitHub ({1}) and compare the checksums: {2}. Folder: {3}' $version $State.BridgeRepository ($missing -join ', ') $State.BridgeFolder
         )
     }
 
@@ -58,99 +58,96 @@
     $pairPending = -not $State.Paired -or $redo -contains 'Pair'
 
     if ($flashPending) {
-        $change = @("Die Firmware von Toffee $version auf das Board flashen, mit dem esptool aus Toffees Firmware-Paket. Das Board steckt dafür am nativen USB-Port.")
+        $change = @(Get-Text 'Flash the firmware of Toffee {0} onto the board, with the esptool from Toffee''s firmware package. For that the board is plugged in at its native USB port.' $version)
         if ($byHand) {
-            $change[0] += " Der Wächter nutzt zurzeit ein von Hand gewähltes toffee-cli ($($State.WatcherToffee)), auf dem Board ist deshalb vielleicht eine andere Firmware."
+            $change[0] += Get-Text ' The watcher currently uses a toffee-cli chosen by hand ({0}), so the board may have another firmware.' $State.WatcherToffee
         }
         elseif ($State.FlashedVersion -and $State.FlashedVersion -ne $version) {
-            $change[0] += " Auf dem Board ist bisher die Firmware von Toffee $($State.FlashedVersion)."
+            $change[0] += Get-Text ' So far the board has the firmware of Toffee {0}.' $State.FlashedVersion
         }
-        $flash = & $step 3 'Flash' 'Board flashen' 'Pending' -Change $change
+        $flash = & $step 3 'Flash' (Get-Text 'Flash board') 'Pending' -Change $change
     }
     else {
-        $flash = & $step 3 'Flash' 'Board flashen' 'Done' -Note "Das Board hat die Firmware von Toffee $version (laut Notiz der Einrichtung). Neu flashen über `"Reparieren`" (-Redo Flash)."
+        $flash = & $step 3 'Flash' (Get-Text 'Flash board') 'Done' -Note (Get-Text 'The board has the firmware of Toffee {0} (according to the setup''s note). Flash it again with "Repair" (-Redo Flash).' $version)
     }
 
     if ($pairPending) {
-        $change = @('GamePad mit der Brücke koppeln (toffee-cli pair). Die Brücke vergisst dabei ein GamePad, mit dem sie gekoppelt war. Eine Wii U kennt das GamePad danach nicht mehr.')
-        $pair = & $step 4 'Pair' 'GamePad koppeln' 'Pending' -Change $change
+        $change = @(Get-Text 'Pair the GamePad with the bridge (toffee-cli pair). The bridge forgets a GamePad it was paired with. After that a Wii U no longer knows the GamePad.')
+        $pair = & $step 4 'Pair' (Get-Text 'Pair GamePad') 'Pending' -Change $change
     }
     else {
-        $pair = & $step 4 'Pair' 'GamePad koppeln' 'Done' -Note 'Das GamePad ist mit der Brücke gekoppelt (laut Notiz der Einrichtung). Neu koppeln über "Reparieren" (-Redo Pair).'
+        $pair = & $step 4 'Pair' (Get-Text 'Pair GamePad') 'Done' -Note (Get-Text 'The GamePad is paired with the bridge (according to the setup''s note). Pair it again with "Repair" (-Redo Pair).')
     }
 
     # 5: the audio device
     $audioAgain = $redo -contains 'AudioDevice' -and $State.AudioAction -eq 'Reuse'
     if ($audioAgain -and $State.AudioCreated) {
-        $audio = & $step 5 'AudioDevice' 'Tongerät' 'Pending' -Change @(
-            "Das Tongerät ($($State.AudioHardwareId)) samt Treiber entfernen und mit FxSound $($State.AudioVersion) neu einrichten (zwei UAC-Abfragen)."
+        $audio = & $step 5 'AudioDevice' (Get-Text 'Audio device') 'Pending' -Change @(
+            Get-Text 'Remove the audio device ({0}) with its driver and set it up anew with FxSound {1} (two UAC prompts).' $State.AudioHardwareId $State.AudioVersion
         )
     }
     elseif ($audioAgain) {
-        $audio = & $step 5 'AudioDevice' 'Tongerät' 'Done' -Note "Das Tongerät ($($State.AudioHardwareId)) hat ein anderes Programm angelegt. Die Einrichtung nutzt es mit und lässt es, wie es ist."
+        $audio = & $step 5 'AudioDevice' (Get-Text 'Audio device') 'Done' -Note (Get-Text 'Another program created the audio device ({0}). The setup uses it as well and leaves it as it is.' $State.AudioHardwareId)
     }
     elseif ($State.AudioAction -eq 'Reuse') {
-        $audio = & $step 5 'AudioDevice' 'Tongerät' 'Done' -Note "Das Tongerät ist da ($($State.AudioHardwareId)), die Einrichtung nutzt es mit."
+        $audio = & $step 5 'AudioDevice' (Get-Text 'Audio device') 'Done' -Note (Get-Text 'The audio device is there ({0}), the setup uses it.' $State.AudioHardwareId)
     }
     else {
-        $audio = & $step 5 'AudioDevice' 'Tongerät' 'Pending' -Change @(
-            ("Treiber von FxSound $($State.AudioVersion) als Tongerät einrichten: Paket laden und prüfen, Gerät $($State.AudioHardwareId) anlegen und den Treiber " +
-            'installieren (eine UAC-Abfrage), die Ausnahme in powercfg setzen. Das Windows-Standardgerät stellt sie danach zurück.')
+        $audio = & $step 5 'AudioDevice' (Get-Text 'Audio device') 'Pending' -Change @(
+            Get-Text 'Set up FxSound''s driver {0} as the audio device: download and check the package, create the device {1} and install the driver (one UAC prompt), set the exception in powercfg. After that it restores the default device of Windows.' $State.AudioVersion $State.AudioHardwareId
         )
     }
 
     # 6: Lichii's settings for the GamePad
-    $what = 'DSU von Toffee, Spielton auf das Tongerät, Handheld-Modus, Mikrofon aus'
+    $what = Get-Text 'Toffee''s DSU, game sound to the audio device, handheld mode, microphone off'
     $config = if ($State.LichiiConfigExists -and $redo -contains 'LichiiConfig') {
-        "GamePad-Konfiguration $($State.LichiiConfigPath) aus Lichiis Einstellungen neu anlegen: $what. Die alte bleibt als Backup daneben."
+        Get-Text 'Create the GamePad configuration {0} anew from Lichii''s settings: {1}. The old one stays next to it as a backup.' $State.LichiiConfigPath $what
     }
-    elseif ($State.LichiiConfigExists) { "GamePad-Konfiguration $($State.LichiiConfigPath) abgleichen (mit Backup): $what." }
-    else { "GamePad-Konfiguration $($State.LichiiConfigPath) aus Lichiis Einstellungen anlegen: $what." }
-    $lichii = & $step 6 'LichiiConfig' 'Lichii einstellen' 'Pending' -Change @(
+    elseif ($State.LichiiConfigExists) { Get-Text 'Compare the GamePad configuration {0} (with a backup): {1}.' $State.LichiiConfigPath $what }
+    else { Get-Text 'Create the GamePad configuration {0} from Lichii''s settings: {1}.' $State.LichiiConfigPath $what }
+    $lichii = & $step 6 'LichiiConfig' (Get-Text 'Set up Lichii') 'Pending' -Change @(
         $config
-        "Eingabeprofil `"WiiU GamePad`" anlegen ($($State.InputProfilePath)) und Spieler 1 der GamePad-Konfiguration zuweisen. Lichiis eigene Einstellungen bleiben, wie sie sind."
+        Get-Text 'Create the input profile "WiiU GamePad" ({0}) and assign it to player 1 of the GamePad configuration. Lichii''s own settings stay as they are.' $State.InputProfilePath
     )
 
     # 7: game profiles from the games folders entered in Lichii
-    $lead = if ($redo -contains 'GameProfiles') { "Die Liste der Spielprofile neu anlegen, in $($State.GameProfilePath). Die alte bleibt als Backup daneben." }
-    else { "Spielprofile für Spiele ohne Profil anlegen, in $($State.GameProfilePath) (mit Backup)." }
-    $profiles = & $step 7 'GameProfiles' 'Spielprofile' 'Pending' -Change @("$lead Spieleordner aus Lichii, mit Unterordnern: $($State.GameFolder -join '; ')")
+    $lead = if ($redo -contains 'GameProfiles') { Get-Text 'Create the list of game profiles anew, in {0}. The old one stays next to it as a backup.' $State.GameProfilePath }
+    else { Get-Text 'Create game profiles for games without one, in {0} (with a backup).' $State.GameProfilePath }
+    $profiles = & $step 7 'GameProfiles' (Get-Text 'Game profiles') 'Pending' -Change @(Get-Text '{0} Games folders from Lichii, with subfolders: {1}' $lead ($State.GameFolder -join '; '))
 
     # 8: the game display
     $driverAgain = $redo -contains 'DisplayDriver' -and [bool]$State.GameDisplayName
     if (-not $State.GameDisplayName) {
-        $display = & $step 8 'GameDisplay' 'Spielanzeige' 'Done' -Note 'Der Wächter streamt ein Fenster, keine Anzeige.'
+        $display = & $step 8 'GameDisplay' (Get-Text 'Game display') 'Done' -Note (Get-Text 'The watcher streams a window, not a display.')
     }
     elseif ($State.GameDisplayActive -and -not $driverAgain) {
-        $display = & $step 8 'GameDisplay' 'Spielanzeige' 'Pending' -Change @(
-            "Die Spielanzeige `"$($State.GameDisplayName)`" an eine Ecke der Hauptanzeige legen, falls sie mit einer anderen Anzeige eine Kante teilt."
+        $display = & $step 8 'GameDisplay' (Get-Text 'Game display') 'Pending' -Change @(
+            Get-Text 'Put the game display "{0}" at a corner of the main display if it shares an edge with another display.' $State.GameDisplayName
         )
     }
     else {
-        $change = @("Die Spielanzeige `"$($State.GameDisplayName)`" einschalten, wie die Toffee-App es tut, und an eine Ecke der Hauptanzeige legen.")
+        $change = @(Get-Text 'Turn on the game display "{0}", as the Toffee app does, and put it at a corner of the main display.' $State.GameDisplayName)
         if ($driverAgain -or -not $State.DisplayDriverPresent) {
             # Windows asks for the publisher only when it does not have the driver yet.
-            $prompt = if ($State.DisplayDriverPresent) { 'eine UAC-Abfrage' } else { 'eine UAC-Abfrage, danach fragt die Windows-Sicherheit nach dem Herausgeber SignPath Foundation' }
-            $change = @("Den $($State.DisplayDriverName) $($State.DisplayDriverTag) aus seinem Release auf GitHub laden, gegen die Prüfsumme der Stückliste prüfen " +
-                "und mit Toffee installieren ($prompt).") + $change
+            $prompt = if ($State.DisplayDriverPresent) { Get-Text 'one UAC prompt' } else { Get-Text 'one UAC prompt, then Windows Security asks about the publisher SignPath Foundation' }
+            $change = @(Get-Text 'Download the {0} {1} from its release on GitHub, compare it with the checksum of the bill of materials and install it with Toffee ({2}).' $State.DisplayDriverName $State.DisplayDriverTag $prompt) + $change
         }
-        $display = & $step 8 'GameDisplay' 'Spielanzeige' 'Pending' -Change $change
+        $display = & $step 8 'GameDisplay' (Get-Text 'Game display') 'Pending' -Change $change
     }
 
     # 9: the watcher. A step that stopped it makes step 9 start it again.
     $stops = $flashPending -or $pairPending -or ($audioAgain -and $State.AudioCreated) -or $driverAgain
     if ($State.WatcherCurrent -and $redo -notcontains 'Watcher' -and ($State.WatcherRunning -or $stops)) {
-        $watcher = & $step 9 'Watcher' 'Wächter' 'Done' -Note "Der Wächter ist angemeldet. Vorgewählt ist `"$($State.WatcherGameProfile)`", bis du etwas anderes spielst."
+        $watcher = & $step 9 'Watcher' (Get-Text 'Watcher') 'Done' -Note (Get-Text 'The watcher is registered. Preselected is "{0}" until you play something else.' $State.WatcherGameProfile)
     }
     elseif ($State.WatcherCurrent -and $redo -notcontains 'Watcher') {
-        $watcher = & $step 9 'Watcher' 'Wächter' 'Pending' -Change @("Den angemeldeten Wächter starten. Vorgewählt ist `"$($State.WatcherGameProfile)`", bis du etwas anderes spielst.")
+        $watcher = & $step 9 'Watcher' (Get-Text 'Watcher') 'Pending' -Change @(Get-Text 'Start the registered watcher. Preselected is "{0}" until you play something else.' $State.WatcherGameProfile)
     }
     else {
-        $which = if ($State.WatcherGameProfile -and $redo -notcontains 'Watcher') { " Vorgewählt bleibt `"$($State.WatcherGameProfile)`"." } else { ' Welches Spiel zuerst vorgewählt ist, fragt die Einrichtung.' }
-        if ($byHand) { $which += " Er nutzt dann wieder toffee-cli aus Toffee $version." }
-        $watcher = & $step 9 'Watcher' 'Wächter' 'Pending' -Change @(
-            ("Wächter anmelden: Einstellungen $($State.WatcherConfigPath), daneben den Starter LichiiGamepadWatcher.exe bauen, " +
-            "die Aufgabe $($State.WatcherTaskName) bei deiner Anmeldung anlegen (ohne Adminrechte) und den Wächter starten.$which")
+        $which = if ($State.WatcherGameProfile -and $redo -notcontains 'Watcher') { Get-Text ' Preselected stays "{0}".' $State.WatcherGameProfile } else { Get-Text ' The setup asks which game is preselected first.' }
+        if ($byHand) { $which += Get-Text ' It then uses toffee-cli of Toffee {0} again.' $version }
+        $watcher = & $step 9 'Watcher' (Get-Text 'Watcher') 'Pending' -Change @(
+            Get-Text 'Register the watcher: settings {0}, build the starter LichiiGamepadWatcher.exe next to them, create the task {1} for your logon (without admin rights) and start the watcher.{2}' $State.WatcherConfigPath $State.WatcherTaskName $which
         )
     }
 
@@ -163,10 +160,10 @@
             if ($audioAgain -and $State.AudioCreated) { $audio }
             if ($driverAgain) { $display }
         ) | Select-Object -First 1
-        if ($first) { $first.Change = @('Vorher den Wächter anhalten, denn er nutzt Board, Tongerät und Spielanzeige. Schritt 9 startet ihn wieder.') + $first.Change }
+        if ($first) { $first.Change = @(Get-Text 'Stop the watcher first, since it uses board, audio device and game display. Step 9 starts it again.') + $first.Change }
     }
 
-    & $step 1 'Check' 'PC prüfen' 'ReadOnly'
+    & $step 1 'Check' (Get-Text 'Check PC') 'ReadOnly'
     $bridge
     $flash
     $pair
@@ -178,11 +175,11 @@
     $old = @($State.OldBridge | Where-Object { $_ })
     if ($old.Count -gt 0) {
         [pscustomobject][ordered]@{
-            Number = $null; Id = 'Cleanup'; Title = 'Alte Toffee-Versionen löschen'; Status = 'Pending'; Note = ''
-            Change = @($old | ForEach-Object { 'Toffee {0} ({1} MB), sobald der Wächter umgestellt ist: {2}' -f $_.Name, [math]::Round($_.Length / 1MB), $_.Path })
+            Number = $null; Id = 'Cleanup'; Title = (Get-Text 'Delete old versions of Toffee'); Status = 'Pending'; Note = ''
+            Change = @($old | ForEach-Object { (Get-Text 'Toffee {0} ({1} MB), once the watcher is switched over: {2}') -f $_.Name, [math]::Round($_.Length / 1MB), $_.Path })
         }
     }
-    & $step 10 'Diagnose' 'Diagnose' 'ReadOnly'
+    & $step 10 (Get-Text 'Diagnosis') (Get-Text 'Diagnosis') 'ReadOnly'
 }
 
 function Format-SetupPlan {
@@ -208,7 +205,7 @@ function Format-SetupPlan {
     $pending = @($Step | Where-Object { $_.Status -eq 'Pending' })
     $done = @($Step | Where-Object { $_.Status -eq 'Done' })
     if ($pending.Count -gt 0) {
-        $lines.Add($(if ($Removal) { 'Das entfernt die Deinstallation von diesem PC:' } else { 'Diese Änderungen nimmt die Einrichtung an diesem PC vor:' }))
+        $lines.Add($(if ($Removal) { Get-Text 'This is what uninstalling removes from this PC:' } else { Get-Text 'These are the changes the setup makes on this PC:' }))
         foreach ($item in $pending) {
             $lines.Add('')
             $lines.Add(('  {0,2}  {1}' -f $item.Number, $item.Title))
@@ -216,11 +213,11 @@ function Format-SetupPlan {
         }
     }
     else {
-        $lines.Add($(if ($Removal) { 'Auf diesem PC gibt es nichts zu entfernen.' } else { 'Die Einrichtung ändert an diesem PC nichts.' }))
+        $lines.Add($(if ($Removal) { Get-Text 'There is nothing to remove on this PC.' } else { Get-Text 'The setup changes nothing on this PC.' }))
     }
     if ($done.Count -gt 0) {
         $lines.Add('')
-        $lines.Add($(if ($Removal) { 'Das überspringt sie:' } else { 'Schon erledigt, das überspringt sie:' }))
+        $lines.Add($(if ($Removal) { Get-Text 'It skips this:' } else { Get-Text 'Done already, it skips this:' }))
         foreach ($item in $done) { $lines.Add(('  {0,2}  {1}: {2}' -f $item.Number, $item.Title, $item.Note)) }
     }
     $lines -join "`n"

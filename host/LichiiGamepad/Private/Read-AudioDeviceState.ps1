@@ -11,7 +11,7 @@
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
     try { ConvertFrom-AudioDeviceState -Json ([string](Get-Content -LiteralPath $Path -Raw -Encoding UTF8 -ErrorAction Stop)) }
-    catch { throw "$($_.Exception.Message) Datei: $Path" }
+    catch { throw (Get-Text '{0} File: {1}' $_.Exception.Message $Path) }
 }
 
 function Save-AudioDeviceState {

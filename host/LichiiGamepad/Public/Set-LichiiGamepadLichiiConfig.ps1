@@ -63,12 +63,11 @@
         try {
             $devices = @(Get-PlaybackDeviceName -ErrorAction Stop)
             if ($devices -cnotcontains $AudioDevice) {
-                Write-Warning ("Kein aktives Wiedergabegerät heißt genau `"$AudioDevice`". Lichii spielt dann ohne Meldung auf dem Standardgerät. " +
-                    "Aktive Geräte: $($devices -join '; ')")
+                Write-Warning (Get-Text 'No active playback device is called exactly "{0}". Lichii then plays to the default device without a message. Active devices: {1}' $AudioDevice ($devices -join '; '))
             }
         }
         catch {
-            Write-Warning "Die Wiedergabegeräte ließen sich nicht lesen, `"$AudioDevice`" ist ungeprüft: $_"
+            Write-Warning (Get-Text 'The playback devices could not be read, "{0}" is unchecked: {1}' $AudioDevice $_)
         }
     }
 
@@ -77,7 +76,7 @@
         $overrides = @(Get-LichiiGameAudioOverride -GameConfigs (Read-LichiiGameConfig -LichiiConfigPath $config.Path))
         if ($overrides.Count -gt 0) {
             $list = ($overrides | ForEach-Object { "$($_.TitleId): $($_.Device)" }) -join '; '
-            Write-Warning "Diese Spiele legen ihr Tongerät selbst fest und folgen `"$AudioDevice`" nicht: $list. $script:GameAudioOverrideFix"
+            Write-Warning (Get-Text 'These games set their audio device themselves and do not follow "{0}": {1}. {2}' $AudioDevice $list (Get-Text $script:GameAudioOverrideFix))
         }
     }
 
@@ -91,14 +90,14 @@
         $after = Merge-LichiiConfig -Text $after -Section 'Audio' -Setting @{ output_device = $AudioDevice }
     }
 
-    $action = 'Einstellungen für das GamePad schreiben (mit Backup)'
-    if (-not $config.Exists) { $action = 'GamePad-Konfiguration anlegen und Einstellungen für das GamePad schreiben' }
+    $action = Get-Text 'Write the settings for the GamePad (with a backup)'
+    if (-not $config.Exists) { $action = Get-Text 'Create the GamePad configuration and write the settings for the GamePad' }
     if ($config.Exists -and $after -ceq $config.Text) {
-        Write-Information -MessageData 'Lichii ist bereits so eingestellt.' -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'Lichii is set that way already.') -InformationAction Continue
     }
     elseif ($PSCmdlet.ShouldProcess($config.Path, $action)) {
         $backup = Save-LichiiConfigFile -Path $config.Path -Text $after
-        $message = "Gespeichert: $($config.Path)."
+        $message = Get-Text 'Saved: {0}.' $config.Path
         if ($backup) { $message += " Backup: $backup" }
         Write-Information -MessageData $message -InformationAction Continue
     }

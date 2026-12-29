@@ -1,4 +1,4 @@
-﻿// LichiiGamepad-Einrichtung.exe: unpacks the module LichiiGamepad packed into it and opens the window of the setup
+﻿// LichiiGamepad-Setup.exe: unpacks the module LichiiGamepad packed into it and opens the window of the setup
 // (Show-LichiiGamepadSetup) in Windows PowerShell 5.1, which every Windows 10 and 11 has. A double-click is enough.
 // New-ReleasePackage.ps1 builds it with two resources: LichiiGamepad.zip, the ZIP of the release, and
 // LichiiGamepad.version, the version of the module.
@@ -12,14 +12,14 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Lichii auf dem Wii U GamePad: Einrichtung")]
+[assembly: AssemblyTitle("Lichii on the Wii U GamePad: setup")]
 [assembly: AssemblyProduct("lichii-wiiu-gamepad")]
 
 namespace LichiiGamepad
 {
     internal static class SetupLauncher
     {
-        private const string Caption = "Lichii auf dem Wii U GamePad: Einrichtung";
+        private const string Caption = "Lichii on the Wii U GamePad: setup";
 
         [STAThread]
         private static int Main()
@@ -32,7 +32,8 @@ namespace LichiiGamepad
             }
             catch (Exception error)
             {
-                MessageBox.Show("Die Einrichtung ließ sich nicht starten:\n\n" + error.Message, Caption, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                // In both languages: the choice of the language comes with the window.
+                MessageBox.Show("The setup could not start.\nDie Einrichtung ließ sich nicht starten.\n\n" + error.Message, Caption, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 1;
             }
         }
@@ -80,7 +81,7 @@ namespace LichiiGamepad
         {
             using (Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
             {
-                if (stream == null) { throw new InvalidOperationException("Dem Programm fehlt " + name + ". Es ist unvollständig gebaut."); }
+                if (stream == null) { throw new InvalidOperationException("The program lacks " + name + ". Its build is incomplete."); }
                 using (MemoryStream copy = new MemoryStream())
                 {
                     stream.CopyTo(copy);

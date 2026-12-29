@@ -34,15 +34,13 @@
 
     $warnings = @()
     if ($devices.Count -gt 1) {
-        $warnings += ("Es gibt $($devices.Count) Geräte $HardwareId ($(($devices | ForEach-Object { $_.InstanceId }) -join ', ')). " +
-            "Die Einrichtung nutzt $($chosen.InstanceId). Ein weiteres legt etwa der Installer von FxSound an. " +
-            'Das überzählige im Geräte-Manager unter Audio-, Video- und Gamecontroller deinstallieren.')
+        $warnings += Get-Text 'There are {0} devices {1} ({2}). The setup uses {3}. The FxSound installer creates another one, for example. Uninstall the extra one in Device Manager under Sound, video and game controllers.' $devices.Count $HardwareId (($devices | ForEach-Object { $_.InstanceId }) -join ', ') $chosen.InstanceId
     }
     if ($chosen.Problem -ne 0) {
-        $warnings += "Das Gerät $($chosen.InstanceId) meldet im Geräte-Manager den Fehlercode $($chosen.Problem). Dann kommt vermutlich kein Ton an."
+        $warnings += Get-Text 'The device {0} reports error code {1} in Device Manager. Then probably no sound arrives.' $chosen.InstanceId $chosen.Problem
     }
     if ($chosen.DriverVersion -and $chosen.DriverVersion -ne $Version) {
-        $warnings += "Das Gerät $($chosen.InstanceId) nutzt den Treiber $($chosen.DriverVersion), geprüft ist $Version. Die Einrichtung lässt ihn, wie er ist."
+        $warnings += Get-Text 'The device {0} uses driver {1}, tested is {2}. The setup leaves it as it is.' $chosen.InstanceId $chosen.DriverVersion $Version
     }
     [pscustomobject][ordered]@{ Action = 'Reuse'; Device = $chosen; Warnings = $warnings }
 }

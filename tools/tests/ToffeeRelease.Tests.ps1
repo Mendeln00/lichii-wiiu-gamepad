@@ -47,7 +47,46 @@ Describe 'Get-ToffeeReleaseReport' {
         Get-Report -Release $release | Should -Be 'Toffee: v3.0.0 ist aktuell, geprüft und in Benutzung.'
     }
 
+    It 'takes the builds of the fork, which are pre-releases, by number and after the release they start from' {
+        $release = (Get-Release 'v3.0.0-lichii.2' -Prerelease), (Get-Release 'v3.0.0-lichii.10' -Prerelease), (Get-Release 'v0.2.2-lichii.2' -Prerelease), (Get-Release 'v3.0.0')
+
+        Get-Report -Release $release -Tested '3.0.0-lichii.10' -Installed '3.0.0-lichii.10' |
+            Should -Be 'Toffee: v3.0.0-lichii.10 ist aktuell, geprüft und in Benutzung.'
+        Get-Report -Release $release -Tested '3.0.0-lichii.2' | Should -Match 'Neuestes Release ist v3\.0\.0-lichii\.10, am GamePad geprüft ist v3\.0\.0-lichii\.2'
+    }
+
     It 'says so when GitHub lists no release' {
         Get-Report -Release @() | Should -Be 'Toffee: GitHub nennt kein Release.'
+    }
+}
+
+Describe 'Get-ToffeeRunReport' {
+    BeforeAll {
+        # A run as GitHub's API returns it.
+        function Get-Run([object]$At = '2026-12-24T04:23:00Z', [string]$Conclusion = 'success', [string]$Status = 'completed') {
+            [pscustomobject]@{ status = $Status; conclusion = $Conclusion; run_started_at = $At; html_url = 'https://example.invalid/run' }
+        }
+        function Get-RunReport([object[]]$Run) {
+            Get-ToffeeRunReport -Run $Run -Repository 'owner/fork' -Workflow 'build.yml' -Now ([datetime]::new(2026, 12, 24, 12, 0, 0, [DateTimeKind]::Utc))
+        }
+    }
+
+    It 'says nothing when the last run went through' {
+        Get-RunReport (Get-Run) | Should -BeNullOrEmpty
+    }
+
+    It 'names a failed run, also while another one is going' {
+        Get-RunReport (Get-Run -Conclusion 'failure') | Should -BeLike '*endete mit "failure": https://example.invalid/run*'
+        Get-RunReport (Get-Run -Status 'in_progress' -Conclusion ''), (Get-Run -At '2026-12-23T04:23:00Z' -Conclusion 'failure') | Should -BeLike '*endete mit "failure"*'
+    }
+
+    It 'says when the schedule stopped, with the time as text or as DateTime' {
+        foreach ($at in '2026-12-20T04:23:00Z', [datetime]::new(2026, 12, 20, 4, 23, 0, [DateTimeKind]::Utc)) {
+            Get-RunReport (Get-Run -At $at) | Should -BeLike '*Kein Lauf seit 20.12.2026*gh workflow enable build.yml -R owner/fork'
+        }
+    }
+
+    It 'says so when nothing has run yet' {
+        Get-RunReport @() | Should -BeLike '*Noch kein Lauf*'
     }
 }

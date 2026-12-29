@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
     # The DSU test server of research/tools (Start-DsuTestServer.ps1), here as a library.
     if (-not ('DsuProbe.Server' -as [type])) {
         Add-Type -Path (Join-Path $PSScriptRoot '..\..\research\tools\DsuProbe.cs')

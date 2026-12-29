@@ -24,17 +24,17 @@
     $plan = [pscustomobject][ordered]@{ Parameter = $null; Part = @(); Notes = @() }
     $devices = @($Device | Where-Object { $null -ne $_ })
     if ($devices.Count -eq 0) {
-        if ($PackageInfSha256.Count -gt 0) { $plan.Notes += 'Der Anzeigetreiber ist schon entfernt.' }
+        if ($PackageInfSha256.Count -gt 0) { $plan.Notes += Get-Text 'The display driver has been removed already.' }
         return $plan
     }
     if ($PackageInfSha256.Count -eq 0 -or $PackageInfSha256 -notcontains $InstalledInfSha256) {
-        $plan.Notes += 'Den Anzeigetreiber hat nicht die Einrichtung installiert. Er bleibt.'
+        $plan.Notes += Get-Text 'The setup did not install the display driver. It stays.'
         return $plan
     }
     $ids = @($devices | ForEach-Object { $_.InstanceId })
     $inf = $devices[0].InfName
     $plan.Parameter = @{ InstanceId = $ids; InfName = $inf; InfSha256 = $InstalledInfSha256 }
-    $plan.Part = @($ids | ForEach-Object { "Gerät $_" }) + @("Treiber $inf", "Einstellungen in $($script:DisplayDriverSettingPath)")
+    $plan.Part = @($ids | ForEach-Object { Get-Text 'device {0}' $_ }) + @((Get-Text 'driver {0}' $inf), (Get-Text 'settings in {0}' $script:DisplayDriverSettingPath))
     $plan
 }
 
@@ -58,7 +58,7 @@ function Select-SetupDataItem {
         [switch]$KeepSettings
     )
 
-    $program = '^(Toffee|audio-driver|display-driver|Modul|LichiiGamepadWatcher\.exe|setup(\.\d+)?\.log|watcher\.log(\.1)?)$'
+    $program = '^(Toffee|audio-driver|display-driver|Modul|LichiiGamepadWatcher\.exe|setup(\.\d+)?\.log|language\.txt|watcher\.log(\.1)?)$'
     $setting = '^((game-profiles\.json|lichii-gamepad\.ini)(\.\d{8}-\d{6}\.bak)?|watcher\.json|last-played\.json|setup\.json)$'
     $result = [pscustomobject][ordered]@{ Remove = @(); Keep = @(); Other = @() }
     foreach ($item in $Name) {
@@ -99,28 +99,28 @@ function Get-SetupRemovalPlan {
     $check.Status = 'ReadOnly'
     $check
 
-    $watcher = if ($State.WatcherPresent) { 'Den Wächter beenden, seine Aufgabe, seinen Starter und die Verknüpfung "Wii U GamePad koppeln" im Startmenü entfernen.' } else { '' }
-    & $step 2 'Watcher' @($watcher) 'Es ist kein Wächter angemeldet.'
+    $watcher = if ($State.WatcherPresent) { Get-Text 'Stop the watcher, remove its task, its starter and the shortcut to pair the GamePad from the start menu.' } else { '' }
+    & $step 2 'Watcher' @($watcher) (Get-Text 'No watcher is registered.')
 
     $driver = @()
-    if (@($State.AudioPart).Count -gt 0) { $driver += "Das Tongerät entfernen: $($State.AudioPart -join ', ')." }
-    if (@($State.DisplayPart).Count -gt 0) { $driver += "Den Anzeigetreiber entfernen: $($State.DisplayPart -join ', '). Damit verschwindet die Spielanzeige, auch für die Toffee-App." }
+    if (@($State.AudioPart).Count -gt 0) { $driver += Get-Text 'Remove the audio device: {0}.' ($State.AudioPart -join ', ') }
+    if (@($State.DisplayPart).Count -gt 0) { $driver += Get-Text 'Remove the display driver: {0}. This also removes the game display, for the Toffee app too.' ($State.DisplayPart -join ', ') }
     $notes = @($State.DriverNote | Where-Object { $_ })
-    if ($driver.Count -gt 0) { $driver += 'Windows fragt dafür einmal nach (UAC).' ; $driver += $notes }
-    $none = if ($notes.Count -gt 0) { $notes -join ' ' } else { 'Die Einrichtung hat keinen Treiber installiert.' }
+    if ($driver.Count -gt 0) { $driver += Get-Text 'Windows asks once for that (UAC).' ; $driver += $notes }
+    $none = if ($notes.Count -gt 0) { $notes -join ' ' } else { Get-Text 'The setup installed no driver.' }
     & $step 3 'Driver' $driver $none
 
     $files = @($State.InputProfile | Where-Object { $_ })
-    if ($State.KeepSettings) { & $step 4 'InputProfile' @() 'Das Eingabeprofil bleibt, wie gewünscht.' }
+    if ($State.KeepSettings) { & $step 4 'InputProfile' @() (Get-Text 'The input profile stays, as requested.') }
     else {
-        $change = if ($files.Count -gt 0) { "Das Eingabeprofil des GamePads in Lichii löschen: $($files -join ', '). Lichiis eigene Einstellungen bleiben." } else { '' }
-        & $step 4 'InputProfile' @($change) 'In Lichii liegt kein Eingabeprofil des GamePads.'
+        $change = if ($files.Count -gt 0) { Get-Text 'Delete the GamePad''s input profile in Lichii: {0}. Lichii''s own settings stay.' ($files -join ', ') } else { '' }
+        & $step 4 'InputProfile' @($change) (Get-Text 'There is no input profile of the GamePad in Lichii.')
     }
 
     $data = @()
-    if (@($State.DataRemove).Count -gt 0) { $data += "In $($State.DataPath) löschen: $($State.DataRemove -join ', ')." }
-    if (@($State.DataKeep).Count -gt 0 -and $data.Count -gt 0) { $data += "Dort bleiben: $($State.DataKeep -join ', ')." }
-    & $step 5 'Data' $data "In $($State.DataPath) liegt nichts von der Einrichtung."
+    if (@($State.DataRemove).Count -gt 0) { $data += Get-Text 'Delete in {0}: {1}.' $State.DataPath ($State.DataRemove -join ', ') }
+    if (@($State.DataKeep).Count -gt 0 -and $data.Count -gt 0) { $data += Get-Text 'These stay there: {0}.' ($State.DataKeep -join ', ') }
+    & $step 5 'Data' $data (Get-Text 'There is nothing from the setup in {0}.' $State.DataPath)
 }
 
 function Remove-SetupData {
@@ -153,7 +153,7 @@ function Remove-SetupData {
             catch {
                 # A program that just ended may hold its file a moment longer.
                 if ($i -ge 25) {
-                    throw "$target ließ sich nicht löschen: $($_.Exception.Message) Offene Ordner und Programme daraus schließen, das Programm der Einrichtung neu starten und erneut deinstallieren."
+                    throw (Get-Text '{0} could not be deleted: {1} Close folders and programs that are open from there, start the setup program again and uninstall once more.' $target $_.Exception.Message)
                 }
                 Start-Sleep -Milliseconds 200
             }

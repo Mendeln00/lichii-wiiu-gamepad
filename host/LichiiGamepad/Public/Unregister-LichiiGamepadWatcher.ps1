@@ -25,15 +25,16 @@
         $task = Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue
         # The task from before #170 has a name for the whole PC. Another account's one stays.
         if ($task -and $name -eq $script:LegacyWatcherTaskName -and -not (Test-OwnScheduledTask -Task $task)) { continue }
-        if ($task -and $PSCmdlet.ShouldProcess($name, 'Aufgabe entfernen')) {
+        if ($task -and $PSCmdlet.ShouldProcess($name, (Get-Text 'Remove the task'))) {
             Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false
         }
     }
-    $shortcut = Get-PairingShortcutPath
-    if ((Test-Path -LiteralPath $shortcut) -and $PSCmdlet.ShouldProcess($shortcut, 'Verknüpfung zum Koppeln des GamePads löschen')) {
-        Remove-Item -LiteralPath $shortcut -Force -ErrorAction Stop
+    foreach ($shortcut in @(Get-PairingShortcutPath) + @(Get-PairingShortcutPath -Other)) {
+        if ((Test-Path -LiteralPath $shortcut) -and $PSCmdlet.ShouldProcess($shortcut, (Get-Text 'Delete the shortcut to pair the GamePad'))) {
+            Remove-Item -LiteralPath $shortcut -Force -ErrorAction Stop
+        }
     }
-    if ((Test-Path -LiteralPath $starter) -and $PSCmdlet.ShouldProcess($starter, 'Starter löschen')) {
+    if ((Test-Path -LiteralPath $starter) -and $PSCmdlet.ShouldProcess($starter, (Get-Text 'Delete the starter'))) {
         # The starter ends right after the watcher it waits for.
         for ($i = 0; ; $i++) {
             try {
@@ -47,6 +48,6 @@
         }
     }
     if (-not $WhatIfPreference) {
-        Write-Information -MessageData "Wächter entfernt. Einstellungen und Log bleiben in $folder." -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'Watcher removed. Settings and log stay in {0}.' $folder) -InformationAction Continue
     }
 }

@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
     $module = Get-Module LichiiGamepad
     $script:ConvertLine = & $module { Get-Command ConvertFrom-ToffeeLine }
     $script:NewWatcher = & $module { Get-Command New-WatcherState }
@@ -2693,7 +2694,7 @@ Describe 'Stop-LichiiGamepadWatcher' {
         try {
             # The watcher in its own process takes the names of the tests too.
             $command = "Import-Module '$module'; " +
-            "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName'; `$script:PortRequestName = '$script:TestPortName' }; " +
+            "& (Get-Module LichiiGamepad) { Set-TextLanguage de; `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName'; `$script:PortRequestName = '$script:TestPortName' }; " +
             "Start-LichiiGamepadWatcher -ConfigPath '$config'"
             $watcher = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
                 '-NoProfile', '-NonInteractive', '-Command', "`"$command`"")
@@ -2736,7 +2737,7 @@ Describe 'Start-LichiiGamepadPairing' {
         function Invoke-TestWatcher([string]$ScenarioFile) {
             $module = Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1'
             $command = "Import-Module '$module'; " +
-            "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName'; `$script:PortRequestName = '$script:TestPortName' }; " +
+            "& (Get-Module LichiiGamepad) { Set-TextLanguage de; `$script:WatcherMutexName = '$script:TestMutexName'; `$script:WatcherStopName = '$script:TestStopName'; `$script:PortRequestName = '$script:TestPortName' }; " +
             "Start-LichiiGamepadWatcher -ConfigPath '$script:PairConfig'"
             $watcher = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
                 '-NoProfile', '-NonInteractive', '-Command', "`"$command`"")
@@ -2816,7 +2817,7 @@ print {"event":"status","message":"x","ready":false}
         $script:PairWatcher = Invoke-TestWatcher $script:PairScenario
         $module = Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1'
         $command = "Import-Module '$module'; " +
-        "& (Get-Module LichiiGamepad) { `$script:WatcherMutexName = '$script:TestMutexName'; `$script:PortRequestName = '$script:TestPortName' }; " +
+        "& (Get-Module LichiiGamepad) { Set-TextLanguage de; `$script:WatcherMutexName = '$script:TestMutexName'; `$script:PortRequestName = '$script:TestPortName' }; " +
         "Start-LichiiGamepadPairing -ConfigPath '$script:PairConfig' -Confirm:`$false"
         $window = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList @(
             '-NoProfile', '-NonInteractive', '-Command', "`"$command`"")

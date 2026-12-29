@@ -81,7 +81,7 @@ Describe 'Get-ReleaseVersion' {
         $release.Version | Should -BeExactly '0.1.0'
         $release.Tag | Should -BeExactly 'v0.1.0'
         $release.Package | Should -BeExactly 'lichii-wiiu-gamepad-0.1.0.zip'
-        $release.SetupProgram | Should -BeExactly 'LichiiGamepad-Einrichtung-0.1.0.exe'
+        $release.SetupProgram | Should -BeExactly 'LichiiGamepad-Setup-0.1.0.exe'
     }
 
     It 'marks <Version> as pre-release: <Prerelease>' -ForEach @(

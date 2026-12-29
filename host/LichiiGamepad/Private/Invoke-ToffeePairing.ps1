@@ -44,14 +44,13 @@
                 $events.Add($toffeeEvent.Event)
                 switch ($toffeeEvent.Event) {
                     'pair' {
-                        Write-Information -MessageData 'Die Brücke startet neu und wartet auf ein GamePad.' -InformationAction Continue
+                        Write-Information -MessageData (Get-Text 'The bridge restarts and waits for a GamePad.') -InformationAction Continue
                     }
                     'pairing' {
-                        Write-Information -MessageData ("`n    Symbole:  $(ConvertTo-PairingCode -Code ([string]$toffeeEvent.Code))`n`n" +
-                            'Jetzt SYNC hinten am GamePad drücken und diese Symbole am GamePad eingeben.') -InformationAction Continue
+                        Write-Information -MessageData (Get-Text "`n    Symbols:  {0}`n`nNow press SYNC on the back of the GamePad and enter these symbols on the GamePad." $(ConvertTo-PairingCode -Code ([string]$toffeeEvent.Code))) -InformationAction Continue
                     }
                     'paired' {
-                        Write-Information -MessageData 'Das GamePad ist gekoppelt.' -InformationAction Continue
+                        Write-Information -MessageData (Get-Text 'The GamePad is paired.') -InformationAction Continue
                     }
                 }
                 if ($toffeeEvent.Event -eq 'paired') { break }
@@ -73,7 +72,7 @@
                 $toffee.Process.Kill()
                 $null = $toffee.Process.WaitForExit(5000)
             }
-            catch { Write-Verbose "toffee-cli ließ sich nicht beenden: $($_.Exception.Message)" }
+            catch { Write-Verbose (Get-Text 'toffee-cli could not be ended: {0}' $_.Exception.Message) }
         }
         if ($toffee.ErrorTask.Wait(1000)) { $errorText = [string]$toffee.ErrorTask.Result }
         $toffee.Process.Dispose()

@@ -22,14 +22,12 @@ function Request-BridgePort {
     $request = [System.Threading.EventWaitHandle]::new($false, [System.Threading.EventResetMode]::ManualReset, $script:PortRequestName, [ref]$created)
     $granted = $false
     try {
-        if (-not $created) { throw 'Es läuft schon eine Kopplung in einem anderen Fenster.' }
+        if (-not $created) { throw (Get-Text 'A pairing is already going on in another window.') }
         $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
         # A watcher that ends meanwhile answers no more, but its toffee-cli has ended with it.
         while ((Test-WatcherRunning) -and -not $request.WaitOne(250)) {
             if ([DateTime]::UtcNow -lt $deadline) { continue }
-            throw ("Der Wächter hat den Port der Brücke in $TimeoutSeconds s nicht freigegeben. Gekoppelt wurde nichts. " +
-                'Läuft der Wächter noch mit einer älteren Version des Moduls, ihn neu starten. ' +
-                'Den Befehl in einem Fenster ohne Adminrechte ausführen.')
+            throw (Get-Text 'The watcher did not free the port of the bridge within {0} s. Nothing was paired. If the watcher still runs with an older version of the module, restart it. Run the command in a window without admin rights.' $TimeoutSeconds)
         }
         $granted = $true
         $request
@@ -102,6 +100,6 @@ function Stop-AbandonedPairing {
         }
     }
     # The watcher goes on: while the port is busy it tries again on its own (#194).
-    catch { Write-Verbose "toffee-cli pair ließ sich nicht beenden: $($_.Exception.Message)" }
+    catch { Write-Verbose (Get-Text 'toffee-cli pair could not be ended: {0}' $_.Exception.Message) }
     $stopped
 }

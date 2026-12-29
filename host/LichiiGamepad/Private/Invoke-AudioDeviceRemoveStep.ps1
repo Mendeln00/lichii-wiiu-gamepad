@@ -27,15 +27,15 @@
         param([string]$What, [string[]]$Arguments)
         $command = Invoke-SystemCommand -FilePath 'pnputil.exe' -ArgumentList $Arguments
         if ($command.ExitCode -eq 3010) { $result.RebootRequired = $true }
-        elseif ($command.ExitCode -ne 0) { throw "$What ließ sich nicht entfernen (pnputil, Exitcode $($command.ExitCode)): $($command.Output)" }
+        elseif ($command.ExitCode -ne 0) { throw (Get-Text '{0} could not be removed (pnputil, exit code {1}): {2}' $What $command.ExitCode $command.Output) }
     }
 
     foreach ($id in @($InstanceId | Where-Object { $_ })) {
-        & $run "Das Gerät $id" @('/remove-device', $id)
+        & $run (Get-Text 'The device {0}' $id) @('/remove-device', $id)
         $result.RemovedDevice = $true
     }
     if ($InfName -and $InfSha256 -and (Get-InstalledInfHash -InfName $InfName) -eq $InfSha256) {
-        & $run "Der Treiber $InfName" @('/delete-driver', $InfName, '/uninstall')
+        & $run (Get-Text 'The driver {0}' $InfName) @('/delete-driver', $InfName, '/uninstall')
         $result.DeletedDriver = $true
     }
     $result

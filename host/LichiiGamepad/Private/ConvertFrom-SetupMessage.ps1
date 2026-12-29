@@ -21,10 +21,10 @@
         [switch]$Pairing
     )
 
-    if ($Pairing) { return 'Port freigeben', 'GamePad koppeln' }
-    if ($Calibration) { return 'GamePad verbinden', 'Sticks ruhen lassen', 'Sticks messen', 'Werte speichern' }
-    if ($Removal) { return 'PC prüfen', 'Wächter', 'Treiber', 'Eingabeprofil', 'Dateien' }
-    'PC prüfen', 'Brücke laden', 'Board flashen', 'GamePad koppeln', 'Tongerät', 'Lichii einstellen', 'Spielprofile', 'Spielanzeige', 'Wächter', 'Diagnose'
+    if ($Pairing) { return (Get-Text 'Free the port'), (Get-Text 'Pair GamePad') }
+    if ($Calibration) { return (Get-Text 'Connect GamePad'), (Get-Text 'Leave sticks alone'), (Get-Text 'Measure sticks'), (Get-Text 'Save values') }
+    if ($Removal) { return (Get-Text 'Check PC'), (Get-Text 'Watcher'), (Get-Text 'Drivers'), (Get-Text 'Input profile'), (Get-Text 'Files') }
+    (Get-Text 'Check PC'), (Get-Text 'Download bridge'), (Get-Text 'Flash board'), (Get-Text 'Pair GamePad'), (Get-Text 'Audio device'), (Get-Text 'Set up Lichii'), (Get-Text 'Game profiles'), (Get-Text 'Game display'), (Get-Text 'Watcher'), (Get-Text 'Diagnosis')
 }
 
 function ConvertFrom-SetupMessage {
@@ -51,14 +51,14 @@ function ConvertFrom-SetupMessage {
     param([Parameter(Mandatory)][AllowEmptyString()][string]$Text)
 
     $trimmed = $Text.Trim("`r", "`n")
-    $header = [regex]::Match($trimmed, '^\s*== Schritt (\d+) von (\d+): (.+?) ==\s*?(?:\r?\n([\s\S]+))?$')
+    $header = [regex]::Match($trimmed, '^\s*== (?:Step|Schritt) (\d+) (?:of|von) (\d+): (.+?) ==\s*?(?:\r?\n([\s\S]+))?$')
     if ($header.Success) {
         return [pscustomobject][ordered]@{
             Kind = 'Step'; Number = [int]$header.Groups[1].Value; Total = [int]$header.Groups[2].Value; Title = $header.Groups[3].Value
             Detail = $header.Groups[4].Value.Trim(); Text = $trimmed.Trim()
         }
     }
-    $measuring = [regex]::Match($trimmed, '^Schritt ([1-3]) von 3: (.+)$')
+    $measuring = [regex]::Match($trimmed, '^(?:Step|Schritt) ([1-3]) (?:of|von) 3: (.+)$')
     if ($measuring.Success) {
         $titles = @(Get-SetupStepTitle -Calibration)
         $number = [int]$measuring.Groups[1].Value + 1
@@ -66,18 +66,18 @@ function ConvertFrom-SetupMessage {
         $detail = $measuring.Groups[2].Value.Trim()
         return [pscustomobject][ordered]@{
             Kind = 'Step'; Number = $number; Total = $titles.Count; Title = $title; Detail = $detail
-            Text = "== Schritt $number von $($titles.Count): $title ==`n$detail"
+            Text = (Get-Text "== Step {0} of {1}: {2} ==`n{3}" $number $titles.Count $title $detail)
         }
     }
-    $press = [regex]::Match($trimmed, '^\s*(Runde \d+ von \d+, Pfeil \d+ von \d+):\s+(\S)\s+(\S)(.+)$')
+    $press = [regex]::Match($trimmed, '^\s*((?:Round|Runde) \d+ (?:of|von) \d+, (?:arrow|Pfeil) \d+ (?:of|von) \d+):\s+(\S)\s+(\S)(.+)$')
     if ($press.Success) {
         return [pscustomobject][ordered]@{
             Kind = 'Arrow'; Arrow = $press.Groups[2].Value; Progress = $press.Groups[1].Value
             Detail = $press.Groups[3].Value.ToUpperInvariant() + $press.Groups[4].Value.TrimEnd(); Text = $trimmed
         }
     }
-    if ($trimmed -match '^Stick\s+Wert\s+Alt\s+Neu\s') { return [pscustomobject][ordered]@{ Kind = 'Result'; Text = $trimmed } }
-    $pairing = [regex]::Match($trimmed, '(?m)^\s*Symbole:\s*(.+?)\s*$')
+    if ($trimmed -match '^Stick\s+(?:Value\s+Old\s+New|Wert\s+Alt\s+Neu)\s') { return [pscustomobject][ordered]@{ Kind = 'Result'; Text = $trimmed } }
+    $pairing = [regex]::Match($trimmed, '(?m)^\s*(?:Symbols|Symbole):\s*(.+?)\s*$')
     if ($pairing.Success) {
         $symbols = $pairing.Groups[1].Value
         $names = ''
@@ -160,15 +160,15 @@ function Get-SetupOption {
     param([Parameter(Mandatory)][ValidateSet('Repair', 'Remove')][string]$Action)
 
     $option = { param($Id, $Step, $Text) [pscustomobject][ordered]@{ Id = $Id; Step = $Step; Text = $Text } }
-    if ($Action -eq 'Remove') { return & $option 'KeepSettings' 0 'Spielprofile und Einstellungen für eine spätere Einrichtung behalten' }
-    & $option 'Pair' 4 'GamePad neu koppeln: Es verbindet sich nicht, etwa nach der Wii U'
-    & $option 'Flash' 3 'Board neu flashen: Das Board reagiert nicht'
-    & $option 'AudioDevice' 5 'Tongerät neu einrichten: Am GamePad kommt kein Ton an'
-    & $option 'DisplayDriver' 8 'Anzeigetreiber neu installieren: Das GamePad zeigt kein Bild'
-    & $option 'GameProfiles' 7 'Spielprofile neu anlegen: Spiele fehlen oder liegen jetzt woanders'
-    & $option 'LichiiConfig' 6 'Lichii am GamePad zurücksetzen: Grafik oder Steuerung sind verstellt'
-    & $option 'Watcher' 9 'Wächter neu anmelden: Am GamePad erscheinen keine Spiele, oder das gewählte startet nicht'
-    & $option 'StickCalibration' 0 'Sticks kalibrieren: Ein Stick wandert, oder die Figur rennt in eine Richtung nicht'
+    if ($Action -eq 'Remove') { return & $option 'KeepSettings' 0 (Get-Text 'Keep game profiles and settings for a later setup') }
+    & $option 'Pair' 4 (Get-Text 'Pair the GamePad again: it does not connect, for example after the Wii U')
+    & $option 'Flash' 3 (Get-Text 'Flash the board anew: the board does not respond')
+    & $option 'AudioDevice' 5 (Get-Text 'Set up the audio device anew: no sound arrives on the GamePad')
+    & $option 'DisplayDriver' 8 (Get-Text 'Reinstall the display driver: the GamePad shows no picture')
+    & $option 'GameProfiles' 7 (Get-Text 'Create the game profiles anew: games are missing or have moved')
+    & $option 'LichiiConfig' 6 (Get-Text 'Reset Lichii on the GamePad: graphics or controls are messed up')
+    & $option 'Watcher' 9 (Get-Text 'Register the watcher anew: no games appear on the GamePad, or the chosen one does not start')
+    & $option 'StickCalibration' 0 (Get-Text 'Calibrate the sticks: a stick drifts, or the character does not run in one direction')
 }
 
 function Get-SetupOptionConflict {

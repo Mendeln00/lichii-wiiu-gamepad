@@ -59,8 +59,7 @@
         $entry[$key] = Get-LichiiSetting -Section $controls -Key "$prefix$key" -Default ''
         $current[$key] = Get-LichiiStickCalibration -Value $entry[$key]
         if ($null -eq $current[$key]) {
-            throw ('Spieler 1 nutzt für die Sticks nicht das DSU-Pad der Brücke. ' +
-                'Zuerst Set-LichiiGamepadLichiiConfig und Set-LichiiGamepadInputProfile ausführen, dann erneut.')
+            throw (Get-Text 'Player 1 does not use the DSU pad of the bridge for the sticks. First run Set-LichiiGamepadLichiiConfig and Set-LichiiGamepadInputProfile, then try again.')
         }
     }
 
@@ -92,7 +91,7 @@
         $servers = @($setting -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
         $serverIndex = [int][Math]::Floor($pad / 4)
         if ($serverIndex -ge $servers.Count) {
-            throw "Spieler 1 nutzt Pad $pad, aber udp_input_servers nennt nur $($servers.Count) DSU-Server (`"$setting`"). Set-LichiiGamepadInputProfile erneut ausführen."
+            throw (Get-Text 'Player 1 uses pad {0}, but udp_input_servers names only {1} DSU servers ("{2}"). Run Set-LichiiGamepadInputProfile again.' $pad $servers.Count $setting)
         }
 
         $run = Measure-GamepadStick -DsuServer $servers[$serverIndex] -Slot ($pad % 4) -Rounds $Rounds
@@ -104,11 +103,12 @@
     }
 
     # Old and new values, each stick with Lichii's defaults for what it does not set.
-    Write-Information -MessageData 'Schritt 3 von 3: Ergebnis, alte und neue Werte.' -InformationAction Continue
+    Write-Information -MessageData (Get-Text 'Step 3 of 3: Result, old and new values.') -InformationAction Continue
     $percent = { param([double]$Value) '{0:N1} %' -f ($Value * 100) }
     $centre = { param($Calibration) 'x {0:+0.0;-0.0;0.0} %, y {1:+0.0;-0.0;0.0} %' -f (-100 * $Calibration.OffsetX), (-100 * $Calibration.OffsetY) }
+    $row = { param($Stick, $Value, $Old, $New) [pscustomobject][ordered]@{ (Get-Text 'Stick') = $Stick; (Get-Text 'Value') = $Value; (Get-Text 'Old') = $Old; (Get-Text 'New') = $New } }
     $rows = foreach ($key in $sticks.Keys) {
-        $name = @{ lstick = 'Links'; rstick = 'Rechts' }[$key]
+        $name = @{ lstick = (Get-Text 'Left'); rstick = (Get-Text 'Right') }[$key]
         $old = [pscustomobject]@{
             OffsetX  = [double](Get-ConfigValue -Table $current[$key] -Key 'OffsetX' -Default 0.0)
             OffsetY  = [double](Get-ConfigValue -Table $current[$key] -Key 'OffsetY' -Default 0.0)
@@ -117,28 +117,26 @@
         }
         $next = $new[$key]
         if ($null -eq $next) { $next = [pscustomobject]@{ OffsetX = 0.0; OffsetY = 0.0; Deadzone = $limit.DefaultDeadzone; Range = $limit.DefaultRange } }
-        [pscustomobject]@{ Stick = $name; Wert = 'Mitte'; Alt = & $centre $old; Neu = & $centre $next }
-        [pscustomobject]@{ Stick = $name; Wert = 'Deadzone'; Alt = & $percent $old.Deadzone; Neu = & $percent $next.Deadzone }
-        [pscustomobject]@{ Stick = $name; Wert = 'Bereich'; Alt = '{0:N2}' -f $old.Range; Neu = '{0:N2}' -f $next.Range }
+        & $row $name (Get-Text 'Center') (& $centre $old) (& $centre $next)
+        & $row $name 'Deadzone' (& $percent $old.Deadzone) (& $percent $next.Deadzone)
+        & $row $name (Get-Text 'Range') ('{0:N2}' -f $old.Range) ('{0:N2}' -f $next.Range)
         if ($measured.ContainsKey($key)) {
             # How far the measured rest values lie from the centre Lichii used so far.
             $rest = $run.Sticks[$sticks[$key]].Rest.ToArray()
             $before = (Measure-LichiiStickRadius -Point $rest -OffsetX $old.OffsetX -OffsetY $old.OffsetY | Measure-Object -Maximum).Maximum
-            [pscustomobject]@{ Stick = $name; Wert = 'Rückstellfehler'; Alt = & $percent $before; Neu = & $percent $measured[$key].ReturnError }
+            & $row $name (Get-Text 'Return error') (& $percent $before) (& $percent $measured[$key].ReturnError)
         }
     }
     Write-Information -MessageData (($rows | Format-Table -AutoSize | Out-String).TrimEnd()) -InformationAction Continue
 
     foreach ($key in @($measured.Keys | Sort-Object)) {
         $result = $measured[$key]
-        $name = @{ lstick = 'Linker Stick'; rstick = 'Rechter Stick' }[$key]
+        $name = @{ lstick = (Get-Text 'Left stick'); rstick = (Get-Text 'Right stick') }[$key]
         if ($result.Rating -eq 'Drift') {
-            Write-Warning ("$name`: Rückstellfehler $(& $percent $result.ReturnError). Lichiis Deadzone ist ein Kreis, und mehr als " +
-                "$(& $percent $limit.DeadzoneMax) setzt dieser Befehl nicht: Manche Ruhelagen liegen außerhalb, dort bleibt im Spiel Drift.")
+            Write-Warning (Get-Text '{0}: return error {1}. Lichii''s deadzone is a circle, and this command sets no more than {2}: some resting positions lie outside, there the game keeps drifting.' $name $(& $percent $result.ReturnError) $(& $percent $limit.DeadzoneMax))
         }
         elseif ($result.Rating -eq 'Imprecise') {
-            Write-Warning ("$name`: Rückstellfehler $(& $percent $result.ReturnError). Der Stick federt ungenau zurück, " +
-                "kleine Bewegungen gehen in der Deadzone von $(& $percent $result.Deadzone) verloren.")
+            Write-Warning (Get-Text '{0}: return error {1}. The stick does not spring back precisely, small movements get lost in the deadzone of {2}.' $name $(& $percent $result.ReturnError) $(& $percent $result.Deadzone))
         }
     }
 
@@ -167,22 +165,22 @@
     }
 
     if (-not $configChanged -and -not $profileChanged) {
-        Write-Information -MessageData 'Die Sticks sind bereits so eingestellt.' -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'The sticks are set that way already.') -InformationAction Continue
         return
     }
 
     $target = @($profileFile, $config.Path | Where-Object { $_ }) -join '; '
-    $action = 'Stick-Kalibrierung für Spieler 1 speichern (mit Backup)'
-    if ($Reset) { $action = 'Stick-Kalibrierung entfernen, Lichiis Standard gilt wieder (mit Backup)' }
+    $action = Get-Text 'Save the stick calibration for player 1 (with a backup)'
+    if ($Reset) { $action = Get-Text 'Remove the stick calibration, Lichii''s default applies again (with a backup)' }
     if ($PSCmdlet.ShouldProcess($target, $action)) {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
         $backups = @()
         if ($profileChanged) { $backups += @(Save-LichiiConfigFile -Path $profileFile -Text $profileAfter -Stamp $stamp) }
         if ($configChanged) { $backups += @(Save-LichiiConfigFile -Path $config.Path -Text $configAfter -Stamp $stamp) }
         $backups = @($backups | Where-Object { $_ })
-        $message = 'Gespeichert: Stick-Kalibrierung für Spieler 1.'
-        if ($Reset) { $message = 'Zurückgestellt: Für die Sticks gilt wieder Lichiis Standard.' }
-        if (-not $profileFile) { $message += ' Ein Eingabeprofil fand sich nicht, nur die GamePad-Konfiguration ist geändert.' }
+        $message = Get-Text 'Saved: stick calibration for player 1.'
+        if ($Reset) { $message = Get-Text 'Reset: Lichii''s default applies to the sticks again.' }
+        if (-not $profileFile) { $message += Get-Text ' No input profile was found, only the GamePad configuration has changed.' }
         if ($backups.Count -gt 0) { $message += " Backup: $($backups -join '; ')" }
         Write-Information -MessageData $message -InformationAction Continue
     }

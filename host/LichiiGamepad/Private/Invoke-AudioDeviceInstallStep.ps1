@@ -25,12 +25,11 @@
     $audio = (Read-BillOfMaterials).Audio
     # The folder belongs to the user; check right before the driver goes into the driver store.
     if (-not (Test-AudioDriverPackage -Path $PackagePath -Audio $audio)) {
-        throw "Das Treiberpaket in $PackagePath ist nicht mehr das geprüfte. Es wurde nichts installiert. Save-LichiiGamepadAudioDriver erneut ausführen."
+        throw (Get-Text 'The driver package in {0} is no longer the checked one. Nothing was installed. Run Save-LichiiGamepadAudioDriver again.' $PackagePath)
     }
     $existing = @(Get-AudioDriverDevice -HardwareId $HardwareId)
     if ($existing.Count -gt 0) {
-        throw ("Inzwischen gibt es ein Gerät $HardwareId ($(($existing | ForEach-Object { $_.InstanceId }) -join ', ')). Es wurde kein weiteres angelegt. " +
-            'Install-LichiiGamepadAudioDevice erneut ausführen, dann nutzt es dieses Gerät mit.')
+        throw (Get-Text 'There is a device {0} by now ({1}). No further one was created. Run Install-LichiiGamepadAudioDevice again, then it uses this device.' $HardwareId (($existing | ForEach-Object { $_.InstanceId }) -join ', '))
     }
 
     $inf = @(Get-AudioDriverFile -Audio $audio | Where-Object { $_.Kind -eq 'Driver' -and $_.Name -like '*.inf' })[0].Name
@@ -44,6 +43,6 @@
         InfSha256          = if ($null -ne $device -and $device.InfName) { Get-InstalledInfHash -InfName $device.InfName } else { $null }
         RebootRequired     = [bool]$node.RebootRequired
         PowerOverride      = $power.ExitCode -eq 0
-        PowerOverrideError = if ($power.ExitCode -ne 0) { "Exitcode $($power.ExitCode): $($power.Output)" } else { $null }
+        PowerOverrideError = if ($power.ExitCode -ne 0) { Get-Text 'exit code {0}: {1}' $power.ExitCode $power.Output } else { $null }
     }
 }

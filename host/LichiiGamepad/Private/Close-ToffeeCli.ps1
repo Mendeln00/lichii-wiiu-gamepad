@@ -19,10 +19,10 @@
     }
     catch {
         # Windows refuses to end a process that is ending already: wait for it all the same.
-        Write-Verbose "toffee-cli ließ sich nicht beenden: $($_.Exception.Message)"
+        Write-Verbose (Get-Text 'toffee-cli could not be ended: {0}' $_.Exception.Message)
     }
     try { $ended = $Toffee.Process.WaitForExit(5000) }
-    catch { Write-Verbose "Das Ende von toffee-cli ist unklar: $($_.Exception.Message)" }
+    catch { Write-Verbose (Get-Text 'It is unclear how toffee-cli ended: {0}' $_.Exception.Message) }
     $Toffee.Process.Dispose()
     $ended
 }

@@ -83,12 +83,12 @@ function Register-LichiiGamepadWatcher {
 
     if (-not $ToffeeCliPath) {
         $found = Get-Command -Name 'toffee-cli.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (-not $found) { throw 'toffee-cli.exe ist nicht im PATH. Den Pfad mit -ToffeeCliPath angeben.' }
+        if (-not $found) { throw (Get-Text 'toffee-cli.exe is not in PATH. Name its path with -ToffeeCliPath.') }
         $ToffeeCliPath = $found.Source
     }
     $ToffeeCliPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ToffeeCliPath)
     if (-not (Test-Path -LiteralPath $ToffeeCliPath -PathType Leaf)) {
-        throw "toffee-cli gibt es hier nicht: $ToffeeCliPath"
+        throw (Get-Text 'There is no toffee-cli here: {0}' $ToffeeCliPath)
     }
     $GameProfilePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($GameProfilePath)
     $null = Get-WatcherGameCommand -GameProfilePath $GameProfilePath -GameProfile $GameProfile
@@ -122,35 +122,40 @@ function Register-LichiiGamepadWatcher {
         }
     }
 
-    if ($PSCmdlet.ShouldProcess($ConfigPath, 'Einstellungen des Wächters schreiben')) {
+    if ($PSCmdlet.ShouldProcess($ConfigPath, (Get-Text 'Write the watcher''s settings'))) {
         $null = New-Item -ItemType Directory -Path $folder -Force
         [System.IO.File]::WriteAllText($ConfigPath, $json, [System.Text.UTF8Encoding]::new($false))
     }
-    if ($PSCmdlet.ShouldProcess($starter, 'Starter ohne Fenster bauen')) {
+    if ($PSCmdlet.ShouldProcess($starter, (Get-Text 'Build the starter without a window'))) {
         $source = Join-Path (Split-Path -Parent $PSScriptRoot) 'Private\WatcherStarter.cs'
         Invoke-CSharpCompiler -SourcePath $source -OutputPath $starter -Target winexe
     }
 
     $module = Get-WatcherModulePath
     $shortcut = Get-PairingShortcutPath
-    if ($PSCmdlet.ShouldProcess($shortcut, 'Verknüpfung zum Koppeln des GamePads anlegen')) {
+    $otherShortcut = @(Get-PairingShortcutPath -Other | Where-Object { Test-Path -LiteralPath $_ })
+    if ($PSCmdlet.ShouldProcess($shortcut, (Get-Text 'Create the shortcut to pair the GamePad'))) {
         $argument = Get-PairingShortcutArgument -ScriptPath (Join-Path (Split-Path -Parent $module) 'Start-SetupWindow.ps1') -WatcherConfigPath $ConfigPath
         # Only a convenience: without it the watcher still works, and Start-LichiiGamepadPairing does the same.
-        try { Save-PairingShortcut -Path $shortcut -StarterPath $starter -Argument $argument }
-        catch { Write-Warning "Die Verknüpfung zum Koppeln ließ sich nicht anlegen ($shortcut): $($_.Exception.Message)" }
+        try {
+            Save-PairingShortcut -Path $shortcut -StarterPath $starter -Argument $argument
+            # Its name tells the language, so the one from before the language changed goes.
+            foreach ($path in $otherShortcut) { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
+        }
+        catch { Write-Warning (Get-Text 'The shortcut for pairing could not be created ({0}): {1}' $shortcut $_.Exception.Message) }
     }
 
     $command = "Import-Module '{0}' -ErrorAction Stop; Start-LichiiGamepadWatcher -ConfigPath '{1}'" -f
     ($module -replace "'", "''"), ($ConfigPath -replace "'", "''")
     $arguments = Join-CommandLineArgument -Argument @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-Command', $command)
     $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-    if ($PSCmdlet.ShouldProcess($script:WatcherTaskName, "Aufgabe bei der Anmeldung von $user anlegen")) {
+    if ($PSCmdlet.ShouldProcess($script:WatcherTaskName, (Get-Text 'Create a task for the logon of {0}' $user))) {
         # Priority 4 is the one of ordinary programs. Without it a task gets 7, below normal, and so do toffee-cli and
         # Lichii: a busy PC then holds up the picture until the bridge shows its standby picture.
         $task = @{
             TaskName    = $script:WatcherTaskName
             TaskPath    = '\'
-            Description = 'Wächter von lichii-wiiu-gamepad: GamePad einschalten zeigt die Spiele zur Auswahl, ausschalten beendet das Spiel.'
+            Description = (Get-Text 'Watcher of lichii-wiiu-gamepad: switching the GamePad on shows the games to choose from, switching it off ends the game.')
             Action      = New-ScheduledTaskAction -Execute $starter -Argument $arguments -WorkingDirectory $folder
             Trigger     = New-ScheduledTaskTrigger -AtLogOn -User $user
             Principal   = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
@@ -160,16 +165,16 @@ function Register-LichiiGamepadWatcher {
             Force       = $true
         }
         $null = Register-ScheduledTask @task
-        Write-Information -MessageData "Aufgabe $($script:WatcherTaskName) angelegt. Log: $(Join-Path $folder 'watcher.log')" -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'Task {0} created. Log: {1}' $script:WatcherTaskName (Join-Path $folder 'watcher.log')) -InformationAction Continue
     }
     # The task from before #170 would start a second watcher at logon. Another account's one stays.
     $legacy = Get-ScheduledTask -TaskName $script:LegacyWatcherTaskName -TaskPath '\' -ErrorAction SilentlyContinue
     if ($legacy -and (Test-OwnScheduledTask -Task $legacy) -and
-        $PSCmdlet.ShouldProcess($script:LegacyWatcherTaskName, 'Alte Aufgabe von vor #170 entfernen')) {
+        $PSCmdlet.ShouldProcess($script:LegacyWatcherTaskName, (Get-Text 'Remove the old task from before #170'))) {
         Unregister-ScheduledTask -TaskName $script:LegacyWatcherTaskName -TaskPath '\' -Confirm:$false
-        Write-Information -MessageData "Alte Aufgabe $($script:LegacyWatcherTaskName) entfernt." -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'Old task {0} removed.' $script:LegacyWatcherTaskName) -InformationAction Continue
     }
-    if (($Start -or $wasRunning) -and $PSCmdlet.ShouldProcess($script:WatcherTaskName, 'Wächter jetzt starten')) {
+    if (($Start -or $wasRunning) -and $PSCmdlet.ShouldProcess($script:WatcherTaskName, (Get-Text 'Start the watcher now'))) {
         Start-ScheduledTask -TaskName $script:WatcherTaskName -TaskPath '\'
     }
 }

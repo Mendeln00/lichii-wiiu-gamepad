@@ -112,7 +112,7 @@ function Wait-GamepadReady {
                 switch ($action.Kind) {
                     'Log' {
                         $last = $action.Message
-                        if ($current.Kind -eq 'ToffeeExited' -and $current['ErrorText']) { $last += " toffee-cli meldet: $($current.ErrorText)" }
+                        if ($current.Kind -eq 'ToffeeExited' -and $current['ErrorText']) { $last += Get-Text ' toffee-cli says: {0}' $current.ErrorText }
                         Write-Information -MessageData $last -InformationAction Continue
                     }
                     { $_ -in 'StopToffee', 'StartToffee', 'RestartToffee' } {
@@ -128,7 +128,7 @@ function Wait-GamepadReady {
             }
         }
     }
-    $message = "Das GamePad war nach $TimeoutSeconds s nicht bereit. Ist es eingeschaltet und gekoppelt, und steckt das Board am PC?"
-    if ($last) { $message += " Zuletzt: $last" }
+    $message = Get-Text 'The GamePad was not ready after {0} s. Is it switched on and paired, and is the board plugged into the PC?' $TimeoutSeconds
+    if ($last) { $message += Get-Text ' Last: {0}' $last }
     throw $message
 }

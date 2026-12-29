@@ -4,14 +4,14 @@
     [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$Id,
-        [Parameter(Mandatory)][ValidateSet('Basis', 'Bild', 'Ton', 'Eingabe')][string]$Area,
+        [Parameter(Mandatory)][ValidateSet('Basics', 'Picture', 'Sound', 'Input')][string]$Area,
         [Parameter(Mandatory)][ValidateSet('Pass', 'Warn', 'Fail')][string]$Status,
         [Parameter(Mandatory)][string]$Message,
         [string]$Fix = ''
     )
     $check = [pscustomobject][ordered]@{
         Id      = $Id
-        Area    = $Area
+        Area    = Get-Text $Area
         Status  = $Status
         Message = $Message
         Fix     = $Fix

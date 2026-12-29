@@ -18,11 +18,10 @@
     )
 
     if ($Program -eq 'eden-cli') {
-        return ('Am GamePad läuft noch ein Spiel. Im Spiel speichern und das GamePad ausschalten. Nach etwa einer Minute ist das Spiel beendet. ' +
-            'Dann erneut versuchen.')
+        return Get-Text 'A game is still running on the GamePad. Save in the game and switch the GamePad off. After about a minute the game has ended. Then try again.'
     }
-    if ($Program) { return 'Lichii ist am PC noch offen. Lichii schließen, dann erneut versuchen.' }
-    if ($ToffeeApp) { return 'Die Toffee-App ist offen und hält den Port des Boards. Die App schließen, dann erneut versuchen.' }
+    if ($Program) { return Get-Text 'Lichii is still open on the PC. Close Lichii, then try again.' }
+    if ($ToffeeApp) { return Get-Text 'The Toffee app is open and holds the port of the board. Close the app, then try again.' }
     ''
 }
 
@@ -90,14 +89,13 @@ function Invoke-StickCalibrationRun {
     )
 
     $say = { Write-Information -MessageData $args[0] -InformationAction Continue }
-    if (-not $PSCmdlet.ShouldProcess('Sticks des GamePads', 'Kalibrieren, dabei den Wächter anhalten und wieder starten')) {
-        & $say ("Die Kalibrierung hält den Wächter an, verbindet das GamePad, misst die Sticks und speichert die Werte mit Backup:`n" +
-            "  GamePad-Konfiguration: $LichiiConfigPath`n  Eingabeprofil in: $(Join-Path (Split-Path -Parent $QtConfigPath) 'input')`nDanach startet der Wächter wieder.")
+    if (-not $PSCmdlet.ShouldProcess((Get-Text 'Sticks of the GamePad'), (Get-Text 'Calibrate, stopping the watcher meanwhile and starting it again'))) {
+        & $say (Get-Text "The calibration stops the watcher, connects the GamePad, measures the sticks and saves the values with a backup:`n  GamePad configuration: {0}`n  Input profile in: {1}`nAfter that the watcher starts again." $LichiiConfigPath $(Join-Path (Split-Path -Parent $QtConfigPath) 'input'))
         return
     }
 
     try { $setting = Get-WatcherSetting -Path $WatcherConfigPath }
-    catch { throw "$($_.Exception.Message) Im Fenster geht das unter `"Reparieren`" mit `"Wächter neu anmelden`"." }
+    catch { throw (Get-Text '{0} In the window, "Repair" does that with "Register the watcher anew".' $_.Exception.Message) }
     $check = {
         $reason = Get-StickCalibrationBlocker -Program (Get-WatcherBlocker) -ToffeeApp:(@(Get-ToffeeAppProcess).Count -gt 0)
         if ($reason) { throw $reason }
@@ -106,8 +104,7 @@ function Invoke-StickCalibrationRun {
 
     $bridge = @{ Toffee = $null }
     try {
-        & $say ("== Schritt 1 von 4: $(@(Get-SetupStepTitle -Calibration)[0]) ==`n" +
-            'Das GamePad einschalten, wenn es aus ist. Gleich geht es von selbst weiter, ein Spiel startet dabei nicht.')
+        & $say (Get-Text "== Step 1 of 4: {0} ==`nSwitch the GamePad on if it is off. It goes on by itself in a moment, no game starts meanwhile." $(@(Get-SetupStepTitle -Calibration)[0]))
         Stop-LichiiGamepadWatcher -Confirm:$false 6>&1 | Skip-InformationRecord
         Wait-GamepadReady -Bridge $bridge -Setting $setting -TimeoutSeconds $TimeoutSeconds
         # The watcher may have started a game just before it ended.
@@ -123,7 +120,7 @@ function Invoke-StickCalibrationRun {
             $running = $false
             $failure = " $($_.Exception.Message)"
         }
-        if ($running) { & $say 'Der Wächter läuft wieder. Ist das GamePad an, startet gleich das Spiel.' }
-        else { Write-Warning "Der Wächter ließ sich nicht wieder starten.$failure Unter `"Reparieren`" mit `"Wächter neu anmelden`" läuft er wieder, sonst nach der nächsten Anmeldung an Windows." }
+        if ($running) { & $say (Get-Text 'The watcher is running again. If the GamePad is on, the game starts in a moment.') }
+        else { Write-Warning (Get-Text 'The watcher could not be started again.{0} "Repair" with "Register the watcher anew" gets it running, otherwise the next logon to Windows does.' $failure) }
     }
 }

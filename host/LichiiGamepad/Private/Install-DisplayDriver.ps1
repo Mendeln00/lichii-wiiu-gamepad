@@ -129,20 +129,20 @@ function Save-DisplayDriverPackage {
     )
 
     $file = Get-DisplayDriverFile -DisplayDriver $DisplayDriver
-    if (-not $PSCmdlet.ShouldProcess($Path, "$($DisplayDriver.Name) $($DisplayDriver.Tag) laden und entpacken")) { return }
+    if (-not $PSCmdlet.ShouldProcess($Path, (Get-Text 'Download and unpack {0} {1}' $DisplayDriver.Name $DisplayDriver.Tag))) { return }
     if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }
     $null = New-Item -ItemType Directory -Path $Path -Force
     $zip = Join-Path $Path $file.Name
     try { Save-WebFile -Uri $file.Url -Path $zip }
-    catch { throw "$($DisplayDriver.Name) ließ sich nicht laden ($($file.Url)): $($_.Exception.Message)" }
+    catch { throw (Get-Text '{0} could not be downloaded ({1}): {2}' $DisplayDriver.Name $file.Url $_.Exception.Message) }
     $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actual -ne $file.Sha256) {
         Remove-Item -LiteralPath $zip -Force
-        throw "$($file.Name) hat die Prüfsumme $actual, die Stückliste nennt $($file.Sha256). Die Einrichtung hat die Datei gelöscht."
+        throw (Get-Text '{0} has the checksum {1}, the bill of materials names {2}. The setup deleted the file.' $file.Name $actual $file.Sha256)
     }
     Expand-Archive -LiteralPath $zip -DestinationPath $Path -Force -ErrorAction Stop
     $inf = @(Get-ChildItem -LiteralPath $Path -Recurse -Filter 'MttVDD.inf' -File | Select-Object -First 1)
-    if ($inf.Count -eq 0) { throw "In $($file.Name) fehlt MttVDD.inf." }
+    if ($inf.Count -eq 0) { throw (Get-Text '{0} lacks MttVDD.inf.' $file.Name) }
     $folder = $inf[0].DirectoryName
     [System.IO.File]::WriteAllText((Join-Path $folder 'vdd_settings.xml'), (New-VddSettingXml), [System.Text.UTF8Encoding]::new($false))
     $folder
@@ -168,15 +168,15 @@ function Install-DisplayDriver {
         [Parameter(Mandatory)][string]$Folder
     )
 
-    if (-not $PSCmdlet.ShouldProcess($Folder, 'Anzeigetreiber mit Toffee installieren (UAC-Abfrage)')) { return }
+    if (-not $PSCmdlet.ShouldProcess($Folder, (Get-Text 'Install the display driver with Toffee (UAC prompt)'))) { return }
     try {
         $process = Start-Process -FilePath $AppPath -ArgumentList @('--install-display-driver', "`"$Folder`"") -Verb RunAs -Wait -PassThru -ErrorAction Stop
     }
     catch {
-        throw "Die UAC-Abfrage für den Anzeigetreiber wurde abgelehnt oder ließ sich nicht öffnen: $($_.Exception.Message)"
+        throw (Get-Text 'The UAC prompt for the display driver was declined or could not be opened: {0}' $_.Exception.Message)
     }
     if ($process.ExitCode -ne 0) {
-        throw "Toffee konnte den Anzeigetreiber nicht installieren (Code $($process.ExitCode)). Windows neu starten, dann die Einrichtung erneut starten."
+        throw (Get-Text 'Toffee could not install the display driver (code {0}). Restart Windows, then start the setup again.' $process.ExitCode)
     }
 }
 
@@ -194,7 +194,7 @@ function Enable-GameDisplay {
     [OutputType([int])]
     param()
 
-    if (-not $PSCmdlet.ShouldProcess('Spielanzeige', 'einschalten')) { return 0 }
+    if (-not $PSCmdlet.ShouldProcess((Get-Text 'Game display'), (Get-Text 'turn on'))) { return 0 }
     Initialize-DisplayNative
     [LichiiGamepad.DisplayNative]::AttachVirtualDisplay('Virtual Display Driver', 1280, 720, 60)
 }
