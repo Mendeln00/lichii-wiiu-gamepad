@@ -1,0 +1,351 @@
+<!doctype html>
+<!-- PROTOTYPE for issue 220, throwaway. Question: how should the menu with the functions of the GamePad be laid out?
+     Three variants (?variant=A|B|C, &view=menu|test|cal), drawn on 854 x 480, the size of the GamePad screen.
+     Colours and measures come from GamePickerWindow.cs. ?sheet=A|B|C|K shows still pictures. Games are invented. -->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entwurf: Menü am GamePad</title>
+<style>
+:root{--page:#e6ecee;--page-text:#17282d;--page-soft:#4d6369;--shell:#20272a;--key:#394448}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--page-text);font:16px/1.45 "Segoe UI",system-ui,sans-serif;padding:16px 12px 100px}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #0b6bcb;outline-offset:2px}
+.bar{max-width:1194px;margin:0 auto 14px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp button,.switch button{background:#fff;border:1px solid #b9c7cb;border-radius:8px;padding:7px 13px;min-height:40px}
+.grp button[aria-pressed=true]{background:var(--page-text);color:#fff;border-color:var(--page-text)}
+.note{max-width:1194px;margin:12px auto 0;color:var(--page-soft)}
+.switch{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;background:var(--page-text);padding:8px;border-radius:14px;max-width:calc(100vw - 16px);z-index:9}
+.switch button{background:transparent;color:#fff;border-color:transparent;white-space:nowrap}
+.switch button[aria-pressed=true]{background:#fff;color:var(--page-text)}
+#fit{margin:0 auto;overflow:hidden}
+.pad{position:relative;width:1194px;height:600px;border-radius:76px;background:var(--shell);transform-origin:0 0;user-select:none}
+.pad.shake{animation:shake .08s linear 6}
+@keyframes shake{0%{translate:0 0}25%{translate:3px 0}75%{translate:-3px 0}100%{translate:0 0}}
+@media (prefers-reduced-motion:reduce){.pad.shake{animation:none;outline:4px solid #ffd24a}}
+#screen{position:absolute;left:170px;top:40px;width:854px;height:480px;overflow:hidden;background:#0f2a33;touch-action:none;cursor:pointer}
+#screen svg{display:block}
+.k{position:absolute;background:var(--key);color:#fff;display:grid;place-items:center;font-size:18px;font-weight:600;touch-action:none}
+.k.down{background:#7d8c92}
+.r{border-radius:50%}
+.st{position:absolute;width:104px;height:104px;border-radius:50%;background:#12181a;touch-action:none;cursor:grab}
+.st i{position:absolute;left:22px;top:22px;width:60px;height:60px;border-radius:50%;background:#56646a;pointer-events:none}
+.sheet{display:grid;grid-template-columns:repeat(3,854px);gap:26px 26px;padding:26px;background:#e6ecee}
+.sheet figure{margin:0}.sheet figcaption{font-size:27px;margin:0 0 10px;font-weight:600;color:#17282d}
+.sheet svg{display:block;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="bar">
+  <div class="grp" role="group" aria-label="Ansicht">
+    <button data-view="game">Im Spiel</button><button data-view="menu">Menü</button><button data-view="test">Eingaben prüfen</button><button data-view="cal">Kalibrieren</button>
+  </div>
+  <div class="grp" role="group" aria-label="Akku">
+    <button data-bat="5">Akku 5 von 6</button><button data-bat="2">fast leer</button><button data-bat="0">lädt</button>
+  </div>
+  <div class="grp"><button data-phones>Kopfhörer</button><label for="vol">Lautstärke</label><input id="vol" type="range" min="0" max="100" value="60"></div>
+</div>
+<div id="fit"><div class="pad" id="pad">
+  <button class="k" data-b="ZL" style="left:28px;top:26px;width:52px;height:38px;border-radius:10px">ZL</button>
+  <button class="k" data-b="L" style="left:88px;top:26px;width:60px;height:38px;border-radius:10px">L</button>
+  <button class="k" data-b="R" style="left:1046px;top:26px;width:60px;height:38px;border-radius:10px">R</button>
+  <button class="k" data-b="ZR" style="left:1114px;top:26px;width:52px;height:38px;border-radius:10px">ZR</button>
+  <div class="st" data-s="l" style="left:34px;top:84px"><i></i></div>
+  <div class="st" data-s="r" style="left:1056px;top:84px"><i></i></div>
+  <button class="k" data-b="L3" style="left:40px;top:196px;width:92px;height:32px;border-radius:8px;font-size:15px">L3 drücken</button>
+  <button class="k" data-b="R3" style="left:1062px;top:196px;width:92px;height:32px;border-radius:8px;font-size:15px">R3 drücken</button>
+  <button class="k" data-b="Up" aria-label="hoch" style="left:66px;top:252px;width:40px;height:42px;border-radius:8px 8px 0 0">↑</button>
+  <button class="k" data-b="Left" aria-label="links" style="left:24px;top:294px;width:42px;height:40px;border-radius:8px 0 0 8px">←</button>
+  <button class="k" data-b="Right" aria-label="rechts" style="left:106px;top:294px;width:42px;height:40px;border-radius:0 8px 8px 0">→</button>
+  <button class="k" data-b="Down" aria-label="runter" style="left:66px;top:334px;width:40px;height:42px;border-radius:0 0 8px 8px">↓</button>
+  <button class="k r" data-b="X" style="left:1084px;top:246px;width:48px;height:48px">X</button>
+  <button class="k r" data-b="Y" style="left:1036px;top:290px;width:48px;height:48px">Y</button>
+  <button class="k r" data-b="A" style="left:1132px;top:290px;width:48px;height:48px">A</button>
+  <button class="k r" data-b="B" style="left:1084px;top:334px;width:48px;height:48px">B</button>
+  <button class="k r" data-b="Plus" aria-label="Plus" style="left:1066px;top:412px;width:40px;height:40px">+</button>
+  <button class="k r" data-b="Minus" aria-label="Minus" style="left:1066px;top:462px;width:40px;height:40px">−</button>
+  <button class="k" data-b="Home" style="left:548px;top:536px;width:98px;height:44px;border-radius:22px">HOME</button>
+  <div id="screen"></div>
+</div></div>
+<p class="note" id="note"></p>
+<div class="switch" role="group" aria-label="Entwurf">
+  <button data-v="A">A Liste</button><button data-v="B">B Reiter</button><button data-v="C">C GamePad‑Bild</button>
+</div>
+</div>
+<script>
+const C={back:'#0f2a33',deep:'#07161b',panel:'#1b3f4b',line:'#33606d',ink:'#f3f8f7',soft:'#b3ccd1',focus:'#ffd24a',on:'#2b2100'};
+const PLAIN=['#8a4b2f','#2f6f8a','#6b4a8c','#3d7a4d','#a0762a','#a23f57','#3f58a0'];
+const GAMES=['Sternenhafen','Nebelwald','Der letzte Leuchtturm','Kartoffelkrieg 3','Rallye Nord','Papierdrachen','Ameisenstaat','Bergbahn Deluxe','Fischmarkt','Käferjagd','Mondbasis 7','Windmühlen'],RECENT=4;
+const DIRS=['↑','↗','→','↘','↓','↙','←','↖'],BINS=48;
+const BTN=[['ZL','ZL'],['L','L'],['R','R'],['ZR','ZR'],['Minus','−'],['Up','↑'],['Down','↓'],['Left','←'],['Right','→'],['Plus','+'],['A','A'],['B','B'],['X','X'],['Y','Y'],['Home','HOME'],['L3','L3'],['R3','R3']];
+const fresh=()=>({v:'A',view:'menu',sel:0,game:0,tab:0,locked:false,down:new Set(),seen:new Set(),l:{x:.1,y:0},r:{x:.01,y:.01},reach:{l:Array(BINS).fill(0),r:Array(BINS).fill(0)},
+  touch:null,bat:5,phones:false,vol:60,bright:3,hold:0,cal:null,done:false,resSel:0,toast:''});
+let S=fresh();
+
+/* drawing */
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const ctx=document.createElement('canvas').getContext('2d');
+const mw=(t,size,b)=>{ctx.font=(b?'700 ':'400 ')+size+'px "Segoe UI",system-ui,sans-serif';return ctx.measureText(t).width};
+const T=(x,y,t,o={})=>`<text x="${x}" y="${y}" font-size="${o.size||20}" font-weight="${o.b?700:400}" fill="${o.fill||C.ink}" text-anchor="${o.a||'start'}" dominant-baseline="central">${esc(t)}</text>`;
+const R=(x,y,w,h,r,fill,x2='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${x2}/>`;
+const G=(act,s)=>`<g data-act="${act}">${s}</g>`;
+function keyed(x,y,w,h,key,text,o={}){ // a button of the GamePad as a circle and what it does, centred
+  const kw=key.length>1?mw(key,16,1)+20:32,tw=mw(text,20,o.b),x0=x+(w-kw-12-tw)/2;
+  return R(x0,y+h/2-16,kw,32,16,o.soft?C.soft:C.focus)+T(x0+kw/2,y+h/2,key,{size:key.length>1?16:18,b:1,fill:o.soft?C.back:C.on,a:'middle'})+T(x0+kw+12,y+h/2,text,{b:o.b,fill:o.soft?C.soft:C.ink});
+}
+const pill=(x,y,w,h,key,text,act)=>G(act,R(x,y,w,h,h/2,C.panel)+keyed(x,y,w,h,key,text,{b:1}));
+const plain=(x,y,w,h,key,text,act)=>G(act,R(x,y,w,h,0,'transparent')+keyed(x,y,w,h,key,text,{soft:1}));
+const touchBtn=(x,y,w,h,text,act,on)=>G(act,R(x,y,w,h,12,on?C.focus:C.panel)+T(x+w/2,y+h/2,text,{b:1,a:'middle',fill:on?C.on:C.ink}));
+const ICON={
+  play:'<path d="M8 5l11 7-11 7z" fill="currentColor" stroke="none"/>',
+  games:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  shot:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/>',
+  pad:'<rect x="2" y="6" width="20" height="12" rx="4"/><rect x="8" y="9" width="8" height="6"/><path d="M5 11v2M19 11v2"/>',
+  stick:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5" fill="currentColor"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>',
+  phones:'<path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="4" height="6" rx="1"/><rect x="17" y="14" width="4" height="6" rx="1"/>',
+  vol:'<path d="M4 9.5h4l5-4v13l-5-4H4z"/><path d="M16.5 9a4 4 0 010 6"/>',
+  buzz:'<rect x="8" y="5" width="8" height="14" rx="2"/><path d="M4.5 9v6M19.5 9v6"/>',
+  tilt:'<path d="M3 16l18-6M3 20h18"/>',touch:'<circle cx="12" cy="12" r="8"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',house:'<path d="M4 12l8-7 8 7M7 11v8h10v-8"/>'};
+const I=(n,x,y,s,col)=>`<svg x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" viewBox="0 0 24 24" color="${col}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${ICON[n]}</svg>`;
+const initials=t=>t.split(' ').filter(w=>/^[\p{L}\d]/u.test(w)).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+function wrap(t,w,size,b){const out=[];let l='';for(const x of t.split(' ')){const n=l?l+' '+x:x;if(mw(n,size,b)>w&&l){out.push(l);l=x}else l=n}out.push(l);return out}
+function para(x,y,w,t,o={}){const s=o.size||20,lh=o.lh||s*1.4,ls=wrap(t,w,s,o.b);return ls.map((l,i)=>T(x,y+i*lh,l,o)).join('')}
+function cover(g,x,y,s,r=14){const ls=wrap(GAMES[g],s-24,s>200?30:18,1),lh=s>200?40:24;return R(x,y,s,s,r,PLAIN[g%7])+ls.map((l,i)=>T(x+s/2,y+s/2+(i-(ls.length-1)/2)*lh,l,{size:s>200?30:18,b:1,a:'middle'})).join('')}
+const thumb=(g,x,y)=>R(x,y,46,46,6,PLAIN[g%7])+T(x+23,y+23,initials(GAMES[g]),{size:16,b:1,a:'middle'});
+function scene(x,y,w,h){const s=w/854;return `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 854 480" preserveAspectRatio="xMidYMid slice"><rect width="854" height="480" fill="#a9c6cf"/><circle cx="650" cy="120" r="54" fill="#f6e7b4"/><path d="M0 330l150-150 130 120 170-190 220 220 184-120v270H0z" fill="#5f8794"/><path d="M0 400q210-90 430-20t424-30v130H0z" fill="#3f6a55"/><rect x="392" y="300" width="34" height="62" rx="12" fill="#8a4b2f"/><circle cx="409" cy="284" r="18" fill="#efc9a0"/></svg>`}
+
+function battery(x,y,w,h,big){ // six steps, as the GamePad reports them
+  const ch=S.bat===0,n=ch?6:S.bat,low=!ch&&S.bat<3,gap=big?4:2,p=big?5:3,cw=(w-2*p-5*gap)/6;let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${big?8:4}" fill="none" stroke="${low?C.focus:C.soft}" stroke-width="2"/>`+R(x+w+2,y+h*.3,big?6:3,h*.4,1,low?C.focus:C.soft);
+  for(let i=0;i<6;i++)s+=R(x+p+i*(cw+gap),y+p,cw,h-2*p,1,i<n?(ch?C.line:low?C.focus:C.ink):C.panel);
+  if(ch)s+=`<path d="M${x+w/2+h*.1} ${y+h*.12}l${-h*.32} ${h*.44}h${h*.22}l${-h*.08} ${h*.34}l${h*.34} ${-h*.46}h${-h*.23}z" fill="${C.focus}"/>`;
+  return s}
+const batText=()=>S.bat===0?'lädt':S.bat+' von 6';
+const bars=(x,y,w,h,n,of)=>Array.from({length:of},(_,i)=>R(x+i*(w+6)/of,y,(w+6)/of-6,h,3,i<n?C.ink:C.line)).join('');
+const level=(x,y,w,h,p,ground=C.line)=>R(x,y,w,h,h/2,ground)+(p>0?R(x,y,Math.max(h,w*p/100),h,h/2,C.ink):'');
+
+const DEAD=()=>S.done?.06:.15;
+function pos(n){const s=S[n],o=S.done&&n==='l'?.1:0;return{x:Math.max(-1,Math.min(1,s.x-o)),y:s.y}}
+function dial(cx,cy,r,n,o={}){
+  const s=o.at||pos(n),d=Math.hypot(s.x,s.y),held=S.down.has(n==='l'?'L3':'R3'),re=S.reach[n];
+  let g=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${o.ground||C.deep}" stroke="${held?C.focus:C.line}" stroke-width="${held?6:3}"/>`;
+  g+=`<path d="M${cx-r} ${cy}H${cx+r}M${cx} ${cy-r}V${cy+r}" stroke="${C.panel}" stroke-width="2"/>`;
+  g+=`<circle cx="${cx}" cy="${cy}" r="${r*DEAD()}" fill="none" stroke="${C.soft}" stroke-width="2" stroke-dasharray="4 4"/>`;
+  if(o.reach!==false&&re.some(v=>v>0)){g+=`<path d="${re.map((v,i)=>{const a=i/BINS*2*Math.PI,q=Math.max(v,.01)*(r-6);return(i?'L':'M')+(cx+q*Math.cos(a)).toFixed(1)+' '+(cy-q*Math.sin(a)).toFixed(1)}).join('')}Z" fill="none" stroke="${C.line}" stroke-width="3"/>`}
+  if(o.arrow!=null){const a=(90-o.arrow*45)*Math.PI/180,c=Math.cos(a),q=-Math.sin(a),e=r-16,b=r*.42,h=r*.24;
+    g+=`<path d="M${cx+c*b} ${cy+q*b}L${cx+c*(e-h*.6)} ${cy+q*(e-h*.6)}" stroke="${C.focus}" stroke-width="${r*.13}" stroke-linecap="round"/><path d="M${cx+c*e} ${cy+q*e}L${cx+c*(e-h)-q*h*.75} ${cy+q*(e-h)+c*h*.75}L${cx+c*(e-h)+q*h*.75} ${cy+q*(e-h)-c*h*.75}Z" fill="${C.focus}" stroke="${C.focus}" stroke-width="4" stroke-linejoin="round"/>`}
+  const px=cx+s.x*(r-10),py=cy-s.y*(r-10);
+  return g+`<circle cx="${px}" cy="${py}" r="${Math.max(8,r*.1)}" fill="${o.arrow!=null?C.ink:d>DEAD()?C.focus:C.ink}" stroke="${C.deep}" stroke-width="2"/>`}
+const pct=v=>{const n=Math.round(v*100);return(n>0?'+':n<0?'−':'')+Math.abs(n)};
+const xy=n=>{const p=pos(n);return`X ${pct(p.x)}   Y ${pct(p.y)}`};
+const rest=n=>{const d=Math.hypot(pos(n).x,pos(n).y);return d<.05?'ruht in der Mitte':d<.15?`ruht ${Math.round(d*100)} % daneben`:`${Math.min(100,Math.round(d*100))} % Ausschlag`};
+function chip(x,y,w,h,[id,label]){const on=S.down.has(id),seen=S.seen.has(id);
+  return R(x,y,w,h,10,on?C.focus:seen?C.line:C.panel)+T(x+w/2,y+h/2,label,{size:label.length>2?16:20,b:1,a:'middle',fill:on?C.on:seen?C.ink:C.soft})}
+function touchMap(x,y,w,h,ground=C.deep){const t=S.touch;return R(x,y,w,h,8,ground,`stroke="${C.line}" stroke-width="2"`)+(t?`<path d="M${x} ${y+t.y*h}H${x+w}M${x+t.x*w} ${y}V${y+h}" stroke="${C.line}" stroke-width="2"/><circle cx="${x+t.x*w}" cy="${y+t.y*h}" r="8" fill="${C.focus}"/>`:T(x+w/2,y+h/2,'Touch',{size:16,fill:C.soft,a:'middle'}))}
+function motion(x,y,w,h,ground=C.deep){const id='m'+x+y;return `<clipPath id="${id}">${R(x,y,w,h,8,'#000')}</clipPath>`+R(x,y,w,h,8,ground)+`<g clip-path="url(#${id})"><path transform="rotate(-7 ${x+w/2} ${y+h/2})" d="M${x-20} ${y+h/2+8}h${w+40}v${h}h${-w-40}z" fill="${C.panel}"/><path transform="rotate(-7 ${x+w/2} ${y+h/2})" d="M${x-20} ${y+h/2+8}h${w+40}" stroke="${C.soft}" stroke-width="3"/></g><path d="M${x+w/2-26} ${y+h/2}h18M${x+w/2+8} ${y+h/2}h18" stroke="${C.focus}" stroke-width="4" stroke-linecap="round"/>`+R(x,y,w,h,8,'none',`stroke="${C.line}" stroke-width="2"`)}
+function finger(){const t=S.touch;if(!t)return'';const x=t.x*854,y=t.y*480;return `<g pointer-events="none"><path d="M0 ${y}H854M${x} 0V480" stroke="${C.focus}" stroke-width="1.5" opacity=".6"/><circle cx="${x}" cy="${y}" r="34" fill="none" stroke="${C.focus}" stroke-width="4"/></g>`}
+const strip=(x,y)=>battery(x,y-9,44,18)+T(x+58,y,batText(),{size:16,fill:C.soft})+(S.phones?I('phones',x+58+mw(batText(),16)+26,y,22,C.soft):'');
+
+/* the picker as it is today, optionally moved down and smaller */
+function picker(o){
+  const top=o.top||0,cs=o.cover||276,rows=GAMES.length,rowTop=i=>20+36+i*62+(i>=RECENT?36:0),H=480-top;
+  const max=rowTop(rows-1)+62+20-H,sc=Math.max(0,Math.min(max,rowTop(S.game)+62+20-H));let l='';
+  for(let i=0;i<rows;i++){const y=top+rowTop(i)-sc;if(y>480||y+62<top-40)continue;
+    if(i===0||i===RECENT)l+=T(332,y-18,i?'Alle weiteren, A bis Z':'Zuletzt gespielt',{size:16,fill:C.soft});
+    const on=i===S.game;l+=G('game:'+i,R(324,y,510,62,10,on?C.focus:'transparent')+thumb(i,332,y+8)+T(390,y+31,GAMES[i],{b:on,fill:on?C.on:C.ink})+(i===0?R(714,y+18,108,26,0,on?C.on:C.focus)+T(768,y+31,'Angehalten',{size:16,b:1,a:'middle',fill:on?C.focus:C.on}):''))}
+  const size=Math.max(40,(H-16)*H/(H+max));
+  l=`<svg x="0" y="${top}" width="854" height="${H}" viewBox="0 ${top} 854 ${H}">${l}${R(841,top+8+(H-16-size)*sc/max,6,size,3,C.line)}</svg>`;
+  const cx=28+(276-cs)/2,b1=top+(top?16:28)+cs+(top?14:20);
+  return l+cover(S.game,cx,top+(top?16:28),cs)+pill(28,b1,276,o.h||56,'A',S.game?'Wechseln':'Weiterspielen','resume')+(o.extra?o.extra(b1):'')}
+
+/* A: a list as in the picker, with a live preview on the left */
+const ROWS=[['play','Weiterspielen'],['games','Spielauswahl'],['shot','Screenshot'],['pad','Eingaben prüfen'],['stick','Sticks kalibrieren'],['sun','Helligkeit']];
+const rowY=i=>12+34+i*62+(i>2?34:0)-10;
+function menuA(){let s='';
+  ROWS.forEach(([ic,t],i)=>{const y=rowY(i),on=S.sel===i;
+    if(i===0||i===3)s+=T(332,y-15,i?'GamePad':'Spiel',{size:16,fill:C.soft});
+    s+=G('row:'+i,R(324,y,510,62,10,on?C.focus:'transparent')+(i?R(332,y+8,46,46,6,on?C.on:C.panel)+I(ic,355,y+31,28,on?C.focus:C.ink):thumb(0,332,y+8))+T(390,y+31,t,{b:on,fill:on?C.on:C.ink})+
+      (i===0?R(714,y+18,108,26,0,on?C.on:C.focus)+T(768,y+31,'Angehalten',{size:16,b:1,a:'middle',fill:on?C.focus:C.on}):'')+
+      (i===4?T(820,y+31,S.done?'kalibriert':'links 10 % daneben',{size:16,a:'end',fill:on?C.on:C.soft}):'')+(i===5?T(820,y+31,S.bright+' von 5',{size:16,a:'end',fill:on?C.on:C.soft}):''))});
+  const P=R(28,28,276,276,14,C.panel);let p='',a='Öffnen';
+  if(S.sel===0){p=cover(0,28,28,276);a='Weiterspielen'}
+  if(S.sel===1)p=P+[0,1,2,3].map(i=>cover(i+1,46+(i%2)*126,46+(i>>1)*126,114,8)).join('');
+  if(S.sel===2){p=P+scene(44,74,244,137)+T(166,246,'Bild von eben',{size:18,a:'middle'})+T(166,274,'landet am PC unter „Bilder“',{size:16,a:'middle',fill:C.soft});a='Speichern'}
+  if(S.sel===3)p=P+`<svg x="40" y="62" width="252" height="136" viewBox="-6 -4 810 380">${padDrawing(false)}</svg>`+para(166,232,240,'Tasten, Sticks, Touch und Bewegung',{size:18,a:'middle'});
+  if(S.sel===4){p=P+dial(98,130,56,'l')+dial(234,130,56,'r')+T(98,212,'Links',{size:16,b:1,a:'middle'})+T(234,212,'Rechts',{size:16,b:1,a:'middle'})+T(166,252,S.done?'Beide ruhen in der Mitte':'Links ruht 10 % daneben',{size:18,a:'middle'});a='Starten'}
+  if(S.sel===5){p=P+I('sun',166,96,76,C.ink)+bars(66,158,200,26,S.bright,5)+T(166,222,'HOME halten, dann + oder −',{size:18,a:'middle'})+T(166,250,'geht auch im Spiel',{size:16,a:'middle',fill:C.soft});a=''}
+  s+=p+(a?pill(28,324,276,56,'A',a,'open'):'')+plain(28,388,276,48,'B','Zurück ins Spiel','resume')+strip(S.phones?96:112,456);
+  return s}
+function testA(){let s=dial(140,120,92,'l')+T(140,232,'Links  '+xy('l'),{size:16,a:'middle',fill:C.soft})+dial(140,342,92,'r')+T(140,454,'Rechts  '+xy('r'),{size:16,a:'middle',fill:C.soft});
+  s+=T(276,30,'Tasten',{size:16,fill:C.soft})+T(826,30,`${S.seen.size} von ${BTN.length} geprüft`,{size:16,fill:C.soft,a:'end'});
+  BTN.forEach((b,i)=>{const row=i<15?Math.floor(i/5):3,col=i<15?i%5:i-15;s+=chip(276+col*112,48+row*54,102,46,b)});
+  s+=R(500,210,102,46,10,S.down.has('Power')?C.focus:C.panel)+T(551,233,'POWER',{size:16,b:1,a:'middle',fill:C.soft});
+  s+=touchMap(276,274,214,120)+motion(500,274,158,120)+T(276+107,410,S.touch?`Touch  X ${Math.round(S.touch.x*100)} %  Y ${Math.round(S.touch.y*100)} %`:'Touch',{size:16,a:'middle',fill:C.soft})+T(579,410,'Neigung',{size:16,a:'middle',fill:C.soft});
+  s+=I('vol',684,292,26,C.soft)+level(706,287,120,10,S.vol)+I('phones',684,334,26,C.soft)+T(706,334,S.phones?'steckt':'kein Kopfhörer',{size:16})+battery(672,366,40,18)+T(728,375,batText(),{size:16});
+  return s+touchBtn(276,430,190,40,'Vibration testen','buzz')+holdB(480,430,346,40)+finger()}
+function holdB(x,y,w,h){const id='h'+x;return G('leave',`<clipPath id="${id}">${R(x,y,w,h,h/2,'#000')}</clipPath>`+R(x,y,w,h,h/2,C.panel)+`<g clip-path="url(#${id})">${R(x,y,w*S.hold,h,0,C.line)}</g>`+keyed(x,y,w,h,'B','1 s halten: Zurück',{b:1}))}
+
+/* B: tabs */
+const TABS=['Übersicht','Eingaben','Sticks'];
+function tabs(){let x=92,s=R(0,0,854,60,0,C.deep);const dim=S.locked;
+  s+=R(22,16,48,28,14,dim?C.panel:C.soft)+T(46,30,'ZL',{size:16,b:1,a:'middle',fill:C.back});
+  TABS.forEach((t,i)=>{const w=mw(t,20,1)+40,on=S.tab===i;s+=G('tab:'+i,R(x,8,w,44,10,on?C.focus:'transparent')+T(x+w/2,30,t,{b:on,a:'middle',fill:on?C.on:dim?C.line:C.ink}));x+=w+4});
+  s+=R(x+14,16,48,28,14,dim?C.panel:C.soft)+T(x+38,30,'ZR',{size:16,b:1,a:'middle',fill:C.back});
+  return s+(S.phones?I('phones',700,30,22,C.soft):'')+battery(724,21,44,18)+T(782,30,batText(),{size:16,fill:C.soft})}
+function tile(i,x,y,ic,h,body,act){const on=S.sel===i&&act;return G(act||'none',R(x,y,256,146,14,on?C.focus:C.panel)+I(ic,x+34,y+34,28,on?C.on:C.ink)+T(x+60,y+34,h,{b:1,fill:on?C.on:C.ink})+body(on?C.on:C.ink,on?C.on:C.soft))}
+function menuB(){let s='';const t=S.tab;
+  if(t===0){const X=[28,299,570],Y=[74,232];
+    s+=tile(-9,X[0],Y[0],'pad','Akku',()=>battery(X[0]+24,Y[0]+58,180,38,1)+T(X[0]+24,Y[0]+120,batText(),{size:18,fill:C.soft}));
+    s+=tile(-9,X[1],Y[0],S.phones?'phones':'vol','Lautstärke',()=>level(X[1]+24,Y[0]+72,208,12,S.vol)+T(X[1]+24,Y[0]+120,S.phones?'Kopfhörer stecken':'Lautsprecher',{size:18,fill:C.soft}));
+    s+=tile(-9,X[2],Y[0],'sun','Helligkeit',()=>bars(X[2]+24,Y[0]+64,208,24,S.bright,5)+T(X[2]+24,Y[0]+120,'HOME halten mit +/−',{size:18,fill:C.soft}));
+    s+=tile(-9,X[0],Y[1],'tilt','Bewegung',()=>motion(X[0]+24,Y[1]+58,208,72));
+    s+=tile(0,X[1],Y[1],'buzz','Vibration',(a,b)=>para(X[1]+24,Y[1]+76,210,'Kurz vibrieren lassen',{size:18,fill:b}),'buzz');
+    s+=tile(1,X[2],Y[1],'shot','Screenshot',(a,b)=>para(X[2]+24,Y[1]+76,210,'Bild von eben am PC speichern',{size:18,fill:b}),'shot');
+    s+=pill(28,402,392,56,'X','Spielauswahl','games')+pill(434,402,392,56,'B','Weiterspielen','resume')}
+  if(t===1){s+=dial(146,206,110,'l')+T(146,342,xy('l'),{size:18,a:'middle'})+T(146,82,'Links',{size:16,a:'middle',fill:C.soft})+dial(708,206,110,'r')+T(708,342,xy('r'),{size:18,a:'middle'})+T(708,82,'Rechts',{size:16,a:'middle',fill:C.soft});
+    const g=[['ZL','L','R','ZR'],['Up','Down','X','Y'],['Left','Right','A','B'],['L3','Minus','Plus','R3']],m=Object.fromEntries(BTN);
+    g.forEach((r,j)=>r.forEach((b,i)=>s+=chip(280+i*75,78+j*52,69,46,[b,m[b]])));s+=chip(280,286,294,40,['Home','HOME']);
+    s+=touchMap(280,338,144,81)+motion(430,338,144,81);
+    s+=S.locked?holdB(254,430,346,42):pill(254,430,346,42,'A','Alle Tasten prüfen','lock')}
+  if(t===2){s+=dial(178,214,124,'l')+dial(676,214,124,'r')+T(178,364,'Links',{b:1,a:'middle'})+T(178,392,rest('l'),{size:18,a:'middle',fill:C.soft})+T(676,364,'Rechts',{b:1,a:'middle'})+T(676,392,rest('r'),{size:18,a:'middle',fill:C.soft});
+    s+=para(427,150,210,S.done?'Beide Sticks sind kalibriert.':'Der linke Stick ruht neben der Mitte.',{b:1,a:'middle'})+para(427,240,210,'Gestrichelt: Bewegungen darin zählen im Spiel nicht.',{size:16,a:'middle',fill:C.soft})+pill(282,418,290,50,'A','Jetzt kalibrieren','cal')}
+  return s+tabs()+(S.locked?finger():'')}
+
+/* C: one page shows the whole GamePad */
+function padDrawing(texts=true){const on=id=>S.down.has(id),f=id=>on(id)?C.focus:S.seen.has(id)&&texts?C.line:C.back,l=id=>on(id)?C.on:C.ink;
+  const sh=(x,id)=>R(x,0,90,44,10,on(id)?C.focus:S.seen.has(id)&&texts?C.line:C.panel,`stroke="${C.back}" stroke-width="3"`)+T(x+45,17,id,{size:18,b:1,a:'middle',fill:l(id)});
+  let s=sh(66,'ZL')+sh(160,'L')+sh(548,'R')+sh(642,'ZR')+R(0,36,798,330,84,C.panel);
+  s+=dial(100,122,56,'l',{ground:C.back})+dial(698,122,56,'r',{ground:C.back});
+  if(texts)s+=T(100,194,xy('l'),{size:16,a:'middle',fill:C.soft})+T(698,194,xy('r'),{size:16,a:'middle',fill:C.soft});
+  const d=(id,x,y,t)=>R(x-17,y-17,34,34,6,f(id))+T(x,y,t,{size:18,b:1,a:'middle',fill:l(id)}),c=(id,x,y,t,r=20)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f(id)}"/>`+T(x,y,t,{size:18,b:1,a:'middle',fill:l(id)});
+  s+=d('Up',100,228,'↑')+d('Left',64,264,'←')+d('Right',136,264,'→')+d('Down',100,300,'↓')+R(83,247,34,34,0,C.back);
+  s+=c('X',698,226,'X')+c('Y',660,262,'Y')+c('A',736,262,'A')+c('B',698,298,'B')+c('Plus',632,304,'+',16)+c('Minus',632,340,'−',16);
+  s+=R(186,58,426,234,10,C.back);
+  s+=`<circle cx="399" cy="328" r="22" fill="${f('Home')}"/>`+I('house',399,327,26,l('Home'));
+  return s}
+function pageC(){let s=`<g transform="translate(28 10)">${padDrawing()}`;
+  const r=(i,ic,t,b)=>{const y=80+i*38;return I(ic,212,y,24,C.soft)+T(234,y,t,{size:18})+b(y)};
+  s+=r(0,'pad','Akku',y=>battery(352,y-10,70,20)+T(438,y,batText(),{size:18,fill:C.soft}))+r(1,S.phones?'phones':'vol','Lautstärke',y=>level(352,y-5,150,10,S.vol)+T(516,y,S.phones?'Kopfhörer':S.vol+' %',{size:16,fill:C.soft}))+
+    r(2,'sun','Helligkeit',y=>bars(352,y-8,96,16,S.bright,5)+T(464,y,'HOME mit +/−',{size:16,fill:C.soft}))+r(3,'tilt','Bewegung',y=>motion(352,y-14,96,28)+T(464,y,'Neigung 7°',{size:16,fill:C.soft}))+
+    r(4,'stick','Sticks',y=>T(352,y,S.done?'beide in der Mitte':'links 10 % daneben',{size:18,fill:S.done?C.soft:C.focus}))+r(5,'touch','Touch',y=>T(352,y,S.touch?`X ${Math.round(S.touch.x*100)} %   Y ${Math.round(S.touch.y*100)} %`:'Bildschirm berühren',{size:18,fill:C.soft}));
+  s+='</g>';
+  s+=touchBtn(28,408,156,56,'Spielauswahl','games')+touchBtn(194,408,136,56,'Kalibrieren','cal',!S.done)+touchBtn(340,408,120,56,'Vibration','buzz')+touchBtn(470,408,130,56,'Screenshot','shot');
+  return s+G('resume',R(610,408,216,56,28,C.panel)+keyed(610,408,216,56,'HOME','Weiter',{b:1}))+finger()}
+
+/* the calibration, the same in all variants */
+function calView(){const c=S.cal,st=c.step;let s=T(28,34,'Sticks kalibrieren',{size:30,b:1})+T(826,34,`Schritt ${st+1} von 3`,{size:16,a:'end',fill:C.soft});
+  if(st===0){s+=dial(178,222,116,'l',{reach:false})+dial(676,222,116,'r',{reach:false})+para(427,170,230,'GamePad hinlegen, Sticks nicht berühren',{size:24,lh:34,b:1,a:'middle'})+T(427,286,'3 Sekunden lang',{size:18,a:'middle',fill:C.soft});
+    s+=level(227,378,400,12,Math.min(100,c.t*100),C.panel)}
+  if(st===1){const a=c.i%8;s+=dial(204,222,140,'l',{arrow:a,at:c.at,reach:false})+dial(650,222,140,'r',{arrow:a,at:c.at,reach:false})+para(427,150,130,'Beide Sticks zum Pfeil drücken',{b:1,a:'middle'})+para(427,256,130,'dann loslassen',{size:18,a:'middle',fill:C.soft});
+    s+=T(204,384,'Links',{size:16,a:'middle',fill:C.soft})+T(650,384,'Rechts',{size:16,a:'middle',fill:C.soft});
+    for(let i=0;i<16;i++)s+=R(267+i*20+(i>7?8:0),404,14,10,3,i<c.i?C.ink:i===c.i?C.focus:C.panel)}
+  if(st<2)return s+plain(327,428,200,44,'B','Abbrechen','leave');
+  const o=S.done;S.done=true;s+=dial(140,170,96,'l',{at:{x:0,y:0},reach:false})+dial(362,170,96,'r',{at:{x:0,y:0},reach:false});S.done=o;
+  s+=`<circle cx="${140+.1*86}" cy="170" r="9" fill="none" stroke="${C.soft}" stroke-width="2"/>`+T(140,288,'Links',{size:16,a:'middle',fill:C.soft})+T(362,288,'Rechts',{size:16,a:'middle',fill:C.soft});
+  s+=T(490,100,'Fertig gemessen',{size:24,b:1})+para(490,140,336,'Links ruhte 10 % neben der Mitte, das ist ausgeglichen. Rechts war in Ordnung.',{size:18,lh:27})+para(490,240,336,'Das Spiel übernimmt die Werte beim nächsten Start.',{size:18,lh:27,fill:C.soft});
+  const b=(i,x,w,t,a)=>G(a,R(x,334,w,60,12,S.resSel===i?C.focus:C.panel)+T(x+w/2,364,t,{b:1,a:'middle',fill:S.resSel===i?C.on:C.ink}));
+  return s+b(0,28,392,'Speichern und weiterspielen','save')+b(1,434,392,'Speichern und Spiel neu starten','restart')+plain(327,414,200,48,'B','Verwerfen','leave')}
+
+function draw(){let s=R(0,0,854,480,0,C.back);
+  if(S.view==='game')s=scene(0,0,854,480);
+  else if(S.view==='cal')s+=calView();
+  else if(S.view==='picker')s+=picker({extra:()=>plain(28,388,276,56,'B','Zurück','menu')});
+  else if(S.v==='A')s+=S.view==='test'?testA():menuA();
+  else if(S.v==='B')s+=menuB();
+  else s+=pageC();
+  if(S.toast){const w=mw(S.toast,20,1)+56;s+=R(427-w/2,206,w,68,18,C.ink)+T(427,240,S.toast,{b:1,a:'middle',fill:C.back})}
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="854" height="480" viewBox="0 0 854 480" font-family="Segoe UI,system-ui,sans-serif" xml:space="preserve">${s}</svg>`}
+
+/* still pictures */
+const sheet=new URLSearchParams(location.search).get('sheet');
+if(sheet){
+  const full=()=>{S.reach.l=S.reach.l.map((_,i)=>.93+.05*Math.cos(i/BINS*6.28));S.reach.r=S.reach.r.map(()=>.98)};
+  const live=()=>{full();S.down=new Set(['A','ZL']);S.seen=new Set(['A','ZL','L','R','Up','Down','Left','Right','B','X']);S.l={x:-.62,y:.55};S.touch={x:.71,y:.62}};
+  const P={A:[['Menü nach HOME',()=>{}],['Eintrag gewählt: Vorschau links',()=>{full();S.sel=4}],['Eingaben prüfen',()=>{S.view='test';live()}]],
+    B:[['Reiter „Übersicht“ nach HOME',()=>{}],['Reiter „Eingaben“, Prüfung läuft',()=>{S.tab=1;S.view='test';S.locked=true;live()}],['Reiter „Sticks“',()=>{full();S.tab=2}]],
+    C:[['Seite nach HOME, sofort live',()=>{}],['dieselbe Seite beim Drücken',()=>{live()}],['Knopf „Spielauswahl“ (in A und B gleich)',()=>{S.view='picker';S.game=1}]],
+    K:[['Kalibrieren 1: ruhen lassen',()=>{S.view='cal';S.cal={step:0,t:.6,i:0}}],['2: acht Richtungen, zwei Runden',()=>{S.view='cal';S.cal={step:1,i:5,at:{x:-.5,y:-.5}}}],['3: Ergebnis',()=>{S.view='cal';S.cal={step:2}}]]};
+  document.body.style.padding=0;
+  document.body.innerHTML='<div class="sheet">'+P[sheet].map(([t,f])=>{S=fresh();S.v=sheet==='K'?'A':sheet;f();return`<figure><figcaption>${t}</figcaption>${draw()}</figure>`}).join('')+'</div>';
+}else{
+/* input */
+const $=q=>document.querySelector(q),screen=$('#screen'),pad=$('#pad');let scale=1,timer=0,holdAt=0,calTimer=0,stickDir='';
+const NOTE={A:'A: Das Menü ist aufgebaut wie die Spielauswahl. Links steht immer eine Vorschau des gewählten Eintrags.',B:'B: Drei Reiter, ZL und ZR blättern. X führt zur Spielauswahl.',C:'C: Eine einzige Seite zeigt das ganze GamePad. Jede Taste zählt dort nur für die Anzeige, bedient wird per Touch, HOME führt zurück ins Spiel.'};
+function render(){screen.innerHTML=draw();
+  document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.v));
+  document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===S.view));
+  document.querySelectorAll('[data-bat]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.bat===S.bat));
+  $('[data-phones]').setAttribute('aria-pressed',S.phones);
+  document.querySelectorAll('[data-b]').forEach(b=>b.classList.toggle('down',S.down.has(b.dataset.b)));
+  for(const n of['l','r'])$(`[data-s=${n}] i`).style.transform=`translate(${S[n].x*24}px,${-S[n].y*24}px)`;
+  $('#note').textContent=NOTE[S.v]+' Bedienung hier: Tasten anklicken, Sticks ziehen, auf dem Bildschirm tippen. Tastatur: Pfeile, A, B, X, Y, H für HOME, Q und E für ZL und ZR. Die Kalibrierung läuft im Entwurf von selbst ab.'}
+function fit(){scale=Math.min(1,(document.documentElement.clientWidth-24)/1194);pad.style.transform=`scale(${scale})`;$('#fit').style.width=1194*scale+'px';$('#fit').style.height=600*scale+'px'}
+function toast(t){S.toast=t;clearTimeout(timer);timer=setTimeout(()=>{S.toast='';render()},1300)}
+function go(view){clearInterval(calTimer);S.view=view;S.hold=0;S.locked=false;S.cal=null;
+  if(view==='test'||(view==='menu'&&S.v==='C')){S.seen=new Set();S.reach={l:Array(BINS).fill(0),r:Array(BINS).fill(0)};if(S.v==='B'){S.tab=1;S.locked=true}}
+  if(view==='cal')startCal();
+  const u=new URL(location);u.searchParams.set('variant',S.v);u.searchParams.set('view',view);history.replaceState(0,'',u)}
+function startCal(){S.cal={step:0,t:0,i:0,at:{x:0,y:0}};S.resSel=0;let n=0;
+  calTimer=setInterval(()=>{const c=S.cal;n++;
+    if(c.step===0){c.t=n/60;if(n>=60){c.step=1;n=0}}
+    else{const p=n%16,k=p<5?p/5:p<9?1:p<13?(13-p)/4:0,a=(90-(c.i%8)*45)*Math.PI/180;c.at={x:Math.cos(a)*k*.97,y:Math.sin(a)*k*.97};if(p===15){c.i++;if(c.i>15){c.step=2;clearInterval(calTimer)}}}
+    render()},50)}
+const back=()=>{const t=S.view==='cal'?2:1;go('menu');if(S.v==='B')S.tab=t};
+function act(a){const[k,n]=a.split(':');
+  if(k==='row'){S.sel=+n;act('open')}
+  else if(k==='open'){if(S.sel===0)act('resume');if(S.sel===1)act('games');if(S.sel===2)act('shot');if(S.sel===3)go('test');if(S.sel===4)go('cal')}
+  else if(k==='games'){go('picker');S.game=0}
+  else if(k==='game'){S.game=+n;act('resume')}
+  else if(k==='resume'){if(S.game)toast('Fragt wie heute nach: „Spiel wechseln?“');else go('game')}
+  else if(k==='menu'){S.game=0;go('menu')}
+  else if(k==='tab'){if(S.locked)return;S.tab=+n;S.sel=0;S.game=0}
+  else if(k==='lock')go('test');
+  else if(k==='cal')go('cal');
+  else if(k==='leave')back();
+  else if(k==='shot')toast('Screenshot gespeichert');
+  else if(k==='buzz'){toast('GamePad vibriert');pad.classList.remove('shake');void pad.offsetWidth;pad.classList.add('shake')}
+  else if(k==='save'){S.done=true;go('game')}
+  else if(k==='restart'){S.done=true;go('game');toast('Fragt nach, dann startet das Spiel neu')}}
+const testing=()=>S.view==='test'||(S.v==='C'&&S.view==='menu');
+function press(b){if(S.down.has(b))return;S.down.add(b);S.seen.add(b);
+  if(S.down.has('Home')&&(b==='Plus'||b==='Minus')){S.bright=Math.max(1,Math.min(5,S.bright+(b==='Plus'?1:-1)));S.spoil=true;return}
+  if(b==='Home'){S.spoil=false;return}
+  if(testing()){if(b==='B'&&S.v!=='C'){holdAt=Date.now();const t=setInterval(()=>{if(!S.down.has('B')||!testing()){clearInterval(t);S.hold=0}else{S.hold=Math.min(1,(Date.now()-holdAt)/1000);if(S.hold>=1){clearInterval(t);back()}}render()},40)}return}
+  if(S.view==='game')return;
+  const d={Up:-1,Left:-1,L:-1,Down:1,Right:1,R:1}[b];
+  if(S.view==='cal'){if(b==='B')back();else if(S.cal.step===2){if(d)S.resSel=d>0?1:0;if(b==='A')act(S.resSel?'restart':'save')}return}
+  if(S.view==='picker'){if(d)S.game=Math.max(0,Math.min(GAMES.length-1,S.game+d));if(b==='A')act('resume');if(b==='B')act('menu')}
+  else if(S.v==='A'){if(d)S.sel=Math.max(0,Math.min(5,S.sel+d));if(b==='A')act('open');if(b==='B')go('game')}
+  else{if(b==='B')go('game');if(b==='X')act('games');if(S.tab===0){if(d)S.sel=d>0?1:0;if(b==='A')act(S.sel?'shot':'buzz')}else if(b==='A')act(S.tab===1?'lock':'cal')}
+  if(S.v==='B'&&S.view==='menu'&&(b==='ZL'||b==='ZR')){S.tab=(S.tab+(b==='ZL'?2:1))%3;S.sel=0}}
+function release(b){if(!S.down.delete(b))return;
+  if(b==='Home'&&!S.spoil){if(S.view==='game'){S.sel=0;S.game=0;S.tab=0;go('menu')}else if(!testing()||S.v==='C')go('game')}}
+document.querySelectorAll('[data-b]').forEach(e=>{const b=e.dataset.b;
+  e.addEventListener('pointerdown',ev=>{ev.preventDefault();e.setPointerCapture(ev.pointerId);press(b);render()});
+  for(const n of['pointerup','pointercancel'])e.addEventListener(n,()=>{release(b);render()})});
+document.querySelectorAll('[data-s]').forEach(e=>{const n=e.dataset.s,home={...S[n]};
+  const move=ev=>{const r=e.getBoundingClientRect();let x=(ev.clientX-r.left-r.width/2)/(r.width/2),y=-(ev.clientY-r.top-r.height/2)/(r.height/2);const d=Math.max(1,Math.hypot(x,y));S[n]={x:x/d,y:y/d};
+    const q=pos(n),b=Math.round((Math.atan2(q.y,q.x)/(2*Math.PI)+1)*BINS)%BINS;for(const j of[-1,0,1]){const k=(b+j+BINS)%BINS;S.reach[n][k]=Math.max(S.reach[n][k],Math.min(1,Math.hypot(q.x,q.y)))}
+    if(n==='l'&&!testing()){const dir=Math.hypot(x,y)<.45?'':Math.abs(y)>=Math.abs(x)?(y>0?'Up':'Down'):(x>0?'Right':'Left');if(dir!==stickDir){stickDir=dir;if(dir){press(dir);S.down.delete(dir)}}}render()};
+  e.addEventListener('pointerdown',ev=>{e.setPointerCapture(ev.pointerId);move(ev);e.onpointermove=move});
+  for(const t of['pointerup','pointercancel'])e.addEventListener(t,()=>{e.onpointermove=null;S[n]={...home};stickDir='';render()})});
+const at=ev=>{const r=screen.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height))}};
+let startAct='';const under=ev=>{const g=document.elementsFromPoint(ev.clientX,ev.clientY).map(e=>e.closest&&e.closest('[data-act]')).find(Boolean);return g?g.dataset.act:''};
+screen.addEventListener('pointerdown',ev=>{screen.setPointerCapture(ev.pointerId);startAct=under(ev);S.touch=at(ev);render();screen.onpointermove=e=>{S.touch=at(e);render()}});
+for(const t of['pointerup','pointercancel'])screen.addEventListener(t,ev=>{screen.onpointermove=null;S.touch=null;render();if(t==='pointerup'&&startAct&&under(ev)===startAct)act(startAct);render()});
+const KEYS={ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',a:'A',b:'B',x:'X',y:'Y',h:'Home',q:'ZL',e:'ZR','+':'Plus','-':'Minus',Enter:'A',Escape:'B'};
+addEventListener('keydown',e=>{const k=KEYS[e.key]||KEYS[e.key.toLowerCase()];if(!k||e.ctrlKey||e.target.id==='vol'||(e.key==='Enter'&&e.target.closest?.('button')))return;e.preventDefault();if(!e.repeat){press(k);render()}});
+addEventListener('keyup',e=>{const k=KEYS[e.key]||KEYS[e.key.toLowerCase()];if(k){release(k);render()}});
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{const w=S.view==='picker'||S.view==='cal'?'menu':S.view;S.v=b.dataset.v;S.sel=S.tab=S.game=0;go(w);render()});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{S.sel=S.tab=S.game=0;go(b.dataset.view);render()});
+document.querySelectorAll('[data-bat]').forEach(b=>b.onclick=()=>{S.bat=+b.dataset.bat;render()});
+$('[data-phones]').onclick=()=>{S.phones=!S.phones;render()};$('#vol').oninput=e=>{S.vol=+e.target.value;render()};
+addEventListener('resize',fit);fit();
+const q=new URLSearchParams(location.search);if('ABC'.includes(q.get('variant')||'-'))S.v=q.get('variant');go(['game','menu','test','cal'].includes(q.get('view'))?q.get('view'):'menu');render()}
+</script>
+</body>
+</html>
