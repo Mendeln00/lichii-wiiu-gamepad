@@ -13,7 +13,8 @@
     param([Parameter(Mandatory)][AllowEmptyString()][string]$ExecutablePath)
 
     if ($ExecutablePath) {
-        $portable = Join-Path (Split-Path -Parent $ExecutablePath) 'user'
+        # Join-Path fails for a drive that is not there, such as an external one that is unplugged.
+        $portable = [System.IO.Path]::Combine((Split-Path -Parent $ExecutablePath), 'user')
         if (Test-Path -LiteralPath $portable -PathType Container) { return Join-Path $portable 'cache' }
     }
     Join-Path $env:APPDATA 'lichii\cache'

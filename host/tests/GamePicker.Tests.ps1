@@ -790,6 +790,11 @@ Describe 'Get-LichiiCachePath' {
         $null = New-Item -ItemType Directory -Path (Join-Path $TestDrive 'Lichii\user') -Force
         & $CachePath -ExecutablePath $program | Should -Be (Join-Path $TestDrive 'Lichii\user\cache')
     }
+
+    It 'takes the profile of the user when the drive of the program is not there' {
+        $free = [char[]](90..68) | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
+        & $CachePath -ExecutablePath "$($free):\Emu\eden-cli.exe" | Should -Be (Join-Path $env:APPDATA 'lichii\cache')
+    }
 }
 
 Describe 'last-played.json' {

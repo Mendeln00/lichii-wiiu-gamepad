@@ -134,7 +134,8 @@
         }
         else {
             $LichiiPath = @($profiles | Where-Object { $_.LichiiProgram -and $_.ExecutablePath } | ForEach-Object {
-                    Join-Path (Split-Path -Parent $_.ExecutablePath) 'lichii.exe'
+                    # Not Join-Path: it fails on a drive that is not there, and then the setup asks.
+                    [System.IO.Path]::Combine((Split-Path -Parent $_.ExecutablePath), 'lichii.exe')
                 } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }) | Select-Object -First 1
             for ($try = 1; -not $LichiiPath; $try++) {
                 $answer = Resolve-LichiiPathAnswer -Answer (Read-SetupAnswer -Prompt (Get-Text 'Path to lichii.exe or to the folder of Lichii') -Kind LichiiPath)

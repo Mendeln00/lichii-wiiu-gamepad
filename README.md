@@ -99,7 +99,7 @@ What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://gi
 What helps most right now is **real hardware**. No coding required. English is welcome everywhere.
 
 - 🔧 [File a hardware report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): which ESP32-C5 board works with Toffee and the GamePad? "It doesn't" counts too.
-- 🐞 [Report a bug](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Attach Toffee's logs (`%LOCALAPPDATA%\Toffee\Toffee\logs`) and `eden_log.txt`, after removing user names, paths and game names.
+- 🐞 [Report a bug](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Attach the diagnosis package: the setup program saves the logs on your desktop without personal data and sends nothing ([how](docs/tester.md#feedback)).
 - 💬 [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions): questions, ideas, GamePad protocol knowledge
 - 🛠️ [CONTRIBUTING.md](CONTRIBUTING.md): code, tests, reviews
 
@@ -212,7 +212,7 @@ Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](ht
 Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 
 - 🔧 [Hardware‑Bericht schreiben](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): Welches ESP32‑C5‑Board läuft mit Toffee und dem GamePad? Auch „geht nicht“ zählt.
-- 🐞 [Fehler melden](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml)
+- 🐞 [Fehler melden](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Häng das Diagnosepaket an: Das Programm der Einrichtung legt die Protokolle ohne persönliche Angaben auf deinen Desktop und sendet nichts ([so geht es](docs/tester.de.md#rückmeldung)).
 - 💬 [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions): Fragen, Ideen, Wissen zum GamePad‑Protokoll
 - 🛠️ [CONTRIBUTING.md](CONTRIBUTING.md): Code, Tests, Reviews
 

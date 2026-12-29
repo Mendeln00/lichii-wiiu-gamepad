@@ -164,15 +164,15 @@ Every report helps, "it doesn't work" too. You need a GitHub account for it. Eng
 - **How did your board do?** [File a hardware report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): which board, which PC, what worked and what didn't.
 - **Questions and ideas:** [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions).
 
-Logs help most with bugs. **Remove user names, paths and names of games first.** Never attach keys, games or dumps.
+**Attach the diagnosis package to a bug report.** It holds the logs of the setup, the watcher, Toffee and Lichii, and what the setup finds on your PC:
 
-| Log | Folder |
-| --- | --- |
-| `setup.log` of the setup, `watcher.log` of the watcher | `%LOCALAPPDATA%\LichiiGamepad` |
-| logs of Toffee, one per connection | `%LOCALAPPDATA%\Toffee\Toffee\logs` |
-| `eden_log.txt` of Lichii. Save it right after the error, the next start renames it. | `%APPDATA%\lichii\log`, for a portable Lichii `user\log` in its folder |
+1. Make it right after the error, before you start another game. Lichii only keeps the logs of its last two starts.
+2. Start the setup program and click "Diagnosis package". After a few seconds the ZIP file is on your desktop, and Explorer shows it.
+3. Look through the files, then drag the ZIP file into your report. Issues on GitHub are public.
 
-To open a folder, paste the path into the address bar of Explorer.
+The program sends nothing. Names of you, your PC and your games, folders of games, addresses of devices, tokens and keys are replaced by placeholders like `<user>` and `<game 1>`. `README.txt` in the package lists them. Never attach keys, games or dumps yourself.
+
+Up to v0.4.1 the button is missing. There, attach `setup.log` and `watcher.log` from `%LOCALAPPDATA%\LichiiGamepad`, the newest log from `%LOCALAPPDATA%\Toffee\Toffee\logs` and `eden_log.txt` from `%APPDATA%\lichii\log`, and remove user names, paths and names of games first.
 
 ## Remove it
 
