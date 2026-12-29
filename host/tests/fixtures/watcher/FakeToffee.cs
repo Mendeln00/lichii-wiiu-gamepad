@@ -65,7 +65,9 @@ static class FakeToffee
         }
         var reader = new Thread(delegate ()
         {
-            for (string line = Console.In.ReadLine(); line != null; line = Console.In.ReadLine())
+            // As toffee-cli reads it: UTF-8, without the byte order mark that Windows PowerShell may send first.
+            var commands = new StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false));
+            for (string line = commands.ReadLine(); line != null; line = commands.ReadLine())
             {
                 File.AppendAllText(scenario + ".trace", "command: " + line + Environment.NewLine);
             }
