@@ -1294,6 +1294,16 @@ Describe 'Install-LichiiGamepad' {
         Should -Invoke Test-LichiiGamepadHost -ModuleName LichiiGamepad -ParameterFilter { $LichiiPath -eq $script:Lichii }
     }
 
+    It 'asks for lichii.exe when the drive in the game profile is not there' {
+        $free = [char[]](90..68) | Where-Object { -not (Get-PSDrive -Name $_ -ErrorAction SilentlyContinue) } | Select-Object -First 1
+        $entry = [ordered]@{ name = 'Spiel A'; game = 'D:\Spiele\Spiel A.xci'; command = "`"$($free):\Emu\eden-cli.exe`" --config `"x`" -f -g `"D:\Spiele\Spiel A.xci`"" }
+        [System.IO.File]::WriteAllText($GameProfiles, (@{ profiles = @($entry) } | ConvertTo-Json -Depth 5))
+        $Answers.Enqueue('"' + $LichiiDir + '"')
+        $Answers.Enqueue('1')
+        $null = Invoke-Setup -Extra @{ LichiiPath = '' } 6>$null
+        Should -Invoke Test-LichiiGamepadHost -ModuleName LichiiGamepad -ParameterFilter { $LichiiPath -eq $script:Lichii }
+    }
+
     It 'stops before any change when <Case>' -ForEach @(
         @{ Case = 'Windows is 32-bit'; Expected = '*64 Bit*' }
         @{ Case = 'Lichii has no games folder'; Expected = '*kein Spieleordner*hinzufügen*neu starten*' }
