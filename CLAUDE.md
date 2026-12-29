@@ -4,7 +4,7 @@ Lichii (Switch‑Emulator) auf dem Wii U GamePad spielen, isoliert vom restliche
 
 ## Konventionen
 
-- Doku, Issues und Commit‑Beschreibungen auf **Deutsch**. Zweisprachig, **Englisch zuerst**, sind README, `docs/tester.md` mit `docs/tester.de.md`, `release-notes.md` und `zip-readme.txt`: Änderungen immer in beiden Sprachen. Code, Bezeichner und Code‑Kommentare auf **Englisch**. PRs an Upstream‑Projekte auf Englisch.
+- Doku, Issues und Commit‑Beschreibungen auf **Deutsch**. Zweisprachig, **Englisch zuerst**, sind README, `docs/tester.md` mit `docs/tester.de.md`, `docs/privacy.md` mit `docs/privacy.de.md`, `release-notes.md` und `zip-readme.txt`: Änderungen immer in beiden Sprachen. Code, Bezeichner und Code‑Kommentare auf **Englisch**. PRs an Upstream‑Projekte auf Englisch.
 - Texte für Nutzer im Host‑Modul: englisch im Code mit `Get-Text 'Port {0} is free.' $port`, deutsch in `host/LichiiGamepad/texts.de.json`. `Text.Tests.ps1` prüft, dass keiner fehlt.
 - Begriffe aus `GLOSSARY.md` verwenden.
 - Commits nach [Conventional Commits](https://www.conventionalcommits.org/) (`feat(host): …`, `docs: …`). Jede Änderung läuft über Branch und PR, nicht direkt auf `main`.
