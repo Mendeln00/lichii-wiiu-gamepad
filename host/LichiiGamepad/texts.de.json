@@ -303,6 +303,8 @@
     "de": "GitHub ist nicht erreichbar. Von dort lädt die Einrichtung" },
   { "en": " Grace period {0} s.",
     "de": " Nachlauf {0} s." },
+  { "en": " It was switched off during the pause, the game closes in {0} s.",
+    "de": " Es wurde in der Pause ausgeschaltet, das Spiel schließt in {0} s." },
   { "en": "heart",
     "de": "Herz" },
   { "en": "HOME pressed. The game pauses.",

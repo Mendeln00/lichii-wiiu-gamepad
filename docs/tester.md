@@ -87,7 +87,7 @@ If the setup stops, the window gives the reason. "Try again" goes on from there 
 ## Play
 
 - **Start:** Switch the GamePad on. After a few seconds your games appear. Drag the list with your finger and tap one. Without input, the one you played last starts after 5 seconds. The sound only comes from the GamePad. You keep working on the PC as usual. The PC has to be awake, the GamePad does not wake it.
-- **Stop:** Switch the GamePad off. The game ends after about a minute. Save in the game first.
+- **Stop:** Switch the GamePad off. The game ends after about a minute. It is faster if you press HOME first: then it ends after a few seconds. Save in the game first.
 - **Pause and other games:** Press HOME briefly. The game freezes and the list appears. "Keep playing" goes back, another game ends the running one. Save in the game first.
 - **New games:** Put them into your games folder and run "Start setup" again.
 - **Brightness:** Hold HOME and press Plus or Minus.
