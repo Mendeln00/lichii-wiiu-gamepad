@@ -2191,6 +2191,7 @@ stop
             [System.IO.File]::WriteAllText($script:GameConfig, ($lines -join "`r`n"))
             $battery = '{"battery":5,"brightness":3,"charging":false,"dsuClients":1,"event":"status","headphones":false,"message":"GamePad ready","ready":true,"streaming":true,"volume":90}'
             # The whole run with short waits: rest, then each arrow twice. The sticks come back 12 steps beside the centre.
+            # They rest there before the measuring starts: with the short waits a busy PC would measure the centre first.
             $run = @('sticks 140 128 500')
             foreach ($step in 0..15) {
                 $angle = ($step % 8) * [Math]::PI / 4
@@ -2215,9 +2216,9 @@ press Right
 press Right
 press Circle
 wait-log Screenshot gespeichert
+sticks 140 128 100
 press L2
 press Circle
-sleep 100
 $($run -join "`n")
 sleep 300
 press Right

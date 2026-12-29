@@ -7,7 +7,7 @@
 //   wait-log <text>  wait until watcher.log next to the scenario file holds the text
 //   wait-logs <n> <text>  wait until it holds the text that many times
 //   press <button>   press a button of the GamePad for 100 ms: Home or a name of DsuProbe.DsuButtons
-//   sticks <x> <y> <ms>  hold both sticks there, as bytes
+//   sticks <x> <y> <ms>  hold both sticks there, as bytes. They stay there, also while a button is pressed
 //   touch <name>     create an empty file next to the scenario file
 //   exit <code>      end with this exit code
 //   stop             signal the stop event of the test's watcher, named in LICHII_FAKE_TOFFEE_STOP
@@ -113,10 +113,9 @@ static class FakeToffee
                     case "press": Press(pad, rest); break;
                     case "sticks":
                         string[] place = rest.Split(' ');
-                        var state = new DsuProbe.PadState();
-                        state.LeftX = state.RightX = byte.Parse(place[0]);
-                        state.LeftY = state.RightY = byte.Parse(place[1]);
-                        pad.SetState(state);
+                        stickX = byte.Parse(place[0]);
+                        stickY = byte.Parse(place[1]);
+                        pad.SetState(NewState());
                         Thread.Sleep(int.Parse(place[2]));
                         break;
                 }
@@ -126,14 +125,24 @@ static class FakeToffee
         return 0;
     }
 
-    static void Press(DsuProbe.Server pad, string button)
+    static byte stickX = 128, stickY = 128;
+
+    static DsuProbe.PadState NewState()
     {
         var state = new DsuProbe.PadState();
+        state.LeftX = state.RightX = stickX;
+        state.LeftY = state.RightY = stickY;
+        return state;
+    }
+
+    static void Press(DsuProbe.Server pad, string button)
+    {
+        var state = NewState();
         if (button == "Home") state.Home = true;
         else state.Buttons = (DsuProbe.DsuButtons)Enum.Parse(typeof(DsuProbe.DsuButtons), button);
         pad.SetState(state);
         Thread.Sleep(100);
-        pad.SetState(new DsuProbe.PadState());
+        pad.SetState(NewState());
         Thread.Sleep(100);
     }
 
