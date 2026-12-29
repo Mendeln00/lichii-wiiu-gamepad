@@ -19,7 +19,7 @@ function Register-LichiiGamepadWatcher {
         imports this module from where it is now and runs Start-LichiiGamepadWatcher. Run this command again
         after moving the module. Running it again replaces the settings; times not given take the defaults.
         A running watcher ends and starts again with the new settings.
-        The start menu gets the shortcut "Wii U GamePad koppeln". It opens the window that pairs the GamePad while the
+        The start menu gets the shortcut "Pair Wii U GamePad". It opens the window that pairs the GamePad while the
         watcher runs, for example after playing on the Wii U (#161).
     .PARAMETER GameProfile
         Name of the game profile (Spielprofil) that the game picker (Spielauswahl) selects until a game was played, and

@@ -233,6 +233,7 @@ function New-SetupWindow {
     $primary.FlatAppearance.BorderSize = 0
     $primary.BackColor = [System.Drawing.Color]::FromArgb(0, 95, 184)
     $primary.ForeColor = [System.Drawing.Color]::White
+    $primary.Margin = & $padding 3 0 3 0
     $buttons.Controls.Add($primary)
     $form.AcceptButton = $primary
 
@@ -387,7 +388,7 @@ function Clear-SetupWindowMessage {
 function Set-SetupWindowTick {
     <#
     .SYNOPSIS
-        Adjusts the page "Reparieren" to a tick: takes back the ticks that do not go with it and names the run on the button.
+        Adjusts the page "Repair" to a tick: takes back the ticks that do not go with it and names the run on the button.
     .PARAMETER Window
         The window (New-SetupWindow).
     .PARAMETER Option
@@ -439,7 +440,7 @@ function Set-SetupWindowMode {
         Switches the buttons and the lists of the window of the setup to a mode.
     .DESCRIPTION
         Language: the choice of the language. Ready: before the first run. Pair: before a pairing that has to ask first. Repair and Remove: the page to
-        choose what to repair, or to keep. Running: a run goes on. Continue: it waits for "Weiter". GameProfile: it waits for the game of the watcher. Failed: it
+        choose what to repair, or to keep. Running: a run goes on. Continue: it waits for "Continue". GameProfile: it waits for the game of the watcher. Failed: it
         stopped, a new run goes on. Done: it is finished. Stopping: it stops. Removed: the setup is gone from this
         PC, and with it the module the next run would need, so only closing is left.
     .PARAMETER Window
@@ -590,9 +591,9 @@ function Get-SetupRunParameter {
     .SYNOPSIS
         The command and the parameters of one run from the window.
     .DESCRIPTION
-        With -ShowOnly the run only shows its changes (WhatIf). Otherwise the click on "Einrichtung starten" stands
+        With -ShowOnly the run only shows its changes (WhatIf). Otherwise the click on "Start setup" stands
         for the confirmation. A lichii.exe chosen in an earlier run of the same window goes along: until step 7 has
-        made game profiles, nothing else names Lichii, and "Erneut versuchen" would ask again.
+        made game profiles, nothing else names Lichii, and "Try again" would ask again.
         The stick calibration takes neither. The pairing takes only the watcher's settings.
         Returns Command and Parameter.
     .PARAMETER Action

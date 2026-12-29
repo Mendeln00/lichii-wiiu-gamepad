@@ -146,7 +146,7 @@ function Format-SetupCheckFailure {
 function Get-SetupOption {
     <#
     .SYNOPSIS
-        Returns what the window of the setup offers to tick for a repair (Reparieren) or the removal (Deinstallieren).
+        Returns what the window of the setup offers to tick for a repair or the removal.
     .DESCRIPTION
         Pure function. Each option has Id, the value of -Redo of Install-LichiiGamepad or the switch of
         Uninstall-LichiiGamepad, Step, the number of the step that does it, and Text with the symptom it helps against.
@@ -201,7 +201,7 @@ function Select-SetupRedo {
     .SYNOPSIS
         Returns what a repair still has to do after it stopped: the ticked options whose step is not done.
     .DESCRIPTION
-        Pure function. So "Erneut versuchen" does not flash or pair a second time when a later step failed.
+        Pure function. So "Try again" does not flash or pair a second time when a later step failed.
     .PARAMETER Redo
         The ticked options (Id of Get-SetupOption).
     .PARAMETER StepStatus

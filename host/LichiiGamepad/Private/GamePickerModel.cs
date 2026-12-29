@@ -225,7 +225,7 @@ namespace LichiiGamepad
         public bool Continued { get; private set; }
         // The row of the game that would replace the paused one while the question is open, otherwise -1.
         public int Asking { get; private set; }
-        // Which answer has the focus: false "Nicht wechseln", true "Wechseln".
+        // Which answer has the focus: false "Keep this one", true "Switch".
         public bool SwitchFocused { get; private set; }
         // The answer under the finger, 0 or 1, -1 for none.
         public int PressedAnswer { get; private set; }
@@ -516,7 +516,7 @@ namespace LichiiGamepad
                 Leave(0);
                 return;
             }
-            // "Nicht wechseln" has the focus: whoever presses A twice loses nothing.
+            // "Keep this one" has the focus: whoever presses A twice loses nothing.
             Asking = row;
         }
 
@@ -610,7 +610,7 @@ namespace LichiiGamepad
             return ShowsBack && x >= CoverLeft && x <= CoverLeft + CoverSize && y >= BackTop && y <= BackTop + ButtonHeight;
         }
 
-        // The answer at a point of the screen: 0 "Nicht wechseln", 1 "Wechseln", -1 for none.
+        // The answer at a point of the screen: 0 "Keep this one", 1 "Switch", -1 for none.
         private static int AnswerAt(double x, double y)
         {
             if (y < AnswerTop || y > AnswerTop + AnswerHeight) { return -1; }

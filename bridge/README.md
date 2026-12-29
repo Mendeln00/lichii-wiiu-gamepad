@@ -38,7 +38,7 @@ Diese kommen auch aus diesem Projekt und stecken seit v3.0.0 in Toffee:
 | [Toffee#20](https://github.com/Gavwalsh15/toffee_wiiu/pull/20) | Gyro und Beschleunigung stimmen in Lichii |
 | [Toffee#23](https://github.com/Gavwalsh15/toffee_wiiu/pull/23) | der Ton reißt bei Szenenwechseln seltener ab |
 
-**So entsteht der Toffee‑Build:** Im Fork steht auf dem Branch `lichii-build` in `stack.txt`, welche PRs von Toffee dazukommen. Der Ablauf `lichii-build.yml` baut sie jeden Tag auf das neueste Release, falls es ein neues gibt oder sich die Liste geändert hat, und veröffentlicht das Ergebnis als Vorabversion `<Version>-lichii.<N>`. Hat Toffee alle Korrekturen übernommen, zeigt die Stückliste wieder auf das offizielle Release ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-29-wieder-der-toffee-build)). Alle Releases im Fork bleiben liegen, denn die Vorschau v0.3.0 lädt Toffee nur von dort.
+**So entsteht der Toffee‑Build:** Im Fork steht auf dem Branch `lichii-build` in `stack.txt`, welche PRs von Toffee dazukommen. Der Ablauf `lichii-build.yml` baut sie jeden Tag auf das neueste Release, falls es ein neues gibt oder sich die Liste geändert hat, und veröffentlicht das Ergebnis als Vorabversion `<Version>-lichii.<N>`. Hat Toffee alle Korrekturen übernommen, zeigt die Stückliste wieder auf das offizielle Release ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-29-wieder-der-toffeebuild)). Alle Releases im Fork bleiben liegen, denn die Vorschau v0.3.0 lädt Toffee nur von dort.
 
 Neue Korrekturen gehen als Issue oder PR an Toffee. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo.
 

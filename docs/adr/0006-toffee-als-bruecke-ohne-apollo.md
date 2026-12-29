@@ -115,7 +115,7 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 
 ## Nachtrag 2026-12-29: Wieder der Toffee‑Build
 
-**Anlass:** Zwei Korrekturen fehlen in Toffee v3.0.0. Beim Zusammenführen von Toffee#18 ging eine Zeile verloren, deshalb wirkt die Wahl der Antenne nicht ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)). Und eine Anfrage des GamePads nach einem neuen Vollbild kann verloren gehen ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)). Beide liegen als PR bei Toffee. Wann sie erscheinen, ist offen. Der Maintainer will sie mit v0.4.1 ausliefern.
+**Anlass:** Zwei Korrekturen fehlen in Toffee v3.0.0. Beim Zusammenführen von Toffee#18 ging eine Zeile verloren, deshalb wirkt die Wahl der Antenne nicht ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)). Und eine Anfrage des GamePads nach einem neuen Vollbild kann verloren gehen ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)). Beide liegen als PR bei Toffee, wann sie dort erscheinen, ist offen. Unsere Vorschau v0.4.1 soll sie schon enthalten.
 
 **Entscheidung:** Der Fork baut wieder, und die Stückliste zeigt auf ihn. Es gilt der Nachtrag 2026‑12‑25, mit diesen Unterschieden:
 

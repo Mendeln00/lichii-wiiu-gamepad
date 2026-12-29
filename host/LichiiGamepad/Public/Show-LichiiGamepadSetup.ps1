@@ -5,19 +5,19 @@
     .DESCRIPTION
         LichiiGamepad-Setup.exe starts it after a double-click. The window lists the ten steps of
         Install-LichiiGamepad and asks with its own controls: lichii.exe in a file dialog, the game of the watcher
-        in a list, "Weiter" when the game display has to be extended by hand. The pairing symbols appear in large
-        type. The setup runs in a runspace of its own, so the window stays responsive. "Abbrechen" stops it as
-        Ctrl+C does; after a stop or a failure, "Erneut versuchen" starts a new run, which goes on where the last
+        in a list, "Continue" when the game display has to be extended by hand. The pairing symbols appear in large
+        type. The setup runs in a runspace of its own, so the window stays responsive. "Cancel" stops it as
+        Ctrl+C does; after a stop or a failure, "Try again" starts a new run, which goes on where the last
         one stopped. Windows asks three times on a fresh PC: through UAC for the audio device and for the display driver,
         and then whether to install the device software of the display driver's publisher, SignPath Foundation.
-        Once a setup ran, the window also offers "Reparieren", which does the ticked parts of the setup anew
-        (Install-LichiiGamepad -Redo), and "Deinstallieren" (Uninstall-LichiiGamepad). "Sticks kalibrieren" on the
-        page "Reparieren" is a run of its own: it ends the watcher, connects the GamePad, measures the sticks, shows
+        Once a setup ran, the window also offers "Repair", which does the ticked parts of the setup anew
+        (Install-LichiiGamepad -Redo), and "Uninstall" (Uninstall-LichiiGamepad). "Calibrate the sticks" on the
+        page "Repair" is a run of its own: it ends the watcher, connects the GamePad, measures the sticks, shows
         each arrow in large type and starts the watcher again, also after a stop or a failure.
         The log goes to %LOCALAPPDATA%\LichiiGamepad\setup.log. The four logs before it stay as setup.1.log to
         setup.4.log.
         With -Pair the window only pairs the GamePad while the watcher runs (Start-LichiiGamepadPairing), and starts with
-        that right away. The shortcut "Wii U GamePad koppeln" in the start menu opens it so (#161). It asks first only
+        that right away. The shortcut "Pair Wii U GamePad" in the start menu opens it so (#161). It asks first only
         while a game runs at the GamePad: then the GamePad is paired already. It writes no log; the watcher's log says
         when it lent the port.
         The first page asks for the language, English or German. The one of the last time is preselected, at first

@@ -9,7 +9,7 @@
         when the pairing fails, runs into its time limit or is ended with Ctrl+C. Works without a watcher too.
         The bridge forgets its GamePad right at the start, so the command asks first.
         Run it in a window without admin rights, in the logon session of the watcher.
-        The shortcut "Wii U GamePad koppeln" in the start menu does the same in a window (Show-LichiiGamepadSetup -Pair).
+        The shortcut "Pair Wii U GamePad" in the start menu does the same in a window (Show-LichiiGamepadSetup -Pair).
     .PARAMETER TimeoutSeconds
         How long to wait for the GamePad.
     .PARAMETER ConfigPath
