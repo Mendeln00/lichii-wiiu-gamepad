@@ -140,7 +140,7 @@ Jede Rückmeldung hilft, auch „geht nicht“. Du brauchst dafür ein Konto bei
 2. Das Programm der Einrichtung starten und „Diagnosepaket“ klicken. Nach einigen Sekunden liegt die ZIP‑Datei auf deinem Desktop, der Explorer zeigt sie an.
 3. Die Dateien durchsehen und die ZIP‑Datei in deinen Bericht ziehen. Issues auf GitHub sind öffentlich.
 
-Das Programm sendet nichts. Deinen Namen, den Namen des PCs, Spielnamen, Spieleordner, Adressen von Geräten, Token und Schlüssel ersetzt es durch Platzhalter wie `<user>` und `<game 1>`. `README.txt` im Paket zählt sie auf. Häng selbst nie Schlüssel, Spiele oder Dumps an.
+Das Programm sendet nichts. Deinen Namen, den Namen des PCs, Spielnamen, Spieleordner, Adressen von Geräten, Token und Schlüssel ersetzt es durch Platzhalter wie `<user>` und `<game 1>`. `README.txt` im Paket zählt sie auf. Häng selbst nie Schlüssel, Spiele oder Dumps an. Was das Programm lädt und was es auf deinem PC ablegt, steht unter [Datenschutz](privacy.de.md).
 
 Bis v0.4.1 fehlt der Knopf. Häng dort `setup.log` und `watcher.log` aus `%LOCALAPPDATA%\LichiiGamepad`, das neueste Log aus `%LOCALAPPDATA%\Toffee\Toffee\logs` und `eden_log.txt` aus `%APPDATA%\lichii\log` an, und entferne vorher Benutzernamen, Pfade und Spielnamen.
 

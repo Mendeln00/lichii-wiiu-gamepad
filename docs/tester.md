@@ -170,7 +170,7 @@ Every report helps, "it doesn't work" too. You need a GitHub account for it. Eng
 2. Start the setup program and click "Diagnosis package". After a few seconds the ZIP file is on your desktop, and Explorer shows it.
 3. Look through the files, then drag the ZIP file into your report. Issues on GitHub are public.
 
-The program sends nothing. Names of you, your PC and your games, folders of games, addresses of devices, tokens and keys are replaced by placeholders like `<user>` and `<game 1>`. `README.txt` in the package lists them. Never attach keys, games or dumps yourself.
+The program sends nothing. Names of you, your PC and your games, folders of games, addresses of devices, tokens and keys are replaced by placeholders like `<user>` and `<game 1>`. `README.txt` in the package lists them. Never attach keys, games or dumps yourself. What the program downloads and what it keeps on your PC is on the [privacy page](privacy.md).
 
 Up to v0.4.1 the button is missing. There, attach `setup.log` and `watcher.log` from `%LOCALAPPDATA%\LichiiGamepad`, the newest log from `%LOCALAPPDATA%\Toffee\Toffee\logs` and `eden_log.txt` from `%APPDATA%\lichii\log`, and remove user names, paths and names of games first.
 

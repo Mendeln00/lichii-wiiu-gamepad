@@ -240,7 +240,7 @@ Alle Punkte aus den [SignPath‑Bedingungen][signpath]. (belegt)
 Was daraus folgt (Schluss):
 
 - Die Tester‑Vorschau und auch 1.0 erscheinen unsigniert. Der Antrag folgt, wenn das Projekt bekannter ist ([ADR 0008, Nachtrag 2026‑12‑15](../docs/adr/0008-verbreitung-ueber-github-releases.md#nachtrag-2026-12-15-antwort-von-signpath), [#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)).
-- Der Satz zur Datenschutzerklärung stimmt heute nicht ganz: Die Cover‑Suche lädt Namenslisten und Bilder aus dem Netz ([docs/setup.md](../docs/setup.md#spielprofile-anlegen)). Sie geschieht auf Befehl des Nutzers. Das muss in der Erklärung stehen.
+- Der Standardsatz passt: Ins Netz geht nur die Einrichtung, wenn der Nutzer sie startet, und sie lädt nur von GitHub. Die frühere Cover‑Suche, die Namenslisten und Bilder lud, gibt es seit [#138](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/138) nicht mehr. Einzelheiten stehen in der [Datenschutzerklärung](../docs/privacy.de.md).
 - Ob SignPath PowerShell‑Skripte signiert, steht nicht in den Bedingungen: offen. Am 2026‑12‑09 gefragt, vor einem Antrag aber nicht beantwortet (Abschnitt 6, „Anfrage an SignPath“). Auch am 2026‑12‑15 nennen die Bedingungen nur Binärdateien, Pakete und Installer.
 - Der `header_key` berührt den Ausschluss (Abschnitt 6).
 
@@ -388,7 +388,7 @@ Was daraus folgt (Schluss):
   - Bug‑Vorlage mit Diagnosepaket
   - Hardware‑Berichte
   - Discussions
-- **Hinweis auf neue Versionen:** Die Diagnose fragt die neueste Version bei der GitHub‑API ab. Das ist abschaltbar und steht in der Datenschutzerklärung. (Schluss)
+- **Hinweis auf neue Versionen** (Idee, nicht umgesetzt): Die Diagnose fragt die neueste Version bei der GitHub‑API ab. Das wäre abschaltbar und käme in die [Datenschutzerklärung](../docs/privacy.de.md). (Schluss)
 
 ## 8. Fahrplan
 
