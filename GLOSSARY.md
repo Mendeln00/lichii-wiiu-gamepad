@@ -89,8 +89,12 @@ Ein Hintergrundprogramm auf dem Host, das nach dem Einschalten des GamePads die 
 _Avoid_: Watcher, Launcher, Autostart
 
 **Spielauswahl**:
-Die Liste der Spiele, die der Wächter nach dem Einschalten am GamePad zeigt. Ein Spiel startet durch Antippen oder A, ohne Eingabe nach 5 s das zuletzt gespielte. HOME öffnet sie im Spiel, das so lange **angehalten** ist: Es ist eingefroren, bis es weitergeht oder beendet wird.
-_Avoid_: Menü (das ist das Menü im Spiel, [#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)), Launcher, Startbildschirm
+Die Liste der Spiele, die der Wächter nach dem Einschalten am GamePad zeigt. Ein Spiel startet durch Antippen oder A, ohne Eingabe nach 5 s das zuletzt gespielte. Im Spiel führt das Schnellmenü zu ihr.
+_Avoid_: Menü (das ist das Schnellmenü), Launcher, Startbildschirm
+
+**Schnellmenü**:
+Das Menü, das der Wächter im Spiel mit HOME am GamePad öffnet, mit den Reitern Übersicht, Eingaben und Kalibrieren. Das Spiel ist so lange **angehalten**: Es ist eingefroren, bis es weitergeht oder beendet wird.
+_Avoid_: HOME‑Menü (das ist das der Switch), Overlay, Einstellungen
 
 **Vorhang**:
 Die dunkle Fläche, mit der der Wächter die Spielanzeige verdeckt, solange kein Spiel läuft, damit am GamePad nie der Desktop zu sehen ist.

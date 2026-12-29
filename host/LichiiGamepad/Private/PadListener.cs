@@ -17,6 +17,8 @@ namespace LichiiGamepad
         private readonly Stopwatch clock;
         private readonly Action<PadSample, double> take;
         private volatile bool stop;
+        // Until when the motor runs, in milliseconds of the clock. 0 while nobody wants it.
+        private long rumbleUntil;
 
         public PadListener(int port, Stopwatch clock, Action<PadSample, double> take)
         {
@@ -49,6 +51,7 @@ namespace LichiiGamepad
                 udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
                 udp.Client.ReceiveTimeout = 200;
                 double asked = double.MinValue;
+                bool rumbling = false;
                 while (!stop)
                 {
                     double now = clock.Elapsed.TotalMilliseconds;
@@ -59,6 +62,13 @@ namespace LichiiGamepad
                             asked = now;
                             udp.Send(request, request.Length, server);
                         }
+                        bool rumble = now < Interlocked.Read(ref rumbleUntil);
+                        if (rumble != rumbling)
+                        {
+                            rumbling = rumble;
+                            byte[] motor = PadSample.BuildRumble(BitConverter.ToUInt32(request, 12), rumble ? (byte)255 : (byte)0);
+                            udp.Send(motor, motor.Length, server);
+                        }
                         IPEndPoint from = null;
                         PadSample sample = PadSample.Parse(udp.Receive(ref from), 0);
                         if (sample != null && !stop) { take(sample, clock.Elapsed.TotalMilliseconds); }
@@ -67,6 +77,9 @@ namespace LichiiGamepad
                 }
             }
         }
+
+        // Lets the GamePad vibrate for a moment.
+        public void Rumble(int milliseconds) { Interlocked.Exchange(ref rumbleUntil, (long)clock.Elapsed.TotalMilliseconds + milliseconds); }
 
         // Does not wait for the thread, it ends by itself within 200 ms.
         public void Dispose() { stop = true; }

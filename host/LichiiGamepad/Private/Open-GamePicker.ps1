@@ -4,7 +4,8 @@ $script:ToffeeDsuPort = 26760
 function Initialize-GamePickerNative {
     <#
     .SYNOPSIS
-        Loads the C# part of the game picker (Spielauswahl), of HOME in a game and of the curtain once per session.
+        Loads the C# part of the game picker (Spielauswahl), of the quick menu (Schnellmenü) and of the curtain once per
+        session.
     #>
     [CmdletBinding()]
     param()
@@ -23,7 +24,8 @@ function Initialize-GamePickerNative {
             'System.Private.Windows.Core', 'System.Private.Windows.GdiPlus') |
             Where-Object { (Test-Path (Join-Path $PSHOME "$_.dll")) -or (Test-Path (Join-Path $PSHOME "ref\$_.dll")) }
     }
-    $source = 'DisplayWindow.cs', 'GamePickerModel.cs', 'PadListener.cs', 'GamePickerWindow.cs', 'FrozenGame.cs', 'LichiiGameList.cs' |
+    $source = 'DisplayWindow.cs', 'GamePickerModel.cs', 'QuickMenuModel.cs', 'PadListener.cs', 'ScreenPainter.cs',
+        'QuickMenuPainter.cs', 'GamePickerWindow.cs', 'FrozenGame.cs', 'LichiiGameList.cs' |
         ForEach-Object { Join-Path $PSScriptRoot $_ }
     Add-Type -Path $source -ReferencedAssemblies $reference
     Set-GamePickerText
@@ -32,7 +34,8 @@ function Initialize-GamePickerNative {
 function Set-GamePickerText {
     <#
     .SYNOPSIS
-        Hands the texts in the chosen language to the C# windows: the game picker (Spielauswahl) and the curtain (Vorhang).
+        Hands the texts in the chosen language to the C# windows: the game picker (Spielauswahl), the quick menu
+        (Schnellmenü) and the curtain (Vorhang).
     #>
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'Changes only texts of this session.')]
     [CmdletBinding()]
@@ -55,6 +58,54 @@ function Set-GamePickerText {
         LastPlayed   = Get-Text 'Last played'
         AllOthers    = Get-Text 'All others, A to Z'
         Paused       = Get-Text 'Paused'
+    }
+    $text += @{
+        MenuTitle        = Get-Text 'Quick menu'
+        Overview         = Get-Text 'Overview'
+        Inputs           = Get-Text 'Inputs'
+        Calibrate        = Get-Text 'Calibrate'
+        Battery          = Get-Text 'Battery'
+        BatteryLevel     = Get-Text '{0} of 6'
+        Charging         = Get-Text 'Charging'
+        Unknown          = Get-Text 'Unknown'
+        Volume           = Get-Text 'Volume'
+        Speakers         = Get-Text 'Speakers'
+        Headphones       = Get-Text 'Headphones'
+        Motion           = Get-Text 'Motion'
+        Brightness       = Get-Text 'Brightness'
+        BrightnessLevel  = Get-Text 'Level {0} of 5'
+        BrightnessKeys   = Get-Text 'Hold HOME and press Plus or Minus'
+        Vibration        = Get-Text 'Vibration'
+        VibrationHint    = Get-Text 'Vibrate for a moment'
+        Screenshot       = Get-Text 'Screenshot'
+        ScreenshotHint   = Get-Text 'Save the last picture on the PC'
+        LeftStick        = Get-Text 'Left'
+        RightStick       = Get-Text 'Right'
+        Lock             = Get-Text 'Lock to test HOME, ZL and ZR'
+        Locked           = Get-Text 'Locked. Tap to unlock'
+        RestsCentred     = Get-Text 'rests in the center'
+        RestsBeside      = Get-Text 'rests {0} % off'
+        SticksFine       = Get-Text 'Both sticks are fine.'
+        LeftDrifts       = Get-Text 'The left stick rests beside the center.'
+        RightDrifts      = Get-Text 'The right stick rests beside the center.'
+        BothDrift        = Get-Text 'Both sticks rest beside the center.'
+        DashedHint       = Get-Text 'Dashed: the game ignores movements inside.'
+        CalibrationWaits = Get-Text 'Saved. The game uses the values from its next start.'
+        CalibrateNow     = Get-Text 'Calibrate now'
+        CalibrateTitle   = Get-Text 'Calibrate sticks'
+        StepOf           = Get-Text 'Step {0} of 3'
+        LayDown          = Get-Text 'Put the GamePad down, do not touch the sticks'
+        LayDownTime      = Get-Text 'for 3 seconds'
+        PushBoth         = Get-Text 'Push both sticks to the arrow'
+        LetGo            = Get-Text 'then let go'
+        Cancel           = Get-Text 'Cancel'
+        Discard          = Get-Text 'Discard'
+        Measured         = Get-Text 'Measured'
+        SaveAndPlay      = Get-Text 'Save and keep playing'
+        SaveAndRestart   = Get-Text 'Save and restart game'
+        NextStart        = Get-Text 'The game uses the values from its next start.'
+        RestartQuestion  = Get-Text 'Restart the game?'
+        Restart          = Get-Text 'Restart'
     }
     foreach ($name in $text.Keys) { [LichiiGamepad.WindowText]::$name = $text[$name] }
 }

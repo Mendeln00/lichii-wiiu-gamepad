@@ -48,7 +48,7 @@ sequenceDiagram
     L->>T: DSU‑Anfrage (UDP 26760)
     T-->>L: DSU‑Pad‑Daten
   end
-  Note over GP,L: HOME: Der Wächter friert Lichii ein und zeigt die Spielauswahl.
+  Note over GP,L: HOME: Der Wächter friert Lichii ein und zeigt das Schnellmenü.
   Note over GP,L: GamePad aus: Nach dem Nachlauf beendet der Wächter Lichii.
 ```
 
@@ -75,3 +75,4 @@ Jede größere Entscheidung hat ein eigenes Dokument (ADR) unter [adr/](adr/). D
 - [ADR 0007](adr/0007-eden-cli-mit-eigener-konfiguration.md): warum Lichii fürs GamePad eigene Einstellungen hat
 - [ADR 0011](adr/0011-koppeln-ueber-den-waechter.md): wie das GamePad nach der Wii U zurückkommt
 - [ADR 0012](adr/0012-spielauswahl-im-host-modul.md): warum die Spielauswahl im Host‑Modul sitzt
+- [ADR 0013](adr/0013-schnellmenue-im-spiel.md): warum HOME im Spiel ein Schnellmenü des Wächters öffnet

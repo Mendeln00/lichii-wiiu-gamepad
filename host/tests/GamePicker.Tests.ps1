@@ -118,6 +118,27 @@ Describe 'PadSample' {
         $sample.TouchY | Should -BeLessThan 0.501
     }
 
+    It 'reads the right stick and the acceleration (#220)' {
+        $pad = [DsuProbe.PadState]::new()
+        $pad.LeftX = 1; $pad.LeftY = 2; $pad.RightX = 3; $pad.RightY = 250
+        $pad.AccelX = 0.5; $pad.AccelY = -0.75; $pad.AccelZ = 0.25
+        $info = [DsuProbe.SlotInfo]::new(); $info.State = 2
+        $sample = [LichiiGamepad.PadSample]::Parse([DsuProbe.Protocol]::BuildPadDataResponse(7, $info, 42, 0, $pad), 0)
+        $sample.LeftX, $sample.LeftY, $sample.RightX, $sample.RightY | Should -Be 1, 2, 3, 250
+        $sample.AccelX, $sample.AccelY, $sample.AccelZ | Should -Be 0.5, -0.75, 0.25
+    }
+
+    It 'builds a message that sets the motor of the GamePad, as Toffee reads it (#220)' {
+        # handleRumble in src/dsu/dsu_server.cpp of Toffee v3.0.0: motor and strength after the 8 bytes for the pad.
+        $packet = [LichiiGamepad.PadSample]::BuildRumble(7, 200)
+        [BitConverter]::ToUInt32($packet, 16) | Should -Be 0x110002
+        [BitConverter]::ToUInt16($packet, 6) | Should -Be ($packet.Length - 16)
+        $packet[28], $packet[29] | Should -Be 0, 200
+        $crc = [BitConverter]::ToUInt32($packet, 8)
+        [byte[]]::new(4).CopyTo($packet, 8)
+        $crc | Should -Be ([uint32][DsuProbe.Crc32]::Compute($packet, 0, $packet.Length))
+    }
+
     It 'reads HOME, a GamePad that is off, and no touch' {
         $sample = [LichiiGamepad.PadSample]::Parse((Get-PadPacket -HomeButton -State 0), 0)
         $sample.Connected | Should -BeFalse
@@ -519,20 +540,33 @@ Describe 'PickerModel' {
         }
 
         It 'goes back into the game with <Name>, once everything is released' -ForEach @(
-            @{ Name = 'A'; Buttons = 'A'; Down = 0; Touch = $null }, @{ Name = 'B'; Buttons = 'B'; Down = 0; Touch = $null }
-            @{ Name = 'B from another row'; Buttons = 'B'; Down = 3; Touch = $null }
-            @{ Name = 'a tap on its row'; Buttons = 'None'; Down = 0; Touch = 500, 87 }
-            @{ Name = 'a tap on the button'; Buttons = 'None'; Down = 0; Touch = 160, 350 }
-            @{ Name = 'a tap on the button back'; Buttons = 'None'; Down = 2; Touch = 160, 410 }
+            @{ Name = 'A'; Buttons = 'A'; Touch = $null }
+            @{ Name = 'a tap on its row'; Buttons = 'None'; Touch = 500, 87 }
+            @{ Name = 'a tap on the button'; Buttons = 'None'; Touch = 160, 350 }
         ) {
             $picker = Get-Picker -Paused
-            for ($i = 0; $i -lt $Down; $i++) { Push $picker (1000 + $i * 100) 'Down' }
             Send $picker 1300 $Buttons -Touch $Touch
             $picker.Continued | Should -BeFalse
             Send $picker 1350
             # After a tap the game goes on with the next pad data.
             Send $picker 1360
             $picker.Continued | Should -BeTrue
+            $picker.Chosen | Should -Be -1
+        }
+
+        It 'goes back to the quick menu with <Name> (#220)' -ForEach @(
+            @{ Name = 'B'; Buttons = 'B'; Down = 0; Touch = $null }, @{ Name = 'B from another row'; Buttons = 'B'; Down = 3; Touch = $null }
+            @{ Name = 'a tap on the button back'; Buttons = 'None'; Down = 0; Touch = 160, 410 }
+            @{ Name = 'a tap on the button back from another row'; Buttons = 'None'; Down = 2; Touch = 160, 410 }
+        ) {
+            $picker = Get-Picker -Paused
+            for ($i = 0; $i -lt $Down; $i++) { Push $picker (1000 + $i * 100) 'Down' }
+            Send $picker 1300 $Buttons -Touch $Touch
+            Send $picker 1350
+            $picker.Returned | Should -BeTrue
+            Push $picker 1400 'A'
+            Send $picker 1460
+            $picker.Continued | Should -BeFalse
             $picker.Chosen | Should -Be -1
         }
 
@@ -554,7 +588,7 @@ Describe 'PickerModel' {
 
         It 'goes back when the GamePad goes silent with the button down' {
             $picker = Get-Picker -Paused
-            Send $picker 1000 'B'
+            Send $picker 1000 'A'
             $picker.Tick(1600)
             $picker.Continued | Should -BeTrue
         }
@@ -1135,6 +1169,71 @@ Describe 'Show-GamePickerWindow' {
             $window.Error | Should -BeNullOrEmpty
             $window.Continued | Should -BeTrue
             $window.Chosen | Should -Be -1
+        }
+        finally {
+            if ($window) { $window.Close() }
+            $socket.Dispose()
+        }
+    }
+
+    It 'opens the quick menu over a paused game, goes to the list and back, and hands on the wishes (#220)' {
+        $socket = Open-Bridge
+        $window = $null
+        try {
+            $window = Open-TestPicker -Seconds 0.1 -Port $socket.Client.LocalEndPoint.Port -Paused
+            $window.SetPower(5, $false, $false, 100, 3)
+            Send-Button $socket 'None', 'None', 'Up', 'None'
+            $window.Requested.Wait(5000) | Should -BeTrue
+            $window.TakeRequest() | Should -Be 'Brightness 4'
+            $window.TakeRequest() | Should -BeNullOrEmpty
+            $window.Requested.IsCompleted | Should -BeFalse
+            # The list and back; then the last tab, which starts the calibration. The pad data had a gap, so begin released.
+            Send-Button $socket 'None', 'X', 'None', 'Down', 'None', 'B', 'None', 'ZL', 'None', 'A', 'None', 'None'
+            $window.Requested.Wait(5000) | Should -BeTrue
+            $window.TakeRequest() | Should -Be 'Calibrate'
+            $sample = @($window.TakeSamples())
+            $sample.Count | Should -BeGreaterThan 0
+            $sample[0].Count | Should -Be 5
+            $sample[0][1..4] | Should -Be 128, 128, 128, 128
+            $window.Continued | Should -BeFalse
+            $window.Chosen | Should -Be -1
+        }
+        finally {
+            if ($window) { $window.Close() }
+            $socket.Dispose()
+        }
+    }
+
+    It 'saves the picture from before it opened (#220)' {
+        $window = Open-TestPicker -Seconds 30 -Port 1 -Paused
+        try {
+            $path = Join-Path $TestDrive 'shot.png'
+            $window.SaveScreenshot($path) | Should -BeTrue
+            $picture = [System.Drawing.Image]::FromFile($path)
+            try { $picture.Width, $picture.Height | Should -Be 214, 120 }
+            finally { $picture.Dispose() }
+        }
+        finally { $window.Close() }
+        $window = Open-TestPicker -Seconds 30 -Port 1
+        try { $window.SaveScreenshot($path) | Should -BeFalse }
+        finally { $window.Close() }
+    }
+
+    It 'lets the GamePad vibrate for a moment (#220)' {
+        $socket = Open-Bridge
+        $window = $null
+        try {
+            $window = Open-TestPicker -Seconds 0.1 -Port $socket.Client.LocalEndPoint.Port -Paused
+            Send-Button $socket 'None', 'None', 'Right', 'None', 'A', 'None'
+            $strength = @()
+            $client = [System.Net.IPEndPoint]::new([System.Net.IPAddress]::Any, 0)
+            $clock = [System.Diagnostics.Stopwatch]::StartNew()
+            while ($strength.Count -lt 2 -and $clock.ElapsedMilliseconds -lt 5000) {
+                $message = $socket.Receive([ref]$client)
+                if ([BitConverter]::ToUInt32($message, 16) -eq 0x110002) { $strength += $message[29] }
+            }
+            $strength | Should -Be 255, 0
+            $window.TakeRequest() | Should -BeNullOrEmpty
         }
         finally {
             if ($window) { $window.Close() }

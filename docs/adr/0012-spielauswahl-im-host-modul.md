@@ -28,7 +28,7 @@ Entschieden vom Maintainer am 2026‑12‑26.
 
 ### HOME im Spiel
 
-Ergänzt am 2026‑12‑27.
+Ergänzt am 2026‑12‑27. Seit dem 2026‑12‑29 öffnet HOME zuerst das Schnellmenü, die Auswahl liegt dahinter ([ADR 0013](0013-schnellmenue-im-spiel.md)). Alles Übrige gilt für beide.
 
 - **Ein kurzer Druck auf HOME friert das Spiel ein und öffnet die Auswahl darüber.** Das Spiel steht wirklich still, mit Ton. Nur die Tasten von ihm fernzuhalten reichte nicht, dann liefe es ohne Spieler weiter.
 - **HOME zählt beim Loslassen, bis 700 ms und ohne Plus oder Minus.** HOME mit Plus oder Minus bleibt die Helligkeit.

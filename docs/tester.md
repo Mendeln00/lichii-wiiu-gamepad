@@ -88,7 +88,8 @@ If the setup stops, the window gives the reason. "Try again" goes on from there 
 
 - **Start:** Switch the GamePad on. After a few seconds your games appear. Drag the list with your finger and tap one. Without input, the one you played last starts after 5 seconds. The sound only comes from the GamePad. You keep working on the PC as usual. The PC has to be awake, the GamePad does not wake it.
 - **Stop:** Switch the GamePad off. The game ends after about a minute. It is faster if you press HOME first: then it ends after a few seconds. Save in the game first.
-- **Pause and other games:** Press HOME briefly. The game freezes and the list appears. "Keep playing" goes back, another game ends the running one. Save in the game first.
+- **Pause:** Press HOME briefly. The game freezes and the quick menu appears. B goes back into the game. The menu shows battery and volume, saves a screenshot to your PC, tests buttons, sticks and touch, and calibrates the sticks.
+- **Other games:** Press HOME, then X. The list appears. Another game ends the running one, so save in the game first.
 - **New games:** Put them into your games folder and run "Start setup" again.
 - **Brightness:** Hold HOME and press Plus or Minus.
 - **Use the GamePad with a Wii U too:** It remembers only one pairing, so you pair it again with every change. To get back to Lichii, switch the Wii U and the GamePad off, open "Pair Wii U GamePad" in the start menu, switch the GamePad on, press SYNC on its back and enter the symbols.
@@ -107,7 +108,7 @@ In most cases the setup program is enough. Start it, click "Repair" and tick wha
 | The game does not start | Is Lichii still open on the PC? Then close it and switch the GamePad off and on again. Otherwise "Register the watcher anew". The watcher is the program in the background that starts your games. |
 | A game is missing | "Create the game profiles anew" |
 | Graphics or controls are messed up | "Reset Lichii on the GamePad" |
-| A stick drifts, or the character does not run in one direction | "Calibrate the sticks", takes about a minute. Before that, switch the GamePad off and wait until the game has ended, after about a minute. |
+| A stick drifts, or the character does not run in one direction | Press HOME in the game, go to "Calibrate" with ZR and press A. It takes about a minute. It also works in the setup program with "Calibrate the sticks". Before that, switch the GamePad off and wait until the game has ended, after about a minute. |
 | Picture or sound stutter, the reception is weak | Move closer to the board. The ESP32-C5-Zero can also use an [external antenna](#use-an-external-antenna). |
 | Windows blocks the program completely | Smart App Control is on. Then use the [way in PowerShell](#without-the-program-in-powershell). |
 
