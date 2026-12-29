@@ -16,10 +16,15 @@ namespace LichiiGamepad
         private readonly int port;
         private readonly Stopwatch clock;
         private readonly Action<PadSample, double> take;
+        private readonly bool calm;
         private volatile bool stop;
+        // Until when the motor runs, in milliseconds of the clock. 0 while nobody wants it.
+        private long rumbleUntil;
 
-        public PadListener(int port, Stopwatch clock, Action<PadSample, double> take)
+        // calm: stops the motor first. A game that freezes while it rumbles cannot do that itself, and Toffee waits 5 s.
+        public PadListener(int port, Stopwatch clock, bool calm, Action<PadSample, double> take)
         {
+            this.calm = calm;
             this.port = port;
             this.clock = clock;
             this.take = take;
@@ -49,6 +54,7 @@ namespace LichiiGamepad
                 udp.Client.IOControl(-1744830452, new byte[] { 0, 0, 0, 0 }, null);
                 udp.Client.ReceiveTimeout = 200;
                 double asked = double.MinValue;
+                bool rumbling = calm;
                 while (!stop)
                 {
                     double now = clock.Elapsed.TotalMilliseconds;
@@ -59,6 +65,13 @@ namespace LichiiGamepad
                             asked = now;
                             udp.Send(request, request.Length, server);
                         }
+                        bool rumble = now < Interlocked.Read(ref rumbleUntil);
+                        if (rumble != rumbling)
+                        {
+                            rumbling = rumble;
+                            byte[] motor = PadSample.BuildRumble(BitConverter.ToUInt32(request, 12), rumble ? (byte)255 : (byte)0);
+                            udp.Send(motor, motor.Length, server);
+                        }
                         IPEndPoint from = null;
                         PadSample sample = PadSample.Parse(udp.Receive(ref from), 0);
                         if (sample != null && !stop) { take(sample, clock.Elapsed.TotalMilliseconds); }
@@ -67,6 +80,9 @@ namespace LichiiGamepad
                 }
             }
         }
+
+        // Lets the GamePad vibrate for a moment.
+        public void Rumble(int milliseconds) { Interlocked.Exchange(ref rumbleUntil, (long)clock.Elapsed.TotalMilliseconds + milliseconds); }
 
         // Does not wait for the thread, it ends by itself within 200 ms.
         public void Dispose() { stop = true; }
@@ -81,7 +97,7 @@ namespace LichiiGamepad
 
         public HomeKey(int dsuPort)
         {
-            pad = new PadListener(dsuPort, Stopwatch.StartNew(), delegate (PadSample sample, double time)
+            pad = new PadListener(dsuPort, Stopwatch.StartNew(), false, delegate (PadSample sample, double time)
             {
                 if (press.Input(sample, time)) { pressed.TrySetResult(true); }
             });

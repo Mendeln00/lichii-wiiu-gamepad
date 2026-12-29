@@ -460,6 +460,15 @@ Describe 'Set-LichiiGamepadStickCalibration' {
         $after['player_8_lstick'] | Should -BeExactly $controls['player_8_lstick']
     }
 
+    It 'drops a calibration from the quick menu that still waits, also when nothing else changes (#220)' {
+        $waiting = Join-Path (Split-Path -Parent $Gamepad) 'stick-calibration.json'
+        Set-Content -LiteralPath $waiting -Value '{}'
+        Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Reset -WhatIf 6>$null
+        $waiting | Should -Exist
+        Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Reset -Confirm:$false 6>$null
+        $waiting | Should -Not -Exist
+    }
+
     It 'keeps the calibration when the input profile is set up again' {
         Use-Sample @(Get-RunSeries)
         Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null
@@ -570,5 +579,98 @@ Describe 'Set-LichiiGamepadStickCalibration' {
         { Set-LichiiGamepadStickCalibration -LichiiConfigPath $Gamepad -QtConfigPath $Qt -Confirm:$false 6>$null } |
             Should -Throw -ExpectedMessage '*eden-cli*'
         Should -Invoke Open-DsuClient -ModuleName LichiiGamepad -Times 0 -Exactly
+    }
+}
+
+Describe 'Calibration in the quick menu (#220)' {
+    BeforeAll {
+        $script:StepMenu = & $module { Get-Command Step-MenuCalibration }
+        $script:Middle = @{ lstick = 0.0, 0.0, 0.15; rstick = 0.0, 0.0, 0.15 }
+        # As the window hands them out, in parts of 200 ms.
+        function Invoke-MenuRun([object[]]$Sample) {
+            $view = $null
+            $all = @($Sample | ForEach-Object { , [double[]]($_.Time, $_.LX, $_.LY, $_.RX, $_.RY) })
+            for ($i = 0; $i -lt $all.Count; $i += 20) {
+                $view = & $script:StepMenu -Calibration $view -Sample $all[$i..([Math]::Min($i + 19, $all.Count - 1))] -Centre $script:Middle
+                $view
+            }
+        }
+    }
+
+    It 'shows the rest, each arrow and the result, with the values the PC would measure' {
+        $sample = @(Get-RunSeries -StillAt @(140, 127) -RestAfter { @(140, 127) })
+        $views = @(Invoke-MenuRun $sample)
+        @($views | ForEach-Object Page | Select-Object -Unique) | Should -Be 'Still', 'Press', 'Result'
+        @($views | Where-Object Page -EQ 'Press' | ForEach-Object Step | Select-Object -Unique) | Should -Be (0..15)
+        $views[7].Share | Should -BeGreaterThan 0.4
+        $views[7].Share | Should -BeLessThan 0.6
+        $result = $views[-1]
+        $result.Steps | Should -Be 16
+        $run = & $script:StepRun -State (& $script:NewRun -Rounds 2) -Sample $sample
+        $expected = & $script:Calibrate -Rest $run.Sticks.Left.Rest.ToArray() -Press $run.Sticks.Left.Press.ToArray()
+        ($result.Calibration.lstick | ConvertTo-Json) | Should -BeExactly ($expected | ConvertTo-Json)
+        $result.Lines | Should -Be 'Links: ruhte 10 % neben der Mitte, das ist ausgeglichen.', 'Rechts: ruhte 10 % neben der Mitte, das ist ausgeglichen.'
+    }
+
+    It 'says what went wrong with an arrow, until the next one' {
+        $rest = @(128, 128)
+        $sample = @(Get-Series (@(@{ Ms = 3100; L = $rest; R = $rest }) + (Get-PressSegment 0 $rest $rest -Reach 0.55) + (Get-PressSegment 2 $rest $rest) + (Get-PressSegment 0 $rest $rest)))
+        $hints = @(Invoke-MenuRun $sample | ForEach-Object Hint | Select-Object -Unique)
+        $hints[0] | Should -Be ''
+        $hints[1] | Should -BeLike 'Der rechte Stick kam nur bis 5? %. Drück ihn bis zum Anschlag.'
+        $hints[2] | Should -Be "Der rechte Stick ging nach $([char]0x2191). Noch einmal."
+        (Invoke-MenuRun $sample)[-1].Hint | Should -Be ''
+    }
+
+    It 'says <Expected> for <Rating>' -ForEach @(
+        @{ Rating = 'Ok'; OffsetX = 0.01; Expected = 'Links: ruht in der Mitte.' }
+        @{ Rating = 'Imprecise'; OffsetX = 0.2; Expected = 'Links: federt nicht genau zurück, kleine Bewegungen gehen verloren.' }
+        @{ Rating = 'Drift'; OffsetX = 0.2; Expected = 'Links: federt nicht genau zurück, das Spiel kann weiter driften.' }
+    ) {
+        $calibration = [pscustomobject]@{ Rating = $Rating; OffsetX = $OffsetX; OffsetY = 0.0; Deadzone = 0.1 }
+        & $module { param($Calibration) Format-MenuStickResult -Name 'Links' -Calibration $Calibration -Before 0, 0, 0.15 } $calibration | Should -Be $Expected
+    }
+
+    Context 'waiting for the end of the game' {
+        BeforeEach {
+            $script:Waiting = Join-Path $TestDrive ([guid]::NewGuid().ToString('N'))
+            $script:Config = Join-Path $TestDrive "$([guid]::NewGuid().ToString('N')).ini"
+            $entry = 'engine:cemuhookudp,guid:0,port:26760,pad:0'
+            $lines = '[Controls]', 'player_0_type\default=false', 'player_0_type=4', 'player_8_lstick\default=false', "player_8_lstick=`"$entry,axis_x:0,axis_y:1`"",
+                'player_8_rstick\default=false', "player_8_rstick=`"$entry,axis_x:2,axis_y:3`"", ''
+            [System.IO.File]::WriteAllText($Config, ($lines -join "`r`n"))
+            $script:Values = @{
+                lstick = [pscustomobject]@{ OffsetX = -0.1; OffsetY = 0.0; Deadzone = 0.07; Range = 0.93 }
+                rstick = [pscustomobject]@{ OffsetX = 0.0; OffsetY = 0.02; Deadzone = 0.08; Range = 0.94 }
+            }
+            & $module { param($Path, $Config, $Values) Save-PendingStickCalibration -Path $Path -ConfigPath $Config -Calibration $Values } $Waiting $Config $Values
+        }
+
+        It 'goes into the GamePad config with a backup, and only once' {
+            & $module { param($Path) Complete-PendingStickCalibration -Path $Path } $Waiting | Should -BeTrue
+            $text = [System.IO.File]::ReadAllText($Config)
+            $text | Should -Match 'player_8_lstick=.*axis_y:1,deadzone:0\.070000,range:0\.930000,offset_x:-0\.100000,offset_y:0\.000000'
+            $text | Should -Match 'player_8_rstick=.*axis_y:3,deadzone:0\.080000,range:0\.940000,offset_x:0\.000000,offset_y:0\.020000'
+            @(Get-ChildItem -Path "$Config.*.bak") | Should -HaveCount 1
+            $Waiting | Should -Not -Exist
+            & $module { param($Path) Complete-PendingStickCalibration -Path $Path } $Waiting | Should -BeFalse
+        }
+
+        It 'is what the quick menu shows meanwhile' {
+            Mock Get-WatcherGameCommand -ModuleName LichiiGamepad { [pscustomobject]@{ FilePath = 'eden-cli.exe'; Arguments = "--config `"$script:Config`" -g x" } }
+            $state = & $module { param($Path) Get-MenuStickState -GameProfilePath 'x' -GameProfile 'y' -PendingPath $Path } $Waiting
+            $state.Waits, $state.Calibrated | Should -Be $true, $true
+            $state.Centre.lstick | Should -Be 0.1, 0, 0.07
+            Remove-Item -LiteralPath $Waiting
+            $state = & $module { param($Path) Get-MenuStickState -GameProfilePath 'x' -GameProfile 'y' -PendingPath $Path } $Waiting
+            $state.Waits, $state.Calibrated | Should -Be $false, $false
+            $state.Centre.lstick | Should -Be 0, 0, 0.15
+        }
+
+        It 'does not come up again when it is damaged' {
+            Set-Content -LiteralPath $Waiting -Value '{"version":1,"configPath":"x"}'
+            { & $module { param($Path) Complete-PendingStickCalibration -Path $Path } $Waiting } | Should -Throw '*beschädigt*'
+            $Waiting | Should -Not -Exist
+        }
     }
 }

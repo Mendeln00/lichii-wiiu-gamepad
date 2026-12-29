@@ -134,6 +134,17 @@ Describe 'ConvertFrom-ToffeeLine' {
         & $script:ConvertLine -Line $Line | Should -BeNullOrEmpty
     }
 
+    It 'reads what the quick menu shows of the GamePad (#220)' {
+        $line = '{"battery":4,"batteryRaw":200,"brightness":2,"charging":false,"dsuClients":1,"event":"status","headphones":true,"message":"x","pluggedIn":false,"ready":true,"streaming":true,"volume":128}'
+        $power = (& $script:ConvertLine -Line $line).Power
+        $power.Battery, $power.Charging, $power.Headphones, $power.Volume, $power.Brightness | Should -Be 4, $false, $true, 128, 2
+        $power.Rumble | Should -BeNullOrEmpty
+        foreach ($on in $true, $false) { (& $script:ConvertLine -Line ($line -replace '"ready"', "`"rumble`":$("$on".ToLower()),`"ready`"")).Power.Rumble | Should -Be $on }
+        # Toffee up to v3.0.0 does not tell the brightness, and no toffee-cli tells anything while the GamePad is off.
+        (& $script:ConvertLine -Line ($line -replace '"brightness":2,', '')).Power.Brightness | Should -Be 0
+        (& $script:ConvertLine -Line '{"event":"status","message":"x","ready":false}').Power | Should -BeNullOrEmpty
+    }
+
     It 'gives no Ready when the status line has none as a boolean' {
         $result = & $script:ConvertLine -Line '{"event":"status","message":"x","ready":"true"}'
 
@@ -1963,6 +1974,7 @@ public static class WatcherTestWindow
                 Log         = @(Get-Content -LiteralPath (Join-Path $run 'watcher.log') -Encoding UTF8)
                 ToffeeTrace = @(Get-Content -LiteralPath "$scenarioFile.trace" -ErrorAction SilentlyContinue)
                 GameTrace   = @(Get-Content -LiteralPath "$script:FakeGame.trace" -ErrorAction SilentlyContinue)
+                RumbleFile  = Get-Content -LiteralPath (Join-Path $run 'quick-menu.json') -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json
                 LastPlayed  = Get-Content -LiteralPath (Join-Path $run 'last-played.json') -Raw -Encoding UTF8 -ErrorAction SilentlyContinue | ConvertFrom-Json
             }
         }
@@ -2140,6 +2152,7 @@ sleep 700
 press Home
 wait-logs 2 Das Spiel ist angehalten.
 sleep 300
+press Triangle
 press Down
 press Circle
 press Right
@@ -2151,7 +2164,7 @@ stop
 
             $log = $result.Log -join "`n"
             $at = 0
-            foreach ($pattern in '*"<Spiel>" startet.*', '*HOME gedrückt*', '*Das Spiel ist angehalten. Die Spielauswahl zeigt 2 Spiele.*', '*Das Spiel läuft weiter, nach * s Pause.*',
+            foreach ($pattern in '*"<Spiel>" startet.*', '*HOME gedrückt*', '*Das Spiel ist angehalten. Das Schnellmen* ist offen.*', '*Das Spiel läuft weiter, nach * s Pause.*',
                 '*HOME gedrückt*', '*"<Anderes Spiel>" ist gewählt. Das laufende Spiel wird geschlossen.*', '*Das Spiel ist beendet. "<Anderes Spiel>" startet.*', '*Das Spiel liegt jetzt vor allen Fenstern*') {
                 $next = Find-LogLine $result.Log $pattern $at
                 $next | Should -BeGreaterOrEqual 0 -Because "the log should say $pattern after line $at`n$log"
@@ -2166,6 +2179,101 @@ stop
             $closed | Should -BeGreaterThan 0 -Because ($result.GameTrace -join "`n")
             $closed | Should -BeLessThan ([array]::IndexOf($result.GameTrace, $started[1]))
             @($result.GameTrace[0..$closed] | Where-Object { $_ -eq 'stood still' }).Count | Should -BeGreaterOrEqual 1 -Because ($result.GameTrace -join "`n")
+        }
+
+        It 'changes the brightness, saves a screenshot and calibrates the sticks from the quick menu (#220)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            Mock -ModuleName LichiiGamepad Save-MenuScreenshot { 'D:\Bilder\Lichii GamePad\Spiel.png' }
+            $entry = 'engine:cemuhookudp,guid:0,port:26760,pad:0'
+            $lines = '[Controls]', 'player_0_type\default=false', 'player_0_type=4', 'player_8_lstick\default=false', "player_8_lstick=`"$entry,axis_x:0,axis_y:1`"",
+                'player_8_rstick\default=false', "player_8_rstick=`"$entry,axis_x:2,axis_y:3`"", ''
+            [System.IO.File]::WriteAllText($script:GameConfig, ($lines -join "`r`n"))
+            $battery = '{"battery":5,"brightness":3,"charging":false,"dsuClients":1,"event":"status","headphones":false,"message":"GamePad ready","ready":true,"streaming":true,"volume":90}'
+            # The whole run with short waits: rest, then each arrow twice. The sticks come back 12 steps beside the centre.
+            # They rest there before the measuring starts: with the short waits a busy PC would measure the centre first.
+            $run = @('sticks 140 128 500')
+            foreach ($step in 0..15) {
+                $angle = ($step % 8) * [Math]::PI / 4
+                $run += 'sticks {0} {1} 90' -f [Math]::Min(255, [Math]::Round(128 + 127 * [Math]::Cos($angle))), [Math]::Min(255, [Math]::Round(128 + 127 * [Math]::Sin($angle)))
+                $run += 'sticks 140 128 180'
+            }
+            $module = Get-Module LichiiGamepad
+            $limit = & $module { $script:StickRunSetting.Clone() }
+            & $module { $script:StickRunSetting.StillMs = 300; $script:StickRunSetting.CalmMs = 60 }
+            try {
+                $result = Invoke-WatcherRun -TwoGames -GamePad -ToffeeArgument $script:ToGameDisplay -Scenario @"
+print $battery
+sleep 100
+print $battery
+wait-log Das Spiel liegt jetzt vor allen Fenstern
+sleep 500
+press Home
+wait-log Das Spiel ist angehalten.
+sleep 300
+press Up
+press Right
+press Right
+press Circle
+wait-log Screenshot gespeichert
+sticks 140 128 100
+press L2
+press Circle
+$($run -join "`n")
+sleep 300
+press Right
+press Circle
+press Right
+press Circle
+wait-log Die Sticks wurden am GamePad kalibriert.
+wait-logs 2 Das Spiel liegt jetzt vor allen Fenstern
+sleep 200
+stop
+"@
+            }
+            finally { & $module { param($Limit) $script:StickRunSetting = $Limit } $limit }
+
+            $log = $result.Log -join "`n"
+            $result.ToffeeTrace | Should -Contain 'command: brightness 4' -Because $log
+            $at = 0
+            foreach ($pattern in '*Screenshot gespeichert*', '*Die Sticks wurden am GamePad kalibriert.*', '*"<Spiel>" ist gewählt. Das laufende Spiel wird geschlossen.*',
+                '*Die Stick-Kalibrierung vom GamePad ist gespeichert.*', '*Das Spiel ist beendet. "<Spiel>" startet.*') {
+                $next = Find-LogLine $result.Log $pattern $at
+                $next | Should -BeGreaterOrEqual 0 -Because "the log should say $pattern after line $at`n$log"
+                $at = $next + 1
+            }
+            $after = [System.IO.File]::ReadAllText($script:GameConfig)
+            $after | Should -Match 'player_8_lstick="?engine:cemuhookudp,.*axis_y:1,deadzone:0\.\d+,range:\d\.\d+,offset_x:-0\.10\d+,offset_y:-0\.00\d+'
+            @($result.GameTrace | Where-Object { $_ -like 'started:*' }) | Should -HaveCount 2
+        }
+
+        It 'switches the vibration off from the quick menu, and again for a toffee-cli that has forgotten it (#220)' {
+            Mock -ModuleName LichiiGamepad Get-WindowDisplay { '\\.\DISPLAY19' }
+            Mock -ModuleName LichiiGamepad Get-LichiiCachePath { Join-Path $TestDrive 'no-cache' }
+            $status = '{"battery":5,"brightness":3,"charging":false,"dsuClients":1,"event":"status","headphones":false,"message":"GamePad ready","ready":true,"rumble":RUMBLE,"streaming":true,"volume":90}'
+            $on = $status -creplace 'RUMBLE', 'true'
+            $off = $status -creplace 'RUMBLE', 'false'
+            $result = Invoke-WatcherRun -TwoGames -GamePad -ToffeeArgument $script:ToGameDisplay -Scenario @"
+print $on
+sleep 100
+print $on
+wait-log Das Spiel liegt jetzt vor allen Fenstern
+sleep 500
+press Home
+wait-log Das Spiel ist angehalten.
+sleep 300
+press Right
+press Circle
+wait-log Vibration am GamePad ausgeschaltet.
+print $off
+sleep 300
+print $on
+sleep 500
+stop
+"@
+            $log = $result.Log -join "`n"
+            @($result.ToffeeTrace | Where-Object { $_ -like 'command:*' }) | Should -Be 'command: rumble off', 'command: rumble off' -Because $log
+            $result.RumbleFile.rumble | Should -BeFalse -Because $log
         }
 
         It 'lets a paused game go on when the watcher stops (#19)' {

@@ -6,6 +6,7 @@
     .DESCRIPTION
         Thin wrapper. stdout is read line by line by the caller. stderr is read to the end in the background
         (ErrorTask), so neither pipe can fill up and block toffee-cli (ProcessStartInfo.RedirectStandardOutput).
+        stdin stays open for Send-ToffeeCommand.
     .PARAMETER FilePath
         Path to toffee-cli.exe.
     .PARAMETER Argument
@@ -26,6 +27,7 @@
     $info.Arguments = Join-CommandLineArgument -Argument (@($Command, '--json') + $Argument)
     $info.UseShellExecute = $false
     $info.CreateNoWindow = $true
+    $info.RedirectStandardInput = $true
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
     $info.StandardOutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -39,4 +41,28 @@
         ErrorTask = $process.StandardError.ReadToEndAsync()
         ReadTask  = $null
     }
+}
+
+function Send-ToffeeCommand {
+    <#
+    .SYNOPSIS
+        Hands a running toffee-cli stream a command, such as "brightness 4".
+    .DESCRIPTION
+        Thin wrapper. toffee-cli reads one command per line from stdin. Only a toffee-cli whose status lines tell the
+        brightness does so, an older one leaves the line unread. Throws when toffee-cli has just ended.
+    .PARAMETER Toffee
+        From Invoke-ToffeeCli.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][pscustomobject]$Toffee,
+        [Parameter(Mandatory)][string]$Command
+    )
+
+    # As plain bytes, whatever encoding the console has. The byte order mark that Windows PowerShell sends ahead of the
+    # first line in a console with UTF-8 does not matter, toffee-cli skips it.
+    $bytes = [System.Text.Encoding]::ASCII.GetBytes("$Command`n")
+    $stream = $Toffee.Process.StandardInput.BaseStream
+    $stream.Write($bytes, 0, $bytes.Length)
+    $stream.Flush()
 }

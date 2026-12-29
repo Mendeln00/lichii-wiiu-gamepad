@@ -46,37 +46,8 @@
 
     $limit = $script:StickCalibrationLimit
     Assert-LichiiNotRunning -ConfigPath $LichiiConfigPath
-    $config = Read-LichiiTargetConfig -Path $LichiiConfigPath -QtConfigPath $QtConfigPath
-    $controls = Get-ConfigValue -Table (ConvertFrom-LichiiConfig -Text $config.Text) -Key 'Controls'
-
-    # Player 1 must be on the DSU pad, otherwise there is nothing to calibrate. As Handheld its mapping
-    # lies under player_8_, as a Pro Controller of older versions under player_0_.
-    $prefix = Get-LichiiPlayerOnePrefix -Section $controls
+    $target = Get-StickCalibrationTarget -LichiiConfigPath $LichiiConfigPath -QtConfigPath $QtConfigPath
     $sticks = [ordered]@{ lstick = 'Left'; rstick = 'Right' }
-    $entry = @{}
-    $current = @{}
-    foreach ($key in $sticks.Keys) {
-        $entry[$key] = Get-LichiiSetting -Section $controls -Key "$prefix$key" -Default ''
-        $current[$key] = Get-LichiiStickCalibration -Value $entry[$key]
-        if ($null -eq $current[$key]) {
-            throw (Get-Text 'Player 1 does not use the DSU pad of the bridge for the sticks. First run Set-LichiiGamepadLichiiConfig and Set-LichiiGamepadInputProfile, then try again.')
-        }
-    }
-
-    # The input profile lies in Lichii's folder; it is updated when it is there.
-    $profileFile = $null
-    $profileText = $null
-    $profileName = Get-LichiiSetting -Section $controls -Key 'player_0_profile_name' -Default ''
-    $lichiiDir = $null
-    if ($config.IsQtConfig) { $lichiiDir = Split-Path -Parent $config.Path }
-    elseif (Test-Path -LiteralPath $QtConfigPath -PathType Leaf) { $lichiiDir = Split-Path -Parent (Resolve-Path -LiteralPath $QtConfigPath).ProviderPath }
-    if ($lichiiDir -and $profileName) {
-        $candidate = Join-Path $lichiiDir "input\$profileName.ini"
-        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-            $profileFile = $candidate
-            $profileText = [System.IO.File]::ReadAllText($candidate)
-        }
-    }
 
     $new = @{ lstick = $null; rstick = $null }
     $measured = @{}
@@ -84,10 +55,10 @@
     if (-not $Reset) {
         # Lichii counts four pads per DSU server, in the order of udp_input_servers.
         $pad = 0
-        foreach ($part in ($entry['lstick'] -split ',')) {
+        foreach ($part in ($target.Entry['lstick'] -split ',')) {
             if ($part -match '^pad:(\d+)$') { $pad = [int]$Matches[1] }
         }
-        $setting = Get-LichiiSetting -Section $controls -Key 'udp_input_servers' -Default '127.0.0.1:26760'
+        $setting = Get-LichiiSetting -Section $target.Controls -Key 'udp_input_servers' -Default '127.0.0.1:26760'
         $servers = @($setting -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
         $serverIndex = [int][Math]::Floor($pad / 4)
         if ($serverIndex -ge $servers.Count) {
@@ -110,10 +81,10 @@
     $rows = foreach ($key in $sticks.Keys) {
         $name = @{ lstick = (Get-Text 'Left'); rstick = (Get-Text 'Right') }[$key]
         $old = [pscustomobject]@{
-            OffsetX  = [double](Get-ConfigValue -Table $current[$key] -Key 'OffsetX' -Default 0.0)
-            OffsetY  = [double](Get-ConfigValue -Table $current[$key] -Key 'OffsetY' -Default 0.0)
-            Deadzone = [double](Get-ConfigValue -Table $current[$key] -Key 'Deadzone' -Default $limit.DefaultDeadzone)
-            Range    = [double](Get-ConfigValue -Table $current[$key] -Key 'Range' -Default $limit.DefaultRange)
+            OffsetX  = [double](Get-ConfigValue -Table $target.Current[$key] -Key 'OffsetX' -Default 0.0)
+            OffsetY  = [double](Get-ConfigValue -Table $target.Current[$key] -Key 'OffsetY' -Default 0.0)
+            Deadzone = [double](Get-ConfigValue -Table $target.Current[$key] -Key 'Deadzone' -Default $limit.DefaultDeadzone)
+            Range    = [double](Get-ConfigValue -Table $target.Current[$key] -Key 'Range' -Default $limit.DefaultRange)
         }
         $next = $new[$key]
         if ($null -eq $next) { $next = [pscustomobject]@{ OffsetX = 0.0; OffsetY = 0.0; Deadzone = $limit.DefaultDeadzone; Range = $limit.DefaultRange } }
@@ -140,47 +111,24 @@
         }
     }
 
-    # Only the calibration values of the stick entries change.
-    $playerSetting = @{}
-    foreach ($key in $sticks.Keys) {
-        $playerSetting["$prefix$key"] = Merge-LichiiStickCalibration -Value $entry[$key] -Calibration $new[$key]
-    }
-    $configAfter = Merge-LichiiConfig -Text $config.Text -Section 'Controls' -Setting $playerSetting
-    $configChanged = -not $config.Exists -or $configAfter -cne $config.Text
-
-    $profileChanged = $false
-    if ($profileFile) {
-        $profileControls = Get-ConfigValue -Table (ConvertFrom-LichiiConfig -Text $profileText) -Key 'Controls'
-        $profileSetting = @{}
-        foreach ($key in $sticks.Keys) {
-            $value = Get-LichiiSetting -Section $profileControls -Key $key -Default ''
-            if ($null -ne (Get-LichiiStickCalibration -Value $value)) {
-                $profileSetting[$key] = Merge-LichiiStickCalibration -Value $value -Calibration $new[$key]
-            }
-        }
-        if ($profileSetting.Count -gt 0) {
-            $profileAfter = Merge-LichiiConfig -Text $profileText -Section 'Controls' -Setting $profileSetting
-            $profileChanged = $profileAfter -cne $profileText
-        }
-    }
-
-    if (-not $configChanged -and -not $profileChanged) {
+    $files = @(Get-StickCalibrationChange -Target $target -Calibration $new)
+    # One from the quick menu that still waits is older than this one and would overwrite it before the next game.
+    $waiting = Join-Path (Split-Path -Parent $target.Config.Path) $script:PendingStickCalibrationName
+    if ($files.Count -eq 0 -and -not (Test-Path -LiteralPath $waiting)) {
         Write-Information -MessageData (Get-Text 'The sticks are set that way already.') -InformationAction Continue
         return
     }
 
-    $target = @($profileFile, $config.Path | Where-Object { $_ }) -join '; '
+    $place = @($target.ProfileFile, $target.Config.Path | Where-Object { $_ }) -join '; '
     $action = Get-Text 'Save the stick calibration for player 1 (with a backup)'
     if ($Reset) { $action = Get-Text 'Remove the stick calibration, Lichii''s default applies again (with a backup)' }
-    if ($PSCmdlet.ShouldProcess($target, $action)) {
+    if ($PSCmdlet.ShouldProcess($place, $action)) {
         $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-        $backups = @()
-        if ($profileChanged) { $backups += @(Save-LichiiConfigFile -Path $profileFile -Text $profileAfter -Stamp $stamp) }
-        if ($configChanged) { $backups += @(Save-LichiiConfigFile -Path $config.Path -Text $configAfter -Stamp $stamp) }
-        $backups = @($backups | Where-Object { $_ })
+        $backups = @($files | ForEach-Object { Save-LichiiConfigFile -Path $_.Path -Text $_.Text -Stamp $stamp } | Where-Object { $_ })
+        Remove-Item -LiteralPath $waiting -Force -ErrorAction SilentlyContinue
         $message = Get-Text 'Saved: stick calibration for player 1.'
         if ($Reset) { $message = Get-Text 'Reset: Lichii''s default applies to the sticks again.' }
-        if (-not $profileFile) { $message += Get-Text ' No input profile was found, only the GamePad configuration has changed.' }
+        if (-not $target.ProfileFile) { $message += Get-Text ' No input profile was found, only the GamePad configuration has changed.' }
         if ($backups.Count -gt 0) { $message += " Backup: $($backups -join '; ')" }
         Write-Information -MessageData $message -InformationAction Continue
     }

@@ -44,6 +44,8 @@ The program keeps its files in `%LOCALAPPDATA%\LichiiGamepad`. These say somethi
 
 Older versions of `game-profiles.json` and `lichii-gamepad.ini` stay there as backups that end in `.bak`. The other files are settings and notes of the setup, Toffee, the drivers and the program itself.
 
+**Screenshots** from the quick menu are in your Pictures folder under `Lichii GamePad`. The file name holds the game and the time. They are only made when you tap "Screenshot". If you back up the Pictures folder with OneDrive, OneDrive uploads them.
+
 `prod.keys` and `title.keys` are never read ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md), German).
 
 ## Delete it
@@ -52,6 +54,7 @@ Start the setup program, click "Uninstall" and then "Uninstall now". This delete
 
 These stay in any case. You can delete them by hand:
 
+- screenshots in your Pictures folder under `Lichii GamePad`
 - diagnosis packages on your desktop
 - Toffee's data in `%LOCALAPPDATA%\Toffee`
 - Lichii with its settings, saves and logs
