@@ -1,6 +1,6 @@
 # Antenne des C5‑Zero umschalten
 
-Stand: 2026‑12‑22. Frage: Wie lässt sich die Antenne des Waveshare ESP32‑C5‑Zero mit der Release‑Firmware von Toffee wählen, ohne eigenen Build? Welche Wege gibt es, und welcher passt zu diesem Projekt?
+Stand: 2026‑12‑29. Frage: Wie lässt sich die Antenne des Waveshare ESP32‑C5‑Zero mit der Release‑Firmware von Toffee wählen, ohne eigenen Build? Welche Wege gibt es, und welcher passt zu diesem Projekt?
 
 Bezug: [#185](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/185) (Ticket), [Toffee#14][tf-pr14] (Build‑Option, darunter der Wunsch des Maintainers nach einer Wahl über die Config), [#110](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/110) (Messung mit externer Antenne).
 
@@ -10,7 +10,7 @@ Stände: Toffee `master` bei [`c40fd91`][tf-commit], das ist zugleich [v0.2.2][t
 
 ## Kurzantwort
 
-**Heute geht es nicht.** v0.2.2 enthält die Build‑Option, die Release‑Firmware lässt sie aber aus und wählt immer die Keramikantenne ([wifi_setup.cpp L15-L27][tf-wifi], [sdkconfig.defaults L30][tf-defaults]). (belegt)
+**Mit Toffee bis v3.0.0 geht es nicht.** In v3.0.0 steckt die Wahl zwar, die Firmware führt sie aber nicht aus ([Test mit v3.0.0](#test-mit-v300)). (beobachtet) v0.2.2 enthält die Build‑Option, die Release‑Firmware lässt sie aber aus und wählt immer die Keramikantenne ([wifi_setup.cpp L15-L27][tf-wifi], [sdkconfig.defaults L30][tf-defaults]). (belegt)
 
 **Am besten passt: Der PC schickt die Wahl, die Firmware speichert sie im NVS und startet neu** (Schluss):
 
@@ -92,7 +92,7 @@ Die Bewertung ist unsere (Schluss), die Belege stehen in den Abschnitten 1 bis 4
 
 ## Umsetzung
 
-Stand 2026‑12‑22: gebaut auf Toffee `c40fd91`, Branch `antenna-setting`, eingereicht als [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18). Am Board und am GamePad getestet, nur `toffee-cli --antenna` lief bisher allein gegen eine nachgebildete Brücke.
+Stand 2026‑12‑22: gebaut auf Toffee `c40fd91`, Branch `antenna-setting`, eingereicht als [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18). Am Board und am GamePad getestet, `toffee-cli --antenna` erst am 2026‑12‑29 ([Test mit v3.0.0](#test-mit-v300)).
 
 - **Record** `ANTENNA_SELECT` (Typ 10, u32: 1 Keramik, 2 extern). `BRIDGE_PROTOCOL_VERSION` bleibt 4: Alte Firmware meldet in `BRIDGE_STATE` 0, dann schickt der PC den Record gar nicht erst. Ein alter PC liest das Byte nicht.
 - **Firmware:** eigenes Modul `antenna.cpp`. Es setzt GPIO26 nur beim Start, vor dem WLAN. Scheitert das Speichern, gibt es eine Warnung im Log, und die Brücke bleibt ohne Neustart bei ihrer Antenne. Ohne `CONFIG_ZERO_BOARD` tut es nichts und meldet 0.
@@ -129,15 +129,34 @@ Geprüft ohne Board (beobachtet): Firmware und App bauen, Toffees Tests laufen d
 
 Der Testbuild liegt in `local\toffee-antenne`, mit der Firmware in `toffee.exe`. Er passt zum Release: Protokoll 4 wie v0.2.0 und v0.2.2.
 
+### Test mit v3.0.0
+
+2026‑12‑29, 11:45 bis 12:00, mit `toffee-cli` statt der App. Alles (beobachtet), aus der Ausgabe von `toffee-cli`, `watcher.log` und Toffees Sitzungslogs, sofern nicht anders vermerkt.
+
+**Das Release schaltet nicht um.** `toffee-cli stream --antenna external` schickt die Wahl, im Sitzungslog steht `Bridge antenna: external`. Die Brücke meldet weiter `onboard`, startet nicht neu und merkt sich nichts, zweimal von zwei.
+
+**Ursache:** `reserve_record()` entscheidet, welche Records die Firmware sofort ausführt. `ANTENNA_SELECT` fehlt dort ([usb_stream.cpp L102-L103][tf-reserve]), der Record landet deshalb in der Warteschlange für Bilder. In Toffee#18 stand er noch dort, beim Zusammenführen mit `master` ([`cc20a18`][tf-merge]) fiel er heraus. (belegt) Die App schickt denselben Record und ist deshalb auch betroffen (Schluss).
+
+**Mit der Korrektur geht es**, eine Zeile auf v3.0.0, eingereicht als [Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24):
+
+- Keramik, extern, extern, Keramik: Die Brücke startete nur bei den zwei echten Wechseln neu und merkte sich die Wahl.
+- Über den Wächter reicht `antenna = external` unter `[default]` in Toffees `config.ini`. Im `watcher.log` steht dann `toffee-cli: Antenna: external`.
+- Am GamePad zwei Streams mit einem Spiel über die externe Antenne, 94 s und 83 s: kein gescheitertes und kein wiederholtes Senden, solange das GamePad an war, je 2 Recovery Requests, 58 fps. Dazwischen war das GamePad über 30 s aus. Die Firmware startete dabei von selbst neu und blieb bei der externen Antenne. RSSI beim Verbinden −49 und −53 dBm.
+
+**Nicht mit gespeicherter Wahl „extern“ zurück auf v3.0.0 flashen.** Die Firmware liest die Wahl beim Start, führt eine neue aber nicht aus. Das Board bliebe also auf der externen Antenne (Schluss). Vorher mit `--antenna onboard` zurückstellen.
+
 ## Offene Punkte
 
 - [x] Umschalten bei laufendem Stream: blockiert manchmal das Senden, deshalb jetzt mit Neustart. Die Wahl bleibt nach Abziehen und neuem Flashen erhalten.
 - [x] Der Umbau mit Neustart am Board und am GamePad: acht von acht Wechseln sauber.
-- [ ] `toffee-cli --antenna` am Board, auch über den Wächter.
+- [x] `toffee-cli --antenna` am Board, auch über den Wächter: geht mit der Korrektur, nicht mit v3.0.0.
+- [ ] Korrektur ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)) in einem Toffee‑Release. Danach die Einstellung in `docs/setup.md` beschreiben.
 - [ ] Typ des Schalter‑ICs: Aufdruck am Board lesen oder Waveshare fragen. Für den Weg mit Neustart nicht mehr nötig, weil bei laufendem WLAN nicht umgeschaltet wird.
-- [ ] Will Toffee die Protokollversion für den neuen Record erhöhen?
+- [x] Will Toffee die Protokollversion für den neuen Record erhöhen? Nein, v3.0.0 spricht Protokoll 5 wie der Toffee‑Build davor.
 
 [tf-pr14]: https://github.com/Gavwalsh15/toffee_wiiu/pull/14
+[tf-reserve]: https://github.com/Gavwalsh15/toffee_wiiu/blob/ba45c541bb454750da585d25bbfb6333a6f4382f/firmware/src/transport/usb_stream.cpp#L102-L103
+[tf-merge]: https://github.com/Gavwalsh15/toffee_wiiu/commit/cc20a1856dd53fbfe80aee5df519b3d6e2471b1e
 [tf-commit]: https://github.com/Gavwalsh15/toffee_wiiu/commit/c40fd9112cec1b5f525030b926c1054ae809d975
 [tf-release]: https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v0.2.2
 [tf-c-bright]: https://github.com/Gavwalsh15/toffee_wiiu/commit/94de3c66377bdca49820197cb023615d4590716f

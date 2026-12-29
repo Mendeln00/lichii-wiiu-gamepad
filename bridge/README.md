@@ -25,7 +25,7 @@ Diese Korrekturen kommen aus diesem Projekt und stecken seit v3.0.0 in Toffee:
 | [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) | keine Blockfehler, die sich im Bild ansammeln |
 | [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16) | Tonblöcke kommen in der richtigen Reihenfolge an |
 | [Toffee#17](https://github.com/Gavwalsh15/toffee_wiiu/pull/17) | besseres Tonformat und mehr Vorrat auf dem Board, braucht die neue Firmware |
-| [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18) | Antenne des C5‑Zero in der App oder mit `toffee-cli --antenna` wählen, braucht die Firmware ab v3.0.0 |
+| [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18) | Antenne des C5‑Zero in der App oder mit `toffee-cli --antenna` wählen. **Wirkt in v3.0.0 noch nicht**, die Korrektur liegt als [Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24) bei Toffee, der Stand steht in [#185](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/185) |
 | [Toffee#19](https://github.com/Gavwalsh15/toffee_wiiu/pull/19) | Akkustand und Rumble über DSU |
 | [Toffee#20](https://github.com/Gavwalsh15/toffee_wiiu/pull/20) | Gyro und Beschleunigung stimmen in Lichii |
 | [Toffee#23](https://github.com/Gavwalsh15/toffee_wiiu/pull/23) | der Ton reißt bei Szenenwechseln seltener ab |
