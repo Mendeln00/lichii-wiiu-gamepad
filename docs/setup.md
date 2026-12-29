@@ -599,7 +599,7 @@ Drück im Spiel kurz auf HOME. Das Spiel friert ein, auch der Ton, und das **Sch
 
 Schaltest du die Vibration ein, vibriert das GamePad kurz zur Bestätigung. Die Wahl gilt für alle Spiele und bleibt, auch wenn GamePad oder PC aus waren.
 
-Helligkeit und Vibration brauchen ein `toffee-cli`, das Befehle annimmt. Toffee v3.0.0 kann das noch nicht. Das Feld Helligkeit nennt dann die [Tasten dafür](#helligkeit-des-gamepads), und das Feld Vibration lässt das GamePad nur kurz vibrieren.
+Helligkeit und Vibration brauchen ein `toffee-cli`, das Befehle annimmt. Das kann der [Toffee‑Build](../bridge/README.md#toffee) der Einrichtung ab `v3.0.0-lichii.2`, das offizielle Toffee v3.0.0 noch nicht. Das Feld Helligkeit nennt dann die [Tasten dafür](#helligkeit-des-gamepads), und das Feld Vibration lässt das GamePad nur kurz vibrieren.
 
 ### So arbeitet der Wächter
 
