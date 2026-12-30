@@ -374,7 +374,7 @@ Bestanden am 2026‑12‑27, die längste Pause dauerte 163 s. Im Test kam es zu
 
 Aus [#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220), [ADR 0013](../docs/adr/0013-schnellmenue-im-spiel.md). Am PC geprüft am 2026‑12‑29 mit nachgestelltem GamePad und Spiel. Mit echtem Lichii geprüft: Es hält an, das Schnellmenü ist nach 0,2 s offen, danach läuft es weiter. Der Screenshot ist dabei nicht geprüft, weil der PC gesperrt war: Dann liefert Windows nur schwarze Bilder.
 
-Am GamePad am 2026‑12‑29 mit einem Spiel geprüft, auf Deutsch, mit einem lokal ergänzten `toffee-cli` (`3.0.0-lichii.1` plus `brightness` und `rumble`). Am 2026‑12‑30 noch einmal mit dem veröffentlichten `toffee-cli` `v3.0.0-lichii.2` und Lichii Build 861, dabei auch der Wechsel des Spiels und die Vibration im Spiel. Bestanden bis auf die zwei offenen Punkte:
+Am GamePad am 2026‑12‑29 mit einem Spiel geprüft, auf Deutsch, mit einem lokal ergänzten `toffee-cli` (`3.0.0-lichii.1` plus `brightness` und `rumble`). Am 2026‑12‑30 noch einmal mit dem veröffentlichten `toffee-cli` `v3.0.0-lichii.2` und Lichii Build 861, dabei auch der Wechsel des Spiels und die Vibration im Spiel, danach auf Englisch mit dem Modul aus `main` (`b7a7472`). Alles bestanden:
 
 - [x] Kurz HOME: Das Spiel steht, das Schnellmenü erscheint, kein Desktop dazwischen. B, HOME und „Weiterspielen“ führen an dieselbe Stelle zurück.
 - [x] X führt zur Spielauswahl, B von dort zurück ins Schnellmenü.
@@ -386,9 +386,9 @@ Am GamePad am 2026‑12‑29 mit einem Spiel geprüft, auf Deutsch, mit einem lo
 - [x] Helligkeit antippen ändert sie sofort. Das braucht ein `toffee-cli` mit dem Befehl `brightness`. Ohne ihn nennt das Feld HOME mit Plus oder Minus.
 - [x] Eingaben: Jede Taste, beide Sticks und der Finger erscheinen richtig. Gesperrt lösen HOME, ZL und ZR nichts aus.
 - [x] Kalibrieren: Die Messung läuft durch. Nach „Speichern und Spiel neu starten“ ruht der Stick in der Mitte. Stand 2026‑12‑29: Neue Werte für beide Sticks stehen in der GamePad‑Konfiguration.
-- [ ] In einem Spiel mit Spielfigur rennt sie danach in alle Richtungen.
+- [x] In einem Spiel mit Spielfigur rennt sie danach in alle Richtungen.
 - [x] Die Schrift ist auf dem GamePad gut zu lesen, auf Deutsch.
-- [ ] Dasselbe auf Englisch.
+- [x] Dasselbe auf Englisch.
 
 ## 6. Abnahme: Isolation und GamePad‑Konfiguration
 
