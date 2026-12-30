@@ -339,7 +339,7 @@ Erkennt er eine Datei aus `-BaseGame` doch als Update oder DLC, bekommt sie kein
 
 > **`prod.keys` und `title.keys` sind privat.** Teile sie nie, auch nicht als Teil des `keys`‑Ordners von Lichii. Der Befehl liest keine der beiden Dateien, entschlüsselt nichts und geht nicht ins Netz.
 
-**Am GamePad fehlt Lichiis Oberfläche.** Beenden geht über das Ausschalten des GamePads oder am PC mit Alt+F4. Verlangt ein Spiel Text, gibt Lichii „Eden“ ein. Lass in Lichii unter „Einstellung für den Applet‑Modus“ die „Software‑Tastatur“ auf „Benutzerdefiniertes Frontend“: Mit „Echtes Applet“ hängt das Spiel nach der Eingabe ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179), [Recherche](../research/bildschirmtastatur.md)).
+**Am GamePad fehlt Lichiis Oberfläche.** Beenden geht über das Ausschalten des GamePads oder am PC mit Alt+F4. Verlangt ein Spiel Text, gibt Lichii „Eden“ ein. Lass in Lichii unter „Einstellung für den Applet‑Modus“ die „Software‑Tastatur“ auf „Benutzerdefiniertes Frontend“: Mit „Echtes Applet“ kann das Spiel vor Build 861 nach der Eingabe hängen, und beim zweiten Öffnen fehlen der Tastatur die meisten Buchstaben ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179), [Recherche](../research/bildschirmtastatur.md)).
 
 ### Spiel auf der Spielanzeige starten
 

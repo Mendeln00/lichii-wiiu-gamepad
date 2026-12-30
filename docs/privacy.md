@@ -85,7 +85,7 @@ The board keeps its firmware and the pairing with your GamePad.
 
 ## Diagnosis package
 
-**The diagnosis package is only made when you click "Diagnosis package"** or call the command. It is a ZIP file on your desktop. Nothing is sent, you attach it to a report yourself. Up to v0.4.1 it does not exist yet.
+**The diagnosis package is only made when you click "Diagnosis package"** or call the command. It is a ZIP file on your desktop. Nothing is sent, you attach it to a report yourself.
 
 - **In it are** versions and the result of the diagnosis, the logs of the setup and the watcher, up to 15 logs of Toffee and the last two of Lichii. They also show your processor, graphics card, Windows version and Lichii's settings.
 - **Replaced by placeholders** are the names of you, your PC and your games, title IDs, folders of games and of Lichii, the ID of your Windows account, mail addresses, audio devices and microphones that are not part of the setup, MAC addresses, addresses in your home network, accounts, passwords, tokens, keys and other long IDs.

@@ -150,7 +150,7 @@ Der Testbuild liegt in `local\toffee-antenne`, mit der Firmware in `toffee.exe`.
 - [x] Umschalten bei laufendem Stream: blockiert manchmal das Senden, deshalb jetzt mit Neustart. Die Wahl bleibt nach Abziehen und neuem Flashen erhalten.
 - [x] Der Umbau mit Neustart am Board und am GamePad: acht von acht Wechseln sauber.
 - [x] `toffee-cli --antenna` am Board, auch über den Wächter: geht mit der Korrektur, nicht mit v3.0.0.
-- [ ] Korrektur ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)) in einem Toffee‑Release. Danach die Einstellung in `docs/setup.md` beschreiben.
+- [x] Korrektur ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)): von Toffee am 2026‑12‑30 übernommen. Bis zum nächsten Toffee‑Release kommt sie aus unserem [Toffee‑Build](../bridge/README.md#toffee), den die Einrichtung seit v0.4.1 lädt. Die Einstellung steht in [docs/setup.md](../docs/setup.md#antenne-wählen).
 - [ ] Typ des Schalter‑ICs: Aufdruck am Board lesen oder Waveshare fragen. Für den Weg mit Neustart nicht mehr nötig, weil bei laufendem WLAN nicht umgeschaltet wird.
 - [x] Will Toffee die Protokollversion für den neuen Record erhöhen? Nein, v3.0.0 spricht Protokoll 5 wie der Toffee‑Build davor.
 

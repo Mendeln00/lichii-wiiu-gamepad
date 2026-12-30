@@ -88,10 +88,10 @@ Bricht die Einrichtung ab, steht der Grund im Fenster. „Erneut versuchen“ ma
 
 - **Starten:** Das GamePad einschalten. Nach einigen Sekunden erscheinen deine Spiele. Zieh die Liste mit dem Finger und tipp eins an. Ohne Eingabe startet nach 5 Sekunden das zuletzt gespielte ([mehr](setup.md#spiel-am-gamepad-auswählen)). Der Ton kommt nur aus dem GamePad. Am PC arbeitest du weiter wie gewohnt. Der PC muss dafür wach sein, das GamePad weckt ihn nicht.
 - **Beenden:** Das GamePad ausschalten. Das Spiel endet nach etwa einer Minute. Schneller geht es, wenn du vorher HOME drückst: Dann endet es nach wenigen Sekunden. Speichere vorher im Spiel.
-- **Pause:** Kurz HOME drücken. Das Spiel bleibt stehen, und das Schnellmenü erscheint. B führt zurück ins Spiel. Das Menü zeigt Akku und Lautstärke, schaltet die Vibration ein und aus, speichert einen Screenshot am PC, prüft Tasten, Sticks und Touch und kalibriert die Sticks ([mehr](setup.md#schnellmenü-im-spiel)).
+- **Pause:** Kurz HOME drücken. Das Spiel bleibt stehen, und das Schnellmenü erscheint. B führt zurück ins Spiel. Das Menü zeigt Akku und Lautstärke, stellt die Helligkeit ein, schaltet die Vibration ein und aus, speichert einen Screenshot am PC, prüft Tasten, Sticks und Touch und kalibriert die Sticks ([mehr](setup.md#schnellmenü-im-spiel)).
 - **Anderes Spiel:** HOME drücken, dann X. Die Liste erscheint. Ein anderes Spiel beendet das laufende, speichere also vorher im Spiel.
 - **Neue Spiele:** Lege sie in deinen Spieleordner und starte „Einrichtung starten“ noch einmal.
-- **Helligkeit:** HOME halten und Plus oder Minus drücken ([mehr](setup.md#helligkeit-des-gamepads)).
+- **Helligkeit:** Im Schnellmenü einstellen, oder HOME halten und Plus oder Minus drücken ([mehr](setup.md#helligkeit-des-gamepads)).
 - **GamePad auch an einer Wii U nutzen:** Es merkt sich nur eine Kopplung, du koppelst es also bei jedem Wechsel neu. Zurück zu Lichii geht das mit „Wii U GamePad koppeln“ im Startmenü ([so geht's](setup.md#zwischen-wii-u-und-lichii-wechseln)).
 
 ## Wenn etwas nicht geht
@@ -121,10 +121,13 @@ Hilft das nicht, [melde es](#rückmeldung).
 | **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | Selten ist noch ein leichter Kratzer zu hören. |
 | **Rumble** | Das GamePad vibriert erst ab Lichii Build 861 (2026.12.6). Ältere können es nicht. |
 | **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | Verlangt ein Spiel Text, erscheint keine Tastatur. Lichii gibt ohne Rückfrage „Eden“ ein. |
+| **Updates und DLC** ([#226](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/226)) | Am GamePad läuft ein Spiel ohne Update und DLC, wenn sie als eigene Dateien neben dem Spiel liegen. |
 
 **Kratzt der Ton ständig, zeigt das Bild Blockfehler oder sind beim Gyro hoch und runter vertauscht?** Dann läuft noch das Toffee einer älteren Vorschau. Das neue Programm starten und „Einrichtung starten“ klicken.
 
-**Die Tastatur** hängt an Lichii. Stell sie dort nicht auf „Echtes Applet“ um, sonst hängt das Spiel nach der Eingabe. Eine von zwei Korrekturen hat Lichii übernommen ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728)), die andere ist noch offen ([Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)).
+**Die Tastatur** hängt an Lichii. Stell sie dort nicht auf „Echtes Applet“ um: Vor Build 861 kann das Spiel nach der Eingabe hängen. Build 861 enthält die Korrektur dafür ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728)), aber beim zweiten Öffnen fehlen auf der Tastatur weiter die meisten Buchstaben. Die Korrektur dafür ist noch offen ([Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)).
+
+**Updates und DLC** wirken am GamePad, sobald sie in Lichii installiert sind: dort „Datei“ → „Dateien im NAND installieren...“ wählen und die Dateien angeben. Eine Korrektur, mit der dieser Schritt entfällt, liegt bei Lichii ([Lichii#4257](https://github.com/zortos293/Lichii/pull/4257)).
 
 ## Rückmeldung
 
@@ -141,8 +144,6 @@ Jede Rückmeldung hilft, auch „geht nicht“. Du brauchst dafür ein Konto bei
 3. Die Dateien durchsehen und die ZIP‑Datei in deinen Bericht ziehen. Issues auf GitHub sind öffentlich.
 
 Das Programm sendet nichts. Deinen Namen, den Namen des PCs, Spielnamen, Spieleordner, Adressen von Geräten, Token und Schlüssel ersetzt es durch Platzhalter wie `<user>` und `<game 1>`. `README.txt` im Paket zählt sie auf. Häng selbst nie Schlüssel, Spiele oder Dumps an. Was das Programm lädt und was es auf deinem PC ablegt, steht unter [Datenschutz](privacy.de.md).
-
-Bis v0.4.1 fehlt der Knopf. Häng dort `setup.log` und `watcher.log` aus `%LOCALAPPDATA%\LichiiGamepad`, das neueste Log aus `%LOCALAPPDATA%\Toffee\Toffee\logs` und `eden_log.txt` aus `%APPDATA%\lichii\log` an, und entferne vorher Benutzernamen, Pfade und Spielnamen.
 
 ## Entfernen
 
