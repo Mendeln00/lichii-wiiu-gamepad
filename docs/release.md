@@ -15,6 +15,8 @@ So entsteht ein Release. Entschieden in [ADR 0008](adr/0008-verbreitung-ueber-gi
 
 Für alle vier Dateien legt der Workflow einen Herkunftsnachweis an, mit GitHubs Artifact Attestations. Der Text des Releases kommt aus der Vorlage [`tools/release/release-notes.md`](../tools/release/release-notes.md): was drin ist, die Stückliste als Tabelle, die Links zur Anleitung für Tester ([Englisch](tester.md), [Deutsch](tester.de.md)) und zum Datenschutz ([Englisch](privacy.md), [Deutsch](privacy.de.md)) und die bekannten Haken. Er ist zuerst englisch, dann deutsch, ebenso die Liesmich. Die Liesmich im ZIP kommt aus [`tools/release/zip-readme.txt`](../tools/release/zip-readme.txt). Diese Links zeigen auf den Tag des Releases, beim Probelauf auf den Commit.
 
+Den Link „Datenschutz“ im Fenster der Einrichtung bildet das Modul selbst, aus `ModuleVersion` und dem Tag dazu. Solange es diesen Tag nicht gibt, etwa beim Probelauf, führt er ins Leere.
+
 ## Was ins ZIP darf
 
 Nur eigener Code (ADR 0008). Eine Positivliste in [`tools/release/Release.psm1`](../tools/release/Release.psm1) legt die Dateien fest:

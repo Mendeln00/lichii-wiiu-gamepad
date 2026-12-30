@@ -260,6 +260,7 @@ Describe 'The window of the setup' {
             } @{ Window = $Window }
             $Window.Primary.Text | Should -Be 'Start setup'
             $Window.Repair.Text | Should -Be 'Repair'
+            $Window.Privacy.Text | Should -Be 'Privacy'
             $Window.Title.Text | Should -Be 'Set up Lichii on the Wii U GamePad'
             $Window.Steps.Items[9] | Should -BeLike '*10  Diagnosis'
         }
@@ -328,9 +329,72 @@ Describe 'The window of the setup' {
         $end | Should -BeLessOrEqual $log.ClientSize.Height
     }
 
+    It 'offers the privacy page on every page of the window, also in the narrowest one' {
+        $Window.Form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
+        $Window.Form.Location = New-Object System.Drawing.Point(-8000, 0)
+        $Window.Form.ShowInTaskbar = $false
+        $Window.Form.Show()
+        try {
+            $Window.Form.Width = $Window.Form.MinimumSize.Width
+            foreach ($mode in 'Language', 'Ready', 'Pair', 'Repair', 'Remove', 'Running', 'Continue', 'GameProfile', 'Failed', 'Done', 'Stopping', 'Removed') {
+                Invoke-InModule { param($Window, $Mode) Set-SetupWindowMode -Window $Window -Mode $Mode } @{ Window = $Window; Mode = $mode }
+                $Window.Form.PerformLayout()
+                $Window.Privacy.Visible | Should -BeTrue -Because $mode
+            }
+            $Window.Privacy.Text | Should -Be 'Datenschutz'
+            $Window.Privacy.Left | Should -BeGreaterOrEqual $Window.Title.Right
+            $Window.Privacy.Right | Should -BeLessOrEqual $Window.Privacy.Parent.ClientSize.Width
+        }
+        finally { $Window.Form.Hide() }
+    }
+
+    It 'reaches the link with the Tab key, but does not hand it the focus when a button goes' {
+        $Window.Form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
+        $Window.Form.Location = New-Object System.Drawing.Point(-8000, 0)
+        $Window.Form.ShowInTaskbar = $false
+        $Window.Form.Show()
+        try {
+            # What Windows Forms does when the button with the focus is hidden.
+            $Window.Form.ActiveControl = $Window.Primary
+            Invoke-InModule { param($Window) Set-SetupWindowMode -Window $Window -Mode Running } @{ Window = $Window }
+            $null = $Window.Form.SelectNextControl($Window.Primary, $true, $true, $true, $true)
+            $Window.Form.ActiveControl | Should -Be $Window.Steps
+            $null = $Window.Form.SelectNextControl($Window.Steps, $true, $true, $true, $true)
+            $Window.Form.ActiveControl | Should -Be $Window.Privacy
+        }
+        finally { $Window.Form.Hide() }
+    }
+
     It 'locks the button while the setup stops' {
         Invoke-InModule { param($Window) Set-SetupWindowMode -Window $Window -Mode Stopping } @{ Window = $Window }
         $Window.Secondary.Enabled | Should -BeFalse
+    }
+}
+
+Describe 'Get-PrivacyPageUrl' {
+    AfterEach { Invoke-InModule { Set-TextLanguage -Language de } }
+
+    It 'leads to <Page> at the tag of this version in <Language>' -ForEach @(
+        @{ Language = 'en'; Page = 'docs/privacy.md' }
+        @{ Language = 'de'; Page = 'docs/privacy.de.md' }
+    ) {
+        $url = Invoke-InModule { param($Language) Set-TextLanguage -Language $Language; Get-PrivacyPageUrl } @{ Language = $Language }
+        # As the links of the release notes, whose tag is "v" and ModuleVersion.
+        Import-Module (Join-Path $PSScriptRoot '..\..\tools\release\Release.psm1') -Force
+        $tag = (Get-ReleaseVersion -ModuleVersion (Get-Module LichiiGamepad).Version).Tag
+        $url | Should -BeExactly "https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/$tag/$Page"
+        Join-Path $PSScriptRoot "..\..\$Page" | Should -Exist
+    }
+}
+
+Describe 'What the window says about the diagnosis package' {
+    It 'promises placeholders, not a package without personal data' {
+        $root = Join-Path $PSScriptRoot '..\LichiiGamepad'
+        foreach ($name in 'Public\Show-LichiiGamepadSetup.ps1', 'Public\Save-LichiiGamepadDiagnosis.ps1', 'texts.de.json') {
+            $text = [System.IO.File]::ReadAllText((Join-Path $root $name))
+            $text | Should -Not -Match 'without personal data|ohne persönliche Angaben'
+            $text | Should -Match 'placeholders\s+for names, games and addresses|Placeholders replace\s+names, games and addresses'
+        }
     }
 }
 
