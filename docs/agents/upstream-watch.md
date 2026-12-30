@@ -7,6 +7,7 @@ Der Maintainer will über jeden Fortschritt in seinen Tickets und PRs in Upstrea
 - **Repos**: [`tools/upstream-watch/repos.txt`](../../tools/upstream-watch/repos.txt). Geht ein Ticket oder PR dieses Projekts an ein neues Repo, kommt das Repo im selben Zug dort hinein.
 - **Tickets und PRs**: alle in diesen Repos, an denen der angemeldete `gh`‑Nutzer beteiligt ist (`involves:@me`): selbst verfasst, kommentiert, erwähnt oder zugewiesen. Was Claude verfasst, läuft über dasselbe Konto.
 - **Ereignisse**: Kommentare, Reviews (auch Kommentare im Code), Labels, Schließen und Wiederöffnen, Merge, Verweise aus anderen Tickets, PRs und Commits, Titel, Zuweisung, Milestone, Review‑Anfragen, Entwurfsstatus, Force‑Push und fremde Commits. Bei eigenen offenen PRs zusätzlich das CI‑Ergebnis, sobald es wechselt (ein Fehlschlag auch ohne bekannten Vorstand).
+- **Nicht gemeldet** werden Commits in Forks, die auf ein Ticket oder einen PR verweisen: Jemand hat den PR in seine eigene Kopie übernommen, upstream ändert das nichts. Verweise aus dem Repo selbst und aus anderen Repos, die keine Forks sind, bleiben.
 - **Neu** ist, was andere, auch Bots, nach der eigenen letzten Antwort (Kommentar oder Review) und nach der letzten Quittung getan haben. Eigene Labels oder Verweise zählen nicht als Antwort.
 
 ## Wo es auftaucht
@@ -52,7 +53,7 @@ Der Maintainer will über jeden Fortschritt in seinen Tickets und PRs in Upstrea
 
 - Eine **Quittung** hat die Form `owner/name#Nummer@Zeitpunkt[@CI‑Stand]` und steht im Bericht unter jedem Eintrag. Sie deckt genau die gemeldeten Ereignisse ab, Späteres bleibt neu.
 - Der **Zustand** liegt in `upstream-watch.json` im gemeinsamen Git‑Verzeichnis (`git rev-parse --git-common-dir`). Er gilt für alle Worktrees und wird nie committet. Wer die Datei löscht, fängt wieder bei „seit der eigenen letzten Antwort“ an.
-- **Grenzen**: nur GitHub. Je Abfrage die 40 zuletzt aktualisierten Tickets und PRs, je Eintrag die letzten 40 Ereignisse. Bearbeitete Kommentare zählen nicht. Ändert sich nur der Status eines verlinkten PRs, ohne dass im Ticket etwas passiert, fällt das nicht auf.
+- **Grenzen**: nur GitHub. Je Abfrage die 40 zuletzt aktualisierten Tickets und PRs, je Eintrag die letzten 40 Ereignisse und getrennt davon die letzten 40 Verweise aus Commits. Bearbeitete Kommentare zählen nicht. Ändert sich nur der Status eines verlinkten PRs, ohne dass im Ticket etwas passiert, fällt das nicht auf.
 
 ## Geplante Aufgabe
 
