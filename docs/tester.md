@@ -88,10 +88,10 @@ If the setup stops, the window gives the reason. "Try again" goes on from there 
 
 - **Start:** Switch the GamePad on. After a few seconds your games appear. Drag the list with your finger and tap one. Without input, the one you played last starts after 5 seconds. The sound only comes from the GamePad. You keep working on the PC as usual. The PC has to be awake, the GamePad does not wake it.
 - **Stop:** Switch the GamePad off. The game ends after about a minute. It is faster if you press HOME first: then it ends after a few seconds. Save in the game first.
-- **Pause:** Press HOME briefly. The game freezes and the quick menu appears. B goes back into the game. The menu shows battery and volume, switches the vibration on and off, saves a screenshot to your PC, tests buttons, sticks and touch, and calibrates the sticks.
+- **Pause:** Press HOME briefly. The game freezes and the quick menu appears. B goes back into the game. The menu shows battery and volume, sets the brightness, switches the vibration on and off, saves a screenshot to your PC, tests buttons, sticks and touch, and calibrates the sticks.
 - **Other games:** Press HOME, then X. The list appears. Another game ends the running one, so save in the game first.
 - **New games:** Put them into your games folder and run "Start setup" again.
-- **Brightness:** Hold HOME and press Plus or Minus.
+- **Brightness:** Set it in the quick menu, or hold HOME and press Plus or Minus.
 - **Use the GamePad with a Wii U too:** It remembers only one pairing, so you pair it again with every change. To get back to Lichii, switch the Wii U and the GamePad off, open "Pair Wii U GamePad" in the start menu, switch the GamePad on, press SYNC on its back and enter the symbols.
 
 ## When something does not work
@@ -151,10 +151,13 @@ Install-LichiiGamepad
 | **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | A faint crackle now and then. |
 | **Rumble** | The GamePad only rumbles with Lichii build 861 (2026.12.6) or later. Older builds cannot do it. |
 | **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | When a game asks for text, no keyboard appears. Lichii enters "Eden" without asking. |
+| **Updates and DLC** ([#226](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/226)) | On the GamePad, a game runs without its update and DLC if they are separate files next to the game. |
 
 **Does the sound crackle all the time, do blocks stay in the picture, or are up and down swapped with the gyro?** Then the Toffee of an older preview is still running. Start the new program and click "Start setup".
 
-**The keyboard** depends on Lichii. Don't set it to "Real applet" there, or the game hangs after the input. Lichii has taken one of two fixes ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728)), the other is still open ([Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)).
+**The keyboard** depends on Lichii. Don't set it to "Real applet" there: before build 861 the game can hang after the input. Build 861 has the fix for that ([Lichii#3728](https://github.com/zortos293/Lichii/pull/3728)), but most letters are still missing when the keyboard opens a second time. The fix for that is still open ([Lichii#3727](https://github.com/zortos293/Lichii/pull/3727)).
+
+**Updates and DLC** work on the GamePad once they are installed in Lichii: choose "File" → "Install Files to NAND..." there and pick the files. A fix that makes this step unnecessary is waiting at Lichii ([Lichii#4257](https://github.com/zortos293/Lichii/pull/4257)).
 
 ## Feedback
 
@@ -171,8 +174,6 @@ Every report helps, "it doesn't work" too. You need a GitHub account for it. Eng
 3. Look through the files, then drag the ZIP file into your report. Issues on GitHub are public.
 
 The program sends nothing. Names of you, your PC and your games, folders of games, addresses of devices, tokens and keys are replaced by placeholders like `<user>` and `<game 1>`. `README.txt` in the package lists them. Never attach keys, games or dumps yourself. What the program downloads and what it keeps on your PC is on the [privacy page](privacy.md).
-
-Up to v0.4.1 the button is missing. There, attach `setup.log` and `watcher.log` from `%LOCALAPPDATA%\LichiiGamepad`, the newest log from `%LOCALAPPDATA%\Toffee\Toffee\logs` and `eden_log.txt` from `%APPDATA%\lichii\log`, and remove user names, paths and names of games first.
 
 ## Remove it
 

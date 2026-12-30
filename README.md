@@ -80,15 +80,16 @@ Install-LichiiGamepad
 
 ### Status
 
-**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, picking a game on the GamePad, also in the middle of a game with HOME, using the PC as usual meanwhile, and setup, repair and removal by double-click.
+**What works**, tested on the GamePad: pairing without a Wii U, video and audio of the game, buttons, sticks, touch and gyro, starting and ending the game by switching the GamePad on and off, picking a game on the GamePad, the quick menu in the game with HOME, using the PC as usual meanwhile, and setup, repair and removal by double-click.
 
 **Known issues:**
 
 - **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): a faint crackle now and then.
 - **Rumble:** the GamePad only rumbles with Lichii build 861 (2026.12.6) or later. Older builds cannot do it.
 - **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
+- **Updates and DLC** ([#226](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/226)): files kept next to the game do not count on the GamePad. [Install them in Lichii](docs/tester.md#known-issues), then they do.
 
-**Which Toffee it runs:** The setup always loads the newest build of Toffee from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases): the newest official release plus three changes that Toffee does not have yet. After a picture error, the GamePad no longer waits about 0.3 seconds too long for a clean picture now and then ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), the choice of the antenna works ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), and brightness and vibration can be changed while a game runs ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). The quick menu of the next preview uses that. Once Toffee has all three, the setup goes back to the official release.
+**Which Toffee it runs:** The setup always loads the newest build of Toffee from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases): the newest official release plus three changes that are not in it yet. After a picture error, the GamePad no longer waits about 0.3 seconds too long for a clean picture now and then ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), the choice of the antenna works ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), and brightness and vibration can be changed while a game runs ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). The quick menu uses that. Once a release of Toffee has all three, the setup goes back to the official release.
 
 **Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 861, Toffee v3.0.0-lichii.2, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
 
@@ -194,15 +195,16 @@ Install-LichiiGamepad
 
 ### Stand
 
-**Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks, Touch und Gyro, Start und Ende über das Einschalten, die Spielauswahl am GamePad, auch mitten im Spiel über HOME, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
+**Das geht**, geprüft am GamePad: koppeln ohne Wii U, Bild und Ton vom Spiel, Tasten, Sticks, Touch und Gyro, Start und Ende über das Einschalten, die Spielauswahl am GamePad, das Schnellmenü im Spiel über HOME, daneben normal am PC arbeiten, dazu Einrichten, Reparieren und Deinstallieren per Doppelklick.
 
 **Bekannte Haken:**
 
 - **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): Selten ist noch ein leichter Kratzer zu hören.
 - **Rumble:** Das GamePad vibriert erst ab Lichii Build 861 (2026.12.6). Ältere können es nicht.
 - **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): Verlangt ein Spiel Text, erscheint keine Tastatur, und Namen werden „Eden“. Das liegt an Lichii.
+- **Updates und DLC** ([#226](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/226)): Dateien, die nur neben dem Spiel liegen, wirken am GamePad nicht. [In Lichii installiert](docs/tester.de.md#bekannte-haken) wirken sie.
 
-**Welches Toffee läuft:** Die Einrichtung lädt immer den neuesten Toffee‑Build aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases): das neueste offizielle Release mit drei Änderungen, die Toffee noch nicht hat. Nach einem Bildfehler wartet das GamePad nicht mehr ab und zu rund 0,3 Sekunden zu lange auf ein sauberes Bild ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), die Wahl der Antenne wirkt ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), und Helligkeit und Vibration lassen sich ändern, während ein Spiel läuft ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). Das nutzt das Schnellmenü der nächsten Vorschau. Hat Toffee alle drei, nimmt die Einrichtung wieder das offizielle Release.
+**Welches Toffee läuft:** Die Einrichtung lädt immer den neuesten Toffee‑Build aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases): das neueste offizielle Release mit drei Änderungen, die dort noch fehlen. Nach einem Bildfehler wartet das GamePad nicht mehr ab und zu rund 0,3 Sekunden zu lange auf ein sauberes Bild ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), die Wahl der Antenne wirkt ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), und Helligkeit und Vibration lassen sich ändern, während ein Spiel läuft ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). Das nutzt das Schnellmenü. Stecken alle drei in einem Release von Toffee, nimmt die Einrichtung wieder das offizielle Release.
 
 **Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 861, Toffee v3.0.0-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
 
