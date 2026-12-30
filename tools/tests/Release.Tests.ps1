@@ -40,7 +40,7 @@ Describe 'Get-ReleaseFile' {
         @{ Case = 'the research'; Path = @('research/distribution.md', 'research/tools/DsuProbe.cs') }
         @{ Case = 'local/'; Path = @('local/notes.md', 'local/lichii/src/core/core.cpp') }
         @{ Case = 'the repo tools and settings'; Path = @('tools/release/Release.psm1', 'host/PSScriptAnalyzerSettings.psd1', '.github/workflows/release.yml', '.claude/settings.json') }
-        @{ Case = 'docs, bridge and the Wii U side'; Path = @('README.md', 'docs/setup.md', 'bridge/board-checklist.md', 'wiiu/README.md') }
+        @{ Case = 'docs and bridge'; Path = @('README.md', 'docs/setup.md', 'bridge/board-checklist.md') }
         @{ Case = 'Lichii'; Path = @('local/lichii/lichii.exe', 'local/lichii/eden-cli.exe') }
         @{ Case = 'Toffee'; Path = @('local/toffee/toffee-v0.2.0-windows-x64.exe', 'local/toffee/toffee-cli-v0.2.0-windows-x64.exe', 'local/toffee/toffee-v0.2.0-firmware.zip') }
         @{ Case = 'the driver of FxSound'; Path = @('local/fxvad/fxvad.inf', 'local/fxvad/fxvad.sys', 'local/fxvad/fxvadntamd64.cat') }

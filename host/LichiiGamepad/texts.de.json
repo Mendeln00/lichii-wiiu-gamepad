@@ -641,6 +641,8 @@
     "de": "Vorgewählt bleibt \"{0}\". Welches Spiel startet, wählst du am GamePad." },
   { "en": "Press Enter as soon as the game display is extended",
     "de": "Enter drücken, sobald die Spielanzeige erweitert ist" },
+  { "en": "Privacy",
+    "de": "Datenschutz" },
   { "en": "Programs",
     "de": "Programme" },
   { "en": "Push both sticks to the arrow",
@@ -1225,6 +1227,8 @@
     "de": "Das alte Toffee {0} bleibt: {1}. {2} Läuft daraus noch ein Programm, etwa die Toffee-App, dann schließen. Der nächste Lauf der Einrichtung räumt es auf." },
   { "en": "The old toffee-cli has not ended after 5 s. If it still holds its ports, the next one ends with an error, and the watcher tries once more.",
     "de": "Das alte toffee-cli ist nach 5 s noch nicht beendet. Hält es seine Ports noch, endet das nächste mit einem Fehler, und der Wächter versucht es noch einmal." },
+  { "en": "The page did not open in the browser. Its address:\n{0}",
+    "de": "Die Seite ließ sich nicht im Browser öffnen. Ihre Adresse:\n{0}" },
   { "en": "The pairing window was closed while toffee-cli pair was still running. It has been ended.",
     "de": "Das Fenster der Kopplung wurde geschlossen, toffee-cli pair lief noch. Es ist beendet." },
   { "en": "The PC could not be checked: {0}",
@@ -1737,8 +1741,8 @@
     "de": "{0}: Rückstellfehler {1}. Lichiis Deadzone ist ein Kreis, und mehr als {2} setzt dieser Befehl nicht: Manche Ruhelagen liegen außerhalb, dort bleibt im Spiel Drift." },
   { "en": "{0}: return error {1}. The stick does not spring back precisely, small movements get lost in the deadzone of {2}.",
     "de": "{0}: Rückstellfehler {1}. Der Stick federt ungenau zurück, kleine Bewegungen gehen in der Deadzone von {2} verloren." },
-  { "en": "{0}Start setup: checks every step and adds what is missing. Also for a new version.\n{1}Repair: redoes single parts when something does not work, or calibrates the sticks.\n{2}Uninstall: removes what the setup created.\n{3}Diagnosis package: saves the logs for a bug report, without personal data. Sends nothing.",
-    "de": "{0}Einrichtung starten: prüft alle Schritte und ergänzt, was fehlt. Auch für eine neue Version.\n{1}Reparieren: macht einzelne Teile neu, wenn etwas nicht geht, oder kalibriert die Sticks.\n{2}Deinstallieren: entfernt, was die Einrichtung angelegt hat.\n{3}Diagnosepaket: speichert die Protokolle für einen Fehlerbericht, ohne persönliche Angaben. Sendet nichts." },
+  { "en": "{0}Start setup: checks every step and adds what is missing. Also for a new version.\n{1}Repair: redoes single parts when something does not work, or calibrates the sticks.\n{2}Uninstall: removes what the setup created.\n{3}Diagnosis package: saves the logs for a bug report, with placeholders for names, games and addresses. Sends nothing.",
+    "de": "{0}Einrichtung starten: prüft alle Schritte und ergänzt, was fehlt. Auch für eine neue Version.\n{1}Reparieren: macht einzelne Teile neu, wenn etwas nicht geht, oder kalibriert die Sticks.\n{2}Deinstallieren: entfernt, was die Einrichtung angelegt hat.\n{3}Diagnosepaket: speichert die Protokolle für einen Fehlerbericht, mit Platzhaltern für Namen, Spiele und Adressen. Sendet nichts." },
   { "en": "{0}The list contains:\n{1}\n{2}",
     "de": "{0}In der Liste stehen:\n{1}\n{2}" }
 ]

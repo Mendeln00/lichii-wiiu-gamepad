@@ -16,7 +16,7 @@ Empfehlung (Schluss):
 1. **Spike A zuerst: Toffee mit einem ESP32-C5.** Eine Windows-App plus ein kleines ESP32-C5-Board am USB-Port. Kein Linux, kein Kernel-Patch, kein WLAN-Dongle. Der Host kodiert, das ESP32 macht Kopplung, Funk und TSF ([Toffee README L7-L10](https://github.com/Gavwalsh15/toffee_wiiu/blob/master/README.md?plain=1#L7-L10)). Ein DSU-Server auf `127.0.0.1:26760` ist eingebaut ([framework.md L67-L80](https://github.com/Gavwalsh15/toffee_wiiu/blob/master/docs/framework.md?plain=1#L67-L80)). Risiko: Das Projekt ist sehr jung (erste Version am 2026-11-15, [Releases](https://github.com/Gavwalsh15/toffee_wiiu/releases)) und steht unter GPL-3.0-only.
 2. **Spike B als Rückfall: Linux-Brücke mit USB-Dongle.** Software-Stack von Barista oder von rtw88_TSF. Dongle mit RTL8811AU/RTL8821AU (von Barista getestet) oder RTL8821CU (von rtw88_TSF gemessen). Erst mit einem Ubuntu-Live-USB am Host prüfen, dann WSL2 versuchen, sonst ein x86-Mini-PC.
 3. **Spike C als Alternative: wup-homebrew mit wup-stream.** Eigene Software auf dem GamePad. Das GamePad geht damit ins normale WLAN. Kein Dongle, kein TSF-Problem. Aber: braucht einmal eine Wii U mit Aroma oder UART und ändert die GamePad-Firmware ([wup-homebrew README L11-L20](https://github.com/ravensclawx/wup-homebrew/blob/main/README.md?plain=1#L11-L20)).
-4. **Plan B bleibt das Relay** über moonlight-wiiu.
+4. **Plan B bleibt das Relay** über moonlight-wiiu. Stand 2026‑12‑30: aufgegeben ([ADR 0005](../docs/adr/0005-direktmodus-als-ziel.md#nachtrag-2026-12-30-plan-b-aufgegeben)).
 
 ## 1. Kopplung ohne Konsole
 

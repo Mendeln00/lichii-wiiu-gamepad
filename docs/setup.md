@@ -73,7 +73,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 
 ### Sprache
 
-Das Fenster der Einrichtung fragt bei jedem Start zuerst nach der Sprache, Englisch oder Deutsch. Ein Klick auf die Sprache genügt. Hervorgehoben ist die vom letzten Mal, beim ersten Start Englisch, sie nimmt auch die Eingabetaste. Sie gilt auch für die Spielauswahl am GamePad, das Log des Wächters, die Verknüpfung im Startmenü und die Befehle in PowerShell. In PowerShell stellt man sie so um:
+Das Fenster der Einrichtung fragt bei jedem Start zuerst nach der Sprache, Englisch oder Deutsch. Ein Klick auf die Sprache genügt. Hervorgehoben ist die vom letzten Mal, beim ersten Start Englisch, sie nimmt auch die Eingabetaste. Sie gilt auch für die Spielauswahl am GamePad, das Log des Wächters, die Verknüpfung im Startmenü und die Befehle in PowerShell. „Datenschutz“ oben rechts öffnet die [Datenschutzerklärung](privacy.de.md) in dieser Sprache im Browser. In PowerShell stellt man die Sprache so um:
 
 ```powershell
 Set-LichiiGamepadLanguage -Language de   # oder en

@@ -14,8 +14,8 @@
         (Install-LichiiGamepad -Redo), and "Uninstall" (Uninstall-LichiiGamepad). "Calibrate the sticks" on the
         page "Repair" is a run of its own: it ends the watcher, connects the GamePad, measures the sticks, shows
         each arrow in large type and starts the watcher again, also after a stop or a failure.
-        "Diagnosis package" saves the diagnosis and the logs without personal data on the desktop, for a bug report
-        (Save-LichiiGamepadDiagnosis). The page before it comes back, so after a failure "Try again" still goes on.
+        "Diagnosis package" saves the diagnosis and the logs on the desktop, for a bug report. Placeholders replace
+        names, games and addresses (Save-LichiiGamepadDiagnosis). The page before it comes back, so after a failure "Try again" still goes on.
         The log goes to %LOCALAPPDATA%\LichiiGamepad\setup.log. The four logs before it stay as setup.1.log to
         setup.4.log.
         With -Pair the window only pairs the GamePad while the watcher runs (Start-LichiiGamepadPairing), and starts with
@@ -25,6 +25,8 @@
         The first page asks for the language, English or German. The one of the last time is preselected, at first
         English. The click on a language saves it for the watcher and the shortcut as well
         (Set-LichiiGamepadLanguage) and goes on; -Pair takes it without asking.
+        "Privacy" at the top opens the privacy page of this version in the browser, in the chosen language. The window
+        itself sends and downloads nothing for it.
         Needs a thread in STA, as powershell.exe and pwsh run by default.
     .PARAMETER Pair
         Only pair the GamePad.
@@ -86,7 +88,7 @@
         elseif ($window.Present) { Get-Text 'The setup has run on this PC before' }
         else { Get-Text 'Ready' }
         $window.Detail.Text = if ($window.Present) {
-            Get-Text "{0}Start setup: checks every step and adds what is missing. Also for a new version.`n{1}Repair: redoes single parts when something does not work, or calibrates the sticks.`n{2}Uninstall: removes what the setup created.`n{3}Diagnosis package: saves the logs for a bug report, without personal data. Sends nothing." $bullet $bullet $bullet $bullet
+            Get-Text "{0}Start setup: checks every step and adds what is missing. Also for a new version.`n{1}Repair: redoes single parts when something does not work, or calibrates the sticks.`n{2}Uninstall: removes what the setup created.`n{3}Diagnosis package: saves the logs for a bug report, with placeholders for names, games and addresses. Sends nothing." $bullet $bullet $bullet $bullet
         }
         else {
             Get-Text "One run sets up this PC: it downloads Toffee, flashes the board, pairs the GamePad, sets up audio device, Lichii, game profiles and game display, and registers the watcher.`n`nBefore you start:`n{0}Lichii is installed, has been opened once and knows a games folder with games.`n{1}The board of the bridge is plugged into the PC, at its native USB port, with a data cable.`n{2}The GamePad is charged and within reach.`n`nWindows asks three times on the way:`n{3}UAC for the audio device (program: PowerShell): Yes`n{4}UAC for the display driver (program: Toffee, publisher unknown): Yes`n{5}right after that for `"SignPath Foundation`", the publisher of the display driver: Install" $bullet $bullet $bullet $bullet $bullet $bullet
@@ -378,6 +380,16 @@
             $run.Action = 'Diagnose'
             $run.Option = @()
             & $startRun
+        })
+    $window.Privacy.Add_LinkClicked({
+            # The other mouse buttons raise the event too.
+            if ($_.Button -ne [System.Windows.Forms.MouseButtons]::Left) { return }
+            $url = Get-PrivacyPageUrl
+            try { Show-PrivacyPage -Url $url }
+            catch {
+                [void][System.Windows.Forms.MessageBox]::Show($window.Form, (Get-Text "The page did not open in the browser. Its address:`n{0}" $url),
+                    (Get-Text 'Privacy'), [System.Windows.Forms.MessageBoxButtons]::OK, [System.Windows.Forms.MessageBoxIcon]::Information)
+            }
         })
     $window.Choice.Add_DoubleClick({ $window.Primary.PerformClick() })
     $window.Option.Add_ItemCheck({

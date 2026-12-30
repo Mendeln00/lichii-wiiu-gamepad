@@ -77,5 +77,4 @@ jobs:
             bridge/**/*.md
             docs/**/*.md
             host/**/*.md
-            wiiu/**/*.md
             research/**/*.md

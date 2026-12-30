@@ -1,12 +1,14 @@
 ﻿function Save-LichiiGamepadDiagnosis {
     <#
     .SYNOPSIS
-        Saves a diagnosis package (Diagnosepaket) for a bug report: diagnosis and logs in a ZIP file, without personal data.
+        Saves a diagnosis package (Diagnosepaket) for a bug report: diagnosis and logs in a ZIP file, with placeholders
+        for names, games and addresses.
     .DESCRIPTION
         Checks this PC as Test-LichiiGamepadHost does and collects the logs of the setup, of the watcher (Wächter), of
         Toffee and of Lichii. Before they go into the ZIP file, names of the user, the PC and the games, folders of
         games, title IDs, SIDs, MAC addresses, tokens and keys are replaced by placeholders
-        (Hide-DiagnosisPrivateData). README.txt in the package says what is in it and what is missing.
+        (Hide-DiagnosisPrivateData). It does not always recognize other names, such as the one of another person.
+        README.txt in the package says what is in it and what is missing.
         Only logs from a fixed list get in, never keys, firmware, games, saves, whole settings files or recordings of
         the picture. Of the thousands of logs that Toffee may have, it takes up to 15.
         Sends nothing. Issues on GitHub are public, so look through the package before you attach it.

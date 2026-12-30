@@ -116,7 +116,7 @@ This page, the tester guide and the privacy page are in English and German, the 
 | know how it works | [architecture](docs/architecture.md), [bridge](bridge/README.md), [button mapping](docs/input-mapping.md) |
 | know why it is built this way | [decisions](docs/adr/), [research](research/README.md), [related projects](docs/related-projects.md) |
 
-In the repo: `host/` PowerShell module for the PC · `bridge/` bridge · `docs/` documentation · `research/` research and measuring tools · `tools/` tools for the repo · `wiiu/` plan B with a Wii U, on hold
+In the repo: `host/` PowerShell module for the PC · `bridge/` bridge · `docs/` documentation · `research/` research and measuring tools · `tools/` tools for the repo
 
 Mirror with code, tags and releases: [gitlab.com/Mendeln00/lichii-wiiu-gamepad](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad)
 
@@ -228,7 +228,7 @@ Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 | wissen, wie es funktioniert | [Architektur](docs/architecture.md), [Brücke](bridge/README.md), [Tastenbelegung](docs/input-mapping.md) |
 | wissen, warum es so gebaut ist | [Entscheidungen](docs/adr/), [Recherchen](research/README.md), [verwandte Projekte](docs/related-projects.md) |
 
-Im Repo: `host/` PowerShell‑Modul für den PC · `bridge/` Brücke · `docs/` Doku · `research/` Recherchen und Messwerkzeuge · `tools/` Werkzeuge fürs Repo · `wiiu/` Plan B mit Wii U, ruht
+Im Repo: `host/` PowerShell‑Modul für den PC · `bridge/` Brücke · `docs/` Doku · `research/` Recherchen und Messwerkzeuge · `tools/` Werkzeuge fürs Repo
 
 Spiegel mit Code, Tags und Releases: [gitlab.com/Mendeln00/lichii-wiiu-gamepad](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad)
 

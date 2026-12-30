@@ -28,7 +28,7 @@ Im Direktmodus nimmt Toffee Bild und Ton selbst auf. Apollo ist nicht dabei ([#3
 - **Ton**: wie oben entschieden. Lichii gibt auf ein eigenes Gerät aus, `toffee-cli stream --audio-device` nimmt genau dieses Gerät auf. Das Windows‑Standardgerät bleibt, wie es ist. Am GamePad kommt nur der Spielton an, Musik am PC bleibt am PC.
 - **Eingabe**: Toffee gibt die Eingaben nur per DSU an Lichii ([ADR 0003](0003-eingabe-ueber-dsu.md)), ohne virtuellen Xbox‑Controller ([bridge/README.md](../../bridge/README.md#eingabe-im-direktmodus-nur-dsu)). Eingaben am GamePad bewirken am PC nichts. Maus und Tastatur am PC kommen nicht im Spiel an.
 
-Was oben zu Apollo steht, gilt nur noch für Plan B: `dd_configuration_option`, `isolated_virtual_display_option`, `mouse`, `keyboard` und der Upstream‑PR für `external_audio`.
+Was oben zu Apollo steht, gilt nur noch für Plan B: `dd_configuration_option`, `isolated_virtual_display_option`, `mouse`, `keyboard` und der Upstream‑PR für `external_audio`. _Nachtrag 2026‑12‑30_: Plan B ist aufgegeben, damit gilt es gar nicht mehr ([ADR 0005](0005-direktmodus-als-ziel.md#nachtrag-2026-12-30-plan-b-aufgegeben)).
 
 Weitere Folgen im Direktmodus:
 

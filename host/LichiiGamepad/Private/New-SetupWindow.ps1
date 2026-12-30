@@ -25,7 +25,7 @@ function New-SetupWindow {
     .SYNOPSIS
         Builds the window of the setup without showing it.
     .DESCRIPTION
-        Returns a hashtable with its controls, Form, Title, Steps, Headline, Detail, Symbols, Result, Hint, Choice, Option,
+        Returns a hashtable with its controls, Form, Title, Privacy, Steps, Headline, Detail, Symbols, Result, Hint, Choice, Option,
         Language (a button each), Log, Primary, Secondary, Diagnosis, Repair and Remove, and its state, Mode, StepTitle, StepStatus, Present (something of
         the setup is on this PC), Guided (Detail says what to do in the whole step, so messages go to Hint),
         HintIsNew (no arrow came after the hint) and Current (what stands under the log and is not in it yet).
@@ -66,12 +66,31 @@ function New-SetupWindow {
     [void]$root.RowStyles.Add((New-Object System.Windows.Forms.RowStyle([System.Windows.Forms.SizeType]::AutoSize)))
     $form.Controls.Add($root)
 
+    $head = New-Object System.Windows.Forms.TableLayoutPanel
+    $head.Dock = [System.Windows.Forms.DockStyle]::Fill
+    $head.AutoSize = $true
+    $head.ColumnCount = 2
+    $head.RowCount = 1
+    $head.Margin = & $padding 0 0 0 14
+    [void]$head.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::Percent, 100)))
+    [void]$head.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle([System.Windows.Forms.SizeType]::AutoSize)))
+    $root.Controls.Add($head, 0, 0)
+    $root.SetColumnSpan($head, 2)
+
     $title = New-Object System.Windows.Forms.Label
     $title.Font = & $font 16 'Segoe UI Semibold'
     $title.AutoSize = $true
-    $title.Margin = & $padding 0 0 0 14
-    $root.Controls.Add($title, 0, 0)
-    $root.SetColumnSpan($title, 2)
+    $title.Margin = & $padding 0 0 0 0
+    $head.Controls.Add($title, 0, 0)
+
+    # On every page, so it is there before the setup downloads anything, and one click away after it.
+    $privacy = New-Object System.Windows.Forms.LinkLabel
+    $privacy.AutoSize = $true
+    $privacy.Anchor = [System.Windows.Forms.AnchorStyles]::Right
+    $privacy.Margin = & $padding 12 0 0 0
+    $privacy.LinkColor = [System.Drawing.Color]::FromArgb(0, 95, 184)
+    $privacy.VisitedLinkColor = $privacy.LinkColor
+    $head.Controls.Add($privacy, 1, 0)
 
     $steps = New-Object System.Windows.Forms.ListBox
     $steps.Dock = [System.Windows.Forms.DockStyle]::Fill
@@ -115,6 +134,10 @@ function New-SetupWindow {
             [System.Windows.Forms.TextRenderer]::DrawText($item.Graphics, $stepTitle[$item.Index], $titleFont, (& $cell (3.0 * $em) ($bounds.Width - 3.0 * $em)), $titleColor, $flags)
         }.GetNewClosure())
     $root.Controls.Add($steps, 0, 1)
+    # After the steps in the order of the Tab key. A button that goes hands the focus to the first control, and on the
+    # link the Enter key would open the page instead of going on.
+    $steps.TabIndex = 0
+    $head.TabIndex = 1
 
     $panel = New-Object System.Windows.Forms.TableLayoutPanel
     $panel.Dock = [System.Windows.Forms.DockStyle]::Fill
@@ -273,7 +296,7 @@ function New-SetupWindow {
     $diagnosis.Margin = & $padding 0 0 24 0
 
     $window = @{
-        Form = $form; Title = $title; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Result = $result; Hint = $hint
+        Form = $form; Title = $title; Privacy = $privacy; Steps = $steps; Headline = $headline; Detail = $detail; Symbols = $symbols; Result = $result; Hint = $hint
         Choice = $choice; Option = $option; Log = $log; Primary = $primary; Secondary = $secondary; Repair = $repair; Remove = $remove; Diagnosis = $diagnosis
         Mode = 'Ready'; StepTitle = $stepTitle; StepStatus = $stepStatus; Present = $false; Guided = $false; HintIsNew = $false
         SymbolFont = $symbolFont; Panel = $panel; Current = ''; Language = @($language); LanguagePanel = $languages
@@ -310,7 +333,7 @@ function Set-SetupWindowStepList {
 function Update-SetupWindowLanguage {
     <#
     .SYNOPSIS
-        Writes the texts of the window of the setup that belong to no page in the chosen language: titles, steps and buttons.
+        Writes the texts of the window of the setup that belong to no page in the chosen language: titles, steps, buttons and the link to the privacy page.
     .PARAMETER Window
         The window (New-SetupWindow).
     #>
@@ -320,6 +343,7 @@ function Update-SetupWindowLanguage {
 
     $Window.Form.Text = Get-Text 'Lichii on the Wii U GamePad: setup'
     $Window.Title.Text = Get-Text 'Set up Lichii on the Wii U GamePad'
+    $Window.Privacy.Text = Get-Text 'Privacy'
     $Window.Remove.Text = Get-Text 'Uninstall'
     $Window.Repair.Text = Get-Text 'Repair'
     $Window.Diagnosis.Text = Get-Text 'Diagnosis package'

@@ -31,7 +31,6 @@ body:
         - WSL2 unter Windows (usbipd)
         - Raspberry Pi
         - Anderer Linux-Rechner
-        - Wii U als Relay (Plan B)
     validations:
       required: true
   - type: input
