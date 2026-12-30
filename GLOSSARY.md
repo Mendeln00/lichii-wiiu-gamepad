@@ -25,12 +25,8 @@ Eine Vorabversion von Toffee aus unserem Fork, etwa `v3.0.0-lichii.1`: das neues
 _Avoid_: eigenes Toffee, Patch‑Version, Fork (das ist das Repo, aus dem er kommt)
 
 **Konsole**:
-Die Wii U selbst. Sie wird nur im Relay gebraucht.
+Die Wii U selbst. Das Projekt braucht sie nicht.
 _Avoid_: WiiU‑Box
-
-**Client**:
-Nur im Relay: die Wii‑U‑App, die den Stream von Apollo empfängt.
-_Avoid_: Homebrew
 
 ## Betriebsarten
 
@@ -39,21 +35,17 @@ Die Brücke spricht direkt mit dem GamePad, ganz ohne Konsole. Das ist das Ziel 
 _Avoid_: Standalone
 
 **Relay**:
-Plan B: Die Konsole empfängt den Stream vom Host und gibt ihn an das GamePad weiter.
+Der frühere Plan B, seit dem 2026‑12‑30 aufgegeben: Eine App auf der Konsole, der **Client**, sollte den Stream von Apollo empfangen und an das GamePad weitergeben. Kommt nur noch in älteren ADRs vor.
 _Avoid_: Proxy
 
 **Kopplung**:
 Das einmalige Bekanntmachen von GamePad und Brücke (oder Konsole). Danach verbindet sich das GamePad von selbst.
-_Avoid_: Sync, Pairing ohne Zusatz
-
-**Moonlight‑Pairing**:
-Nur im Relay: das einmalige Vertrauen zwischen Client und Apollo per PIN.
-_Avoid_: Kopplung
+_Avoid_: Sync, Pairing
 
 ## Kanäle
 
 **Stream**:
-Bild und Ton vom Host zum GamePad, im Direktmodus über die Brücke, im Relay über den Client.
+Bild und Ton vom Host über die Brücke zum GamePad.
 
 **Spielanzeige**:
 Die virtuelle Anzeige auf dem Host, auf der nur Lichii läuft und die gestreamt wird.
@@ -70,7 +62,7 @@ Nur Lichiis Ton, getrennt vom übrigen Ton des Hosts.
 Der Weg der Eingaben vom GamePad zu Lichii.
 
 **DSU**:
-Das Cemuhook‑Protokoll, über das Lichii Tasten, Sticks, Gyro und Touch abfragt. Die Brücke ist DSU‑Server (im Relay der Client), Lichii ist DSU‑Client.
+Das Cemuhook‑Protokoll, über das Lichii Tasten, Sticks, Gyro und Touch abfragt. Die Brücke ist DSU‑Server, Lichii ist DSU‑Client.
 _Avoid_: UDP‑Controller (nur der Name in Lichiis Oberfläche)
 
 **Isolation**:

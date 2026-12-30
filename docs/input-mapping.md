@@ -2,7 +2,7 @@
 
 **In Kürze:** Jede Taste des GamePads ist dieselbe Taste wie an der Switch: Rechts ist A, unten B, oben X, links Y. Du musst nichts belegen. Der Rest dieser Seite ist für alle, die es genau wissen wollen.
 
-Die Seite legt fest, welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und welche Switch‑Taste Lichii daraus macht. Sie gilt für jeden DSU‑Server des Projekts: im Direktmodus die Brücke, im Relay den Client. Das Host‑Modul baut das Eingabeprofil `WiiU GamePad` nach dieser Tabelle (`ConvertTo-LichiiInputProfile`, [#52](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/52)).
+Die Seite legt fest, welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und welche Switch‑Taste Lichii daraus macht. Das Host‑Modul baut das Eingabeprofil `WiiU GamePad` nach dieser Tabelle (`ConvertTo-LichiiInputProfile`, [#52](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/52)).
 
 Stand: 2026-12-25. Die Belege zeigen auf feste Commits: [DSU‑Spezifikation][dsu] `82bf8a8`, Lichii `fdc7cdaf`, Toffee `26c483c` (v0.1.2, zugleich `master`), libdrc `eb53344`.
 

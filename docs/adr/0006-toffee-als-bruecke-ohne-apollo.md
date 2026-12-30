@@ -41,6 +41,7 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 
 - **Risiko:** Toffee ist jung, hat einen Maintainer und steht unter GPL‑3.0‑only. Wir nutzen es als eigenes Programm und mischen keinen Code in dieses Repo ([ADR 0005](0005-direktmodus-als-ziel.md)). Fällt Toffee aus, bleibt Barista.
 - **Apollo gilt nur noch für Plan B** ([ADR 0002](0002-moonlight-protokoll-mit-apollo.md)). Das betrifft auch Moonlight‑Pairing und den Client.
+  - _Nachtrag 2026‑12‑30_: Plan B ist aufgegeben, Apollo wird nicht mehr gebraucht ([ADR 0005](0005-direktmodus-als-ziel.md#nachtrag-2026-12-30-plan-b-aufgegeben)).
 - **Host‑Modul:** Spielprofile ohne Apollo ([#122](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/122)), Spielanzeige prüfen und an eine Ecke legen ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120)), danach die Apollo‑Teile entfernen ([#123](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/123)). Plan B ruht. Wird er geweckt, kommen die Teile aus der Git‑Historie zurück.
 - **Kanal und Funkregion** stellt niemand ein. Ruckelt es, koppelt man neu, dann sucht die Brücke den Kanal von vorn. Die Region bleibt bei Toffees fester Einstellung Irland. In Europa ändert das nichts ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)).
 - **Stückliste:** Sie nennt die Version von Toffee (App und Firmware) und das Board.

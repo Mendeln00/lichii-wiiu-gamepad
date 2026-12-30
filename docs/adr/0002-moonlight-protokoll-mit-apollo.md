@@ -1,6 +1,6 @@
 # 0002: Moonlight‑Protokoll mit Apollo als Host
 
-- Status: angenommen, gilt nur noch für Plan B. Im Direktmodus fällt Apollo weg ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md)), der Fork von moonlight‑wiiu ist seit [ADR 0005](0005-direktmodus-als-ziel.md) nur noch Plan B.
+- Status: hinfällig. Im Direktmodus fällt Apollo weg ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md)), und Plan B, für den es noch galt, ist aufgegeben ([Nachtrag 2026‑12‑30 in ADR 0005](0005-direktmodus-als-ziel.md#nachtrag-2026-12-30-plan-b-aufgegeben)).
 - Datum: 2026-11-25
 
 ## Kontext

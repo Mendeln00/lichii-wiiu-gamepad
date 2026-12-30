@@ -147,7 +147,7 @@
                 -Fix (Get-Text 'Run Set-LichiiGamepadLichiiConfig (end the game on the GamePad first).')
         }
 
-        # Only without DSU do the buttons need a virtual controller from ViGEmBus (plan B).
+        # Only without DSU do the buttons need a virtual controller from ViGEmBus.
         if (-not $dsuEnabled) {
             if ($State.ViGEmBusRunning) {
                 New-HostCheck -Id 'vigembus-running' -Area Input -Status Pass -Message (Get-Text 'ViGEmBus is running (fallback input through a virtual Xbox controller).')

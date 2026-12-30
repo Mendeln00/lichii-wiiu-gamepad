@@ -11,7 +11,8 @@ Ziel ist der **Direktmodus**: Das GamePad wird ohne Wii U gekoppelt und von der 
 | M4 | **Eingabe an Lichii** | Tasten, Sticks, Gyro und Touch gehen von der Brücke per DSU an Lichii | ✅ fertig. Tasten, Sticks, Touch und Gyro sind am GamePad geprüft. Die Korrektur fürs Gyro steckt in [Toffee v3.0.0](../bridge/README.md#toffee). | M2 |
 | M5 | **Isolation und Komfort** | Der PC bleibt nutzbar, Einrichtung per Doppelklick, Spielprofile, Tastenbelegung | Das meiste ist fertig, auch die Spielauswahl am GamePad ([#19](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/19)). Das Schnellmenü mit HOME im Spiel ist am GamePad geprüft, die Schalter für Helligkeit und Vibration brauchen den [Toffee‑Build](../bridge/README.md#toffee) ab `v3.0.0-lichii.2` ([#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)). Offen sind die Tastatur im Spiel ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) und ein zweites Board ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). | M3, M4 |
 | M6 | **Upstream** | Verbesserungen gehen als PRs an Lichii und Toffee | Läuft. Toffee hat die meisten Korrekturen übernommen, Toffee#24, Toffee#25 und Toffee#26 liegen noch dort, weitere bei Lichii. | M4 |
-| Plan B | **Wii U als Relay** | Nur falls der Direktmodus scheitert: moonlight‑wiiu auf der Konsole, Fork mit DSU‑Server | ruht | — |
+
+Das Relay über eine Wii U, früher Plan B, ist seit dem 2026‑12‑30 aufgegeben ([ADR 0005](adr/0005-direktmodus-als-ziel.md#nachtrag-2026-12-30-plan-b-aufgegeben)).
 
 ## Prinzipien
 
