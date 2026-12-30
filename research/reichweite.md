@@ -249,13 +249,13 @@ Ein fertiges ESP32‑C5‑Board mit Verstärker oder mit Netzwerkbuchse fand sic
 
 Alles (Schluss). Jede Stufe liefert für sich etwas, und die Messung aus Stufe 1 entscheidet über die folgenden.
 
-| Stufe | Was | Fertig, wenn |
-| --- | --- | --- |
-| **1. Sichtbar machen** | RSSI laufend von der Brücke zum PC, Anzeige im Schnellmenü. Dazu den RSSI, den das GamePad selbst misst: Dienst 3, Methode 0x06, je Antenne ein Wert ([libdrc][libdrc-cmd]) (belegt) | an vier Plätzen beide Richtungen gemessen sind, mit Keramik und Stab. Damit ist klar, welche Richtung begrenzt |
-| **2. Empfehlen** | eine USB‑Verlängerung und eine Stabantenne kaufen und prüfen, dann in `docs/tester.md` und `docs/setup.md` nennen | ein Spiel 30 min im Nebenraum ohne Aussetzer läuft und die Verzögerung gemessen ist |
-| **3. Anpassen** | Bild an den Empfang anpassen, Sendeleistung einstellbar. Beides als PR an Toffee | der Stream am Platz, an dem er heute abreißt, weiterläuft |
-| **4. Satellit** | Raspberry Pi mit USB über IP, zuerst mit VirtualHere als schnellem Test | ein Spiel 30 min über LAN ohne Aussetzer läuft. Sonst eigener Weiterreicher |
-| **5. Ein Board je Raum** | nur bei Bedarf | – |
+| Stufe | Ticket | Was | Fertig, wenn |
+| --- | --- | --- | --- |
+| **1. Sichtbar machen** | [#251](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/251) | RSSI laufend von der Brücke zum PC, Anzeige im Schnellmenü. Dazu den RSSI, den das GamePad selbst misst: Dienst 3, Methode 0x06, je Antenne ein Wert ([libdrc][libdrc-cmd]) (belegt) | an vier Plätzen beide Richtungen gemessen sind, mit Keramik und Stab. Damit ist klar, welche Richtung begrenzt |
+| **2. Empfehlen** | [#252](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/252) | eine USB‑Verlängerung und eine Stabantenne kaufen und prüfen, dann in `docs/tester.md` und `docs/setup.md` nennen | ein Spiel 30 min im Nebenraum ohne Aussetzer läuft und die Verzögerung gemessen ist |
+| **3. Anpassen** | [#253](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/253) | Bild an den Empfang anpassen, Sendeleistung einstellbar. Beides als PR an Toffee | der Stream am Platz, an dem er heute abreißt, weiterläuft |
+| **4. Satellit** | [#254](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/254) | Raspberry Pi mit USB über IP, zuerst mit VirtualHere als schnellem Test | ein Spiel 30 min über LAN ohne Aussetzer läuft. Sonst eigener Weiterreicher |
+| **5. Ein Board je Raum** | [#255](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/255) | nur bei Bedarf | – |
 
 Eine Richtantenne kommt nach Stufe 1 dazu, **wenn** die Messung zeigt, dass die Richtung vom GamePad zum Board begrenzt.
 
