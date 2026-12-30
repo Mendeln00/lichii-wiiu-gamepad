@@ -19,7 +19,7 @@ Danach helfen [Wenn etwas nicht geht](#wenn-etwas-nicht-geht), [Rückmeldung](#r
 | Board Waveshare ESP32‑C5‑Zero | das einzige geprüfte Board. Andere ESP32‑C5‑Boards sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 | USB‑**Daten**kabel für das Board | Manche Kabel laden nur und übertragen keine Daten. |
 | PC mit Windows 10 oder 11, 64 Bit | mit freiem USB‑Port und Internet. Du brauchst Adminrechte oder das Kennwort eines Admins. |
-| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 817. Du installierst es selbst, aus seiner offiziellen Quelle. |
+| [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 861. Du installierst es selbst, aus seiner offiziellen Quelle. |
 
 Vor der Einrichtung Lichii einmal starten und dort mindestens einen Spieleordner eintragen.
 
@@ -119,7 +119,7 @@ Hilft das nicht, [melde es](#rückmeldung).
 | Haken | Was du merkst |
 | --- | --- |
 | **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | Selten ist noch ein leichter Kratzer zu hören. |
-| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht. |
+| **Rumble** | Das GamePad vibriert erst ab Lichii Build 861 (2026.12.6). Ältere können es nicht. |
 | **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | Verlangt ein Spiel Text, erscheint keine Tastatur. Lichii gibt ohne Rückfrage „Eden“ ein. |
 
 **Kratzt der Ton ständig, zeigt das Bild Blockfehler oder sind beim Gyro hoch und runter vertauscht?** Dann läuft noch das Toffee einer älteren Vorschau. Das neue Programm starten und „Einrichtung starten“ klicken.
