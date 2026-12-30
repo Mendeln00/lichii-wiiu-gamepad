@@ -16,6 +16,7 @@ Jede Notiz nennt oben ihren Stand und ihre Quellen. Ältere Notizen beschreiben 
 | [gamepad-mic-camera-nfc.md](gamepad-mic-camera-nfc.md) | Mikrofon, Kamera und NFC des GamePads | #33 |
 | [funkregion-und-kanal.md](funkregion-und-kanal.md) | Funkregion und 5‑GHz‑Kanal der Brücke | #30, #98 |
 | [antenne-umschalten.md](antenne-umschalten.md) | Antenne des C5‑Zero ohne eigenen Build umschalten | #185 |
+| [reichweite.md](reichweite.md) | Reichweite zwischen Brücke und GamePad vergrößern: alle Wege, Nachteile und Lösungen, für die Zeit nach 1.0 | #251 bis #255, #185, #98 |
 | [dsu-release.md](dsu-release.md) | Wie Lichii Eingaben loslässt, wenn der DSU‑Server wegfällt | #68 |
 
 ## Lichii und Windows
