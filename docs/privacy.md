@@ -112,7 +112,8 @@ The board keeps its firmware and the pairing with your GamePad.
 **An AI tool reads along.** The maintainer works with [Claude Code](https://claude.com/claude-code) by Anthropic to find bugs and draft answers. It also reads your posts and attachments, and those in the maintainer's tickets at Lichii, Toffee and other projects.
 
 - **Who gets the data:** For users in Europe, Anthropic names Anthropic Ireland, Limited as the controller. The data is also processed in the USA. For that, Anthropic relies on adequacy decisions or standard contractual clauses ([Anthropic's privacy policy](https://www.anthropic.com/legal/privacy)).
-- **How long:** Anthropic usually keeps sessions for 30 days. If a personal account allows training new models with them, it is up to five years ([details on Claude Code](https://code.claude.com/docs/en/data-usage)).
+- **How long:** Anthropic usually keeps sessions for 30 days ([details on Claude Code](https://code.claude.com/docs/en/data-usage)).
+- **No training:** The maintainer has turned off that Anthropic trains new models with the sessions. Anthropic only exempts sessions that it reviews for safety or that are reported to it.
 
 **Do you want something removed?** You can delete a comment yourself. An issue can only be deleted by the maintainer, so [ask for it](#who-is-responsible-and-contact). Editing is not enough, because GitHub keeps older versions. Copies that others have made stay.
 

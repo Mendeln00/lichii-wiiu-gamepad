@@ -112,7 +112,8 @@ Das Board behält seine Firmware und die Kopplung mit deinem GamePad.
 **Ein KI‑Werkzeug liest mit.** Der Maintainer arbeitet mit [Claude Code](https://claude.com/claude-code) von Anthropic, um Fehler zu finden und Antworten zu entwerfen. Es liest auch deine Beiträge und Anhänge, ebenso in Tickets des Maintainers bei Lichii, Toffee und anderen Projekten.
 
 - **Wer die Daten bekommt:** Für Nutzer in Europa nennt Anthropic als Verantwortlichen Anthropic Ireland, Limited. Verarbeitet werden sie auch in den USA. Dafür stützt sich Anthropic auf Angemessenheitsbeschlüsse oder Standardvertragsklauseln ([Anthropics Datenschutzerklärung](https://www.anthropic.com/legal/privacy), englisch).
-- **Wie lange:** Anthropic speichert Sitzungen in der Regel 30 Tage. Ist in einem privaten Konto erlaubt, damit neue Modelle zu trainieren, sind es bis zu fünf Jahre ([Angaben zu Claude Code](https://code.claude.com/docs/en/data-usage), englisch).
+- **Wie lange:** Anthropic speichert Sitzungen in der Regel 30 Tage ([Angaben zu Claude Code](https://code.claude.com/docs/en/data-usage), englisch).
+- **Kein Training:** Der Maintainer hat ausgeschaltet, dass Anthropic mit den Sitzungen neue Modelle trainiert. Anthropic nimmt davon nur Sitzungen aus, die es zur Sicherheit prüft oder die ihm gemeldet werden.
 
 **Soll etwas wieder weg?** Einen Kommentar kannst du selbst löschen. Ein Issue kann nur der Maintainer löschen, [bitte darum](#verantwortlich-und-kontakt). Bearbeiten reicht nicht, denn GitHub hebt ältere Fassungen auf. Kopien, die andere gemacht haben, bleiben.
 
