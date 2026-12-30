@@ -85,7 +85,7 @@ Das Board behält seine Firmware und die Kopplung mit deinem GamePad.
 
 ## Diagnosepaket
 
-**Das Diagnosepaket entsteht nur, wenn du „Diagnosepaket“ klickst** oder den Befehl aufrufst. Es ist eine ZIP‑Datei auf deinem Desktop. Gesendet wird nichts, du hängst es selbst an einen Bericht an. Bis v0.4.1 gibt es das Paket noch nicht.
+**Das Diagnosepaket entsteht nur, wenn du „Diagnosepaket“ klickst** oder den Befehl aufrufst. Es ist eine ZIP‑Datei auf deinem Desktop. Gesendet wird nichts, du hängst es selbst an einen Bericht an.
 
 - **Drin sind** Versionen und Ergebnis der Diagnose, die Protokolle von Einrichtung und Wächter, bis zu 15 Logs von Toffee und die letzten zwei von Lichii. Aus ihnen gehen auch Prozessor, Grafikkarte, Windows‑Version und Lichiis Einstellungen hervor.
 - **Durch Platzhalter ersetzt sind** dein Name, der Name des PCs, Spielnamen, Titel‑IDs, die Ordner der Spiele und von Lichii, die Kennung deines Windows‑Kontos, Mail‑Adressen, Tongeräte und Mikrofone, die nicht zur Einrichtung gehören, MAC‑Adressen, Adressen im Heimnetz, Konten, Passwörter, Token, Schlüssel und andere lange Kennungen.

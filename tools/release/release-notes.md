@@ -8,15 +8,15 @@ Host module `LichiiGamepad` {{version}}: play Lichii on the Wii U GamePad, witho
 
 **Privacy:** The program sends no statistics and no error reports. What it downloads and what it keeps on your PC is on the [privacy page]({{privacy}}).
 
-## New since v0.4.0
+## New since v0.4.1
 
-- **English and German:** The setup asks for your language first, English is preselected. The game picker on the GamePad, the start menu entry and all messages use it too. README and tester guide are now in both languages.
-- **Clearer window:** The setup now reads from top to bottom. What happened so far is at the top, what is going on now is below it, and the result comes right above the buttons.
-- **Toffee with two more fixes:** The setup loads Toffee from this project's fork again, the official v3.0.0 plus two fixes Toffee does not have yet. After a picture error, the GamePad no longer waits about 0.3 seconds too long for a clean picture now and then (#189). And you can switch the ESP32-C5-Zero to an [external antenna]({{tester-guide}}#use-an-external-antenna) (#185).
-- **Fixed:** Started from PowerShell 7, the setup stopped with an error (#229).
-- **New file name:** The program is now called `LichiiGamepad-Setup` instead of `LichiiGamepad-Einrichtung`.
+- **Quick menu in the game:** Press HOME. The game freezes and a menu appears (#220). It shows battery and volume, sets the brightness, switches the vibration on and off, saves a screenshot to your PC, tests buttons, sticks and touch, and calibrates the sticks. X opens the game picker, B goes back into the game.
+- **Diagnosis package:** If something does not work, click "Diagnosis package" in the setup program (#237). It puts a ZIP file with the logs on your desktop and replaces names, games and addresses by placeholders. Nothing is sent, you attach it to a [bug report]({{tester-guide}}#feedback) yourself.
+- **Ends faster:** Press HOME before you switch the GamePad off, and the game ends after 5 seconds instead of a minute. Save in the game first.
+- **Privacy:** The [privacy page]({{privacy}}) now also covers your rights, and the setup window links to it (#236).
+- **Fixed:** If Lichii is on a drive that is not connected, the setup asks for the path instead of stopping with an error.
 
-**Coming from v0.4.0 or v0.3.0:** Plug in the board, start the new program and choose "Start setup". It flashes the board once. Pairing, game profiles and settings stay. When the game runs on the GamePad again, delete the old program: it would go back to the old version. From v0.2.0 it works the same way. From v0.1.0 you pair the GamePad again afterwards, that way is not tested on hardware.
+**Coming from an older preview:** Plug in the board, start the new program and choose "Start setup". It flashes the board again if there is a different firmware by now. Pairing, game profiles and settings stay. When the game runs on the GamePad again, delete the old program: it would go back to the old version. Only from v0.1.0 do you pair the GamePad again afterwards, that way is not tested on hardware.
 
 ## What is in it
 
@@ -45,6 +45,7 @@ gh attestation verify {{setup-program}} --repo {{repository}}
 - **Audio:** a faint crackle now and then (#119).
 - **Rumble:** the GamePad only rumbles with Lichii build 861 (2026.12.6) or later. Older builds cannot do it.
 - **Keyboard:** `eden-cli` shows no on-screen keyboard on the GamePad when a game asks for text. It enters "Eden" without asking (#179).
+- **Updates and DLC:** on the GamePad, a game runs without its update and DLC if they are separate files next to the game. [Install them in Lichii]({{tester-guide}}#known-issues), then they work (#226).
 
 ---
 
@@ -58,20 +59,21 @@ Host‑Modul `LichiiGamepad` {{version}}: Lichii auf dem Wii U GamePad spielen, 
 
 **Datenschutz:** Das Programm sendet keine Statistik und keine Fehlerberichte. Was es lädt und was es auf deinem PC ablegt, steht auf der [Seite zum Datenschutz]({{privacy-de}}).
 
-### Neu seit v0.4.0
+### Neu seit v0.4.1
 
-- **Englisch und Deutsch:** Die Einrichtung fragt zuerst nach der Sprache, vorgewählt ist Englisch. Sie gilt auch für die Spielauswahl am GamePad, den Eintrag im Startmenü und alle Meldungen. README und Anleitung für Tester gibt es jetzt in beiden Sprachen.
-- **Klareres Fenster:** Die Einrichtung liest sich jetzt von oben nach unten. Oben steht, was schon war, darunter, was gerade passiert, und das Ergebnis direkt über den Schaltflächen.
-- **Toffee mit zwei weiteren Korrekturen:** Die Einrichtung lädt Toffee wieder aus dem Fork des Projekts, das offizielle v3.0.0 mit zwei Korrekturen, die Toffee noch nicht hat. Nach einem Bildfehler wartet das GamePad nicht mehr ab und zu rund 0,3 Sekunden zu lange auf ein sauberes Bild (#189). Und das ESP32‑C5‑Zero lässt sich auf eine [externe Antenne]({{tester-guide-de}}#wenn-etwas-nicht-geht) umschalten (#185).
-- **Behoben:** Aus PowerShell 7 gestartet, brach die Einrichtung mit einem Fehler ab (#229).
-- **Neuer Dateiname:** Das Programm heißt jetzt `LichiiGamepad-Setup` statt `LichiiGamepad-Einrichtung`.
+- **Schnellmenü im Spiel:** HOME drücken. Das Spiel bleibt stehen, und ein Menü erscheint (#220). Es zeigt Akku und Lautstärke, stellt die Helligkeit ein, schaltet die Vibration ein und aus, speichert einen Screenshot am PC, prüft Tasten, Sticks und Touch und kalibriert die Sticks. X öffnet die Spielauswahl, B führt zurück ins Spiel.
+- **Diagnosepaket:** Geht etwas nicht, klick im Programm der Einrichtung auf „Diagnosepaket“ (#237). Es legt eine ZIP‑Datei mit den Protokollen auf den Desktop und ersetzt Namen, Spiele und Adressen durch Platzhalter. Gesendet wird nichts, du hängst sie selbst an einen [Fehlerbericht]({{tester-guide-de}}#rückmeldung) an.
+- **Schneller beendet:** Drückst du HOME, bevor du das GamePad ausschaltest, endet das Spiel nach 5 Sekunden statt nach einer Minute. Speichere vorher im Spiel.
+- **Datenschutz:** Die [Seite zum Datenschutz]({{privacy-de}}) nennt jetzt auch deine Rechte, und das Fenster der Einrichtung verlinkt sie (#236).
+- **Behoben:** Liegt Lichii auf einem Laufwerk, das gerade fehlt, fragt die Einrichtung nach dem Pfad, statt mit einem Fehler abzubrechen.
 
-**Umstieg von v0.4.0 oder v0.3.0:** Das Board anstecken, das neue Programm starten und „Einrichtung starten“ wählen. Das flasht einmal das Board. Kopplung, Spielprofile und Einstellungen bleiben. Läuft das Spiel wieder am GamePad, lösch das alte Programm: Es würde auf die alte Version zurückstellen. Von v0.2.0 geht es genauso. Von v0.1.0 koppelst du das GamePad danach neu, dieser Umstieg ist auf Hardware nicht geprüft.
+**Umstieg von einer älteren Vorschau:** Das Board anstecken, das neue Programm starten und „Einrichtung starten“ wählen. Gibt es inzwischen eine andere Firmware, flasht es das Board neu. Kopplung, Spielprofile und Einstellungen bleiben. Läuft das Spiel wieder am GamePad, lösch das alte Programm: Es würde auf die alte Version zurückstellen. Nur von v0.1.0 koppelst du das GamePad danach neu, dieser Umstieg ist auf Hardware nicht geprüft.
 
 ### Bekannte Haken
 
 - **Ton:** Selten ist noch ein leichter Kratzer zu hören (#119).
 - **Rumble:** Das GamePad vibriert erst ab Lichii Build 861 (2026.12.6). Ältere können es nicht.
 - **Tastatur:** `eden-cli` zeigt am GamePad keine Bildschirmtastatur, wenn ein Spiel Text verlangt. Es gibt ohne Rückfrage „Eden“ ein (#179).
+- **Updates und DLC:** Am GamePad läuft ein Spiel ohne Update und DLC, wenn sie als eigene Dateien neben dem Spiel liegen. [In Lichii installiert]({{tester-guide-de}}#bekannte-haken) wirken sie (#226).
 
 Was im Release liegt, wie du es prüfst und womit es getestet ist, steht oben im englischen Teil.

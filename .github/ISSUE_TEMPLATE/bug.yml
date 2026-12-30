@@ -25,7 +25,6 @@ body:
       label: Diagnosepaket
       description: |
         Programm der Einrichtung starten, „Diagnosepaket“ klicken, die ZIP-Datei auf dem Desktop durchsehen und hier hineinziehen. Versionen, Prüfung und Protokolle sind darin, Namen und Spiele sind ersetzt. Am besten gleich nach dem Fehler, vor dem nächsten Spiel.
-        Bis v0.4.1 fehlt der Knopf: dann `setup.log` und `watcher.log` aus `%LOCALAPPDATA%\LichiiGamepad` anhängen und vorher Benutzernamen, Pfade und Spielnamen entfernen.
   - type: input
     id: versions
     attributes:
