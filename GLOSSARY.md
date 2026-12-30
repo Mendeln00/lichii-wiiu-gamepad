@@ -127,7 +127,7 @@ Der Lauf von `Uninstall-LichiiGamepad`, der vom Host entfernt, was die Einrichtu
 _Avoid_: Uninstaller, Rückbau
 
 **Diagnosepaket**:
-Die ZIP‑Datei für einen Fehlerbericht, mit dem Ergebnis der Diagnose und den Protokollen von Einrichtung, Wächter, Toffee und Lichii. Persönliche Angaben sind darin durch Platzhalter ersetzt (`Save-LichiiGamepadDiagnosis`, im Fenster „Diagnosepaket“). Gesendet wird es nie von selbst.
+Die ZIP‑Datei für einen Fehlerbericht, mit dem Ergebnis der Diagnose und den Protokollen von Einrichtung, Wächter, Toffee und Lichii. Namen, Spiele und Adressen sind darin durch Platzhalter ersetzt, Namen anderer Personen erkennt es nicht immer (`Save-LichiiGamepadDiagnosis`, im Fenster „Diagnosepaket“). Gesendet wird es nie von selbst.
 _Avoid_: Support‑Paket, Dump, Telemetrie
 
 **Programm der Einrichtung**:
