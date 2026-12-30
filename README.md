@@ -99,7 +99,7 @@ What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://gi
 What helps most right now is **real hardware**. No coding required. English is welcome everywhere.
 
 - 🔧 [File a hardware report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): which ESP32-C5 board works with Toffee and the GamePad? "It doesn't" counts too.
-- 🐞 [Report a bug](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Attach the diagnosis package: the setup program saves the logs on your desktop without personal data and sends nothing ([how](docs/tester.md#feedback)).
+- 🐞 [Report a bug](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Attach the diagnosis package: the setup program saves the logs on your desktop, replaces names, games and addresses by placeholders and sends nothing ([how](docs/tester.md#feedback)).
 - 💬 [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions): questions, ideas, GamePad protocol knowledge
 - 🛠️ [CONTRIBUTING.md](CONTRIBUTING.md): code, tests, reviews
 
@@ -111,7 +111,7 @@ This page, the tester guide and the privacy page are in English and German, the 
 | --- | --- |
 | get started | [tester guide](docs/tester.md) |
 | repair, change or set up something by hand | [setup on the PC](docs/setup.md) |
-| know what the program downloads and what it keeps on your PC | [privacy](docs/privacy.md) |
+| know what happens to your data and which rights you have | [privacy](docs/privacy.md) |
 | look up a term | [glossary](GLOSSARY.md) |
 | know how it works | [architecture](docs/architecture.md), [bridge](bridge/README.md), [button mapping](docs/input-mapping.md) |
 | know why it is built this way | [decisions](docs/adr/), [research](research/README.md), [related projects](docs/related-projects.md) |
@@ -213,7 +213,7 @@ Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](ht
 Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 
 - 🔧 [Hardware‑Bericht schreiben](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml): Welches ESP32‑C5‑Board läuft mit Toffee und dem GamePad? Auch „geht nicht“ zählt.
-- 🐞 [Fehler melden](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Häng das Diagnosepaket an: Das Programm der Einrichtung legt die Protokolle ohne persönliche Angaben auf deinen Desktop und sendet nichts ([so geht es](docs/tester.de.md#rückmeldung)).
+- 🐞 [Fehler melden](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=bug.yml). Häng das Diagnosepaket an: Das Programm der Einrichtung legt die Protokolle auf deinen Desktop, ersetzt Namen, Spiele und Adressen durch Platzhalter und sendet nichts ([so geht es](docs/tester.de.md#rückmeldung)).
 - 💬 [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions): Fragen, Ideen, Wissen zum GamePad‑Protokoll
 - 🛠️ [CONTRIBUTING.md](CONTRIBUTING.md): Code, Tests, Reviews
 
@@ -223,7 +223,7 @@ Am meisten hilft gerade **echte Hardware**. Programmieren musst du dafür nicht.
 | --- | --- |
 | loslegen | [Anleitung für Tester](docs/tester.de.md) |
 | etwas reparieren, umstellen oder von Hand einrichten | [Einrichtung am PC](docs/setup.md) |
-| wissen, was das Programm lädt und auf deinem PC ablegt | [Datenschutz](docs/privacy.de.md) |
+| wissen, was mit deinen Daten passiert und welche Rechte du hast | [Datenschutz](docs/privacy.de.md) |
 | einen Begriff nachschlagen | [Glossar](GLOSSARY.md) |
 | wissen, wie es funktioniert | [Architektur](docs/architecture.md), [Brücke](bridge/README.md), [Tastenbelegung](docs/input-mapping.md) |
 | wissen, warum es so gebaut ist | [Entscheidungen](docs/adr/), [Recherchen](research/README.md), [verwandte Projekte](docs/related-projects.md) |

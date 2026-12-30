@@ -2,16 +2,33 @@
 
 **English** · [Deutsch](privacy.de.md)
 
-**The program sends no statistics, no error reports and no names of games.** It only goes online when you start the setup or a repair, to download what it needs from GitHub. GitHub then sees your IP address.
+**The program sends no statistics, no error reports and no names of games.** In short:
 
-This page is about the setup program, the watcher in the background and the commands in PowerShell. As of December 29, 2026. Some links lead to pages in German, they are marked.
+- **Internet:** The program only downloads something when you start the setup or a repair. It downloads from GitHub, and GitHub then sees your IP address.
+- **Your PC:** Logs, game profiles and settings stay with you. The maintainer cannot see them.
+- **What you write on GitHub** is public. An AI tool of the maintainer reads it too.
+- **Your rights:** You can ask for access and erasure, and you can [object](#your-rights). The person responsible is [Mendeln00](#who-is-responsible-and-contact).
 
-1. [What goes over the internet](#what-goes-over-the-internet)
-2. [What is on your PC](#what-is-on-your-pc)
-3. [Delete it](#delete-it)
-4. [Diagnosis package and bug reports](#diagnosis-package-and-bug-reports)
-5. [Lichii and Toffee](#lichii-and-toffee)
-6. [Contact](#contact)
+This page is about the setup program, the watcher in the background, the commands in PowerShell and the project on GitHub with its mirror on GitLab.com. As of December 30, 2026. Both languages are complete and equally valid. Some links lead to pages in German, they are marked.
+
+1. [Who is responsible, and contact](#who-is-responsible-and-contact)
+2. [What goes over the internet](#what-goes-over-the-internet)
+3. [What is on your PC](#what-is-on-your-pc)
+4. [Delete it](#delete-it)
+5. [Diagnosis package](#diagnosis-package)
+6. [What you write on GitHub](#what-you-write-on-github)
+7. [Your rights](#your-rights)
+8. [Lichii and Toffee](#lichii-and-toffee)
+9. [Changes](#changes)
+
+## Who is responsible, and contact
+
+The controller, the person responsible, is [Mendeln00](https://github.com/Mendeln00), the maintainer of this project. Both ways need an account on GitHub:
+
+- **Not in public:** the [private form](https://github.com/Mendeln00/lichii-wiiu-gamepad/security/advisories/new). It is made for security holes, use it for questions about privacy too. Apart from GitHub, only you and the maintainer see what you write there.
+- **In public:** [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions)
+
+**GitHub and GitLab** run their websites themselves and decide themselves what they store there, cookies included. That is explained in [GitHub's](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) and [GitLab's privacy statement](https://about.gitlab.com/privacy/).
 
 ## What goes over the internet
 
@@ -24,15 +41,19 @@ Only "Start setup" and "Repair" go online, and in PowerShell the commands behind
 | `release-assets.githubusercontent.com` | GitHub hands out the files of Toffee and the display driver from here | the same |
 | `raw.githubusercontent.com` | the driver of the audio device from [FxSound](https://github.com/fxsound2/fxsound-app), with its license | the same |
 
-**GitHub sees your IP address,** as with every visit to a website. PowerShell also names its version, Windows and your language and region, such as `en-US`. What GitHub does with that is in [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). This project only sees how often a file was downloaded, not by whom.
+**GitHub sees your IP address,** as with every visit to a website. PowerShell also names its version, Windows and your language and region, such as `en-US`. The same goes for downloading the setup program yourself, on the mirror it is GitLab.com that sees it.
 
-If you download the setup program yourself, GitHub sees your IP address too, or GitLab.com if you use the mirror there ([GitLab's privacy statement](https://about.gitlab.com/privacy/)).
+- **What for:** The program gets the files you want from the setup straight from their official source. That is the legitimate interest (Art. 6(1)(f) GDPR). The setup does not work without these requests.
+- **Who gets the data:** GitHub B.V. in the Netherlands and GitHub, Inc. in the USA. For the USA, GitHub relies on the EU-U.S. Data Privacy Framework, which the European Commission found to give adequate protection (Art. 45 GDPR), and on standard contractual clauses (Art. 46 GDPR).
+- **How long:** GitHub decides that. Its privacy statement names no fixed period for IP addresses.
+
+**The maintainer only gets numbers from this:** how often a file was downloaded, how often the pages of the project were visited in the last 14 days and which websites the visits came from. It does not say who that was.
 
 **The rest of the program stays offline:** the watcher, the game picker, pairing, calibrating the sticks, the diagnosis and uninstalling. The board opens its own Wi-Fi for the GamePad. That has no connection to your home network or the internet.
 
 ## What is on your PC
 
-The program keeps its files in `%LOCALAPPDATA%\LichiiGamepad`. These say something about you:
+The program keeps its files in `%LOCALAPPDATA%\LichiiGamepad`. They stay on your PC until you [delete them](#delete-it). These say something about you:
 
 | File | What is in it |
 | --- | --- |
@@ -62,7 +83,7 @@ These stay in any case. You can delete them by hand:
 
 The board keeps its firmware and the pairing with your GamePad.
 
-## Diagnosis package and bug reports
+## Diagnosis package
 
 **The diagnosis package is only made when you click "Diagnosis package"** or call the command. It is a ZIP file on your desktop. Nothing is sent, you attach it to a report yourself. Up to v0.4.1 it does not exist yet.
 
@@ -72,11 +93,45 @@ The board keeps its firmware and the pairing with your GamePad.
 - **How the program knows what to replace:** Only while it makes the package, it looks up on your PC what your Windows user, the PC, your games with their folders and your audio devices are called. It looks in Windows, in its own files and in Lichii's settings and list of games. It sends none of this.
 - **Look through the package before you attach it.** Names that are not listed there are not always recognized, such as the name of another person.
 
-**Issues and discussions on GitHub are public.** Everyone can read and copy what you write or attach, even without an account. GitHub uploads a file as soon as you drag it into the text field, not only when you send the report.
+## What you write on GitHub
 
-The maintainer works with [Claude Code](https://claude.com/claude-code), an AI tool by Anthropic. It also reads reports and attached files.
+**Issues, discussions and pull requests are public.** Everyone can read and copy what you write or attach there, even without an account. GitHub uploads a file as soon as you drag it into the text field, not only when you send the report. If you star, watch or fork the project, that is public too.
 
-Do you want something removed? You can delete a comment yourself. An issue can only be deleted by the maintainer, so [ask for it](#contact). Editing is not enough, because GitHub keeps older versions. Copies that others have made stay.
+| Data | What for | How long |
+| --- | --- | --- |
+| posts and attachments with your account name | fixing bugs, answering questions, keeping solutions where others can read them | as long as the project exists, shorter if you ask for it |
+| copies of your attachments on the maintainer's PC | looking for the bug | until the bug is settled |
+| messages in the private form | answering you, closing security holes | They stay on GitHub. To delete them, the maintainer asks GitHub's support. |
+| commits, with the name and mail address in them | showing who wrote the code and that the license is in order | permanently, on the mirror on GitLab.com too. Single commits cannot be removed later. |
+
+- **The legal basis** is the legitimate interest in the purposes in the table (Art. 6(1)(f) GDPR).
+- **You do not have to provide any of this.** Without it, though, a bug often cannot be found.
+- **Mail address in commits:** If yours should not be public, use [GitHub's noreply address](https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address) beforehand.
+- **There are no automated decisions** about you and no profiles of you.
+
+**An AI tool reads along.** The maintainer works with [Claude Code](https://claude.com/claude-code) by Anthropic to find bugs and draft answers. It also reads your posts and attachments, and those in the maintainer's tickets at Lichii, Toffee and other projects.
+
+- **Who gets the data:** For users in Europe, Anthropic names Anthropic Ireland, Limited as the controller. The data is also processed in the USA. For that, Anthropic relies on adequacy decisions or standard contractual clauses ([Anthropic's privacy policy](https://www.anthropic.com/legal/privacy)).
+- **How long:** Anthropic usually keeps sessions for 30 days. If a personal account allows training new models with them, it is up to five years ([details on Claude Code](https://code.claude.com/docs/en/data-usage)).
+
+**Do you want something removed?** You can delete a comment yourself. An issue can only be deleted by the maintainer, so [ask for it](#who-is-responsible-and-contact). Editing is not enough, because GitHub keeps older versions. Copies that others have made stay.
+
+## Your rights
+
+**You can object.** Everything the maintainer does with your data is based on a legitimate interest. You can object to that at any time, on grounds that come from your particular situation (Art. 21 GDPR). It then stops, unless there are compelling reasons that weigh more or it is about legal claims.
+
+You can also ask for:
+
+- **Access:** which data about you there is, with a copy (Art. 15 GDPR)
+- **Rectification,** if something is wrong (Art. 16 GDPR)
+- **Erasure** (Art. 17 GDPR)
+- **Restriction:** the data stays stored but is not used for the time being (Art. 18 GDPR).
+
+The right to take data with you (Art. 20 GDPR) only covers data from a consent or a contract. There is neither here.
+
+**How to do it:** Write in one of the [two ways above](#who-is-responsible-and-contact), best with the account it is about. Then it is clear that the data is yours. It costs nothing, and you get an answer within a month at the latest. This also holds if you do not live in the EU. For what GitHub, GitLab or Anthropic store themselves, ask them.
+
+**You can complain** to any data protection authority, such as the one where you live or work (Art. 77 GDPR): [authorities in the EU](https://www.edpb.europa.eu/about-edpb/about-edpb/members_en), [authorities in Germany](https://www.bfdi.bund.de/DE/Service/Anschriften/Laender/Laender-node.html) (German).
 
 ## Lichii and Toffee
 
@@ -93,11 +148,6 @@ Both are programs of their own, by other people. We looked into their source cod
 
 Lichii only sends error reports if you agree. What is in them and who sees them is in [Lichii's page on bug reports](https://github.com/zortos293/Lichii/blob/build-861/docs/nx2/bug-report-privacy.md). Playing online, the mod store and other features you turn on or open yourself contact more servers.
 
-## Contact
+## Changes
 
-[Mendeln00](https://github.com/Mendeln00) runs this project and can be reached on GitHub.
-
-- **In public:** [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions)
-- **Not in public:** the [private form](https://github.com/Mendeln00/lichii-wiiu-gamepad/security/advisories/new), which is also there for security holes. Only the maintainer sees what you write there.
-
-If the program changes, this page changes with it. Every release links to the version that belongs to it.
+If the program changes, this page changes with it. Every release links to the version that belongs to it. All earlier versions are in the [history of this page](https://github.com/Mendeln00/lichii-wiiu-gamepad/commits/main/docs/privacy.md).
