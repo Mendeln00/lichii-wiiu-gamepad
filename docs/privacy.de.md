@@ -2,16 +2,33 @@
 
 [English](privacy.md) · **Deutsch**
 
-**Das Programm sendet keine Statistik, keine Fehlerberichte und keine Spielnamen.** Ins Internet geht es nur, wenn du die Einrichtung oder eine Reparatur startest. Dann lädt es von GitHub, was es braucht. GitHub sieht dabei deine IP‑Adresse.
+**Das Programm sendet keine Statistik, keine Fehlerberichte und keine Spielnamen.** Kurz gesagt:
 
-Diese Seite gilt für das Programm der Einrichtung, den Wächter im Hintergrund und die Befehle in PowerShell. Stand: 29. Dezember 2026. Fremde Wörter erklärt das [Glossar](../GLOSSARY.md).
+- **Internet:** Das Programm lädt nur etwas, wenn du die Einrichtung oder eine Reparatur startest. Es lädt von GitHub, und GitHub sieht dabei deine IP‑Adresse.
+- **Dein PC:** Protokolle, Spielprofile und Einstellungen bleiben bei dir. Der Maintainer kann sie nicht sehen.
+- **Was du auf GitHub schreibst,** ist öffentlich. Auch ein KI‑Werkzeug des Maintainers liest es.
+- **Deine Rechte:** Du kannst Auskunft und Löschung verlangen und [widersprechen](#deine-rechte). Verantwortlich ist [Mendeln00](#verantwortlich-und-kontakt).
 
-1. [Was übers Internet geht](#was-übers-internet-geht)
-2. [Was auf deinem PC liegt](#was-auf-deinem-pc-liegt)
-3. [Löschen](#löschen)
-4. [Diagnosepaket und Fehlerberichte](#diagnosepaket-und-fehlerberichte)
-5. [Lichii und Toffee](#lichii-und-toffee)
-6. [Kontakt](#kontakt)
+Diese Seite gilt für das Programm der Einrichtung, den Wächter im Hintergrund, die Befehle in PowerShell und das Projekt auf GitHub mit seinem Spiegel auf GitLab.com. Stand: 30. Dezember 2026. Beide Sprachen sind vollständig und gelten gleich. Fremde Wörter erklärt das [Glossar](../GLOSSARY.md).
+
+1. [Verantwortlich und Kontakt](#verantwortlich-und-kontakt)
+2. [Was übers Internet geht](#was-übers-internet-geht)
+3. [Was auf deinem PC liegt](#was-auf-deinem-pc-liegt)
+4. [Löschen](#löschen)
+5. [Diagnosepaket](#diagnosepaket)
+6. [Was du auf GitHub schreibst](#was-du-auf-github-schreibst)
+7. [Deine Rechte](#deine-rechte)
+8. [Lichii und Toffee](#lichii-und-toffee)
+9. [Änderungen](#änderungen)
+
+## Verantwortlich und Kontakt
+
+Verantwortlich ist [Mendeln00](https://github.com/Mendeln00), der Maintainer dieses Projekts. Für beide Wege brauchst du ein Konto bei GitHub:
+
+- **Nicht öffentlich:** das [vertrauliche Formular](https://github.com/Mendeln00/lichii-wiiu-gamepad/security/advisories/new). Es ist für Sicherheitslücken gemacht, nimm es auch für Fragen zum Datenschutz. Außer GitHub sehen nur du und der Maintainer, was du dort schreibst.
+- **Öffentlich:** [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions)
+
+**GitHub und GitLab** betreiben ihre Websites selbst und entscheiden selbst, was sie dort speichern, auch über Cookies. Das erklären [GitHubs](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement) und [GitLabs Datenschutzerklärung](https://about.gitlab.com/privacy/) (englisch).
 
 ## Was übers Internet geht
 
@@ -24,15 +41,19 @@ Nur „Einrichtung starten“ und „Reparieren“ gehen ins Internet, in PowerS
 | `release-assets.githubusercontent.com` | Von hier gibt GitHub die Dateien von Toffee und dem Anzeigetreiber aus. | ebenso |
 | `raw.githubusercontent.com` | der Treiber fürs Tongerät von [FxSound](https://github.com/fxsound2/fxsound-app), mit seiner Lizenz | ebenso |
 
-**GitHub sieht dabei deine IP‑Adresse,** wie bei jedem Besuch einer Website. PowerShell nennt außerdem seine Version, Windows und deine Sprache und Region, etwa `de-DE`. Was GitHub damit macht, steht in [GitHubs Datenschutzerklärung](https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement). Dieses Projekt sieht nur, wie oft eine Datei geladen wurde, nicht von wem.
+**GitHub sieht dabei deine IP‑Adresse,** wie bei jedem Besuch einer Website. PowerShell nennt außerdem seine Version, Windows und deine Sprache und Region, etwa `de-DE`. Dasselbe gilt, wenn du das Programm der Einrichtung selbst herunterlädst, auf dem Spiegel dann bei GitLab.com.
 
-Lädst du das Programm der Einrichtung selbst herunter, sieht GitHub ebenfalls deine IP‑Adresse, oder GitLab.com, wenn du den Spiegel dort nimmst ([GitLabs Datenschutzerklärung](https://about.gitlab.com/privacy/), englisch).
+- **Wofür:** Das Programm holt die Dateien, die du mit der Einrichtung haben willst, direkt aus ihrer offiziellen Quelle. Darin liegt das berechtigte Interesse (Art. 6 Abs. 1 Buchst. f DSGVO). Ohne diese Abfragen geht die Einrichtung nicht.
+- **Wer die Daten bekommt:** GitHub B.V. in den Niederlanden und GitHub, Inc. in den USA. Für die USA stützt sich GitHub auf das EU‑U.S. Data Privacy Framework, dem die EU‑Kommission ein angemessenes Schutzniveau bescheinigt (Art. 45 DSGVO), und auf Standardvertragsklauseln (Art. 46 DSGVO).
+- **Wie lange:** Das legt GitHub fest. Eine feste Frist für IP‑Adressen nennt es in seiner Datenschutzerklärung nicht.
+
+**Der Maintainer bekommt davon nur Zahlen:** wie oft eine Datei geladen wurde, wie oft die Seiten des Projekts in den letzten 14 Tagen besucht wurden und von welchen Websites die Besuche kamen. Wer das war, steht nicht dabei.
 
 **Der Rest des Programms bleibt offline:** der Wächter, die Spielauswahl, das Koppeln, das Kalibrieren der Sticks, die Diagnose und das Deinstallieren. Das Board macht für das GamePad ein eigenes WLAN auf. Es ist weder mit deinem Heimnetz noch mit dem Internet verbunden.
 
 ## Was auf deinem PC liegt
 
-Das Programm legt seine Dateien in `%LOCALAPPDATA%\LichiiGamepad` ab. Diese sagen etwas über dich:
+Das Programm legt seine Dateien in `%LOCALAPPDATA%\LichiiGamepad` ab. Sie bleiben auf deinem PC, bis du sie [löschst](#löschen). Diese sagen etwas über dich:
 
 | Datei | Was darin steht |
 | --- | --- |
@@ -62,7 +83,7 @@ Das hier bleibt immer. Du kannst es von Hand löschen:
 
 Das Board behält seine Firmware und die Kopplung mit deinem GamePad.
 
-## Diagnosepaket und Fehlerberichte
+## Diagnosepaket
 
 **Das Diagnosepaket entsteht nur, wenn du „Diagnosepaket“ klickst** oder den Befehl aufrufst. Es ist eine ZIP‑Datei auf deinem Desktop. Gesendet wird nichts, du hängst es selbst an einen Bericht an. Bis v0.4.1 gibt es das Paket noch nicht.
 
@@ -72,11 +93,45 @@ Das Board behält seine Firmware und die Kopplung mit deinem GamePad.
 - **So findet das Programm, was es ersetzen muss:** Nur beim Erstellen des Pakets liest es auf deinem PC nach, wie dein Windows‑Benutzer, der PC, deine Spiele mit ihren Ordnern und deine Tongeräte heißen. Dafür sieht es bei Windows, in seinen eigenen Dateien und in Lichiis Einstellungen und Spieleliste nach. Es sendet davon nichts.
 - **Sieh das Paket durch, bevor du es anhängst.** Namen, die dort nicht stehen, erkennt das Programm nicht immer, etwa den einer anderen Person.
 
-**Issues und Discussions auf GitHub sind öffentlich.** Was du dort schreibst oder anhängst, kann jeder lesen und kopieren, auch ohne Konto. Eine Datei lädt GitHub schon hoch, sobald du sie ins Textfeld ziehst, nicht erst beim Absenden.
+## Was du auf GitHub schreibst
 
-Der Maintainer arbeitet mit [Claude Code](https://claude.com/claude-code), einem KI‑Werkzeug von Anthropic. Es liest auch Berichte und angehängte Dateien.
+**Issues, Discussions und Pull Requests sind öffentlich.** Was du dort schreibst oder anhängst, kann jeder lesen und kopieren, auch ohne Konto. Eine Datei lädt GitHub schon hoch, sobald du sie ins Textfeld ziehst, nicht erst beim Absenden. Gibst du dem Projekt einen Stern, beobachtest oder forkst du es, ist auch das öffentlich.
 
-Soll etwas wieder weg? Einen Kommentar kannst du selbst löschen. Ein Issue kann nur der Maintainer löschen, [bitte darum](#kontakt). Bearbeiten reicht nicht, denn GitHub hebt ältere Fassungen auf. Kopien, die andere gemacht haben, bleiben.
+| Daten | Wofür | Wie lange |
+| --- | --- | --- |
+| Beiträge und Anhänge mit deinem Kontonamen | Fehler beheben, Fragen beantworten, Lösungen für andere nachlesbar halten | solange es das Projekt gibt, auf deine Bitte kürzer |
+| Kopien deiner Anhänge am PC des Maintainers | den Fehler suchen | bis der Fehler geklärt ist |
+| Nachrichten im vertraulichen Formular | dir antworten, Sicherheitslücken schließen | Sie bleiben bei GitHub stehen. Zum Löschen bittet der Maintainer den Support von GitHub. |
+| Commits, mit dem Namen und der Mail‑Adresse, die darin stehen | belegen, von wem der Code stammt und dass die Lizenz stimmt | dauerhaft, auch im Spiegel auf GitLab.com. Einzelne Commits lassen sich später nicht entfernen. |
+
+- **Rechtsgrundlage** ist das berechtigte Interesse an den Zwecken in der Tabelle (Art. 6 Abs. 1 Buchst. f DSGVO).
+- **Du musst nichts davon angeben.** Ohne Angaben lässt sich ein Fehler aber oft nicht finden.
+- **Mail‑Adresse in Commits:** Soll deine nicht öffentlich sein, nimm vorher [die noreply‑Adresse von GitHub](https://docs.github.com/de/account-and-profile/setting-up-and-managing-your-personal-account-on-github/managing-email-preferences/setting-your-commit-email-address).
+- **Automatische Entscheidungen oder Profile** über dich gibt es nicht.
+
+**Ein KI‑Werkzeug liest mit.** Der Maintainer arbeitet mit [Claude Code](https://claude.com/claude-code) von Anthropic, um Fehler zu finden und Antworten zu entwerfen. Es liest auch deine Beiträge und Anhänge, ebenso in Tickets des Maintainers bei Lichii, Toffee und anderen Projekten.
+
+- **Wer die Daten bekommt:** Für Nutzer in Europa nennt Anthropic als Verantwortlichen Anthropic Ireland, Limited. Verarbeitet werden sie auch in den USA. Dafür stützt sich Anthropic auf Angemessenheitsbeschlüsse oder Standardvertragsklauseln ([Anthropics Datenschutzerklärung](https://www.anthropic.com/legal/privacy), englisch).
+- **Wie lange:** Anthropic speichert Sitzungen in der Regel 30 Tage. Ist in einem privaten Konto erlaubt, damit neue Modelle zu trainieren, sind es bis zu fünf Jahre ([Angaben zu Claude Code](https://code.claude.com/docs/en/data-usage), englisch).
+
+**Soll etwas wieder weg?** Einen Kommentar kannst du selbst löschen. Ein Issue kann nur der Maintainer löschen, [bitte darum](#verantwortlich-und-kontakt). Bearbeiten reicht nicht, denn GitHub hebt ältere Fassungen auf. Kopien, die andere gemacht haben, bleiben.
+
+## Deine Rechte
+
+**Du kannst widersprechen.** Alles, was der Maintainer mit deinen Daten tut, beruht auf einem berechtigten Interesse. Dagegen kannst du jederzeit Widerspruch einlegen, aus Gründen, die sich aus deiner besonderen Situation ergeben (Art. 21 DSGVO). Dann ist damit Schluss, außer es gibt zwingende Gründe, die schwerer wiegen, oder es geht um Rechtsansprüche.
+
+Außerdem kannst du verlangen:
+
+- **Auskunft,** welche Daten über dich da sind, mit einer Kopie (Art. 15 DSGVO)
+- **Berichtigung,** wenn etwas falsch ist (Art. 16 DSGVO)
+- **Löschung** (Art. 17 DSGVO)
+- **Einschränkung:** Die Daten bleiben gespeichert, werden aber vorerst nicht verwendet (Art. 18 DSGVO).
+
+Das Recht, Daten mitzunehmen (Art. 20 DSGVO), gilt nur für Daten aus einer Einwilligung oder einem Vertrag. Beides gibt es hier nicht.
+
+**So geht es:** Schreib über einen der [zwei Wege oben](#verantwortlich-und-kontakt), am besten mit dem Konto, um das es geht. Dann ist klar, dass die Daten dir gehören. Das kostet nichts, und du bekommst spätestens nach einem Monat eine Antwort. Es gilt auch, wenn du nicht in der EU wohnst. Was GitHub, GitLab oder Anthropic selbst speichern, fragst du dort an.
+
+**Beschweren** kannst du dich bei jeder Datenschutzbehörde, etwa dort, wo du wohnst oder arbeitest (Art. 77 DSGVO): [Behörden in Deutschland](https://www.bfdi.bund.de/DE/Service/Anschriften/Laender/Laender-node.html), [Behörden in der EU](https://www.edpb.europa.eu/about-edpb/about-edpb/members_en) (englisch).
 
 ## Lichii und Toffee
 
@@ -93,11 +148,6 @@ Beide sind eigene Programme von anderen. Was sie senden, haben wir in ihrem Quel
 
 Fehlerberichte sendet Lichii nur, wenn du zustimmst. Was darin steht und wer sie sieht, erklärt [Lichiis Seite zu Fehlerberichten](https://github.com/zortos293/Lichii/blob/build-861/docs/nx2/bug-report-privacy.md) (englisch). Online spielen, der Mod‑Store und anderes, was du selbst einschaltest oder öffnest, sprechen weitere Server an.
 
-## Kontakt
+## Änderungen
 
-[Mendeln00](https://github.com/Mendeln00) betreibt dieses Projekt und ist auf GitHub erreichbar.
-
-- **Öffentlich:** [Discussions](https://github.com/Mendeln00/lichii-wiiu-gamepad/discussions)
-- **Nicht öffentlich:** das [vertrauliche Formular](https://github.com/Mendeln00/lichii-wiiu-gamepad/security/advisories/new), das auch für Sicherheitslücken da ist. Was du dort schreibst, sieht nur der Maintainer.
-
-Ändert sich das Programm, ändert sich diese Seite mit. Jedes Release verlinkt die Fassung, die zu ihm gehört.
+Ändert sich das Programm, ändert sich diese Seite mit. Jedes Release verlinkt die Fassung, die zu ihm gehört. Alle früheren Fassungen stehen im [Verlauf dieser Seite](https://github.com/Mendeln00/lichii-wiiu-gamepad/commits/main/docs/privacy.de.md).

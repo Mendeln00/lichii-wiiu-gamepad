@@ -7,6 +7,8 @@ body:
       value: |
         **Keine Keys anhängen.** `prod.keys` und `title.keys` stammen aus deiner eigenen Switch und sind privat. Auch keine Spiele, Dumps oder den `keys`-Ordner von Lichii, und keine Logs oder Screenshots, auf denen Schlüssel zu sehen sind.
         Wurde doch etwas davon gepostet: Lösch den Beitrag oder bitte die Maintainer, ihn samt Bearbeitungsverlauf zu entfernen. Bearbeiten allein reicht nicht, GitHub hebt alte Fassungen auf.
+
+        Was du hier schreibst und anhängst, ist öffentlich, und auch ein KI-Werkzeug des Maintainers liest es. Mehr dazu: [Datenschutz](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/main/docs/privacy.de.md), [Privacy (English)](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/main/docs/privacy.md).
   - type: textarea
     id: what
     attributes:
