@@ -4,10 +4,11 @@
 # script Get-UpstreamActivity.ps1 does the gh calls and the state file.
 
 # Timeline item types that count as progress. Everything else (subscribed,
-# mentioned, pinned, ...) is noise.
+# mentioned, pinned, ...) is noise. REFERENCED_EVENT is queried on its own, see
+# Get-UpstreamQuery.
 $script:IssueItemTypes = @(
     'ISSUE_COMMENT', 'CLOSED_EVENT', 'REOPENED_EVENT', 'LABELED_EVENT', 'UNLABELED_EVENT',
-    'CROSS_REFERENCED_EVENT', 'REFERENCED_EVENT', 'RENAMED_TITLE_EVENT', 'ASSIGNED_EVENT',
+    'CROSS_REFERENCED_EVENT', 'RENAMED_TITLE_EVENT', 'ASSIGNED_EVENT',
     'MILESTONED_EVENT', 'MARKED_AS_DUPLICATE_EVENT'
 )
 $script:PullRequestItemTypes = $script:IssueItemTypes + @(
@@ -28,7 +29,8 @@ fragment eventFields on Node {
   ... on UnlabeledEvent { createdAt actor { login } label { name } }
   ... on CrossReferencedEvent { createdAt actor { login }
     source { __typename ... on Issue { title url state } ... on PullRequest { title url state } } }
-  ... on ReferencedEvent { createdAt actor { login } commit { abbreviatedOid messageHeadline url } }
+  ... on ReferencedEvent { createdAt actor { login } isCrossRepository commitRepository { isFork }
+    commit { abbreviatedOid messageHeadline url } }
   ... on RenamedTitleEvent { createdAt actor { login } currentTitle }
   ... on AssignedEvent { createdAt actor { login } assignee { ... on User { login } } }
   ... on MilestonedEvent { createdAt actor { login } milestoneTitle }
@@ -49,6 +51,10 @@ function Get-UpstreamQuery {
     <#
     .SYNOPSIS
         The GraphQL query for the watched items. Takes the search string as $q.
+    .DESCRIPTION
+        References from commits come in their own list: a fork that merges a pull
+        request several times a day would otherwise push comments and reviews out
+        of the last $EventCount events.
     #>
     [CmdletBinding()]
     [OutputType([string])]
@@ -58,6 +64,7 @@ function Get-UpstreamQuery {
     )
     $issueTypes = $script:IssueItemTypes -join ', '
     $prTypes = $script:PullRequestItemTypes -join ', '
+    $references = "commitReferences: timelineItems(last: $EventCount, itemTypes: [REFERENCED_EVENT]) { nodes { ...eventFields } }"
     @"
 query(`$q: String!) {
   viewer { login }
@@ -65,10 +72,12 @@ query(`$q: String!) {
     nodes {
       __typename
       ... on Issue { number title url state createdAt author { login } repository { nameWithOwner }
-        timelineItems(last: $EventCount, itemTypes: [$issueTypes]) { nodes { ...eventFields } } }
+        timelineItems(last: $EventCount, itemTypes: [$issueTypes]) { nodes { ...eventFields } }
+        $references }
       ... on PullRequest { number title url state isDraft createdAt author { login } repository { nameWithOwner }
         commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
-        timelineItems(last: $EventCount, itemTypes: [$prTypes]) { nodes { ...eventFields } } }
+        timelineItems(last: $EventCount, itemTypes: [$prTypes]) { nodes { ...eventFields } }
+        $references }
     }
   }
 }
@@ -251,10 +260,19 @@ function ConvertTo-UpstreamEvent {
     }
 }
 
+function Test-ForkReference {
+    # True for a reference from a commit in a fork: someone merged the pull
+    # request into their own copy, which is no progress upstream.
+    param([Parameter(Mandatory)][object]$Node)
+    $Node.__typename -eq 'ReferencedEvent' -and $Node.isCrossRepository -and
+    $null -ne $Node.commitRepository -and [bool]$Node.commitRepository.isFork
+}
+
 function ConvertTo-UpstreamItem {
     <#
     .SYNOPSIS
         One search result (issue or pull request) with its events, oldest first.
+        Leaves out references from commits in forks.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -266,11 +284,11 @@ function ConvertTo-UpstreamItem {
         $rollup = @($Node.commits.nodes)[0].commit.statusCheckRollup
         if ($rollup) { $checks = [string]$rollup.state }
     }
-    $events = @()
-    if ($Node.timelineItems -and $Node.timelineItems.nodes) {
-        $events = @($Node.timelineItems.nodes | ForEach-Object { ConvertTo-UpstreamEvent -Node $_ } |
-                Where-Object { $_.At } | Sort-Object At)
-    }
+    $timeline = @(foreach ($list in $Node.timelineItems, $Node.commitReferences) {
+            if ($list -and $list.nodes) { $list.nodes }
+        })
+    $events = @($timeline | Where-Object { -not (Test-ForkReference -Node $_) } |
+            ForEach-Object { ConvertTo-UpstreamEvent -Node $_ } | Where-Object { $_.At } | Sort-Object At)
     $isDraft = $false
     if ($isPullRequest) { $isDraft = [bool]$Node.isDraft }
 

@@ -8,9 +8,16 @@
     function Get-LabelNode([string]$At, [string]$Login, [string]$Label) {
         [pscustomobject]@{ __typename = 'LabeledEvent'; createdAt = $At; actor = [pscustomobject]@{ login = $Login }; label = [pscustomobject]@{ name = $Label } }
     }
+    function Get-ReferenceNode([string]$At, [string]$Login, [string]$Commit, [switch]$OtherRepo, [switch]$Fork) {
+        [pscustomobject]@{
+            __typename = 'ReferencedEvent'; createdAt = $At; actor = [pscustomobject]@{ login = $Login }
+            isCrossRepository = [bool]$OtherRepo; commitRepository = [pscustomobject]@{ isFork = [bool]$Fork }
+            commit = [pscustomobject]@{ abbreviatedOid = $Commit; messageHeadline = 'Merge PR #7'; url = "https://example.invalid/commit/$Commit" }
+        }
+    }
 
     # A search result node: an issue, or a pull request with -Checks.
-    function Get-ItemNode([object[]]$Timeline = @(), [string]$Author = 'me', [string]$Checks, [switch]$PullRequest, [string]$State = 'OPEN') {
+    function Get-ItemNode([object[]]$Timeline = @(), [object[]]$Reference = @(), [string]$Author = 'me', [string]$Checks, [switch]$PullRequest, [string]$State = 'OPEN') {
         $node = [ordered]@{
             __typename    = 'Issue'
             number        = 7
@@ -21,6 +28,7 @@
             author        = [pscustomobject]@{ login = $Author }
             repository    = [pscustomobject]@{ nameWithOwner = 'owner/project' }
             timelineItems = [pscustomobject]@{ nodes = $Timeline }
+            commitReferences = [pscustomobject]@{ nodes = $Reference }
         }
         if ($PullRequest) {
             $node.__typename = 'PullRequest'
@@ -54,6 +62,15 @@ Describe 'ConvertFrom-RepoList' {
 Describe 'Get-UpstreamSearch' {
     It 'asks for every item that involves the signed-in user in the repos' {
         Get-UpstreamSearch -Repo 'a/b', 'c/d' | Should -Be 'involves:@me repo:a/b repo:c/d sort:updated-desc'
+    }
+}
+
+Describe 'Get-UpstreamQuery' {
+    It 'asks for commit references apart from the other events' {
+        $query = Get-UpstreamQuery -EventCount 30
+
+        [regex]::Matches($query, 'commitReferences: timelineItems\(last: 30, itemTypes: \[REFERENCED_EVENT\]\)').Count | Should -Be 2
+        [regex]::Matches($query, '\bREFERENCED_EVENT\b').Count | Should -Be 2
     }
 }
 
@@ -128,7 +145,46 @@ Describe 'ConvertTo-UpstreamEvent' {
     }
 }
 
+Describe 'ConvertTo-UpstreamItem' {
+    It 'keeps a commit reference: <Name>' -ForEach @(
+        @{ Name = 'same repo'; OtherRepo = $false; Fork = $false }
+        @{ Name = 'same repo, itself a fork'; OtherRepo = $false; Fork = $true }
+        @{ Name = 'other repo, no fork'; OtherRepo = $true; Fork = $false }
+    ) {
+        $reference = Get-ReferenceNode '2026-01-03T08:00:00Z' 'maintainer' 'abc1234' -OtherRepo:$OtherRepo -Fork:$Fork
+
+        $result = ConvertTo-UpstreamItem -Node (Get-ItemNode -Reference $reference)
+
+        $result.Events.Text | Should -Be 'Commit abc1234 verweist darauf: „Merge PR #7“'
+    }
+
+    It 'sorts commit references in between the other events' {
+        $node = Get-ItemNode -Reference (Get-ReferenceNode '2026-01-03T08:00:00Z' 'maintainer' 'abc1234') -Timeline @(
+            Get-CommentNode '2026-01-02T08:00:00Z' 'maintainer' 'before'
+            Get-CommentNode '2026-01-04T08:00:00Z' 'maintainer' 'after'
+        )
+
+        (ConvertTo-UpstreamItem -Node $node).Events.Kind | Should -Be @('IssueComment', 'ReferencedEvent', 'IssueComment')
+    }
+}
+
 Describe 'Get-UpstreamUpdate' {
+    It 'reports nothing when only a fork merged the pull request' {
+        $node = Get-ItemNode -PullRequest -Checks 'SUCCESS' -Reference (Get-ReferenceNode '2026-01-03T08:00:00Z' 'forker' 'abc1234' -OtherRepo -Fork)
+
+        Get-Update $node $null | Should -BeNullOrEmpty
+    }
+
+    It 'reports a comment, but not the later merge in a fork' {
+        $node = Get-ItemNode -Timeline (Get-CommentNode '2026-01-02T08:00:00Z' 'maintainer' 'question') `
+            -Reference (Get-ReferenceNode '2026-01-03T08:00:00Z' 'forker' 'abc1234' -OtherRepo -Fork)
+
+        $result = Get-Update $node $null
+
+        $result.Events.Kind | Should -Be 'IssueComment'
+        $result.Token | Should -Be 'owner/project#7@2026-01-02T08:00:00Z'
+    }
+
     It 'reports what others did after the own last answer' {
         $node = Get-ItemNode -Timeline @(
             Get-CommentNode '2026-01-02T08:00:00Z' 'maintainer' 'question'
