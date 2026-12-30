@@ -1,17 +1,17 @@
 {
   "lichii": {
     "minBuild": 596,
-    "testedBuild": 817
+    "testedBuild": 861
   },
   "bridge": {
     "name": "Toffee",
     "repository": "Mendeln00/toffee_wiiu",
     "minVersion": "3.0.0",
-    "testedVersion": "3.0.0-lichii.1",
+    "testedVersion": "3.0.0-lichii.2",
     "sha256": {
-      "toffee-v3.0.0-lichii.1-windows-x64.exe": "95b3aa86cd27854be970c9318393bf9a562747ce053788ac5514352a115e151f",
-      "toffee-cli-v3.0.0-lichii.1-windows-x64.exe": "b7b0ce4dbde4cc5281dd3b9262573e574c455c8ed83d1a12494f86b81eb474f6",
-      "toffee-v3.0.0-lichii.1-firmware.zip": "98703d97d086a45ac30f207db5bc1e05359c6192001d5d3c78c986d269446ef5"
+      "toffee-v3.0.0-lichii.2-windows-x64.exe": "10d564d8620820131ee34d45b0396133569d43322fa5119bf74247ff3c33ecd6",
+      "toffee-cli-v3.0.0-lichii.2-windows-x64.exe": "5b8a3e53df32362143738e39c3ac1c38a5f4ff4205b9cb4e38535600e456f3d3",
+      "toffee-v3.0.0-lichii.2-firmware.zip": "125f6c580e9cc4e0f5a7632533daf326d4d3be98f23b12779fb681d5cb9bec93"
     }
   },
   "audio": {

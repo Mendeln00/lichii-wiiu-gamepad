@@ -85,12 +85,12 @@ Install-LichiiGamepad
 **Known issues:**
 
 - **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): a faint crackle now and then.
-- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): for now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet.
+- **Rumble:** the GamePad only rumbles with Lichii build 861 (2026.12.6) or later. Older builds cannot do it.
 - **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
 
 **Which Toffee it runs:** The setup always loads the newest build of Toffee from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases): the newest official release plus three changes that Toffee does not have yet. After a picture error, the GamePad no longer waits about 0.3 seconds too long for a clean picture now and then ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), the choice of the antenna works ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), and brightness and vibration can be changed while a game runs ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). The quick menu of the next preview uses that. Once Toffee has all three, the setup goes back to the official release.
 
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 817, Toffee v3.0.0-lichii.1, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 861, Toffee v3.0.0-lichii.2, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
 
 What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
@@ -199,12 +199,12 @@ Install-LichiiGamepad
 **Bekannte Haken:**
 
 - **Ton** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)): Selten ist noch ein leichter Kratzer zu hören.
-- **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)): Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht.
+- **Rumble:** Das GamePad vibriert erst ab Lichii Build 861 (2026.12.6). Ältere können es nicht.
 - **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): Verlangt ein Spiel Text, erscheint keine Tastatur, und Namen werden „Eden“. Das liegt an Lichii.
 
 **Welches Toffee läuft:** Die Einrichtung lädt immer den neuesten Toffee‑Build aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases): das neueste offizielle Release mit drei Änderungen, die Toffee noch nicht hat. Nach einem Bildfehler wartet das GamePad nicht mehr ab und zu rund 0,3 Sekunden zu lange auf ein sauberes Bild ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), die Wahl der Antenne wirkt ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), und Helligkeit und Vibration lassen sich ändern, während ein Spiel läuft ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). Das nutzt das Schnellmenü der nächsten Vorschau. Hat Toffee alle drei, nimmt die Einrichtung wieder das offizielle Release.
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 817, Toffee v3.0.0-lichii.1, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 861, Toffee v3.0.0-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
 
 Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 

@@ -43,7 +43,7 @@ gh attestation verify {{setup-program}} --repo {{repository}}
 ## Known issues
 
 - **Audio:** a faint crackle now and then (#119).
-- **Rumble:** for now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet (#83).
+- **Rumble:** the GamePad only rumbles with Lichii build 861 (2026.12.6) or later. Older builds cannot do it.
 - **Keyboard:** `eden-cli` shows no on-screen keyboard on the GamePad when a game asks for text. It enters "Eden" without asking (#179).
 
 ---
@@ -71,7 +71,7 @@ Host‑Modul `LichiiGamepad` {{version}}: Lichii auf dem Wii U GamePad spielen, 
 ### Bekannte Haken
 
 - **Ton:** Selten ist noch ein leichter Kratzer zu hören (#119).
-- **Rumble:** Das GamePad vibriert zurzeit nur mit der Nightly von Lichii. Build 817 (2026.12.5) und ältere können es noch nicht (#83).
+- **Rumble:** Das GamePad vibriert erst ab Lichii Build 861 (2026.12.6). Ältere können es nicht.
 - **Tastatur:** `eden-cli` zeigt am GamePad keine Bildschirmtastatur, wenn ein Spiel Text verlangt. Es gibt ohne Rückfrage „Eden“ ein (#179).
 
 Was im Release liegt, wie du es prüfst und womit es getestet ist, steht oben im englischen Teil.

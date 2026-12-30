@@ -19,7 +19,7 @@ After that, [When something does not work](#when-something-does-not-work), [Feed
 | Board Waveshare ESP32-C5-Zero | the only tested board. Other ESP32-C5 boards are not tested yet ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
 | USB **data** cable for the board | Some cables only charge and carry no data. |
 | PC with Windows 10 or 11, 64-bit | with a free USB port and internet access. You need admin rights or the password of an admin. |
-| [Lichii](https://github.com/zortos293/Lichii) build 596 or later | tested with build 817. You install it yourself, from its official source. |
+| [Lichii](https://github.com/zortos293/Lichii) build 596 or later | tested with build 861. You install it yourself, from its official source. |
 
 Before the setup, start Lichii once and add at least one games folder there.
 
@@ -149,7 +149,7 @@ Install-LichiiGamepad
 | Issue | What you notice |
 | --- | --- |
 | **Audio** ([#119](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/119)) | A faint crackle now and then. |
-| **Rumble** ([#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83)) | For now, the GamePad only rumbles with Lichii's nightly. Build 817 (2026.12.5) and older cannot do it yet. |
+| **Rumble** | The GamePad only rumbles with Lichii build 861 (2026.12.6) or later. Older builds cannot do it. |
 | **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)) | When a game asks for text, no keyboard appears. Lichii enters "Eden" without asking. |
 
 **Does the sound crackle all the time, do blocks stay in the picture, or are up and down swapped with the gyro?** Then the Toffee of an older preview is still running. Start the new program and click "Start setup".
