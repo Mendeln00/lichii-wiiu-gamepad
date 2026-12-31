@@ -2,7 +2,7 @@
 
 > **Nur für die Entwicklung.** Das ist das Prüfprotokoll des Projekts, mit Ergebnissen aus vielen Sitzungen. Willst du dein GamePad einrichten, nimm die [Anleitung für Tester](../docs/tester.de.md).
 
-Für die Tests mit zwei ESP32‑C5‑Boards: dem Waveshare ESP32‑C5‑Zero, angekommen am 2026‑12‑04, und einem Mini, das noch unterwegs ist (Schritt 7). Die Liste sammelt, was die Tickets von M2 bis M5 am Board prüfen wollen, in einer Reihenfolge, in der jeder Schritt auf dem vorigen aufbaut. Ein Abschnitt pro Sitzung ist realistisch, nicht alles an einem Tag.
+Für die Tests mit zwei ESP32‑C5‑Boards: dem Waveshare ESP32‑C5‑Zero, angekommen am 2026‑12‑04, und einem Waveshare ESP32‑C5‑MINI‑KIT‑U, angekommen am 2026‑12‑31 (Schritt 7). Die Liste sammelt, was die Tickets von M2 bis M5 am Board prüfen wollen, in einer Reihenfolge, in der jeder Schritt auf dem vorigen aufbaut. Ein Abschnitt pro Sitzung ist realistisch, nicht alles an einem Tag.
 
 Die Tickets behalten ihre Abnahme. Diese Liste sagt, wie man dahin kommt. Ergebnisse gehören als Kommentar in das Ticket, das am Ende jedes Abschnitts steht, Messwerte zusätzlich in die genannte Recherche. Was nicht klappt, ist auch ein Ergebnis.
 
@@ -15,7 +15,7 @@ Die Tickets behalten ihre Abnahme. Diese Liste sagt, wie man dahin kommt. Ergebn
 | [4](#4-spielanzeige-und-spielton) | Spielanzeige und Spielton | [#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), [#15](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/15) |
 | [5](#5-wächter) | Wächter | [#85](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/85), [#83](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/83) |
 | [6](#6-abnahme-isolation-und-gamepadkonfiguration) | Abnahme: Isolation und GamePad‑Konfiguration | [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16), [#59](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/59) |
-| [7](#7-zweites-board-mini-mit-eigener-firmware) | Zweites Board: Mini mit eigener Firmware | [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98) |
+| [7](#7-zweites-board-mini-mit-eigener-firmware) | Zweites Board: Mini mit eigener Firmware | [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145), [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98) |
 
 Den COM‑Port der Brücke kann nur ein Programm öffnen. Vor jedem Aufruf von `toffee-cli` die Toffee‑App schließen, und umgekehrt. Toffee schreibt pro Verbindung ein Sitzungslog nach `%LOCALAPPDATA%\Toffee\Toffee\logs` ([Toffee setup.md L123-L126](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L123-L126)).
 
@@ -30,11 +30,11 @@ Die Schritte oben sind nach Tickets geordnet. Am Board geht es schneller in sech
 | C | 2 | Toffee‑App, am Ende lokales `toffee-cli` | 45 min |
 | D | 4, dann 3 | `toffee-cli` | 45 min |
 | E | 5, dann 6 | `toffee-cli` über den Wächter | 60–90 min |
-| F | 7 (Mini) | eigener Toffee‑Build mit Mini‑Firmware | 45 min |
+| F | 7 (Mini) | `esptool` mit Mini‑Firmware, dann Wächter und `toffee-cli` wie beim C5‑Zero | 60 min |
 
 Stand 2026‑12‑05: A bis E sind durch. Offen sind F und einzelne Punkte, die unten als offen markiert sind.
 
-B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Danach das C5‑Zero neu koppeln (Regel 7).
+B und C passen an einen Tag, D und E an einen zweiten. F kommt, sobald das Mini da ist, am besten am Ende eines Testtags. Danach das C5‑Zero neu koppeln (Regel 7). Die Wii U braucht F nicht, die Gegenprobe dort ist seit 2026‑12‑05 gemacht (Schritt 1).
 
 Regeln für die Reihenfolge:
 
@@ -48,10 +48,10 @@ Regeln für die Reihenfolge:
 
 Was vorher stehen muss:
 
-- **Nie mit dem lokalen Toffee‑Build flashen.** `local\toffee` ist mit Platzhaltern statt Firmware gebaut ([research/toffee-local-build.md](../research/toffee-local-build.md#bauen)). Flashen nur mit `toffee-<Version>-windows-x64.exe` aus dem Release. Den lokalen Build nur als `toffee-cli dsu` für Toffee#7 starten. Ausnahme ist der eigene Build mit Mini‑Firmware für F, und der nur fürs Mini.
+- **Nie mit dem lokalen Toffee‑Build flashen.** `local\toffee` ist mit Platzhaltern statt Firmware gebaut ([research/toffee-local-build.md](../research/toffee-local-build.md#bauen)). Flashen nur mit `toffee-<Version>-windows-x64.exe` aus dem Release. Den lokalen Build nur als `toffee-cli dsu` für Toffee#7 starten. Ausnahme ist die eigene Mini‑Firmware für F, und die nur fürs Mini.
 - **`eden-cli` mit `--display`** fehlt in Build 457. Es ist in nx2 ab `ae941e715` und im Release Build 596. Für D also Build 596 oder ein eigener Build, am besten vom Kopf von [Lichii#2923](https://github.com/zortos293/Lichii/pull/2923), der das Fenster in 854 × 480 einpasst. Mit `-f` reicht auch nx2 ohne #2923 ([#31](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/31), Kommentar vom 2026‑12‑02).
 - **Für E ein Spielprofil mit `--display`.** Der Wächter startet das Spiel über den Befehl im Spielprofil, und das Host‑Modul schreibt dort heute kein `--display` hinein ([#120](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/120), Abnahmepunkt 5 in [#79](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/79)). Wie man es von Hand ergänzt, steht in [docs/setup.md](../docs/setup.md#spiel-auf-der-spielanzeige-starten). Sonst öffnet das Spiel auf dem Hauptbildschirm, und das GamePad zeigt die leere Spielanzeige. Bis das Host‑Modul es kann, gibt es zwei Wege: den Befehl im Spielprofil von Hand um `--display` ergänzen, oder den Wächter mit dem Aufruf von Weg D (`--window 'Eden'`) testen.
-- **Für F eine Mini‑Firmware.** Sie lässt sich bauen, solange das Mini unterwegs ist. Wie, steht in [Schritt 7](#7-zweites-board-mini-mit-eigener-firmware).
+- **Für F eine Mini‑Firmware**, auf der Toffee‑Version, mit der das C5‑Zero läuft. Stand 2026‑12‑31: gebaut auf `v3.0.0-lichii.2` ([Schritt 7](#7-zweites-board-mini-mit-eigener-firmware)).
 
 ## 0. Vorher, ohne Board
 
@@ -414,29 +414,100 @@ Ergebnis nach [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) 
 
 ## 7. Zweites Board: Mini mit eigener Firmware
 
-Die Release‑Firmware ist für das C5‑Zero gebaut und getestet. Sie zieht GPIO26 auf low, beim C5‑Zero der Antennenschalter ([wifi_setup.cpp L14-L18](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/firmware/src/network/wifi_setup.cpp#L14-L18)). Für ein Board mit anderer Antennenanordnung, laut Toffee etwa das „ESP32‑C5 mini kit“, soll die Firmware mit `CONFIG_ZERO_BOARD` aus gebaut werden. Andere ESP32‑C5‑Boards sind bei Toffee ungetestet ([setup.md L28-L34](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L28-L34), [building.md L66-L77](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/building.md?plain=1#L66-L77)). (belegt)
+Das Mini ist ein [Waveshare ESP32‑C5‑MINI‑KIT‑U](https://docs.waveshare.com/ESP32-C5-MINI-KIT), angekommen am 2026‑12‑31. „U“ heißt: keine eigene Antenne, dafür ein IPEX‑4‑Anschluss und eine flache Antenne zum Anstecken. Es hat 4 MB Flash. (belegt)
+
+Die Release‑Firmware ist für das C5‑Zero gebaut. Sie schaltet über GPIO26 dessen Antenne um. Für ein Board mit anderer Antennenanordnung, laut Toffee etwa das „ESP32‑C5 mini kit“, soll die Firmware mit `CONFIG_ZERO_BOARD` aus gebaut werden. Andere ESP32‑C5‑Boards sind bei Toffee ungetestet ([setup.md L28-L34](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L28-L34), [building.md L66-L77](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/building.md?plain=1#L66-L77)). (belegt)
+
+Was der [Schaltplan](https://github.com/waveshareteam/ESP32-C5-MINI-KIT/blob/main/schematic/ESP32-C5-MINI-KIT.pdf) dazu sagt:
+
+- Der USB‑C‑Anschluss geht direkt an den Chip, ohne Seriell‑Wandler. Es gibt nur diesen einen. (belegt)
+- GPIO26 führt nur auf Stift 20 am Rand, nicht an eine Antenne. (belegt) **Die Release‑Firmware läuft darum auch auf dem Mini**, sie schaltet dort einen freien Stift. (beobachtet am 2026‑12‑31, zweiter Lauf) Das Mini braucht also keine eigene Firmware. Die Einrichtung flasht es wie das C5‑Zero: am 2026‑12‑31 mit v0.5.0 und „Board neu flashen“ ausprobiert, das Board wurde erkannt, geflasht, und das GamePad verband sich ohne neues Koppeln. (beobachtet)
 
 Vorher, ohne Mini:
 
-- [x] **Mini‑Firmware bauen**, wie in [research/toffee-local-build.md](../research/toffee-local-build.md#firmware-fürs-mini). Stand 2026‑12‑04: gebaut auf Toffee `v0.1.2` mit `CONFIG_ZERO_BOARD` aus. Das Bündel liegt in `local\toffee-firmware-mini`, die App damit in `local\toffee\build\pc-mini`. Die Firmware nicht über das `subst`‑Laufwerk bauen, die App schon.
-  - Das ESP‑IDF reicht danach auch für die Versuche mit eigener Firmware unter [Danach](#danach).
+- [x] **Mini‑Firmware bauen**, mit `CONFIG_ZERO_BOARD` aus, auf der Toffee‑Version des C5‑Zero. Sonst vergleicht F zwei Versionen statt zwei Boards. Stand 2026‑12‑31: gebaut auf `v3.0.0-lichii.2`, das Paket liegt in `local\toffee-firmware-mini-v3.0.0-lichii.2` ([research/toffee-local-build.md](../research/toffee-local-build.md#firmware-fürs-mini)). App, `toffee-cli` und Wächter bleiben die installierten.
+- [x] **C5‑Zero neu messen**, solange es noch gekoppelt ist, mit der externen Antenne. Stand 2026‑12‑31, `v3.0.0-lichii.2`: (beobachtet)
+  - **Latenz:** 90 ms, GamePad minus Monitor, aus zwei Handyvideos: 89,8 ± 2,1 ms (240 Bilder je Sekunde) und 89,7 ± 1,7 ms (60 Bilder je Sekunde). Am 2026‑12‑21 waren es 89 und 95 ms ([blockfehler-bild.md](../research/blockfehler-bild.md#latenz-stufe-1-gegen-d)). Mit den 194–205 ms der Stoppuhr ist das nicht vergleichbar.
+  - **Reichweite**, Anfragen des GamePads nach einem neuen Vollbild (Recovery Requests) je Halt aus dem Sitzungslog:
 
-Am Mini, wenn es da ist:
+    | Halt | Am GamePad | Recovery Requests | Bildrate am PC |
+    | --- | --- | --- | --- |
+    | 2 m, ohne Wand | gut | 0 in 60 s | 57–58 fps |
+    | 4 m, eine Wand | gut | 15 in 60 s | 57–58 fps |
+    | 6 m, eine Wand | gut, erste Ruckler beim Gehen | 44 in 60 s | 57–59 fps |
+    | 8 m, eine Wand | Verbindung weg | 72 in 15 s, dann Abriss | – |
 
-1. Mini am nativen USB‑Port anstecken. Windows muss es als „USB Serial Device“ zeigen, nicht als CH340 oder CP210x. Auf der Produktseite prüfen: mindestens 4 MB Flash ([#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), Anforderungen 2 und 3).
-2. Mit `build\pc-mini\toffee.exe` flashen, nie mit der Release‑App. Umgekehrt das C5‑Zero nie mit `pc-mini` flashen.
-3. Koppeln wie in Schritt 1. Die Kopplung mit dem C5‑Zero ist danach vermutlich weg.
+  - Die Bildrate am PC sagt nichts über den Funk, sie bleibt bis zum Abriss gleich. Die Recovery Requests steigen schon, bevor man etwas sieht.
 
-Prüfen, am selben Platz wie das C5‑Zero in Schritt 1:
+Flashen und koppeln:
 
-- [ ] Desktop und Ton am GamePad, Tasten und Sticks auf der Seite „Inputs“.
-- [ ] Nach Aus und An des GamePads verbindet es sich von selbst.
-- [ ] Latenz mit der Stoppuhr wie in Schritt 1. Reichweite: Ab wo stockt das Bild, im Vergleich zum C5‑Zero?
-- [ ] Kanal aus dem Sitzungslog, Ruckeln im Vergleich zum C5‑Zero.
-- [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) fürs Mini, mit dem Hinweis auf die eigene Firmware.
-- [ ] Danach das C5‑Zero mit „Pair new GamePad“ neu koppeln, wenn mit ihm weitergetestet wird.
+1. **Die Antenne auf das Mini stecken, solange es keinen Strom hat.** Den kleinen runden Stecker gerade aufsetzen und drücken, bis er einrastet. Senden ohne Antenne kann das Funkteil beschädigen.
+2. GamePad ausschalten, den Wächter mit `Stop-LichiiGamepadWatcher` anhalten, das C5‑Zero abziehen. **Nie beide Boards zugleich anstecken:** Beide melden sich als `303A:1001`, und `toffee-cli` und die Einrichtung nehmen dann einfach eins davon.
+3. Das Mini anstecken. Windows zeigt „Serielles USB‑Gerät (COMx)“, vermutlich mit einer anderen Nummer als COM3. Erscheint nichts: BOOT halten, RESET tippen, BOOT loslassen.
+4. Erst lesen, dann flashen, in PowerShell im Wurzelordner des Repos:
 
-Ergebnis nach [#30](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/30), mit Urteil, welches Board in den Alltag geht. Kanal und Ruckeln auch nach [#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98). Läuft das Mini, ist das für Toffee eine Rückmeldung zu einem ungetesteten Board. Gepostet wird sie erst nach Freigabe.
+   ```powershell
+   $fw = 'local\toffee-firmware-mini-v3.0.0-lichii.2'
+   & "$fw\esptool.exe" --chip esp32c5 --port COMx flash_id
+   & "$fw\esptool.exe" --chip esp32c5 --port COMx --baud 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 4MB --flash_freq 80m 0x2000 "$fw\bootloader.bin" 0x8000 "$fw\partition-table.bin" 0x10000 "$fw\firmware.bin"
+   ```
+
+   `flash_id` muss einen ESP32‑C5 ab Revision v1.0 mit 4 MB zeigen und eine andere MAC‑Adresse als das C5‑Zero. Eine ältere Revision startet diese Firmware nicht.
+5. Bei Windows ab‑ und wieder anmelden, das startet den Wächter. Im Startmenü „Wii U GamePad koppeln“ öffnen, SYNC am GamePad drücken und die vier Symbole eingeben. Die Kopplung mit dem C5‑Zero ist danach vermutlich weg.
+
+Mit der eigenen Firmware auf dem Mini **die Einrichtung nicht starten**, solange es steckt: Sie flasht bei einer neuen Toffee‑Version die Release‑Firmware. Seit dem zweiten Lauf hat das Mini ohnehin die Release‑Firmware.
+
+Prüfen, am selben Platz wie das C5‑Zero:
+
+- [x] Spielauswahl, Bild und Ton am GamePad, Tasten, Sticks und Touch im Spiel. Stand 2026‑12‑31: alles in Ordnung, auch das Gyro, mit beiden Firmwares gleich. (beobachtet)
+- [x] Im `watcher.log` steht „This bridge cannot switch its antenna“. Das ist hier richtig, auch mit `antenna = external` in Toffees `config.ini`: Ohne `CONFIG_ZERO_BOARD` übergeht die Firmware die Wahl. (beobachtet)
+- [x] Helligkeit wie am C5‑Zero. (beobachtet)
+- [x] Nach Aus und An des GamePads verbindet es sich von selbst. Stand 2026‑12‑31: dreimal, das Bild kam jedes Mal zurück. (beobachtet)
+- [x] Nach Ab‑ und Anstecken des Boards verbindet es sich von selbst. Stand 2026‑12‑31, mit der Release‑Firmware: Bild 20 s nach dem Abziehen zurück, das Spiel lief weiter. (beobachtet)
+- [x] Latenz wie am C5‑Zero mit [`Show-LatencyFlash.ps1`](../research/toffee-local-build.md#latenz-der-stufen-vergleichen) und einem Handyvideo, 60 Bilder je Sekunde, 30 s, hochkant, GamePad unter dem Monitor. Die Warnung der Auswertung zur Höhe gilt hochkant nicht, der Sensor liest dann quer zum Bild. (Schluss)
+- [x] Reichweite: dasselbe Spiel, das Board an derselben Stelle, dieselben vier Halte, je 60 s mit Uhrzeit.
+- [x] RSSI mit `research\tools\Measure-ToffeeSession.ps1`: GamePad 1 m vor dem Board, dreimal aus und an, denn die Brücke schreibt ihn nur beim Verbinden.
+- [x] **Zweiter Lauf mit der Release‑Firmware:** wie Punkt 2 bis 4, aber mit dem Inhalt von `toffee-v3.0.0-lichii.2-firmware.zip` aus `%LOCALAPPDATA%\LichiiGamepad\Toffee\3.0.0-lichii.2`. Die Kopplung bleibt dabei erhalten. Stand 2026‑12‑31: Das GamePad verbindet sich ohne neues Koppeln, Bildrate und RSSI sind in Ordnung. Latenz und Halte ab 6 m sind mit dieser Firmware nicht gemessen. (beobachtet)
+- [x] Hardware‑Bericht fürs Mini: [#256](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256).
+- [ ] Nur wenn das C5‑Zero in den Alltag zurück soll: das Mini abziehen, das C5‑Zero anstecken und neu koppeln. Stand 2026‑12‑31 steckt das Mini am Test‑PC.
+
+Vergleich, beide Boards mit Toffee `v3.0.0-lichii.2` und externer Antenne:
+
+| Punkt | C5‑Zero, Release‑Firmware | Mini, eigene Firmware | Mini, Release‑Firmware |
+| --- | --- | --- | --- |
+| Windows zeigt | „Serielles USB‑Gerät (COM3)“, `303A:1001` | „Serielles USB‑Gerät (COM4)“, `303A:1001` | wie links |
+| Bild, Ton, Eingaben | da | da | da |
+| Nach Aus und An | verbindet sich von selbst | verbindet sich von selbst | verbindet sich von selbst, auch nach Ab‑ und Anstecken |
+| Bildrate, Recovery Requests | 58,3–59,7 fps, 2–3 je Sitzung (drei Sitzungen, 79 s bis 16 min) | 57–60 fps, 3 in 5 min am Platz; direkt nach dem Koppeln rund 750 in 38 s, siehe unten | 56–57 fps, 5 in 3 min, davon 3 bei 4 m mit Wand |
+| RSSI beim Verbinden, 1 m | −50, −52 und −51 dBm, Rauschen −91 dBm | −58, −55 und −57 dBm, Rauschen −96 dBm | −48, −52 und −52 dBm, Rauschen −96 dBm |
+| Latenz, Handyvideo | 90 ms | 73–80 ms | nicht gemessen |
+| Reichweite durch eine Wand | 6 m gut, bei 8 m Abriss | 10 m mit Rucklern, Hängern und Blöcken, Abriss hinter der zweiten Wand | 4 m gut, ein Ruckler; weiter nicht gemessen |
+| Recovery Requests bei 4 m, eine Wand | 15 in 60 s | nicht gemessen | 3 in 60 s |
+| Recovery Requests bei 6 m, eine Wand | 44 in 60 s | 6 in 60 s | nicht gemessen |
+
+Zum Lauf mit eigener Firmware, 2026‑12‑31:
+
+- **Reichweite**, Halte wie beim C5‑Zero, nur bei 4 m stand am Mini keine Wand dazwischen. Dieser Halt ist darum nicht vergleichbar. (beobachtet)
+
+  | Halt | Am GamePad | Recovery Requests |
+  | --- | --- | --- |
+  | 2 m, ohne Wand | gut | 0 in 60 s |
+  | 4 m, ohne Wand | gut | 0 in 60 s |
+  | 6 m, eine Wand | erste Ruckler | 6 in 60 s |
+  | 8 m, eine Wand | Ruckler | 23 in 60 s |
+  | 10 m, eine Wand | Ruckler, Hänger, blockige Bilder | 32 in 60 s |
+  | hinter der zweiten Wand | Bild weg | 66 in den letzten Sekunden, dann Abriss |
+
+  Nach dem Abriss kam das GamePad nach 5 s von selbst zurück. Das ist ein Durchgang je Board, kleine Unterschiede in Weg und Haltung stecken mit drin.
+- **RSSI:** Mit der eigenen Firmware meldete das Mini rund 6 dB weniger als das C5‑Zero, im zweiten Lauf gleich viel. (beobachtet) Der Unterschied kommt vermutlich von Lage und Haltung des GamePads. (Schluss)
+- **Latenz:** 76,2 ± 5,1 ms (240 Bilder je Sekunde) und 73,3 ± 3,6 ms (60 Bilder je Sekunde). Im zweiten Video schob sich das Spiel zweimal für zwei Bilder vor das Messfeld, die Auswertung hielt das für den Wechsel. Zählt nur der Wechsel, der bleibt, sind es 80 ± 4 und 76 ± 2 ms, beim C5‑Zero unverändert 90. (beobachtet) Der Abstand ist kleiner als ein Bild (17 ms) und kann an der Bildaufnahme am PC liegen, das Mini gilt darum nur als „nicht langsamer“. (Schluss)
+- **Direkt nach dem Koppeln** kam das Mini am Platz 38 s lang mit dem Senden nicht nach: rund 750 Recovery Requests, 6300 abgewiesene Sendungen, `errno=12`. Es löste sich von selbst. In der Zeit lief eine Kopie vom Handy über WLAN. Nach dem Neustart des Boards blieb dieselbe Kopie ohne abgewiesene Sendung. (beobachtet)
+  - Nach dem Koppeln hat die Firmware nur rund 34 statt 59 KB freien Speicher, bis das Board neu startet. Das steht genauso in Logs des C5‑Zero vom 2026‑12‑22, 12‑25 und 12‑26, liegt also nicht am Mini. (beobachtet) Die Ursache steht in [#257](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/257). Dass der knappe Speicher den Stau verschlimmert hat, ist naheliegend, aber nicht geprüft. (Schluss)
+  - **Darum nach dem Koppeln das GamePad einmal für eine Minute ausschalten.** Das Board startet dann von selbst neu.
+
+**Urteil:** Das Mini taugt mit der Release‑Firmware als Brücke und reichte in diesem Versuch durch eine Wand weiter als das C5‑Zero. Es steht seit 2026‑12‑31 neben dem C5‑Zero in der [Stückliste](../host/LichiiGamepad/bill-of-materials.json) ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-31-zweites-board-in-der-stückliste)).
+
+Ergebnis nach [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145), mit Urteil, welches Board in den Alltag geht. Ein Board kommt erst in die Stückliste, wenn es geprüft ist ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Kanal und Region sind entschieden ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)). Ruckelt das Mini trotz neuer Kopplung, gibt es dafür ein neues Ticket. Läuft das Mini, ist das für Toffee eine Rückmeldung zu einem ungetesteten Board. Gepostet wird sie erst nach Freigabe.
 
 ## Danach
 

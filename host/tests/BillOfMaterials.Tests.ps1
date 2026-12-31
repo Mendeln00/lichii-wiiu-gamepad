@@ -41,7 +41,7 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         # App, toffee-cli and firmware come from one release (bridge/README.md).
         @($bom.Bridge.Sha256.Keys) | Should -Contain "toffee-cli-v$($bom.Bridge.TestedVersion)-windows-x64.exe"
         @($bom.Bridge.Sha256.Values) | ForEach-Object { $_ | Should -Match '^[0-9a-f]{64}$' }
-        $bom.Boards | Should -Be @('Waveshare ESP32-C5-Zero')
+        $bom.Boards | Should -Be @('Waveshare ESP32-C5-Zero', 'Waveshare ESP32-C5-MINI-KIT-U')
     }
 
     It 'reads the display driver: one ZIP of a GitHub release' {

@@ -16,7 +16,7 @@ After that, [When something does not work](#when-something-does-not-work), [Feed
 | What | Note |
 | --- | --- |
 | Wii U GamePad | charged. You don't need a Wii U. |
-| Board Waveshare ESP32-C5-Zero | the only tested board. Other ESP32-C5 boards are not tested yet ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
+| Board Waveshare ESP32-C5-Zero or ESP32-C5-MINI-KIT-U | the two tested boards, other ESP32-C5 boards are not tested. The MINI-KIT-U ([report](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256), German) has no antenna of its own: attach one to its connector (IPEX) **before** you plug the board in. |
 | USB **data** cable for the board | Some cables only charge and carry no data. |
 | PC with Windows 10 or 11, 64-bit | with a free USB port and internet access. You need admin rights or the password of an admin. |
 | [Lichii](https://github.com/zortos293/Lichii) build 596 or later | tested with build 861. You install it yourself, from its official source. |
@@ -116,7 +116,7 @@ If that does not help, [report it](#feedback).
 
 ### Use an external antenna
 
-The ESP32-C5-Zero has a connector (IPEX) for an antenna. To use it:
+The ESP32-C5-MINI-KIT-U always uses the antenna at its connector, there is nothing to switch. The ESP32-C5-Zero has an antenna of its own and a connector (IPEX) for another one. To use that one:
 
 1. Switch the GamePad off, unplug the board, attach the antenna and plug the board in again.
 2. In PowerShell, with the [module loaded](#without-the-program-in-powershell):

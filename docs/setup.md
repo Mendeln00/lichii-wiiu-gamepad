@@ -19,7 +19,7 @@ Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows�
 | Windows | 10 oder 11, 64 Bit | |
 | Lichii | Build 596, geprüft mit 861 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
 | Toffee | v3.0.0, geprüft mit dem [Toffee‑Build](#toffee-aktuell-halten) der Stückliste | Ältere Releases haben Fehler bei Ton, Bild und Gyro und erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
-| Board | Waveshare ESP32‑C5‑Zero | Andere sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
+| Board | Waveshare ESP32‑C5‑Zero oder ESP32‑C5‑MINI‑KIT‑U | Andere sind nicht geprüft. Das MINI‑KIT‑U ([Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256)) braucht eine Antenne am IPEX‑Anschluss, bevor es Strom bekommt. |
 
 Die geprüfte Kombination steht in der Stückliste [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json). Eine Wii U, Apollo und VB‑CABLE brauchst du nicht.
 
@@ -136,7 +136,7 @@ Ein ganz neues Release ist vielleicht noch nicht am GamePad geprüft. Welches es
 
 ### Antenne wählen
 
-Das ESP32‑C5‑Zero hat neben der eigenen Antenne einen Anschluss (IPEX) für eine externe. So schaltest du um:
+Das ESP32‑C5‑MINI‑KIT‑U funkt immer über die Antenne am Anschluss, dort gibt es nichts umzuschalten. Das ESP32‑C5‑Zero hat neben der eigenen Antenne einen Anschluss (IPEX) für eine externe. So schaltest du um:
 
 1. Das GamePad ausschalten, das Board abziehen, die Antenne anschließen und das Board wieder anstecken.
 2. In PowerShell, mit [geladenem Modul](#modul-laden-und-pc-prüfen):

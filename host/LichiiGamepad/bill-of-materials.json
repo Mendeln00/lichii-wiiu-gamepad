@@ -48,6 +48,7 @@
     }
   },
   "boards": [
-    "Waveshare ESP32-C5-Zero"
+    "Waveshare ESP32-C5-Zero",
+    "Waveshare ESP32-C5-MINI-KIT-U"
   ]
 }
