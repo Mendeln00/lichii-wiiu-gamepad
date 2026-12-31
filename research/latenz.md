@@ -20,22 +20,22 @@ Erreichbar sind nach unserer Rechnung **22 bis 30 ms weniger**, bei Spielen mit 
 
 **Latenz und Reichweite gehen nur zum Teil Hand in Hand.** Die großen Blöcke der Latenz hängen nicht am Funk, besserer Empfang verkürzt sie nicht. Umgekehrt verlängert das Leeren der Schlange die Reichweite nicht. Gemeinsam helfen kleinere Bilder, eine bessere Antenne und Vorrang im Funk, vor allem gegen Ruckler. Gegeneinander arbeitet der Satellit im Heimnetz. Tabelle [unten](#latenz-und-reichweite-zusammen).
 
-| Rang | Weg | Spart etwa | Aufwand | Größter Nachteil | Lösung |
-| --- | --- | --- | --- | --- | --- |
-| 1 | [Fenster von 3 auf 2](#fenster-von-3-auf-2) (Toffee, PC) | 15 bis 16 ms | sehr klein, eine Zahl | mehr Haltebilder bei USB‑Aussetzern | zählen, bei Häufung zurück auf 3 |
-| 2 | [Jede Eingabe sofort weiterleiten](#jede-eingabe-sofort-weiterleiten) (Firmware) | 8 ms im Mittel, bis 16, nur Eingabe | klein | mehr Last auf USB, rund 27 KB/s | nur weiterleiten, wenn USB frei ist |
-| 3 | [Takt an die Slots koppeln](#takt-an-die-slots-koppeln) (Toffee, PC) | statt Rang 1: 20 bis 27 ms | mittel | kaum Reserve, ein Aussetzer kostet sofort ein Bild, 1 bis 4 fps weniger | Reserve wächst nach jedem Fehltreffer |
-| 4 | [Aufnehmen, umrechnen, encodieren ohne Wartezeit](#ohne-wartezeit-durch-die-stufen) (Toffee, PC) | 2 bis 11 ms zusätzlich | mittel, zusammen mit Rang 3 | Umbau an drei Stellen | Vorlage gibt es als Patch |
-| 5 | [Nachfrist und Durchreichen am Board](#nachfrist-und-durchreichen) (Firmware) | 5 bis 11 ms | mittel bis groß | Verhalten des GamePads ungeprüft | erst 1, dann 5 ms, Recovery Requests zählen |
-| 6 | [Mailbox statt FIFO](#mailbox-statt-fifo) (Host‑Modul) | 0 bis 33 ms, nur Spiele mit 60 fps | sehr klein | Grafiktreiber muss es können | Lichii fällt von selbst auf FIFO zurück |
-| 7 | [Spielanzeige mit 120 Hz](#spielanzeige-mit-120-hz) (Host‑Modul) | 4 ms im Mittel, bis 8 | klein | etwas mehr Last für die Grafikkarte | abschaltbar lassen |
-| 8 | [Schnellerer Encoder](#schnellerer-encoder) (Toffee, PC) | 2 bis 3 ms, Spitzen 10 bis 18 | klein | etwas gröberes Bild oder mehr Daten | am GamePad vergleichen |
-| 9 | [Kleinere Bilder](#kleinere-bilder) (Toffee, PC) | bis 7 ms, erst nach Rang 1 oder 3 | klein | gröberes Bild | nur bei Bewegung oder schwachem Funk |
-| 10 | Vorrang [am PC](#vorrang) und [im Funk](#vorrang-im-funk) | Spitzen, im Mittel wenig | klein | kann dem Spiel Rechenzeit nehmen | nur kurze Threads anheben |
-| 11 | [Bild direkt aus Lichii](#bild-direkt-aus-lichii) | 8 bis 10 ms | groß, zwei Projekte | Lizenz und Pflege | erst nach Rang 1 bis 5 |
-| 12 | [Schnellere Hardware](#andere-hardware) | bis 10 ms, erst nach Rang 1 oder 3 | sehr groß | eigenes Board, eigene Firmware | Rang 5 bringt fast dasselbe |
+| Rang | Ticket | Weg | Spart etwa | Aufwand | Größter Nachteil | Lösung |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | [#259][i259] | [Fenster von 3 auf 2](#fenster-von-3-auf-2) (Toffee, PC) | 15 bis 16 ms | sehr klein, eine Zahl | mehr Haltebilder bei USB‑Aussetzern | zählen, bei Häufung zurück auf 3 |
+| 2 | [#260][i260] | [Jede Eingabe sofort weiterleiten](#jede-eingabe-sofort-weiterleiten) (Firmware) | 8 ms im Mittel, bis 16, nur Eingabe | klein | mehr Last auf USB, rund 27 KB/s | nur weiterleiten, wenn USB frei ist |
+| 3 | [#261][i261] | [Takt an die Slots koppeln](#takt-an-die-slots-koppeln) (Toffee, PC) | statt Rang 1: 20 bis 27 ms | mittel | kaum Reserve, ein Aussetzer kostet sofort ein Bild, 1 bis 4 fps weniger | Reserve wächst nach jedem Fehltreffer |
+| 4 | [#262][i262] | [Aufnehmen, umrechnen, encodieren ohne Wartezeit](#ohne-wartezeit-durch-die-stufen) (Toffee, PC) | 2 bis 11 ms zusätzlich | mittel, zusammen mit Rang 3 | Umbau an drei Stellen | Vorlage gibt es als Patch |
+| 5 | [#263][i263] | [Nachfrist und Durchreichen am Board](#nachfrist-und-durchreichen) (Firmware) | 5 bis 11 ms | mittel bis groß | Verhalten des GamePads ungeprüft | erst 1, dann 5 ms, Recovery Requests zählen |
+| 6 | [#264][i264] | [Mailbox statt FIFO](#mailbox-statt-fifo) (Host‑Modul) | 0 bis 33 ms, nur Spiele mit 60 fps | sehr klein | Grafiktreiber muss es können | Lichii fällt von selbst auf FIFO zurück |
+| 7 | [#264][i264] | [Spielanzeige mit 120 Hz](#spielanzeige-mit-120-hz) (Host‑Modul) | 4 ms im Mittel, bis 8 | klein | etwas mehr Last für die Grafikkarte | abschaltbar lassen |
+| 8 | [#264][i264] | [Schnellerer Encoder](#schnellerer-encoder) (Toffee, PC) | 2 bis 3 ms, Spitzen 10 bis 18 | klein | etwas gröberes Bild oder mehr Daten | am GamePad vergleichen |
+| 9 | [#264][i264] | [Kleinere Bilder](#kleinere-bilder) (Toffee, PC) | bis 7 ms, erst nach Rang 1 oder 3 | klein | gröberes Bild | nur bei Bewegung oder schwachem Funk |
+| 10 | [#264][i264] | Vorrang [am PC](#vorrang) und [im Funk](#vorrang-im-funk) | Spitzen, im Mittel wenig | klein | kann dem Spiel Rechenzeit nehmen | nur kurze Threads anheben |
+| 11 | [#264][i264] | [Bild direkt aus Lichii](#bild-direkt-aus-lichii) | 8 bis 10 ms | groß, zwei Projekte | Lizenz und Pflege | erst nach Rang 1 bis 5 |
+| 12 | – | [Schnellere Hardware](#andere-hardware) | bis 10 ms, erst nach Rang 1 oder 3 | sehr groß | eigenes Board, eigene Firmware | Rang 5 bringt fast dasselbe |
 
-Die Werte lassen sich nicht einfach addieren: Rang 3 ersetzt Rang 1, und Rang 5, 9 und 12 greifen am selben Stück an. **Toffee zu ersetzen lohnt sich nicht** ([Begründung](#toffee-ersetzen)).
+Die Werte lassen sich nicht einfach addieren: Rang 3 ersetzt Rang 1, und Rang 5, 9 und 12 greifen am selben Stück an. **Toffee zu ersetzen lohnt sich nicht** ([Begründung](#toffee-ersetzen)). Rang 12 wird nicht verfolgt (Entscheidung des Maintainers vom 2026‑12‑31).
 
 ## Wo die Zeit heute bleibt
 
@@ -313,7 +313,7 @@ Alles (Schluss). Der gemeinsame Nenner heißt: **weniger Daten je Bild.** Das ve
 | 5 | **Bild an den Empfang anpassen** | [#253][i253], PR an Toffee | dort beschrieben; Latenz zusätzlich mitmessen |
 | 6 | Nur wenn es dann noch stört: Durchreichen am Board, Bild direkt aus Lichii, schnellere Hardware | Toffee, Lichii | eigene Entscheidung nach Stufe 5 |
 
-An Lichii geht bis Stufe 5 kein PR. Stufe 0 entscheidet den Rest: Zeigt die Aufzeichnung keine 25 bis 30 ms Warten vor dem Funk, stimmt das Modell nicht, und die Reihenfolge ist neu zu prüfen. [#251][i251] und [#252][i252] sind davon unabhängig.
+An Lichii geht bis Stufe 5 kein PR. Stufe 0 entscheidet den Rest: Zeigt die Aufzeichnung keine 25 bis 30 ms Warten vor dem Funk, stimmt das Modell nicht, und die Reihenfolge ist neu zu prüfen. [#251][i251] und [#252][i252] sind davon unabhängig. Die Messung aus Stufe 0 gehört zu [#259][i259], die Aufnahme der Eingabe zu [#260][i260].
 
 ## Offene Punkte
 
@@ -329,6 +329,12 @@ An Lichii geht bis Stufe 5 kein PR. Stufe 0 entscheidet den Rest: Zeigt die Aufz
 
 [i251]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/251
 [i255]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/255
+[i259]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/259
+[i260]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/260
+[i261]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/261
+[i262]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/262
+[i263]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/263
+[i264]: https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/264
 [l-vsync]: https://github.com/zortos293/Lichii/blob/a573d12a30a4e3f0cd5746f30ffe47c7fd1811ac/src/common/settings.h#L384-L390
 [t-cap]: https://github.com/Mendeln00/toffee_wiiu/blob/ee2f6ad3864bf86c3073828fafa3ce68d935b3ca/src/video/native_capture.cpp#L333-L343
 [t-read]: https://github.com/Mendeln00/toffee_wiiu/blob/ee2f6ad3864bf86c3073828fafa3ce68d935b3ca/src/video/native_capture.cpp#L265-L292
