@@ -459,7 +459,7 @@ Mit der eigenen Firmware auf dem Mini **die Einrichtung nicht starten**, solange
 
 Prüfen, am selben Platz wie das C5‑Zero:
 
-- [x] Spielauswahl, Bild und Ton am GamePad, Tasten, Sticks und Touch im Spiel. Stand 2026‑12‑31: alles in Ordnung. (beobachtet)
+- [x] Spielauswahl, Bild und Ton am GamePad, Tasten, Sticks und Touch im Spiel. Stand 2026‑12‑31: alles in Ordnung, auch das Gyro, mit beiden Firmwares gleich. (beobachtet)
 - [x] Im `watcher.log` steht „This bridge cannot switch its antenna“. Das ist hier richtig, auch mit `antenna = external` in Toffees `config.ini`: Ohne `CONFIG_ZERO_BOARD` übergeht die Firmware die Wahl. (beobachtet)
 - [x] Helligkeit wie am C5‑Zero. (beobachtet)
 - [x] Nach Aus und An des GamePads verbindet es sich von selbst. Stand 2026‑12‑31: dreimal, das Bild kam jedes Mal zurück. (beobachtet)
@@ -476,7 +476,7 @@ Vergleich, beide Boards mit Toffee `v3.0.0-lichii.2` und externer Antenne:
 | Punkt | C5‑Zero, Release‑Firmware | Mini, eigene Firmware | Mini, Release‑Firmware |
 | --- | --- | --- | --- |
 | Windows zeigt | „Serielles USB‑Gerät (COM3)“, `303A:1001` | „Serielles USB‑Gerät (COM4)“, `303A:1001` | wie links |
-| Bild, Ton, Eingaben | da | da | Bild da, Ton und Eingaben nicht eigens geprüft |
+| Bild, Ton, Eingaben | da | da | da |
 | Nach Aus und An | verbindet sich von selbst | verbindet sich von selbst | verbindet sich von selbst, auch nach Ab‑ und Anstecken |
 | Bildrate, Recovery Requests | 58,3–59,7 fps, 2–3 je Sitzung (drei Sitzungen, 79 s bis 16 min) | 57–60 fps, 3 in 5 min am Platz; direkt nach dem Koppeln rund 750 in 38 s, siehe unten | 56–57 fps, 5 in 3 min, davon 3 bei 4 m mit Wand |
 | RSSI beim Verbinden, 1 m | −50, −52 und −51 dBm, Rauschen −91 dBm | −58, −55 und −57 dBm, Rauschen −96 dBm | −48, −52 und −52 dBm, Rauschen −96 dBm |
@@ -502,7 +502,7 @@ Zum Lauf mit eigener Firmware, 2026‑12‑31:
 - **RSSI:** Mit der eigenen Firmware meldete das Mini rund 6 dB weniger als das C5‑Zero, im zweiten Lauf gleich viel. (beobachtet) Der Unterschied kommt vermutlich von Lage und Haltung des GamePads. (Schluss)
 - **Latenz:** 76,2 ± 5,1 ms (240 Bilder je Sekunde) und 73,3 ± 3,6 ms (60 Bilder je Sekunde). Im zweiten Video schob sich das Spiel zweimal für zwei Bilder vor das Messfeld, die Auswertung hielt das für den Wechsel. Zählt nur der Wechsel, der bleibt, sind es 80 ± 4 und 76 ± 2 ms, beim C5‑Zero unverändert 90. (beobachtet) Der Abstand ist kleiner als ein Bild (17 ms) und kann an der Bildaufnahme am PC liegen, das Mini gilt darum nur als „nicht langsamer“. (Schluss)
 - **Direkt nach dem Koppeln** kam das Mini am Platz 38 s lang mit dem Senden nicht nach: rund 750 Recovery Requests, 6300 abgewiesene Sendungen, `errno=12`. Es löste sich von selbst. In der Zeit lief eine Kopie vom Handy über WLAN. Nach dem Neustart des Boards blieb dieselbe Kopie ohne abgewiesene Sendung. (beobachtet)
-  - Nach dem Koppeln hat die Firmware nur rund 34 statt 59 KB freien Speicher, bis das Board neu startet. Das steht genauso in Logs des C5‑Zero vom 2026‑12‑22, 12‑25 und 12‑26, liegt also nicht am Mini. (beobachtet) Dass der knappe Speicher den Stau verschlimmert hat, ist naheliegend, aber nicht geprüft. (Schluss)
+  - Nach dem Koppeln hat die Firmware nur rund 34 statt 59 KB freien Speicher, bis das Board neu startet. Das steht genauso in Logs des C5‑Zero vom 2026‑12‑22, 12‑25 und 12‑26, liegt also nicht am Mini. (beobachtet) Die Ursache steht in [#257](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/257). Dass der knappe Speicher den Stau verschlimmert hat, ist naheliegend, aber nicht geprüft. (Schluss)
   - **Darum nach dem Koppeln das GamePad einmal für eine Minute ausschalten.** Das Board startet dann von selbst neu.
 
 **Urteil:** Das Mini taugt mit der Release‑Firmware als Brücke und reichte in diesem Versuch durch eine Wand weiter als das C5‑Zero. Es steht seit 2026‑12‑31 neben dem C5‑Zero in der [Stückliste](../host/LichiiGamepad/bill-of-materials.json) ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-31-zweites-board-in-der-stückliste)).
