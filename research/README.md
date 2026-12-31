@@ -17,6 +17,7 @@ Jede Notiz nennt oben ihren Stand und ihre Quellen. Ältere Notizen beschreiben 
 | [funkregion-und-kanal.md](funkregion-und-kanal.md) | Funkregion und 5‑GHz‑Kanal der Brücke | #30, #98 |
 | [antenne-umschalten.md](antenne-umschalten.md) | Antenne des C5‑Zero ohne eigenen Build umschalten | #185 |
 | [reichweite.md](reichweite.md) | Reichweite zwischen Brücke und GamePad vergrößern: alle Wege, Nachteile und Lösungen, für die Zeit nach 1.0 | #251 bis #255, #185, #98 |
+| [latenz.md](latenz.md) | Verzögerung vom Tastendruck bis zum Bild: wo die Zeit bleibt, alle Wege dagegen, auch eigene Firmware und Ersatz für Toffee | #251 bis #255, #190 |
 | [dsu-release.md](dsu-release.md) | Wie Lichii Eingaben loslässt, wenn der DSU‑Server wegfällt | #68 |
 
 ## Lichii und Windows
@@ -64,3 +65,5 @@ Alles in [`tools/`](tools/). Die PowerShell‑Skripte erklären sich mit `Get-He
 | `Show-LatencyFlash.ps1` | Schaltet auf Monitor und Spielanzeige gleichzeitig ein Feld um, um die Latenz zu filmen | #190 |
 | `toffee_latency_video.py` | Misst die Latenz aus so einem Handyvideo | #190 |
 | `toffee_refresh_probe.py` | Lässt Toffees Encoder ein Funkpaket verlieren und zeigt, ob das Bild heilt | #190 |
+| `toffee_queue_latency.py` | Misst aus den Sitzungslogs, wie lange ein Bild zwischen Encoder und Funk wartet, und rechnet andere Regeln für die Warteschlange durch | – |
+| `toffee_pipeline_model.py` | Modell vom Bild auf der Spielanzeige bis zum Funk: was Takt, Fenster, Nachfrist und 120 Hz bringen würden | – |
