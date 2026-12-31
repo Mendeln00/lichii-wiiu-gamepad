@@ -421,7 +421,7 @@ Die Release‑Firmware ist für das C5‑Zero gebaut. Sie schaltet über GPIO26 
 Was der [Schaltplan](https://github.com/waveshareteam/ESP32-C5-MINI-KIT/blob/main/schematic/ESP32-C5-MINI-KIT.pdf) dazu sagt:
 
 - Der USB‑C‑Anschluss geht direkt an den Chip, ohne Seriell‑Wandler. Es gibt nur diesen einen. (belegt)
-- GPIO26 führt nur auf Stift 20 am Rand, nicht an eine Antenne. (belegt) **Die Release‑Firmware könnte also auch laufen**, sie schaltet dort einen freien Stift. (Schluss) Stimmt das, braucht das Mini keine eigene Firmware, und die Einrichtung könnte es flashen wie das C5‑Zero. Das prüft der zweite Lauf.
+- GPIO26 führt nur auf Stift 20 am Rand, nicht an eine Antenne. (belegt) **Die Release‑Firmware läuft darum auch auf dem Mini**, sie schaltet dort einen freien Stift. (beobachtet am 2026‑12‑31, zweiter Lauf) Das Mini braucht also keine eigene Firmware. Die Einrichtung könnte es flashen wie das C5‑Zero, das ist noch nicht ausprobiert. (Schluss)
 
 Vorher, ohne Mini:
 
@@ -455,7 +455,7 @@ Flashen und koppeln:
    `flash_id` muss einen ESP32‑C5 ab Revision v1.0 mit 4 MB zeigen und eine andere MAC‑Adresse als das C5‑Zero. Eine ältere Revision startet diese Firmware nicht.
 5. Bei Windows ab‑ und wieder anmelden, das startet den Wächter. Im Startmenü „Wii U GamePad koppeln“ öffnen, SYNC am GamePad drücken und die vier Symbole eingeben. Die Kopplung mit dem C5‑Zero ist danach vermutlich weg.
 
-Bis F fertig ist, **die Einrichtung nicht starten**, solange das Mini steckt: Sie flasht bei einer neuen Toffee‑Version die Firmware des C5‑Zero.
+Mit der eigenen Firmware auf dem Mini **die Einrichtung nicht starten**, solange es steckt: Sie flasht bei einer neuen Toffee‑Version die Release‑Firmware. Seit dem zweiten Lauf hat das Mini ohnehin die Release‑Firmware.
 
 Prüfen, am selben Platz wie das C5‑Zero:
 
@@ -463,11 +463,11 @@ Prüfen, am selben Platz wie das C5‑Zero:
 - [x] Im `watcher.log` steht „This bridge cannot switch its antenna“. Das ist hier richtig, auch mit `antenna = external` in Toffees `config.ini`: Ohne `CONFIG_ZERO_BOARD` übergeht die Firmware die Wahl. (beobachtet)
 - [x] Helligkeit wie am C5‑Zero. (beobachtet)
 - [x] Nach Aus und An des GamePads verbindet es sich von selbst. Stand 2026‑12‑31: dreimal, das Bild kam jedes Mal zurück. (beobachtet)
-- [ ] Nach Ab‑ und Anstecken des Boards verbindet es sich von selbst.
+- [x] Nach Ab‑ und Anstecken des Boards verbindet es sich von selbst. Stand 2026‑12‑31, mit der Release‑Firmware: Bild 20 s nach dem Abziehen zurück, das Spiel lief weiter. (beobachtet)
 - [x] Latenz wie am C5‑Zero mit [`Show-LatencyFlash.ps1`](../research/toffee-local-build.md#latenz-der-stufen-vergleichen) und einem Handyvideo, 60 Bilder je Sekunde, 30 s, hochkant, GamePad unter dem Monitor. Die Warnung der Auswertung zur Höhe gilt hochkant nicht, der Sensor liest dann quer zum Bild. (Schluss)
 - [x] Reichweite: dasselbe Spiel, das Board an derselben Stelle, dieselben vier Halte, je 60 s mit Uhrzeit.
 - [x] RSSI mit `research\tools\Measure-ToffeeSession.ps1`: GamePad 1 m vor dem Board, dreimal aus und an, denn die Brücke schreibt ihn nur beim Verbinden.
-- [ ] **Zweiter Lauf mit der Release‑Firmware:** wie Punkt 2 bis 4, aber mit dem Inhalt von `toffee-v3.0.0-lichii.2-firmware.zip` aus `%LOCALAPPDATA%\LichiiGamepad\Toffee\3.0.0-lichii.2`. Die Kopplung bleibt dabei vermutlich. Verbindet sich das GamePad, und sind Bildrate, RSSI und Reichweite gleich?
+- [x] **Zweiter Lauf mit der Release‑Firmware:** wie Punkt 2 bis 4, aber mit dem Inhalt von `toffee-v3.0.0-lichii.2-firmware.zip` aus `%LOCALAPPDATA%\LichiiGamepad\Toffee\3.0.0-lichii.2`. Die Kopplung bleibt dabei erhalten. Stand 2026‑12‑31: Das GamePad verbindet sich ohne neues Koppeln, Bildrate und RSSI sind in Ordnung. Latenz und Halte ab 6 m sind mit dieser Firmware nicht gemessen. (beobachtet)
 - [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) fürs Mini, mit der Firmware, die am Ende drauf ist.
 - [ ] Danach das Mini abziehen, das C5‑Zero anstecken und neu koppeln, wenn es im Alltag bleibt.
 
@@ -475,14 +475,15 @@ Vergleich, beide Boards mit Toffee `v3.0.0-lichii.2` und externer Antenne:
 
 | Punkt | C5‑Zero, Release‑Firmware | Mini, eigene Firmware | Mini, Release‑Firmware |
 | --- | --- | --- | --- |
-| Windows zeigt | „Serielles USB‑Gerät (COM3)“, `303A:1001` | „Serielles USB‑Gerät (COM4)“, `303A:1001` | offen |
-| Bild, Ton, Eingaben | da | da | offen |
-| Nach Aus und An | verbindet sich von selbst | verbindet sich von selbst | offen |
-| Bildrate, Recovery Requests | 58,3–59,7 fps, 2–3 je Sitzung (drei Sitzungen, 79 s bis 16 min) | 57–60 fps, 3 in 5 min am Platz; direkt nach dem Koppeln rund 750 in 38 s, siehe unten | offen |
-| RSSI beim Verbinden, 1 m | −50, −52 und −51 dBm, Rauschen −91 dBm | −58, −55 und −57 dBm, Rauschen −96 dBm | offen |
-| Latenz, Handyvideo | 90 ms | 73–80 ms | offen |
-| Reichweite durch eine Wand | 6 m gut, bei 8 m Abriss | 10 m mit Rucklern, Hängern und Blöcken, Abriss hinter der zweiten Wand | offen |
-| Recovery Requests bei 2 und 6 m | 0 und 44 je 60 s | 0 und 6 je 60 s | offen |
+| Windows zeigt | „Serielles USB‑Gerät (COM3)“, `303A:1001` | „Serielles USB‑Gerät (COM4)“, `303A:1001` | wie links |
+| Bild, Ton, Eingaben | da | da | Bild da, Ton und Eingaben nicht eigens geprüft |
+| Nach Aus und An | verbindet sich von selbst | verbindet sich von selbst | verbindet sich von selbst, auch nach Ab‑ und Anstecken |
+| Bildrate, Recovery Requests | 58,3–59,7 fps, 2–3 je Sitzung (drei Sitzungen, 79 s bis 16 min) | 57–60 fps, 3 in 5 min am Platz; direkt nach dem Koppeln rund 750 in 38 s, siehe unten | 56–57 fps, 5 in 3 min, davon 3 bei 4 m mit Wand |
+| RSSI beim Verbinden, 1 m | −50, −52 und −51 dBm, Rauschen −91 dBm | −58, −55 und −57 dBm, Rauschen −96 dBm | −48, −52 und −52 dBm, Rauschen −96 dBm |
+| Latenz, Handyvideo | 90 ms | 73–80 ms | nicht gemessen |
+| Reichweite durch eine Wand | 6 m gut, bei 8 m Abriss | 10 m mit Rucklern, Hängern und Blöcken, Abriss hinter der zweiten Wand | 4 m gut, ein Ruckler; weiter nicht gemessen |
+| Recovery Requests bei 4 m, eine Wand | 15 in 60 s | nicht gemessen | 3 in 60 s |
+| Recovery Requests bei 6 m, eine Wand | 44 in 60 s | 6 in 60 s | nicht gemessen |
 
 Zum Lauf mit eigener Firmware, 2026‑12‑31:
 
@@ -498,11 +499,13 @@ Zum Lauf mit eigener Firmware, 2026‑12‑31:
   | hinter der zweiten Wand | Bild weg | 66 in den letzten Sekunden, dann Abriss |
 
   Nach dem Abriss kam das GamePad nach 5 s von selbst zurück. Das ist ein Durchgang je Board, kleine Unterschiede in Weg und Haltung stecken mit drin.
-- **RSSI:** Das Mini meldet rund 6 dB weniger, aber auch rund 5 dB weniger Rauschen. Der Abstand zum Rauschen ist bei beiden etwa 40 dB. (beobachtet)
+- **RSSI:** Mit der eigenen Firmware meldete das Mini rund 6 dB weniger als das C5‑Zero, im zweiten Lauf gleich viel. (beobachtet) Der Unterschied kommt vermutlich von Lage und Haltung des GamePads. (Schluss)
 - **Latenz:** 76,2 ± 5,1 ms (240 Bilder je Sekunde) und 73,3 ± 3,6 ms (60 Bilder je Sekunde). Im zweiten Video schob sich das Spiel zweimal für zwei Bilder vor das Messfeld, die Auswertung hielt das für den Wechsel. Zählt nur der Wechsel, der bleibt, sind es 80 ± 4 und 76 ± 2 ms, beim C5‑Zero unverändert 90. (beobachtet) Der Abstand ist kleiner als ein Bild (17 ms) und kann an der Bildaufnahme am PC liegen, das Mini gilt darum nur als „nicht langsamer“. (Schluss)
 - **Direkt nach dem Koppeln** kam das Mini am Platz 38 s lang mit dem Senden nicht nach: rund 750 Recovery Requests, 6300 abgewiesene Sendungen, `errno=12`. Es löste sich von selbst. In der Zeit lief eine Kopie vom Handy über WLAN. Nach dem Neustart des Boards blieb dieselbe Kopie ohne abgewiesene Sendung. (beobachtet)
   - Nach dem Koppeln hat die Firmware nur rund 34 statt 59 KB freien Speicher, bis das Board neu startet. Das steht genauso in Logs des C5‑Zero vom 2026‑12‑22, 12‑25 und 12‑26, liegt also nicht am Mini. (beobachtet) Dass der knappe Speicher den Stau verschlimmert hat, ist naheliegend, aber nicht geprüft. (Schluss)
   - **Darum nach dem Koppeln das GamePad einmal für eine Minute ausschalten.** Das Board startet dann von selbst neu.
+
+**Urteil:** Das Mini taugt mit der Release‑Firmware als Brücke und reichte in diesem Versuch durch eine Wand weiter als das C5‑Zero. Ob es in die Stückliste kommt und in den Alltag geht, entscheidet [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145).
 
 Ergebnis nach [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145), mit Urteil, welches Board in den Alltag geht. Ein Board kommt erst in die Stückliste, wenn es geprüft ist ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Kanal und Region sind entschieden ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)). Ruckelt das Mini trotz neuer Kopplung, gibt es dafür ein neues Ticket. Läuft das Mini, ist das für Toffee eine Rückmeldung zu einem ungetesteten Board. Gepostet wird sie erst nach Freigabe.
 
