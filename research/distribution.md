@@ -1,6 +1,6 @@
 # Verbreitung der fertigen Lösung
 
-Stand: 2026-12-02. Am 2026‑12‑09 nachgetragen: die Antwort von FxSound, die Prüfung der Lizenzen von `fxvad` gegen SignPaths Bedingungen und die Anfrage an SignPath. Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
+Stand: 2026-12-02. Am 2026‑12‑09 nachgetragen: die Antwort von FxSound, die Prüfung der Lizenzen von `fxvad` gegen SignPaths Bedingungen und die Anfrage an SignPath. Am 2026‑12‑11: wann die Tester‑Vorschau kommt (Abschnitt 8). Am 2026‑12‑14: das Format der Stückliste (Abschnitt 3). Am 2026‑12‑15: die Antwort von SignPath und die Folge für 1.0 (Abschnitte 5, 6 und 8), dazu das Erscheinen der Tester‑Vorschau (Abschnitt 8). Am 2026‑12‑19: v0.2.0 mit dem Programm der Einrichtung (Abschnitt 8). Frage: Wie kommt die fertige Lösung zu den Nutzern? In welcher Form, über welche Kanäle, mit welcher Signatur, und was folgt aus Lizenzen und Recht?
 
 Bezug: [ADR 0008](../docs/adr/0008-verbreitung-ueber-github-releases.md) (Entscheidung), [#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18) (Ein‑Klick‑Einrichtung), [#46](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/46) und [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) (Treiber von FxSound), [#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33) (Plattform der Brücke), [#16](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/16) (Abnahmetest Isolation).
 
@@ -21,16 +21,16 @@ Die Entscheidungen stehen in ADR 0008. Kurz:
 | Kanal | Nur GitHub Releases. Ein Spiegel liegt auf GitLab.com. |
 | Was im Release liegt | Nur eigener Code. Fremde Teile holt die Einrichtung aus ihrer offiziellen Quelle oder führt den Nutzer hin. |
 | Wie man weiß, was zusammenpasst | eine Stückliste je Release |
-| Signatur | SignPath Foundation, kostenlos für Open Source |
-| Tongerät | Treiber von FxSound, Mitliefern zugesagt am 08.12. Im signierten Setup verbietet der Wortlaut von SignPaths Bedingungen das Bündeln. Ein Teil des Treibers steht unter der MS‑LPL, und die ist keine OSI‑Lizenz (Abschnitt 6). Deshalb lädt die Einrichtung das Paket an einem festen Commit aus dem Repo von FxSound. SignPath ist gefragt, ob es auch gebündelt sein darf. Rückfall: VB‑CABLE von der Seite des Herstellers |
+| Signatur | SignPath Foundation, kostenlos für Open Source. Beantragt wird erst, wenn das Projekt bekannter ist. Bis dahin erscheinen alle Releases unsigniert, auch 1.0 ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)). |
+| Tongerät | Treiber von FxSound, Mitliefern zugesagt am 08.12. Im signierten Setup verbietet der Wortlaut von SignPaths Bedingungen das Bündeln. Ein Teil des Treibers steht unter der MS‑LPL, und die ist keine OSI‑Lizenz (Abschnitt 6). Deshalb lädt die Einrichtung das Paket an einem festen Commit aus dem Repo von FxSound. Ob es auch gebündelt sein darf, hat SignPath nicht beantwortet. Rückfall: VB‑CABLE von der Seite des Herstellers |
 | Hardware | Einkaufsliste, kein Verkauf |
 
 Was vor 1.0 noch zu tun ist:
 
-1. Den `header_key` aus dem Host‑Modul entfernen oder ersetzen (Abschnitt 6). Sonst kollidiert das Modul mit SignPaths Bedingungen.
-2. Klären, ob SignPath PowerShell‑Skripte signiert (am 2026‑12‑09 gefragt, Abschnitt 6) und welches Werkzeug das Setup baut (Abschnitt 5).
+1. ~~Den `header_key` aus dem Host‑Modul entfernen oder ersetzen (Abschnitt 6).~~ Erledigt mit [ADR 0009](../docs/adr/0009-host-modul-ohne-schluessel.md).
+2. Festlegen, welches Werkzeug das Setup baut (Abschnitt 5). Ob SignPath PowerShell‑Skripte signiert, klärt erst der Antrag nach 1.0 ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)).
 3. Die Plattform der Brücke festlegen ([#33](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/33)). Davon hängt ab, ob Apollo dabeibleibt.
-4. Die Antwort von SignPath zum Treiber von FxSound abwarten (Abschnitt 6). Bis dahin baut [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47) das Laden.
+4. ~~Die Antwort von SignPath zum Treiber von FxSound abwarten (Abschnitt 6).~~ SignPath hat geantwortet, ohne die Frage zu beantworten. Es bleibt beim Laden aus [#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47).
 
 ## 1. Woraus die fertige Lösung besteht
 
@@ -109,31 +109,46 @@ Was die Einrichtung am PC ändert, zeigt sie vorher als Liste. SignPath verlangt
 
 ### Stückliste
 
-Jedes Release nennt die geprüfte Kombination. `Test-LichiiGamepadHost` vergleicht damit, und das README zeigt sie als „Getestet mit“. Skizze, Format offen (Schluss):
+Jedes Release nennt die geprüfte Kombination. `Test-LichiiGamepadHost` vergleicht damit, und das README zeigt sie als „Getestet mit“.
+
+Festgelegt in [#151](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/151): eine Datei, [`host/LichiiGamepad/bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json). Sie liegt im Modul und kommt so mit ins Release. Gekürzt:
 
 ```json
 {
-  "release": "1.0.0",
-  "lichii": { "minBuild": 457, "testedBuild": 457 },
+  "lichii": { "minBuild": 596, "testedBuild": 596 },
   "bridge": {
-    "name": "toffee",
-    "version": "0.1.2",
-    "asset": "toffee-v0.1.2-windows-x64.exe",
-    "sha256": "<aus SHA256SUMS.txt>"
+    "name": "Toffee",
+    "repository": "Gavwalsh15/toffee_wiiu",
+    "minVersion": "0.2.0",
+    "testedVersion": "0.2.0",
+    "sha256": { "toffee-v0.2.0-windows-x64.exe": "<…>", "toffee-cli-v0.2.0-windows-x64.exe": "<…>", "toffee-v0.2.0-firmware.zip": "<…>" }
   },
-  "audio": {
-    "device": "<fxsound | vb-cable>",
-    "version": "<Treiberversion>",
-    "commit": "<Commit in fxsound-app, nur fxsound>",
-    "sha256": { "fxvad.inf": "<…>", "fxvad.sys": "<…>", "fxvadntamd64.cat": "<…>" }
-  },
-  "board": "Waveshare ESP32-C5-Zero"
+  "audio": { "device": "fxsound", "version": "14.1.0.0", "package": { "commit": "<…>", "sha256": { "…": "<…>" } }, "source": { "tag": "v14.1.0.0", "sha256": { "…": "<…>" } } },
+  "boards": [ "Waveshare ESP32-C5-Zero" ]
 }
 ```
+
+- **`lichii`**: kleinster und geprüfter Build als Zahl. Lichii trägt den Build als Dateiversion, etwa `build-596`, in `lichii.exe` und `eden-cli.exe`. (gemessen an Build 457 und 596)
+- **`bridge`**: kleinste und geprüfte Version von Toffee, dazu die Dateien des geprüften Releases mit SHA‑256 aus Toffees `SHA256SUMS.txt`. App, `toffee-cli` und Firmware stammen aus einem Release (`bridge/README.md`), deshalb trägt jeder Dateiname die geprüfte Version. `toffee-cli` trägt die Version als Dateiversion, etwa `0.2.0` ([windows.rc.in][tf-rc], [ProjectVersion.cmake][tf-version]). (belegt, gemessen an v0.2.0)
+- **`audio`**: das Treiberpaket am Commit in fxsound‑app und der Quellcode am Tag in fxsound‑driver, jeweils mit den SHA‑256 der Dateien ([#47](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/47)). Für die INF ist das die Prüfsumme der Fassung mit CRLF.
+- **`boards`**: die geprüften Boards. Das Mini kommt erst nach [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145) dazu (ADR 0006).
+- **Keine Release‑Nummer**: Die Version des Releases ist `ModuleVersion` des Moduls. Die Stückliste liegt im Modul, eine zweite Angabe könnte davon abweichen.
+
+`Test-LichiiGamepadHost` vergleicht damit (Schluss aus dem Code):
+
+| Prüfung | Fail | Warn |
+| --- | --- | --- |
+| `lichii-build` | unter `minBuild` | anderer Build als `testedBuild`, oder kein Build lesbar |
+| `toffee-version` | unter `minVersion` | andere Version als `testedVersion`, eine Vorab‑ oder eigene Version (`0.2.0-dev`), kein `toffee-cli` gefunden oder keine Version lesbar |
+| `audio-device-version` | – | anderer Treiber als `audio.version` |
+
+`toffee-cli` sucht die Prüfung dort, wo der Wächter es startet, sonst im `PATH`. Die Firmware am Board prüft sie nicht, dafür müsste sie den COM‑Port öffnen. Ein Test hält die Zeile „Getestet mit“ im README und die Datei gleich.
 
 ### Diagnosepaket
 
 Ein Befehl packt die Diagnose, das Toffee‑Log (`%LOCALAPPDATA%\Toffee\Toffee\logs`, [setup.md][tf-setup]) und `eden_log.txt` zusammen. Er entfernt Schlüssel, Benutzernamen in Pfaden und Spielnamen. Das Paket hängt man an einen Bugreport. (Schluss)
+
+Gebaut in [#237](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/237), als Befehl und als Knopf im Fenster der Einrichtung: [docs/setup.md](../docs/setup.md#diagnosepaket).
 
 ### Doku und Einkaufsliste
 
@@ -153,6 +168,8 @@ Sie sind der einzige Kanal (ADR 0008). Ein Release enthält:
 - `SHA256SUMS.txt` und die Stückliste
 - einen Herkunftsnachweis je Datei. GitHubs Artifact Attestations belegen, aus welchem Workflow und Commit eine Datei stammt, prüfbar mit `gh attestation verify` ([GitHub Docs][gh-attest]). (belegt)
 
+Gebaut in [#152](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/152): ZIP, Stückliste, `SHA256SUMS.txt` und Herkunftsnachweis, das Setup erst mit 1.0. Ablauf in [docs/release.md](../docs/release.md).
+
 ### Spiegel auf GitLab.com
 
 - **Push aus der CI:**
@@ -163,6 +180,7 @@ Sie sind der einzige Kanal (ADR 0008). Ein Release enthält:
   - Projekt‑Tokens setzen auf GitLab.com Premium voraus ([GitLab: Project access tokens][gl-pat]). (belegt)
   - Releases über die API brauchen also einen persönlichen Token des Maintainers, mit kleinem Umfang und Ablaufdatum. (Schluss)
   - Ob die Dateien selbst in GitLabs Paketregister passen, ist offen.
+- **Umgesetzt** in [#154](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/154), 2026‑12‑15: Die CI pusht mit dem Token statt per Deploy‑Key, die Dateien liegen im Paketregister für generische Pakete. Ablauf in [docs/release.md](../docs/release.md), Abschnitt „Spiegel auf GitLab.com“.
 - **KI‑Hinweis:** GitLabs Nutzungsregeln verbieten, KI‑Ausgaben als rein menschlich auszugeben ([GitLab AUP][gl-aup]). (belegt) In den Nutzungsbedingungen und der AUP fand sich keine Regel gegen KI‑geschriebene Projekte. Ob GitLab anderswo eine hat: offen. Das README nennt den KI‑Anteil weiter offen.
 - **Rechtlicher Schutz:** GitLab ist eine US‑Firma mit eigenem DMCA‑Verfahren. Eine Sperre auf GitHub trifft den Spiegel nicht von selbst. (Schluss)
 
@@ -181,6 +199,7 @@ Sie sind der einzige Kanal (ADR 0008). Ein Release enthält:
 ### Ohne Signatur
 
 - **SmartScreen** warnt vor unsignierten Programmen. EV‑Zertifikate überspringen SmartScreen nicht mehr. Die Reputation wächst mit der Zeit ([SmartScreen reputation][ms-smartscreen]). (belegt)
+  - Am Test‑PC kam am 2026‑12‑25 keine Warnung: Die `.exe` von v0.3.0 lag auf einem Laufwerk mit exFAT. Es kennt keine benannten Datenströme, und dort speichert Windows die Markierung „aus dem Internet“. Die Datei trug keine. (gemessen) Dass die Warnung deshalb ausblieb, ist nicht gegengeprüft. (Schluss)
 - **Smart App Control** blockiert unsignierte Apps. Eine Ausnahme für einzelne Apps gibt es nicht. Wer es ausschaltet, bekommt es nur mit einem Zurücksetzen von Windows zurück ([Smart App Control FAQ][ms-sac]). (belegt)
 
 ### Wege
@@ -216,12 +235,13 @@ Alle Punkte aus den [SignPath‑Bedingungen][signpath]. (belegt)
   - keine Änderung an der Systemkonfiguration ohne Warnung
   - eine Deinstallation
 - **Reputation:** Für ausführbare Programme verlangt SignPath „a certain verifiable reputation“, ohne zu sagen, was das heißt.
+  - Die Antwort von SignPath an den Maintainer wird deutlicher (Abschnitt 6, „Anfrage an SignPath“): Das Programm ist für Projekte mit öffentlicher Sichtbarkeit und einer Community, belegt etwa durch Sterne, Forks, Mitwirkende, Erwähnungen von anderen oder Rückhalt durch Institutionen. Neue oder wenig bekannte Projekte lehnt SignPath in der Regel ab, auch bei gutem Code. (belegt durch die E‑Mail, nicht öffentlich)
 
 Was daraus folgt (Schluss):
 
-- Das erste Release, die Tester‑Vorschau, erscheint unsigniert. Danach erst der Antrag.
-- Der Satz zur Datenschutzerklärung stimmt heute nicht ganz: Die Cover‑Suche lädt Namenslisten und Bilder aus dem Netz ([docs/setup.md](../docs/setup.md#spielprofile-anlegen)). Sie geschieht auf Befehl des Nutzers. Das muss in der Erklärung stehen.
-- Ob SignPath PowerShell‑Skripte signiert, steht nicht in den Bedingungen: offen. Am 2026‑12‑09 gefragt (Abschnitt 6, „Anfrage an SignPath“).
+- Die Tester‑Vorschau und auch 1.0 erscheinen unsigniert. Der Antrag folgt, wenn das Projekt bekannter ist ([ADR 0008, Nachtrag 2026‑12‑15](../docs/adr/0008-verbreitung-ueber-github-releases.md#nachtrag-2026-12-15-antwort-von-signpath), [#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)).
+- Der Standardsatz passt: Ins Netz geht nur die Einrichtung, wenn der Nutzer sie startet, und sie lädt nur von GitHub. Die frühere Cover‑Suche, die Namenslisten und Bilder lud, gibt es seit [#138](https://github.com/Mendeln00/lichii-wiiu-gamepad/pull/138) nicht mehr. Einzelheiten stehen in der [Datenschutzerklärung](../docs/privacy.de.md).
+- Ob SignPath PowerShell‑Skripte signiert, steht nicht in den Bedingungen: offen. Am 2026‑12‑09 gefragt, vor einem Antrag aber nicht beantwortet (Abschnitt 6, „Anfrage an SignPath“). Auch am 2026‑12‑15 nennen die Bedingungen nur Binärdateien, Pakete und Installer.
 - Der `header_key` berührt den Ausschluss (Abschnitt 6).
 
 ## 6. Recht und Lizenz
@@ -318,6 +338,23 @@ Die Mail nennt 14.1.0.0 als heutige Version und sagt, dass spätere Versionen na
 
 Andere Projekte stellen ähnliche Fragen öffentlich im Repo der Website von SignPath. Sie sind unbeantwortet, etwa die zu Treiberpaketen seit dem 2026‑08‑19 ([fdn-website#27][signpath-27]). (belegt)
 
+Antwort, dem Repo am 2026‑12‑15 nachgetragen (belegt durch die E‑Mail an den Maintainer, nicht öffentlich):
+
+- SignPath prüft nicht vorab, ob ein Projekt in Frage kommt. Geprüft wird erst ein Antrag über das [Formular][signpath-apply]. Keine der drei Fragen ist beantwortet.
+- Die Antwort nennt vier Punkte, an denen die meisten Anträge hängen:
+  - **Bekanntheit und Community:** Das Programm ist für Projekte mit öffentlicher Sichtbarkeit und Nutzern, belegt etwa durch Sterne, Forks, Mitwirkende, Erwähnungen von anderen oder Rückhalt durch Institutionen. Neue oder wenig bekannte Projekte lehnt SignPath in der Regel ab, auch bei gutem Code.
+  - **Veröffentlichte Releases,** die Nutzer tatsächlich bekommen.
+  - **OSI‑Lizenz** ohne kommerzielle Doppellizenz und ohne proprietäre Einschränkungen, auch für die Bestandteile in den signierten Dateien.
+  - **CI** auf AppVeyor, GitHub Actions oder GitLab, damit SignPath prüfen kann, dass die Datei aus dem öffentlichen Quellcode gebaut ist.
+
+Was daraus folgt (Schluss):
+
+- **Bekanntheit ist die Hürde.** Am 2026‑12‑15 hatte das Repo einen Stern, keine Forks, einen Mitwirkenden und noch kein Release (GitHub‑API). (belegt) Ein Antrag zu 1.0 hätte kaum Aussicht.
+- **Entschieden am 2026‑12‑15:** 1.0 erscheint unsigniert, der Antrag folgt, wenn das Projekt bekannter ist ([ADR 0008, Nachtrag 2026‑12‑15](../docs/adr/0008-verbreitung-ueber-github-releases.md#nachtrag-2026-12-15-antwort-von-signpath), [#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)).
+- **Treiber:** Die Antwort bezieht die Lizenzbedingung auf die Bestandteile in den signierten Dateien. Ein Treiber, den die Einrichtung erst lädt, steckt nicht darin. Das passt zum gewählten Laden, ist aber keine Zusage.
+- **Lizenz und CI** erfüllt das Projekt: GPL‑3.0‑or‑later, gebaut in GitHub Actions. Ein Release kommt mit der Tester‑Vorschau ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150)).
+- Beide Fragen, Treiber und PowerShell‑Skripte, gehören in den Antrag (#174).
+
 #### Neue Versionen des Treibers
 
 - Die Zusage von FxSound nennt keine Version. Sie gilt für den Originaltreiber, unverändert und von Microsoft signiert, zu den Bedingungen aus fxsound‑app#668 ([#701][fx-701-answer]). (belegt)
@@ -351,31 +388,31 @@ Andere Projekte stellen ähnliche Fragen öffentlich im Repo der Website von Sig
   - Bug‑Vorlage mit Diagnosepaket
   - Hardware‑Berichte
   - Discussions
-- **Hinweis auf neue Versionen:** Die Diagnose fragt die neueste Version bei der GitHub‑API ab. Das ist abschaltbar und steht in der Datenschutzerklärung. (Schluss)
+- **Hinweis auf neue Versionen** (Idee, nicht umgesetzt): Die Diagnose fragt die neueste Version bei der GitHub‑API ab. Das wäre abschaltbar und käme in die [Datenschutzerklärung](../docs/privacy.de.md). (Schluss)
 
 ## 8. Fahrplan
 
 | Phase | Wann | Angebot |
 | --- | --- | --- |
 | 0 | heute | `git clone` und das Modul, wie im README |
-| 1: Tester‑Vorschau | nach #33 und dem ersten Bild am GamePad | Pre‑Release auf GitHub: ZIP mit Stückliste, unsigniert, für Tester. Spiegel auf GitLab. |
-| 2: Version 1.0 | nach M5, Tongerät entschieden, `header_key` geklärt | Setup signiert über SignPath, Seiten für Signatur und Datenschutz, Diagnosepaket |
+| 1: Tester‑Vorschau ✅ | erschienen am 2026‑12‑15 als [v0.1.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.1.0), gespiegelt auf [GitLab.com](https://gitlab.com/Mendeln00/lichii-wiiu-gamepad/-/releases/v0.1.0) ([#150](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/150)). Geplant war: nach #123 (ohne Apollo) und #47 (Treiber von FxSound), entschieden am 2026‑12‑11. Davor: nach #33 und dem ersten Bild am GamePad. Am 2026‑12‑19 folgte [v0.2.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.2.0) | Pre‑Release auf GitHub: ZIP mit Stückliste, unsigniert, für Tester. Spiegel auf GitLab. Seit v0.2.0 dazu das Programm der Einrichtung ([#18](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/18), [ADR 0010](../docs/adr/0010-einrichtung-per-doppelklick.md)) |
+| 2: Version 1.0 | nach M5, Tongerät entschieden, `header_key` geklärt | Setup, unsigniert, mit Datenschutzerklärung und Diagnosepaket |
+| 3: Signatur | wenn das Projekt bekannter ist, entschieden am 2026‑12‑15 ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174)) | Setup signiert über SignPath, Seiten „Code signing policy“ und Rollen |
 
 ## Offene Punkte
 
 - Wie das Host‑Modul ohne den `header_key` an die Titel‑ID kommt ([#95](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/95))
-- Antwort von SignPath auf die Anfrage vom 2026‑12‑09: PowerShell‑Skripte, Treiber von FxSound im Setup oder geladen (Abschnitt 6)
+- ~~Antwort von SignPath auf die Anfrage vom 2026‑12‑09~~ SignPath prüft nicht vorab. PowerShell‑Skripte und Treiber von FxSound im Setup bleiben offen bis zum Antrag ([#174](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/174), Abschnitt 6)
 - Welches Werkzeug das Setup baut
 - Ob Apollo im Toffee‑Weg wegfällt (#33)
-- Releases auf GitLab: Umfang des Tokens, Ablage der Dateien
-- Format der Stückliste
+- ~~Releases auf GitLab: Umfang des Tokens, Ablage der Dateien~~ Geklärt in [#154](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/154): ein Legacy‑Token mit `api` für Push und Releases, die Dateien im Paketregister für generische Pakete ([ADR 0008, Nachtrag 2026‑12‑15](../docs/adr/0008-verbreitung-ueber-github-releases.md#nachtrag-2026-12-15-spiegel-auf-gitlab))
 
 ## Quellen
 
 Abgerufen am 2026‑12‑02.
 
 - **Upstream:**
-  - Toffee [`26c483c`][tf-commit] und [Releases][tf-releases]
+  - Toffee [`26c483c`][tf-commit] und [Releases][tf-releases]; Dateiversion am Tag v0.2.0 ([`94de3c6`][tf-rc]), abgerufen am 2026‑12‑14
   - Barista [`47ed208`][ba-commit]
   - Apollo [v0.4.6][apollo-rel]
   - Lichii [Build 457][lichii-457]
@@ -386,7 +423,7 @@ Abgerufen am 2026‑12‑02.
   - OSI: [Liste][osi-list], [Ms‑PL][osi-mspl], [Open Source Definition][osd]
   - [SPDX: MS‑LPL][spdx-mslpl], Liste 3.29.0
 - **Signatur:**
-  - [SignPath‑Bedingungen][signpath] (erneut abgerufen am 2026‑12‑09)
+  - [SignPath‑Bedingungen][signpath] (erneut abgerufen am 2026‑12‑09 und 2026‑12‑15)
   - SignPath: [Antragsformular][signpath-apply], [Commit 423a994][signpath-apply-commit], [Dateiformate][signpath-formats], [fdn-website#27][signpath-27] (abgerufen am 2026‑12‑09)
   - [Certum Open Source][certum]
   - Microsoft: [Code signing options][ms-signing], [SmartScreen reputation][ms-smartscreen], [Smart App Control FAQ][ms-sac]
@@ -413,6 +450,8 @@ Abgerufen am 2026‑12‑02.
 [tf-board]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L29-L34
 [tf-extra]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/setup.md?plain=1#L91-L96
 [tf-cli]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/docs/framework.md?plain=1#L13-L18
+[tf-rc]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/cmake/windows.rc.in#L5-L22
+[tf-version]: https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/cmake/ProjectVersion.cmake#L3-L5
 [tf-notices]: https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/THIRD_PARTY_NOTICES.md?plain=1#L7-L24
 [tf-releases]: https://github.com/Gavwalsh15/toffee_wiiu/releases
 [ba-commit]: https://github.com/BetaZay/Barista/tree/47ed20865bd3c0f65794c26087235c3794b354fc

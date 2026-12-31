@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
 
     # A game profile as ConvertFrom-GameProfileList returns it: by default one with eden-cli.
     function New-TestProfile {
@@ -18,20 +19,24 @@
         [pscustomobject]@{ GdiName = $GdiName; Name = $Name; Primary = $Primary; X = $X; Y = $Y; Width = $Width; Height = $Height }
     }
 
+    # A bill of materials as ConvertFrom-BillOfMaterials returns it, with the smallest and the tested version apart.
+    $script:TestBom = [pscustomobject]@{
+        Lichii = [pscustomobject]@{ MinBuild = 457; TestedBuild = 596 }
+        Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '0.2.0'; TestedVersion = '0.3.0'; Sha256 = [ordered]@{} }
+        Boards = @('Waveshare ESP32-C5-Zero')
+    }
+
     function New-TestState {
         [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
         param([hashtable]$Override = @{})
         $state = [ordered]@{
-            ApolloInstalled       = $true
-            SudoVdaPresent        = $true
             ViGEmBusRunning       = $true
             LichiiExecutableFound = $true
-            ApolloConfig          = @{
-                dd_configuration_option         = 'ensure_active'
-                isolated_virtual_display_option = 'enabled'
-                mouse                           = 'disabled'
-                keyboard                        = 'disabled'
-            }
+            # Lichii and toffee-cli in the versions the bill of materials tested.
+            BillOfMaterials       = $script:TestBom
+            BillOfMaterialsError  = $null
+            LichiiProgram         = [pscustomobject]@{ Path = 'C:\L\eden-cli.exe'; FileVersion = 'build-596' }
+            ToffeeCli             = [pscustomobject]@{ Path = 'C:\Toffee\toffee-cli.exe'; FileVersion = '0.3.0' }
             GameProfiles          = @(
                 New-TestProfile
             )
@@ -67,9 +72,46 @@
                 New-TestDisplay '\\.\DISPLAY19' 'VDD by MTT' -X 2560 -Y 1440
             )
             GameDisplayName       = 'VDD by MTT'
+            # The arguments Register-LichiiGamepadWatcher gives toffee-cli by default.
+            ToffeeArguments       = @('--dsu', '--display', 'VDD by MTT', '--audio-device', 'CABLE Input (VB-Audio Virtual Cable)')
+            # The silent audio device of the setup is not set up: no note, no Root\FXVAD device, no app of FxSound.
+            AudioDevice           = New-TestAudioDevice -Device @() -Note $null
+            AudioDeviceError      = $null
         }
         foreach ($key in $Override.Keys) { $state[$key] = $Override[$key] }
         [pscustomobject]$state
+    }
+
+    $script:FxName = 'Lautsprecher (FxSound Audio Enhancer)'
+
+    # A Root\FXVAD device as Get-LichiiGamepadHostState lists it, with its playback devices.
+    function New-TestFxDevice {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([string]$InstanceId = 'ROOT\MEDIA\0001', [int]$Problem = 0, [string]$EndpointState = 'Active', [string]$EndpointName = $script:FxName, [string]$DriverVersion = '14.1.0.0')
+        $endpoints = @()
+        if ($EndpointState) { $endpoints = @([pscustomobject]@{ Id = '{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}'; Name = $EndpointName; State = $EndpointState }) }
+        if (-not $DriverVersion) { $DriverVersion = $null }
+        [pscustomobject]@{ InstanceId = $InstanceId; Name = 'FxSound Audio Enhancer'; Problem = $Problem; DriverVersion = $DriverVersion; InfName = 'oem42.inf'; Endpoints = $endpoints }
+    }
+
+    # The silent audio device as Get-LichiiGamepadHostState reads it: by default the one the setup created.
+    function New-TestAudioDevice {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([AllowEmptyCollection()][object[]]$Device = @(New-TestFxDevice), [AllowNull()][object]$Note = ([pscustomobject]@{ InstanceId = 'ROOT\MEDIA\0001'; CreatedDevice = $true }), [object[]]$App = @())
+        [pscustomobject]@{ HardwareId = 'Root\FXVAD'; Name = 'FxSound Audio Enhancer'; Version = '14.1.0.0'; Note = $Note; Devices = $Device; Apps = $App }
+    }
+
+    # A host whose game audio plays on the silent audio device of the setup, recorded by toffee-cli.
+    function New-FxTestState {
+        [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+        param([hashtable]$AudioDevice = @{})
+        $state = New-TestState @{
+            AudioDevice     = New-TestAudioDevice @AudioDevice
+            PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)', 'CABLE Input (VB-Audio Virtual Cable)', $script:FxName)
+            ToffeeArguments = @('--dsu', '--display', 'VDD by MTT', '--audio-device', $script:FxName)
+        }
+        $state.LichiiConfig['Audio']['output_device'] = $script:FxName
+        $state
     }
 
     # Parent service of a pad: ViGEmBus for a virtual one, the USB hub driver for a real one.
@@ -93,12 +135,10 @@ Describe 'Get-LichiiGamepadHostCheck' {
         $check.PSObject.Properties.Name | Should -Be @('Id', 'Area', 'Status', 'Message', 'Fix')
     }
 
-    It 'fails when Apollo is missing' {
-        (Get-Check (New-TestState @{ ApolloInstalled = $false }) 'apollo-installed').Status | Should -Be 'Fail'
-    }
-
-    It 'fails when the SudoVDA driver is missing' {
-        (Get-Check (New-TestState @{ SudoVdaPresent = $false }) 'sudovda-present').Status | Should -Be 'Fail'
+    It 'neither checks nor asks for Apollo or SudoVDA, which the direct mode does not use (ADR 0006)' {
+        $checks = @(Get-LichiiGamepadHostCheck -State (New-TestState))
+        $checks | Where-Object { $_.Id -match 'apollo|sudovda' } | Should -BeNullOrEmpty
+        $checks | Where-Object { "$($_.Message) $($_.Fix)" -match 'SudoVDA|Set-LichiiGamepadApolloConfig' } | Should -BeNullOrEmpty
     }
 
     It 'warns when DSU is off and ViGEmBus is not running, because then no buttons arrive' {
@@ -113,6 +153,145 @@ Describe 'Get-LichiiGamepadHostCheck' {
 
     It 'fails when no Lichii executable was found' {
         (Get-Check (New-TestState @{ LichiiExecutableFound = $false }) 'lichii-found').Status | Should -Be 'Fail'
+    }
+
+    Context 'versions from the bill of materials' {
+        BeforeAll {
+            function New-VersionState {
+                [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '')]
+                param([AllowNull()][AllowEmptyString()][string]$Lichii = 'build-596', [AllowNull()][AllowEmptyString()][string]$Toffee = '0.3.0')
+                New-TestState @{
+                    LichiiProgram = [pscustomobject]@{ Path = 'C:\L\eden-cli.exe'; FileVersion = $Lichii }
+                    ToffeeCli     = [pscustomobject]@{ Path = 'C:\Toffee\toffee-cli.exe'; FileVersion = $Toffee }
+                }
+            }
+        }
+
+        It 'passes Lichii and toffee-cli in the tested versions, right after lichii-found' {
+            $checks = @(Get-LichiiGamepadHostCheck -State (New-VersionState))
+            $ids = @($checks | ForEach-Object { $_.Id })
+            $ids[0..2] | Should -Be @('lichii-found', 'lichii-build', 'toffee-version')
+            ($checks | Where-Object Id -eq 'lichii-build').Message | Should -Match 'Build 596'
+            ($checks | Where-Object Id -eq 'toffee-version').Message | Should -Match 'v0\.3\.0'
+            $checks | Where-Object { $_.Id -in 'lichii-build', 'toffee-version' -and $_.Status -ne 'Pass' } | Should -BeNullOrEmpty
+        }
+
+        It 'fails for a Lichii build below the smallest one' {
+            $check = Get-Check (New-VersionState -Lichii 'build-453') 'lichii-build'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'Build 453.*Build 457'
+            $check.Fix | Should -Match 'Build 596'
+        }
+
+        It 'warns for a Lichii build that is not the tested one: <Build>' -ForEach @(
+            @{ Build = 'build-457' }
+            @{ Build = 'build-600' }
+        ) {
+            $check = Get-Check (New-VersionState -Lichii $Build) 'lichii-build'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'geprüft ist Build 596'
+        }
+
+        It 'warns when the file version of Lichii names no build: <Version>' -ForEach @(
+            @{ Version = '' }
+            @{ Version = '1.0.0' }
+        ) {
+            $check = Get-Check (New-VersionState -Lichii $Version) 'lichii-build'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match ([regex]::Escape('C:\L\eden-cli.exe'))
+        }
+
+        It 'leaves out the build when Lichii was not found, which lichii-found reports' {
+            Get-Check (New-TestState @{ LichiiExecutableFound = $false; LichiiProgram = $null }) 'lichii-build' | Should -BeNullOrEmpty
+        }
+
+        It 'fails for a toffee-cli below the smallest version: <Version>' -ForEach @(
+            @{ Version = '0.1.2' }
+            @{ Version = '0.1.2-dev' }
+        ) {
+            $check = Get-Check (New-VersionState -Toffee $Version) 'toffee-version'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'mindestens v0\.2\.0'
+            $check.Fix | Should -Match ([regex]::Escape('https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v0.3.0'))
+        }
+
+        It 'warns for a toffee-cli that is older than the tested version, or an own build: <Version>' -ForEach @(
+            @{ Version = '0.2.0' }
+            @{ Version = '0.3.0-dev' }
+        ) {
+            $check = Get-Check (New-VersionState -Toffee $Version) 'toffee-version'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'geprüft ist v0\.3\.0'
+        }
+
+        # The setup always takes the newest release, so a newer one is as it should be.
+        It 'passes a toffee-cli newer than the tested version, comparing by number, and names both' {
+            $check = Get-Check (New-VersionState -Toffee '0.10.0') 'toffee-version'
+            $check.Status | Should -Be 'Pass'
+            $check.Message | Should -BeLike '*v0.10.0*neuer*v0.3.0*'
+        }
+
+        # The preview v0.3.0 set up builds of the fork (ADR 0006), which speak the same protocol as Toffee v3.0.0.
+        It 'compares by number, and only warns for a build of the fork: <Version> is a <Status>' -ForEach @(
+            @{ Version = '0.2.2'; Status = 'Fail' }
+            @{ Version = '0.2.2-lichii.2'; Status = 'Warn' }
+            @{ Version = '3.0.0'; Status = 'Pass' }
+            @{ Version = '3.0.1'; Status = 'Pass' }
+            # Own builds: only their release tells their age.
+            @{ Version = '3.0.0-dev'; Status = 'Warn' }
+            @{ Version = '0.2.2-dev'; Status = 'Fail' }
+        ) {
+            $state = New-VersionState -Toffee $Version
+            $state.BillOfMaterials = [pscustomobject]@{
+                Lichii = $script:TestBom.Lichii
+                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0' }
+            }
+            (Get-Check $state 'toffee-version').Status | Should -Be $Status
+        }
+
+        It 'knows the builds of the fork when the bill of materials names one: <Version> is a <Status>' -ForEach @(
+            @{ Version = '3.0.0-lichii.1'; Status = 'Pass' }
+            @{ Version = '3.0.0-lichii.2'; Status = 'Pass' }
+            @{ Version = '3.0.1-lichii.1'; Status = 'Pass' }
+            # The preview v0.4.0 took the official release, which lacks the fixes.
+            @{ Version = '3.0.0'; Status = 'Warn' }
+            @{ Version = '0.2.2-lichii.2'; Status = 'Warn' }
+            @{ Version = '0.2.2'; Status = 'Fail' }
+        ) {
+            $state = New-VersionState -Toffee $Version
+            $state.BillOfMaterials = [pscustomobject]@{
+                Lichii = $script:TestBom.Lichii
+                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Mendeln00/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0-lichii.1' }
+            }
+            (Get-Check $state 'toffee-version').Status | Should -Be $Status
+        }
+
+        It 'says why a toffee-cli is too old, and sends to the setup, which flashes the matching firmware too' {
+            $check = Get-Check (New-VersionState -Toffee '0.1.2') 'toffee-version'
+            $check.Message | Should -BeLike '*mindestens v0.2.0*Firmware*'
+            $check.Fix | Should -BeLike '*Einrichtung*flasht*'
+        }
+
+        It 'warns when the file version of toffee-cli names no version' {
+            $check = Get-Check (New-VersionState -Toffee '') 'toffee-version'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match ([regex]::Escape('C:\Toffee\toffee-cli.exe'))
+        }
+
+        It 'warns when toffee-cli was not found, neither for the watcher nor in PATH' {
+            $check = Get-Check (New-TestState @{ ToffeeCli = $null }) 'toffee-version'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -Match 'Register-LichiiGamepadWatcher.*-ToffeeCliPath'
+            $check.Fix | Should -Match ([regex]::Escape('releases/tag/v0.3.0'))
+        }
+
+        It 'warns once and compares nothing when the bill of materials cannot be read' {
+            $checks = @(Get-LichiiGamepadHostCheck -State (New-TestState @{ BillOfMaterials = $null; BillOfMaterialsError = 'In der Stückliste fehlt lichii.' }))
+            $check = $checks | Where-Object Id -eq 'bill-of-materials'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'fehlt lichii'
+            $checks | Where-Object { $_.Id -in 'lichii-build', 'toffee-version' } | Should -BeNullOrEmpty
+        }
     }
 
     Context 'game display' {
@@ -175,59 +354,6 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Message | Should -Match 'Fenster'
             Get-Check $state 'game-display-corner' | Should -BeNullOrEmpty
         }
-
-        It "no longer judges the game display by Apollo's settings" {
-            $state = New-TestState
-            $state.ApolloConfig['dd_configuration_option'] = 'ensure_primary'
-            $state.ApolloConfig.Remove('isolated_virtual_display_option')
-            Get-Check $state 'display-not-primary' | Should -BeNullOrEmpty
-            Get-Check $state 'display-isolated' | Should -BeNullOrEmpty
-            Get-LichiiGamepadHostCheck -State $state | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
-        }
-    }
-
-    Context 'isolation of input' {
-        It 'warns when Apollo accepts mouse input (defaults to enabled)' {
-            $state = New-TestState
-            $state.ApolloConfig.Remove('mouse')
-            (Get-Check $state 'apollo-mouse-disabled').Status | Should -Be 'Warn'
-        }
-
-        It 'warns when Apollo accepts keyboard input' {
-            $state = New-TestState
-            $state.ApolloConfig['keyboard'] = 'enabled'
-            (Get-Check $state 'apollo-keyboard-disabled').Status | Should -Be 'Warn'
-        }
-
-        It 'warns when the key has another case, because Apollo then ignores it' {
-            $state = New-TestState @{ ApolloConfig = ConvertFrom-ApolloConfig -Text "Mouse = disabled`nkeyboard = disabled`n" }
-            (Get-Check $state 'apollo-mouse-disabled').Status | Should -Be 'Warn'
-        }
-
-        It 'reads values like Apollo: off and a value before a comment both mean disabled' {
-            $state = New-TestState @{ ApolloConfig = ConvertFrom-ApolloConfig -Text "mouse = off`nkeyboard = disabled # by hand`n" }
-            (Get-Check $state 'apollo-mouse-disabled').Status | Should -Be 'Pass'
-            (Get-Check $state 'apollo-keyboard-disabled').Status | Should -Be 'Pass'
-        }
-    }
-
-    Context 'agreement with Set-LichiiGamepadApolloConfig' {
-        It 'passes every Apollo check once Set-LichiiGamepadApolloConfig ran, even on a messy sunshine.conf' {
-            $apollo = Join-Path $TestDrive 'Apollo'
-            New-Item -ItemType Directory -Path (Join-Path $apollo 'config') -Force | Out-Null
-            $conf = Join-Path $apollo 'config\sunshine.conf'
-            $messy = "Mouse = disabled`ndd_configuration_option = ensure_primary`n" +
-            "isolated_virtual_display_option = enabled # by hand`nkeyboard = enabled`nkeyboard = disabled`n"
-            [System.IO.File]::WriteAllText($conf, $messy)
-
-            Set-LichiiGamepadApolloConfig -ApolloPath $apollo -Confirm:$false 6>$null
-
-            $state = New-TestState @{ ApolloConfig = ConvertFrom-ApolloConfig -Text ([System.IO.File]::ReadAllText($conf)) }
-            $ids = @('apollo-mouse-disabled', 'apollo-keyboard-disabled')
-            $checks = @(Get-LichiiGamepadHostCheck -State $state | Where-Object { $_.Id -in $ids })
-            $checks.Count | Should -Be $ids.Count
-            $checks | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
-        }
     }
 
     Context 'game profiles' {
@@ -275,7 +401,7 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Status | Should -Be 'Warn'
             $check.Fix | Should -Match 'Set-LichiiGamepadLichiiConfig'
             $check.Fix | Should -Not -Match 'starten und beenden'
-            $configIds = @('gamepad-config-current', 'lichii-dsu-enabled', 'lichii-dsu-server', 'lichii-input-profile', 'lichii-handheld', 'audio-isolated')
+            $configIds = @('gamepad-config-current', 'lichii-dsu-enabled', 'lichii-dsu-server', 'lichii-input-profile', 'lichii-handheld', 'audio-isolated', 'audio-bridge')
             $checks | Where-Object { $_.Id -in $configIds } | Should -BeNullOrEmpty
         }
 
@@ -351,7 +477,33 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check = Get-Check $state 'audio-isolated'
             $check.Area | Should -Be 'Ton'
             $check.Status | Should -Be 'Warn'
-            $check.Fix | Should -Match '-AudioDevice'
+            $check.Fix | Should -Match 'Install-LichiiGamepadAudioDevice'
+        }
+
+        It 'names the command that sets Lichii to the silent audio device, by its current name' {
+            $state = New-FxTestState
+            $state.LichiiConfig['Audio']['output_device\default'] = 'true'
+            (Get-Check $state 'audio-isolated').Fix | Should -BeLike "Set-LichiiGamepadLichiiConfig -AudioDevice '$FxName'*"
+        }
+
+        It 'follows a renamed silent audio device, which Lichii no longer finds by the old name (FxSound#701)' {
+            $state = New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointName "Ann's Spielton") }
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)', "Ann's Spielton")
+            $check = Get-Check $state 'audio-isolated'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -BeLike "Set-LichiiGamepadLichiiConfig -AudioDevice 'Ann''s Spielton'*"
+        }
+
+        It 'asks to set up the silent audio device when Lichii plays on its name and it is gone' {
+            $state = New-FxTestState -AudioDevice @{ Device = @(); Note = $null }
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
+            (Get-Check $state 'audio-isolated').Fix | Should -Match '^Install-LichiiGamepadAudioDevice'
+        }
+
+        It 'suggests no device the app of FxSound plays on the PC' {
+            $state = New-FxTestState -AudioDevice @{ App = @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' }) }
+            $state.LichiiConfig['Audio']['output_device\default'] = 'true'
+            (Get-Check $state 'audio-isolated').Fix | Should -Not -Match ([regex]::Escape($FxName))
         }
 
         It 'passes when Lichii plays on an active playback device of its own' {
@@ -369,10 +521,201 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Fix | Should -Match ([regex]::Escape('CABLE Input (VB-Audio Virtual Cable)'))
         }
 
+        It 'asks first to set up the silent audio device when the named device is gone, as after removing VB-CABLE' {
+            $state = New-TestState
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
+            $check = Get-Check $state 'audio-isolated'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -Match '^Install-LichiiGamepadAudioDevice'
+            $check.Fix | Should -Match ([regex]::Escape('Lautsprecher (Realtek(R) Audio)'))
+        }
+
         It 'warns when the playback devices could not be read' {
             $check = Get-Check (New-TestState @{ PlaybackDevices = $null }) 'audio-isolated'
             $check.Status | Should -Be 'Warn'
             $check.Message | Should -Match 'nicht prüfen'
+        }
+    }
+
+    Context 'silent audio device of the setup (FxSound#701)' {
+        It 'passes the device of the setup with its active playback device' {
+            $checks = @(Get-LichiiGamepadHostCheck -State (New-FxTestState))
+            $checks | Where-Object Status -ne 'Pass' | Should -BeNullOrEmpty
+            $ton = @($checks | Where-Object Area -eq 'Ton' | ForEach-Object { $_.Id })
+            $ton | Should -Be @('fxsound-app', 'audio-device', 'audio-device-version', 'audio-device-single', 'audio-isolated', 'audio-bridge')
+            (Get-Check (New-FxTestState) 'audio-device').Message | Should -Match ([regex]::Escape("`"$FxName`" (ROOT\MEDIA\0001)"))
+        }
+
+        It 'warns when the device uses another driver than the bill of materials, which the setup leaves as it is' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -DriverVersion '14.2.0.0') }) 'audio-device-version'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match '14\.2\.0\.0.*14\.1\.0\.0'
+            $check.Fix | Should -Match 'nichts zu tun'
+        }
+
+        It 'leaves out the driver version when Windows does not report it' {
+            Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -DriverVersion '') }) 'audio-device-version' | Should -BeNullOrEmpty
+        }
+
+        It 'checks nothing of FxSound while the setup noted no device and Lichii plays on another one' {
+            $state = New-TestState @{ AudioDevice = New-TestAudioDevice -Note $null -App @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' }) }
+            Get-LichiiGamepadHostCheck -State $state | Where-Object { $_.Id -in 'fxsound-app', 'audio-device', 'audio-device-single' } | Should -BeNullOrEmpty
+        }
+
+        It 'checks the device the setup noted also without a GamePad config' {
+            $state = New-FxTestState
+            $state.LichiiConfig = $null
+            (Get-Check $state 'audio-device').Status | Should -Be 'Pass'
+        }
+
+        It 'fails while the app of FxSound is installed, which plays the device on the PC' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ App = @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' }) }) 'fxsound-app'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'hörbar'
+            $check.Fix | Should -Match 'deinstallieren'
+        }
+
+        It 'fails when the device of the setup is gone, as after the uninstaller of the app of FxSound' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @() }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape('ROOT\MEDIA\0001 fehlt'))
+            $check.Fix | Should -Match '^Install-LichiiGamepadAudioDevice'
+        }
+
+        It 'warns when the device of the setup is gone and another one is there, which the setup then reuses' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -InstanceId 'ROOT\MEDIA\0002') }) 'audio-device'
+            $check.Status | Should -Be 'Warn'
+            $check.Fix | Should -Match ([regex]::Escape('nutzt dann ROOT\MEDIA\0002 mit'))
+        }
+
+        It 'fails when Lichii plays on a device of the driver and there is none' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(); Note = $null }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape('kein Gerät Root\FXVAD'))
+        }
+
+        It 'warns about a second Root\FXVAD device and names the command that removes it' {
+            $devices = @((New-TestFxDevice), (New-TestFxDevice -InstanceId 'ROOT\MEDIA\0002' -EndpointName 'Lautsprecher (2- FxSound Audio Enhancer)'))
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = $devices }) 'audio-device-single'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match ([regex]::Escape('nutzt ROOT\MEDIA\0001'))
+            $check.Fix | Should -BeLike '*pnputil /remove-device "ROOT\MEDIA\0002". *'
+            $check.Fix | Should -Not -Match '0001'
+        }
+
+        It 'tells to switch the GamePad off and on when its sound is missing, since Windows renewed the playback device' {
+            $devices = @((New-TestFxDevice), (New-TestFxDevice -InstanceId 'ROOT\MEDIA\0002'))
+            $app = @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' })
+            foreach ($state in (New-FxTestState -AudioDevice @{ Device = $devices }), (New-FxTestState -AudioDevice @{ Device = $devices; App = $app })) {
+                (Get-Check $state 'audio-device-single').Fix | Should -Match 'Fehlt danach am GamePad der Spielton, das GamePad einmal aus- und wieder einschalten'
+            }
+        }
+
+        It 'asks to uninstall the app of FxSound first when its device is the second one' {
+            $devices = @((New-TestFxDevice), (New-TestFxDevice -InstanceId 'ROOT\MEDIA\0002'))
+            $app = @([pscustomobject]@{ DisplayName = 'FxSound'; Publisher = 'FxSound LLC' })
+            (Get-Check (New-FxTestState -AudioDevice @{ Device = $devices; App = $app }) 'audio-device-single').Fix | Should -Match '^Erst die App von FxSound deinstallieren'
+        }
+
+        It 'fails for a device with a problem, and asks for a restart where Windows needs one' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -Problem 28) }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'Fehlercode 28'
+            $check.Fix | Should -Match 'devmgmt.msc'
+            (Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -Problem 14) }) 'audio-device').Fix | Should -Be 'Den PC neu starten.'
+        }
+
+        It 'fails when the playback device is disabled in the sound settings' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointState 'Disabled') }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'deaktiviert'
+            $check.Fix | Should -Match 'mmsys.cpl'
+        }
+
+        It 'points the checks of Lichii and toffee-cli to the disabled playback device, not to setting up or registering' {
+            $state = New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointState 'Disabled') }
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
+            $fix = (Get-Check $state 'audio-device').Fix
+            (Get-Check $state 'audio-isolated').Fix | Should -Be $fix
+            $bridge = Get-Check $state 'audio-bridge'
+            $bridge.Status | Should -Be 'Fail'
+            $bridge.Fix | Should -BeLike "$fix*"
+            $bridge.Fix | Should -Not -Match 'Register-LichiiGamepadWatcher'
+        }
+
+        It 'fails when Windows lists no playback device of the device' {
+            $check = Get-Check (New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointState '') }) 'audio-device'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'kein aktives Wiedergabegerät'
+        }
+
+        It 'warns when the silent audio device could not be read' {
+            $check = Get-Check (New-TestState @{ AudioDevice = $null; AudioDeviceError = 'Zugriff verweigert' }) 'audio-device'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Zugriff verweigert'
+        }
+    }
+
+    Context 'game audio at the bridge' {
+        It 'fails when toffee-cli records another device than Lichii plays on, as after switching to the silent audio device' {
+            $state = New-FxTestState
+            $state.ToffeeArguments = @('--dsu', '--audio-device', 'CABLE Input (VB-Audio Virtual Cable)')
+            $check = Get-Check $state 'audio-bridge'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape('"CABLE Input (VB-Audio Virtual Cable)"'))
+            $check.Message | Should -Match ([regex]::Escape("`"$FxName`""))
+            $check.Fix | Should -Match '^Register-LichiiGamepadWatcher'
+        }
+
+        It 'picks the device the way toffee-cli does: the first active one whose name contains the value, ignoring case' {
+            $state = New-FxTestState
+            $state.ToffeeArguments = @('--audio-device=fxsound audio')
+            (Get-Check $state 'audio-bridge').Status | Should -Be 'Pass'
+            $state.ToffeeArguments = @('--audio-device', 'Lautsprecher')
+            (Get-Check $state 'audio-bridge').Message | Should -Match ([regex]::Escape('"Lautsprecher (Realtek(R) Audio)"'))
+        }
+
+        It 'asks to set the device of Lichii first when its device was renamed and toffee-cli still finds it by a part of the name' {
+            $renamed = 'Spielton (FxSound Audio Enhancer)'
+            $state = New-FxTestState -AudioDevice @{ Device = @(New-TestFxDevice -EndpointName $renamed) }
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)', $renamed)
+            $state.ToffeeArguments = @('--dsu', '--audio-device', 'FxSound Audio Enhancer')
+            $check = Get-Check $state 'audio-bridge'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match ([regex]::Escape("`"$renamed`""))
+            $check.Fix | Should -Match '^Erst'
+            $check.Fix | Should -Match 'Register-LichiiGamepadWatcher'
+        }
+
+        It 'asks to set the device of Lichii first when toffee-cli records the same missing device, as after removing VB-CABLE' {
+            $state = New-TestState
+            $state.PlaybackDevices = @('Lautsprecher (Realtek(R) Audio)')
+            $check = Get-Check $state 'audio-bridge'
+            $check.Status | Should -Be 'Fail'
+            $check.Fix | Should -Match '^Erst'
+            $check.Fix | Should -Match 'Register-LichiiGamepadWatcher'
+        }
+
+        It 'fails when no active device fits --audio-device, so toffee-cli does not start' {
+            $state = New-FxTestState
+            $state.ToffeeArguments = @('--audio-device', 'Gibt es nicht')
+            $check = Get-Check $state 'audio-bridge'
+            $check.Status | Should -Be 'Fail'
+            $check.Message | Should -Match 'startet dann nicht'
+        }
+
+        It 'warns when toffee-cli records the Windows default device' {
+            $check = Get-Check (New-TestState @{ ToffeeArguments = @('--dsu') }) 'audio-bridge'
+            $check.Status | Should -Be 'Warn'
+            $check.Message | Should -Match 'Standardgerät'
+        }
+
+        It 'checks nothing without a watcher, for an endpoint ID or while Lichii follows the default device' {
+            Get-Check (New-TestState @{ ToffeeArguments = $null }) 'audio-bridge' | Should -BeNullOrEmpty
+            Get-Check (New-TestState @{ ToffeeArguments = @('--audio-device', '{0.0.0.00000000}.{33333333-3333-3333-3333-333333333333}') }) 'audio-bridge' | Should -BeNullOrEmpty
+            $state = New-TestState
+            $state.LichiiConfig['Audio']['output_device'] = 'auto'
+            Get-Check $state 'audio-bridge' | Should -BeNullOrEmpty
         }
     }
 

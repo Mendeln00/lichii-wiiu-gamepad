@@ -2,6 +2,10 @@ name: Idee / Funktion
 description: Vorschlag für eine neue Funktion
 labels: [enhancement, needs-triage]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Was du hier schreibst und anhängst, ist öffentlich, und auch ein KI-Werkzeug des Maintainers liest es. Mehr dazu: [Datenschutz](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/main/docs/privacy.de.md), [Privacy (English)](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/main/docs/privacy.md).
   - type: textarea
     id: problem
     attributes:

@@ -7,6 +7,8 @@ body:
       value: |
         **Keine Keys anhängen.** `prod.keys` und `title.keys` stammen aus deiner eigenen Switch und sind privat. Auch keine Spiele, Dumps oder den `keys`-Ordner von Lichii, und keine Logs oder Screenshots, auf denen Schlüssel zu sehen sind.
         Wurde doch etwas davon gepostet: Lösch den Beitrag oder bitte die Maintainer, ihn samt Bearbeitungsverlauf zu entfernen. Bearbeiten allein reicht nicht, GitHub hebt alte Fassungen auf.
+
+        Was du hier schreibst und anhängst, ist öffentlich, und auch ein KI-Werkzeug des Maintainers liest es. Mehr dazu: [Datenschutz](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/main/docs/privacy.de.md), [Privacy (English)](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/main/docs/privacy.md).
   - type: textarea
     id: what
     attributes:
@@ -18,14 +20,16 @@ body:
     attributes:
       label: Schritte zum Nachstellen
   - type: textarea
-    id: check
+    id: diagnosis
     attributes:
-      label: Ausgabe von `Test-LichiiGamepadHost -Detailed`
-      render: text
+      label: Diagnosepaket
+      description: |
+        Programm der Einrichtung starten, „Diagnosepaket“ klicken, die ZIP-Datei auf dem Desktop durchsehen und hier hineinziehen. Versionen, Prüfung und Protokolle sind darin, Namen und Spiele sind ersetzt. Am besten gleich nach dem Fehler, vor dem nächsten Spiel.
   - type: input
     id: versions
     attributes:
-      label: Versionen (Lichii-Build, Apollo, Brücke oder Client, WLAN-Dongle)
+      label: Board, und ohne Diagnosepaket die Versionen (Einrichtung, Lichii-Build, Toffee)
+      placeholder: Waveshare ESP32-C5-Zero
   - type: checkboxes
     id: private-data
     attributes:

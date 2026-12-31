@@ -1,5 +1,6 @@
 ﻿BeforeAll {
     Import-Module (Join-Path $PSScriptRoot '..\LichiiGamepad\LichiiGamepad.psd1') -Force
+    & (Get-Module LichiiGamepad) { Set-TextLanguage de }
     # The DSU test server of research/tools (Start-DsuTestServer.ps1), here as a library.
     if (-not ('DsuProbe.Server' -as [type])) {
         Add-Type -Path (Join-Path $PSScriptRoot '..\..\research\tools\DsuProbe.cs')
@@ -79,8 +80,16 @@ Describe 'DSU client' {
     }
 
     It 'receives the stick values of a DSU server' {
+        # Until the samples are there, not for a fixed time: the machine may stall for seconds, as on CI, and a
+        # window shorter than that stays empty.
         $client = & $OpenClient -DsuServer "127.0.0.1:$($Server.Port)"
-        try { $samples = @(& $ReadSample -Client $client -Milliseconds 500) }
+        $clock = [System.Diagnostics.Stopwatch]::StartNew()
+        $samples = @()
+        try {
+            while ($samples.Count -le 20 -and $clock.Elapsed.TotalSeconds -lt 15) {
+                $samples += @(& $ReadSample -Client $client -Milliseconds 250)
+            }
+        }
         finally { & $CloseClient -Client $client }
         $samples.Count | Should -BeGreaterThan 20
         foreach ($sample in $samples) {
@@ -93,7 +102,9 @@ Describe 'DSU client' {
     It 'keeps the stream going by asking again every second' {
         $client = & $OpenClient -DsuServer "127.0.0.1:$($Server.Port)"
         $Server.ClientTimeoutMs = 1500
-        try { $samples = @(& $ReadSample -Client $client -Milliseconds 3000) }
+        # Also longer than needed: the samples below prove that the request after the server's timeout
+        # started the stream again, and the extra second keeps a hiccup from emptying that window.
+        try { $samples = @(& $ReadSample -Client $client -Milliseconds 4000) }
         finally {
             & $CloseClient -Client $client
             $Server.ClientTimeoutMs = 5000

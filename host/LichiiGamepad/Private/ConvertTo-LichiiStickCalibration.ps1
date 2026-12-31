@@ -17,16 +17,17 @@ $script:StickCalibrationLimit = @{
     DefaultRange    = 0.95
 }
 
-# The 8 directions of the calibration, counter-clockwise from right, +y up as in DSU and Lichii.
+# The 8 directions of the calibration, counter-clockwise from right, +y up as in DSU and Lichii. The names are texts
+# for Get-Text.
 $script:StickDirection = @(
-    [pscustomobject]@{ Arrow = [string][char]0x2192; Name = 'rechts' }
-    [pscustomobject]@{ Arrow = [string][char]0x2197; Name = 'rechts oben' }
-    [pscustomobject]@{ Arrow = [string][char]0x2191; Name = 'oben' }
-    [pscustomobject]@{ Arrow = [string][char]0x2196; Name = 'links oben' }
-    [pscustomobject]@{ Arrow = [string][char]0x2190; Name = 'links' }
-    [pscustomobject]@{ Arrow = [string][char]0x2199; Name = 'links unten' }
-    [pscustomobject]@{ Arrow = [string][char]0x2193; Name = 'unten' }
-    [pscustomobject]@{ Arrow = [string][char]0x2198; Name = 'rechts unten' }
+    [pscustomobject]@{ Arrow = [string][char]0x2192; Name = 'right' }
+    [pscustomobject]@{ Arrow = [string][char]0x2197; Name = 'up right' }
+    [pscustomobject]@{ Arrow = [string][char]0x2191; Name = 'up' }
+    [pscustomobject]@{ Arrow = [string][char]0x2196; Name = 'up left' }
+    [pscustomobject]@{ Arrow = [string][char]0x2190; Name = 'left' }
+    [pscustomobject]@{ Arrow = [string][char]0x2199; Name = 'down left' }
+    [pscustomobject]@{ Arrow = [string][char]0x2193; Name = 'down' }
+    [pscustomobject]@{ Arrow = [string][char]0x2198; Name = 'down right' }
 )
 
 function ConvertTo-LichiiStickCalibration {
@@ -66,13 +67,13 @@ function ConvertTo-LichiiStickCalibration {
     foreach ($direction in 0..7) { $byDirection[$direction] = [System.Collections.Generic.List[object]]::new() }
     foreach ($p in $Press) {
         $direction = [int]$p.Direction
-        if (-not $byDirection.ContainsKey($direction)) { throw "Richtung $direction gibt es nicht. Möglich sind 0 bis 7." }
+        if (-not $byDirection.ContainsKey($direction)) { throw (Get-Text 'There is no direction {0}. Possible are 0 to 7.' $direction) }
         $byDirection[$direction].Add($p)
     }
     $missing = @(0..7 | Where-Object { $byDirection[$_].Count -eq 0 })
     if ($missing.Count -gt 0) {
-        $names = @($missing | ForEach-Object { "$($script:StickDirection[$_].Arrow) ($($script:StickDirection[$_].Name))" })
-        throw "Für die Richtungen $($names -join ', ') fehlt ein Druck bis zum Anschlag."
+        $names = @($missing | ForEach-Object { "$($script:StickDirection[$_].Arrow) ($(Get-Text $script:StickDirection[$_].Name))" })
+        throw (Get-Text 'A push as far as it goes is missing for these directions: {0}.' ($names -join ', '))
     }
 
     $circle = Get-MinimumEnclosingCircle -Point $Rest

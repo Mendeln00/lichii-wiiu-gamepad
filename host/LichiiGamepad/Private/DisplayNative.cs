@@ -1,13 +1,20 @@
 // Reads the active displays and the display of a window, for Get-DisplayLayout and Get-WindowDisplay,
-// moves a display, for Set-DisplayPosition, and keeps a window visible, for Test-WindowMinimized,
-// Restore-WindowInBackground, Test-WindowPinned and Set-WindowPinned. Bounds and positions are in physical pixels.
+// moves a display, for Set-DisplayPosition, turns on the display of the Virtual Display Driver, for Enable-GameDisplay,
+// makes the window of the setup sharp, for Show-LichiiGamepadSetup,
+// and keeps a window visible, for Test-WindowMinimized,
+// Restore-WindowInBackground, Test-WindowResponding, Test-WindowPinned and Set-WindowPinned.
+// Bounds and positions are in physical pixels.
 // C# 5: Windows PowerShell 5.1 compiles it with the compiler of .NET Framework.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace LichiiGamepad
 {
+    // What became of PinWindow: Pending while the program of the window does not answer yet.
+    public enum PinResult { Done, Refused, Pending }
+
     public sealed class DisplayInfo
     {
         public string GdiName;
@@ -65,6 +72,15 @@ namespace LichiiGamepad
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam,
+            uint flags, uint milliseconds, out IntPtr result);
+
+        private const uint MessageNull = 0;             // WM_NULL: does nothing, but the window has to answer it.
+        // SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT: no wait for a program Windows already counts as hanging, nor for
+        // a window that goes away.
+        private const uint GiveUpWhenHungOrGone = 0x2 | 0x20;
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetWindow(IntPtr window, uint command);
@@ -228,6 +244,16 @@ namespace LichiiGamepad
         }
 
         [DllImport("user32.dll")]
+        private static extern bool SetProcessDPIAware();
+
+        // Makes the windows of this process sharp on a scaled display: Windows leaves the scaling to them, as
+        // WinForms does with AutoScaleMode. Call before the first window; a second call changes nothing.
+        public static void SetProcessDpiAware()
+        {
+            SetProcessDPIAware();
+        }
+
+        [DllImport("user32.dll")]
         private static extern int GetDisplayConfigBufferSizes(uint flags, out uint pathCount, out uint modeCount);
 
         [DllImport("user32.dll")]
@@ -295,6 +321,82 @@ namespace LichiiGamepad
             finally { LeavePhysicalPixels(previous); }
         }
 
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct DisplayDevice
+        {
+            public int Size;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+            public int StateFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceId;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumDisplayDevices(string device, uint index, ref DisplayDevice info, uint flags);
+
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
+
+        private const int AttachedToDesktop = 0x1;      // DISPLAY_DEVICE_ATTACHED_TO_DESKTOP
+        private const int XVirtualScreen = 76;          // SM_XVIRTUALSCREEN
+        private const int CxVirtualScreen = 78;         // SM_CXVIRTUALSCREEN
+        private const int DmBitsPerPel = 0x40000;
+        private const int DmPelsWidth = 0x80000;
+        private const int DmPelsHeight = 0x100000;
+        private const int DmDisplayFrequency = 0x400000;
+
+        // Returned by AttachVirtualDisplay when Windows shows no display adapter of that name.
+        public const int AdapterMissing = -101;
+
+        // Attaches the first display adapter whose name contains adapterName to the desktop, right of the others,
+        // as VirtualDisplay::attach of Toffee 0.2.0 does. Returns 0 when it is attached already or now, AdapterMissing,
+        // or the DISP_CHANGE_* code. Without the exact refresh rate, Windows may pick one, as in Toffee.
+        public static int AttachVirtualDisplay(string adapterName, int width, int height, int refreshRate)
+        {
+            IntPtr previous = EnterPhysicalPixels();
+            try
+            {
+                string found = null;
+                for (uint i = 0; ; i++)
+                {
+                    DisplayDevice device = new DisplayDevice();
+                    device.Size = Marshal.SizeOf(typeof(DisplayDevice));
+                    if (!EnumDisplayDevices(null, i, ref device, 0)) { break; }
+                    if (device.DeviceString == null || device.DeviceString.IndexOf(adapterName, StringComparison.OrdinalIgnoreCase) < 0) { continue; }
+                    if ((device.StateFlags & AttachedToDesktop) != 0) { return 0; }
+                    if (found == null) { found = device.DeviceName; }
+                }
+                if (found == null) { return AdapterMissing; }
+
+                DevMode mode = new DevMode();
+                mode.Size = (short)Marshal.SizeOf(typeof(DevMode));
+                mode.Fields = DmPosition | DmPelsWidth | DmPelsHeight | DmBitsPerPel | DmDisplayFrequency;
+                mode.BitsPerPel = 32;
+                mode.PelsWidth = width;
+                mode.PelsHeight = height;
+                mode.DisplayFrequency = refreshRate;
+                mode.PositionX = GetSystemMetrics(XVirtualScreen) + GetSystemMetrics(CxVirtualScreen);
+                mode.PositionY = 0;
+                int result = ApplyMode(found, mode);
+                if (result != 0)
+                {
+                    mode.Fields &= ~DmDisplayFrequency;
+                    result = ApplyMode(found, mode);
+                }
+                return result;
+            }
+            finally { LeavePhysicalPixels(previous); }
+        }
+
+        private static int ApplyMode(string gdiName, DevMode mode)
+        {
+            int result = ChangeDisplaySettingsEx(gdiName, ref mode, IntPtr.Zero, CdsUpdateRegistry | CdsNoReset, IntPtr.Zero);
+            if (result != 0) { return result; }
+            return ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+        }
+
         // The GDI name of the display a window lies on, or null when it lies on none.
         public static string GetWindowDisplay(IntPtr window)
         {
@@ -304,6 +406,17 @@ namespace LichiiGamepad
             info.Size = Marshal.SizeOf(typeof(MonitorInfoEx));
             return GetMonitorInfo(monitor, ref info) ? info.Device : null;
         }
+
+        // The title Windows keeps for a window. Asks its program nothing, so it does not wait for one that does not answer.
+        public static string GetWindowTitle(IntPtr window)
+        {
+            System.Text.StringBuilder title = new System.Text.StringBuilder(512);
+            GetWindowText(window, title, title.Capacity);
+            return title.ToString();
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder title, int length);
 
         public static bool IsWindowMinimized(IntPtr window)
         {
@@ -318,6 +431,21 @@ namespace LichiiGamepad
         public static bool RestoreWindowWithoutActivating(IntPtr window)
         {
             return ShowWindowAsync(window, ShowNoActivate);
+        }
+
+        // Whether the program of a window takes its messages, waiting at most that many milliseconds for the answer. False for
+        // a window that is gone.
+        public static bool IsWindowResponding(IntPtr window, int milliseconds)
+        {
+            IntPtr result;
+            return SendMessageTimeout(window, MessageNull, IntPtr.Zero, IntPtr.Zero, GiveUpWhenHungOrGone,
+                (uint)milliseconds, out result) != IntPtr.Zero;
+        }
+
+        // The window style (GWL_STYLE), as SDL 3 sets it: WS_POPUP in fullscreen, WS_CAPTION and more in a window.
+        public static int GetWindowStyle(IntPtr window)
+        {
+            return GetWindowLong(window, WindowStyle);
         }
 
         // Whether a window is pinned to its display: topmost, without a minimize box, and no visible window of
@@ -357,9 +485,31 @@ namespace LichiiGamepad
         // Pins a window to its display, or lets it go, without moving or activating it. "Show desktop" minimizes
         // every window it can, and lays the desktop window over the others. A window without a minimize box it
         // leaves alone, and a topmost window stays above the desktop; HWND_TOPMOST also lays it over the taskbar
-        // of its display. Asynchronous, so a hanging program does not hold the caller. False when Windows could
-        // not pass it on, as for a window that is gone.
-        public static bool PinWindow(IntPtr window, bool pin)
+        // of its display. Refused when Windows could not pass it on, as for a window that is gone.
+        // SetWindowLong sends WM_STYLECHANGING to the window and returns only once its program answered, for a game
+        // once after 72 s (#204). So it runs on a thread of its own, and the caller waits at most that many
+        // milliseconds. Pending says it goes on there and takes effect once the program answers. One call after the
+        // other, so the last one counts.
+        public static PinResult PinWindow(IntPtr window, bool pin, int milliseconds)
+        {
+            Task<bool> task;
+            lock (PinLock)
+            {
+                task = lastPin.ContinueWith<bool>(delegate (Task<bool> before) { return PinWindowAndWait(window, pin); },
+                    TaskScheduler.Default);
+                lastPin = task;
+            }
+            if (!task.Wait(milliseconds)) { return PinResult.Pending; }
+            return task.Result ? PinResult.Done : PinResult.Refused;
+        }
+
+        private static readonly object PinLock = new object();
+        private static Task<bool> lastPin = Task.FromResult(true);
+
+        // Reading and writing the style is no single step: should the program switch its style in between, as SDL
+        // does when it goes fullscreen, the old style comes back. The watcher pins eden-cli -f only once it is
+        // fullscreen and answers, and checks the style afterwards (#178, #204).
+        private static bool PinWindowAndWait(IntPtr window, bool pin)
         {
             int style = GetWindowLong(window, WindowStyle);
             int wanted = pin ? style & ~StyleMinimizeBox : style | StyleMinimizeBox;

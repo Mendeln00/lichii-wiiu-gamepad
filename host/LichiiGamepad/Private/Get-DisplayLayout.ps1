@@ -73,6 +73,40 @@ function Test-WindowMinimized {
     [LichiiGamepad.DisplayNative]::IsWindowMinimized($Handle)
 }
 
+function Get-WindowStyle {
+    <#
+    .SYNOPSIS
+        Returns the window style of a window (GWL_STYLE), such as 0x96000000 for eden-cli in fullscreen.
+    .DESCRIPTION
+        Thin wrapper around GetWindowLong. 0 for a window that is gone.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    [LichiiGamepad.DisplayNative]::GetWindowStyle($Handle)
+}
+
+function Get-WindowTitle {
+    <#
+    .SYNOPSIS
+        Returns the title of a window, '' for one without a title or one that is gone.
+    .DESCRIPTION
+        Thin wrapper around GetWindowText. Does not wait for a program that does not answer.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    [LichiiGamepad.DisplayNative]::GetWindowTitle($Handle)
+}
+
 function Restore-WindowInBackground {
     <#
     .SYNOPSIS
@@ -88,8 +122,26 @@ function Restore-WindowInBackground {
 
     Initialize-DisplayNative
     if (-not [LichiiGamepad.DisplayNative]::RestoreWindowWithoutActivating($Handle)) {
-        throw "Windows hat das Fenster $Handle nicht wiederhergestellt."
+        throw (Get-Text 'Windows did not restore the window {0}.' $Handle)
     }
+}
+
+function Test-WindowResponding {
+    <#
+    .SYNOPSIS
+        Returns whether the program of a window takes its messages, as a game that loads may not.
+    .DESCRIPTION
+        Thin wrapper around SendMessageTimeout with WM_NULL. Waits at most 100 ms for the answer. False for a window
+        that is gone.
+    .PARAMETER Handle
+        The window, such as MainWindowHandle of a process.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([Parameter(Mandatory)][IntPtr]$Handle)
+
+    Initialize-DisplayNative
+    [LichiiGamepad.DisplayNative]::IsWindowResponding($Handle, 100)
 }
 
 function Test-WindowPinned {
@@ -117,8 +169,9 @@ function Set-WindowPinned {
     .DESCRIPTION
         Thin wrapper around SetWindowLong and SetWindowPos. Pinned, the window has no minimize box and lies in
         front of all windows (HWND_TOPMOST); let go, it gets the minimize box back and lies among the others.
-        Neither moves nor activates the window. Throws when Windows could not pass it on, as for a window that
-        is gone.
+        Neither moves nor activates the window. Waits at most 250 ms: when the program of the window does not
+        answer, it takes effect once it does, and Test-WindowPinned shows it then (#204). Throws when Windows could
+        not pass it on, as for a window that is gone.
     .PARAMETER Handle
         The window, such as MainWindowHandle of a process.
     .PARAMETER Pinned
@@ -132,8 +185,9 @@ function Set-WindowPinned {
     )
 
     Initialize-DisplayNative
-    if (-not [LichiiGamepad.DisplayNative]::PinWindow($Handle, $Pinned)) {
-        throw "Windows hat das Fenster $Handle nicht umgelegt."
+    $result = [LichiiGamepad.DisplayNative]::PinWindow($Handle, $Pinned, 250)
+    if ($result -eq [LichiiGamepad.PinResult]::Refused) {
+        throw (Get-Text 'Windows did not move the window {0}.' $Handle)
     }
 }
 
@@ -190,13 +244,13 @@ function Set-DisplayPosition {
     if ($result -ne 0) {
         # DISP_CHANGE_* from winuser.h.
         $reason = switch ($result) {
-            ([LichiiGamepad.DisplayNative]::CurrentModeUnreadable) { 'ihre aktuellen Einstellungen ließen sich nicht lesen' }
-            1 { 'erst nach einem Neustart' }
-            -1 { 'der Treiber lehnte ab' }
-            -2 { 'der Modus wird nicht unterstützt' }
-            -3 { 'die Einstellungen ließen sich nicht speichern' }
-            default { 'Windows lehnte ab' }
+            ([LichiiGamepad.DisplayNative]::CurrentModeUnreadable) { Get-Text 'its current settings could not be read' }
+            1 { Get-Text 'only after a restart' }
+            -1 { Get-Text 'the driver refused' }
+            -2 { Get-Text 'the mode is not supported' }
+            -3 { Get-Text 'the settings could not be saved' }
+            default { Get-Text 'Windows refused' }
         }
-        throw "Windows hat die Anzeige $GdiName nicht nach ($X, $Y) verschoben: $reason (Code $result)."
+        throw (Get-Text 'Windows did not move the display {0} to ({1}, {2}): {3} (code {4}).' $GdiName $X $Y $reason $result)
     }
 }

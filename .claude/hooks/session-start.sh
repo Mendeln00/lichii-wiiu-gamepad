@@ -88,7 +88,7 @@ prs=$(gh pr list --state open --limit 20 --json number,title,headRefName,isDraft
   --jq '.[] | "    #\(.number) \(.title) (\(.headRefName))\(if .isDraft then " [Entwurf]" else "" end)"' 2>/dev/null)
 echo "${prs:-    keine}"
 
-# Frontier: open tickets without open blockers. Plan B rests (ADR 0005).
+# Frontier: open tickets without open blockers.
 gh api graphql -F owner='{owner}' -F name='{repo}' -f query='
 query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
@@ -106,14 +106,13 @@ query($owner: String!, $name: String!) {
     | {n: .number, t: .title, m: (.milestone.title // "ohne Milestone"),
        l: [.labels.nodes[].name],
        blocked: ([.blockedBy.nodes[] | select(.state == "OPEN")] | length > 0)}] as $all
-  | ($all | map(select(.m | startswith("Plan B") | not))) as $active
   | def show($label):
-      ($active | map(select((.blocked | not) and (.l | index($label)))))
+      ($all | map(select((.blocked | not) and (.l | index($label)))))
       | if length == 0 then "    keine"
         else .[] | "    #\(.n) [\(.m | split(" ")[0])] \(.t)" end;
     "", "Frei für Agenten (ready-for-agent, keine offenen Blocker):", show("ready-for-agent"),
     "", "Frei für Menschen (ready-for-human, keine offenen Blocker):", show("ready-for-human"),
-    "", "Zu sichten (needs-triage): \($active | map(select(.l | index("needs-triage"))) | length). Plan B ruht: \(($all | length) - ($active | length)) Tickets nicht gelistet."
+    "", "Zu sichten (needs-triage): \($all | map(select(.l | index("needs-triage"))) | length)."
 ' 2>/dev/null || echo "    (Tickets konnten nicht abgefragt werden.)"
 
 # Upstream watch: new activity in the user's issues and PRs in other repos.
@@ -124,6 +123,14 @@ if [ -f "$watch" ] && [ -n "$ps" ]; then
   echo
   "$ps" -NoProfile -ExecutionPolicy Bypass -File "$watch" 2>/dev/null ||
     echo "Upstream: Abfrage fehlgeschlagen."
+fi
+
+# Toffee: a release nobody tested on the GamePad yet, a watcher with an older one (ADR 0006).
+toffee=tools/toffee-release/Get-ToffeeReleaseStatus.ps1
+if [ -f "$toffee" ] && [ -n "$ps" ]; then
+  echo
+  "$ps" -NoProfile -ExecutionPolicy Bypass -File "$toffee" 2>/dev/null ||
+    echo "Toffee: Abfrage fehlgeschlagen."
 fi
 
 exit 0

@@ -14,14 +14,21 @@
     )
 
     if (-not (Test-Path -LiteralPath $GameProfilePath -PathType Leaf)) {
-        throw "Die Liste der Spielprofile fehlt: $GameProfilePath. New-LichiiGamepadGameProfile legt sie an."
+        throw (Get-Text 'The list of game profiles is missing: {0}. New-LichiiGamepadGameProfile creates it.' $GameProfilePath)
     }
-    $profiles = @([System.IO.File]::ReadAllText($GameProfilePath) | ConvertFrom-GameProfileList | Where-Object { $_.Name -eq $GameProfile })
+    $all = @([System.IO.File]::ReadAllText($GameProfilePath) | ConvertFrom-GameProfileList)
+    $profiles = @($all | Where-Object { $_.Name -eq $GameProfile })
     if ($profiles.Count -eq 0) {
-        throw "Das Spielprofil `"$GameProfile`" gibt es nicht ($GameProfilePath)."
+        # Names from file names carry commas, apostrophes and brackets (#172): one per line, quoted to copy.
+        $choices = @($all | Where-Object { $_.LichiiProgram -eq 'eden-cli' } | ForEach-Object { '  ' + (ConvertTo-PowerShellLiteral -Text $_.Name) })
+        $hint = if ($choices.Count) {
+            Get-Text "You can choose from:`n{0}`nAfter -GameProfile the Tab key completes the name." ($choices -join "`n")
+        }
+        else { Get-Text 'No game profile starts eden-cli. New-LichiiGamepadGameProfile creates some.' }
+        throw (Get-Text 'There is no game profile "{0}" ({1}). {2}' $GameProfile $GameProfilePath $hint)
     }
     if ($profiles[0].LichiiProgram -ne 'eden-cli') {
-        throw "Das Spielprofil `"$GameProfile`" startet nicht eden-cli mit der GamePad-Konfiguration ($GameProfilePath)."
+        throw (Get-Text 'The game profile "{0}" does not start eden-cli with the GamePad configuration ({1}).' $GameProfile $GameProfilePath)
     }
     Split-CommandLine -CommandLine $profiles[0].Command
 }
@@ -32,12 +39,13 @@ function Invoke-WatcherGame {
         Starts the game of a game profile (Spielprofil) and returns its process.
     .DESCRIPTION
         Thin wrapper. Reads the list of game profiles anew on each start, so a changed profile counts.
+        Returns Process and Fullscreen (eden-cli started with -f, Test-EdenCliFullscreen).
     .PARAMETER DisplayIndex
         Lichii's number of the game display (Select-GameDisplay). It replaces any --display in the
         profile. Below 0 the command stays as it is.
     #>
     [CmdletBinding()]
-    [OutputType([System.Diagnostics.Process])]
+    [OutputType([pscustomobject])]
     param(
         [Parameter(Mandatory)][string]$GameProfilePath,
         [Parameter(Mandatory)][string]$GameProfile,
@@ -57,5 +65,8 @@ function Invoke-WatcherGame {
         PassThru         = $true
     }
     if ($command.Arguments) { $start.ArgumentList = $command.Arguments }
-    Start-Process @start
+    [pscustomobject]@{
+        Process    = Start-Process @start
+        Fullscreen = Test-EdenCliFullscreen -Arguments $command.Arguments
+    }
 }

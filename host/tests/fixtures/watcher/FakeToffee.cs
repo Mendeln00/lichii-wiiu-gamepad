@@ -5,8 +5,14 @@
 //   print <text>     write the text to stdout as one line
 //   sleep <ms>       wait
 //   wait-log <text>  wait until watcher.log next to the scenario file holds the text
+//   wait-logs <n> <text>  wait until it holds the text that many times
+//   press <button>   press a button of the GamePad for 100 ms: Home or a name of DsuProbe.DsuButtons
+//   sticks <x> <y> <ms>  hold both sticks there, as bytes. They stay there, also while a button is pressed
+//   touch <name>     create an empty file next to the scenario file
 //   exit <code>      end with this exit code
 //   stop             signal the stop event of the test's watcher, named in LICHII_FAKE_TOFFEE_STOP
+// With a port in LICHII_FAKE_TOFFEE_DSU it answers there like the bridge does (built with research/tools/DsuProbe.cs).
+// What the watcher writes to stdin goes to <scenario>.trace as "command: <line>".
 // After the last command the run waits until it is ended. Every start appends "run <n>: <arguments>"
 // to <scenario>.trace. Without LICHII_FAKE_TOFFEE_SCENARIO it ends at once with exit code 3, like toffee-cli
 // without a bridge.
@@ -57,6 +63,24 @@ static class FakeToffee
             if (line.Trim() == "---") runs.Add(new List<string>());
             else if (line.Trim().Length > 0) runs[runs.Count - 1].Add(line.Trim());
         }
+        var reader = new Thread(delegate ()
+        {
+            // As toffee-cli reads it: UTF-8, without the byte order mark that Windows PowerShell may send first.
+            var commands = new StreamReader(Console.OpenStandardInput(), new System.Text.UTF8Encoding(false));
+            for (string line = commands.ReadLine(); line != null; line = commands.ReadLine())
+            {
+                File.AppendAllText(scenario + ".trace", "command: " + line + Environment.NewLine);
+            }
+        });
+        reader.IsBackground = true;
+        reader.Start();
+        DsuProbe.Server pad = null;
+        string port = Environment.GetEnvironmentVariable("LICHII_FAKE_TOFFEE_DSU");
+        if (!string.IsNullOrEmpty(port))
+        {
+            pad = new DsuProbe.Server("127.0.0.1", int.Parse(port), 180);
+            pad.Start();
+        }
         if (run <= runs.Count)
         {
             foreach (string command in runs[run - 1])
@@ -68,6 +92,7 @@ static class FakeToffee
                 {
                     case "print": Console.Out.WriteLine(rest); Console.Out.Flush(); break;
                     case "sleep": Thread.Sleep(int.Parse(rest)); break;
+                    case "touch": File.WriteAllText(Path.Combine(Path.GetDirectoryName(scenario), rest), ""); break;
                     case "exit": return int.Parse(rest);
                     case "stop":
                         {
@@ -80,7 +105,19 @@ static class FakeToffee
                             Stop(name);
                             break;
                         }
-                    case "wait-log": WaitForLog(Path.Combine(Path.GetDirectoryName(scenario), "watcher.log"), rest); break;
+                    case "wait-log": WaitForLog(Path.Combine(Path.GetDirectoryName(scenario), "watcher.log"), rest, 1); break;
+                    case "wait-logs":
+                        string[] parts = rest.Split(new char[] { ' ' }, 2);
+                        WaitForLog(Path.Combine(Path.GetDirectoryName(scenario), "watcher.log"), parts[1], int.Parse(parts[0]));
+                        break;
+                    case "press": Press(pad, rest); break;
+                    case "sticks":
+                        string[] place = rest.Split(' ');
+                        stickX = byte.Parse(place[0]);
+                        stickY = byte.Parse(place[1]);
+                        pad.SetState(NewState());
+                        Thread.Sleep(int.Parse(place[2]));
+                        break;
                 }
             }
         }
@@ -88,7 +125,28 @@ static class FakeToffee
         return 0;
     }
 
-    static void WaitForLog(string path, string text)
+    static byte stickX = 128, stickY = 128;
+
+    static DsuProbe.PadState NewState()
+    {
+        var state = new DsuProbe.PadState();
+        state.LeftX = state.RightX = stickX;
+        state.LeftY = state.RightY = stickY;
+        return state;
+    }
+
+    static void Press(DsuProbe.Server pad, string button)
+    {
+        var state = NewState();
+        if (button == "Home") state.Home = true;
+        else state.Buttons = (DsuProbe.DsuButtons)Enum.Parse(typeof(DsuProbe.DsuButtons), button);
+        pad.SetState(state);
+        Thread.Sleep(100);
+        pad.SetState(NewState());
+        Thread.Sleep(100);
+    }
+
+    static void WaitForLog(string path, string text, int times)
     {
         while (true)
         {
@@ -98,7 +156,7 @@ static class FakeToffee
                 using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (var reader = new StreamReader(stream, Encoding.UTF8))
                 {
-                    if (reader.ReadToEnd().Contains(text)) return;
+                    if (reader.ReadToEnd().Split(new string[] { text }, StringSplitOptions.None).Length > times) return;
                 }
             }
             catch (IOException) { }

@@ -1,0 +1,64 @@
+lichii-wiiu-gamepad
+Copyright (C) lichii-wiiu-gamepad contributors
+Licensed under GPL-3.0-or-later, see LICENSE.
+
+This project is not affiliated with, endorsed or sponsored by FxSound or Nintendo.
+
+
+Third-party software the setup downloads
+========================================
+
+Toffee (toffee_wiiu), build of the fork Mendeln00/toffee_wiiu
+-------------------------------------------------------------
+
+- What: the app, toffee-cli and the firmware package for the board. This is
+  not an official Toffee release: the fork takes a release of Toffee and adds
+  changes that Toffee has not taken over yet. The text of each build lists
+  them.
+- From where: the setup (Save-BridgeRelease) downloads the newest build from
+  https://github.com/Mendeln00/toffee_wiiu/releases and checks the SHA-256 of
+  each file against that release. When GitHub does not list the builds, it
+  takes the one in host/LichiiGamepad/bill-of-materials.json. This repository
+  contains no file of Toffee.
+- Source code: the tag of the build in https://github.com/Mendeln00/toffee_wiiu
+- Original project: https://github.com/Gavwalsh15/toffee_wiiu
+- License: GNU General Public License version 3 only (GPL-3.0-only).
+
+FxSound Audio Enhancer driver (fxvad), version 14.1.0.0
+-------------------------------------------------------
+
+- What: the original, unmodified, Microsoft-signed driver package
+  (fxvad.inf, fxvad.sys, fxvadntamd64.cat). The device keeps its name
+  "FxSound Audio Enhancer".
+- From where: the setup (Save-LichiiGamepadAudioDriver) downloads it from
+  https://github.com/fxsound2/fxsound-app at the commit listed in
+  host/LichiiGamepad/bill-of-materials.json and checks the SHA-256 of each
+  file. This repository contains no file of the driver.
+- Line endings: fxsound-app stores fxvad.inf with LF line endings. The setup
+  turns them into CRLF, the version the signed catalog covers. Nothing else
+  is changed.
+- Source code: https://github.com/fxsound2/fxsound-driver/tree/v14.1.0.0
+- Licenses: GNU Affero General Public License version 3 for FxSound's work,
+  and Microsoft Limited Public License version 1.1 for the Microsoft Virtual
+  Audio Device Driver Sample the driver is based on. The setup downloads both
+  texts, LICENSE and license.rtf from the tag above, and stores them next to
+  the driver package. All copyright and attribution notices stay as they are
+  in the driver's files and license texts.
+- Permission: FxSound allowed this project to redistribute the driver on
+  2026-12-08, under the terms of fxsound2/fxsound-app#668:
+  https://github.com/fxsound2/fxsound-app/issues/701#issuecomment-7509679080
+
+Virtual Display Driver (MttVDD), release 25.7.23
+------------------------------------------------
+
+- What: the original, unmodified driver package of the release file
+  VirtualDisplayDriver-x86.Driver.Only.zip (MttVDD.inf, MttVDD.dll,
+  mttvdd.cat), the release the Toffee app builds in. Next to it the setup
+  writes its own vdd_settings.xml: one monitor in the sizes of the GamePad.
+- From where: the setup (Save-DisplayDriverPackage) downloads it from
+  https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/tag/25.7.23
+  and checks its SHA-256 against host/LichiiGamepad/bill-of-materials.json.
+  Toffee's own installer (toffee --install-display-driver) installs it. This
+  repository contains no file of the driver.
+- Source code and license (MIT):
+  https://github.com/VirtualDrivers/Virtual-Display-Driver

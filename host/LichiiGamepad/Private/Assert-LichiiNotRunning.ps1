@@ -10,10 +10,10 @@
 
     if (Test-QtConfigPath -Path $ConfigPath) {
         if (Get-Process -Name 'lichii' -ErrorAction SilentlyContinue) {
-            throw 'Lichii läuft gerade und würde qt-config.ini beim Beenden überschreiben. Lichii zuerst beenden, dann erneut ausführen.'
+            throw (Get-Text 'Lichii is running and would overwrite qt-config.ini when it closes. Close Lichii first, then run this again.')
         }
     }
     elseif (Get-Process -Name 'eden-cli' -ErrorAction SilentlyContinue) {
-        throw 'eden-cli läuft gerade und würde die GamePad-Konfiguration beim Beenden überschreiben. Das Spiel am GamePad zuerst beenden, dann erneut ausführen.'
+        throw (Get-Text 'eden-cli is running and would overwrite the GamePad configuration when it ends. End the game on the GamePad first, then run this again.')
     }
 }

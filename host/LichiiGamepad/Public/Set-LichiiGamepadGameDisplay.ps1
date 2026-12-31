@@ -34,14 +34,14 @@
     if (-not $Name) {
         $Name = Get-GameDisplayName -WatcherConfigPath $WatcherConfigPath
         if (-not $Name) {
-            throw 'Der Wächter streamt ein Fenster statt einer Anzeige. Die Spielanzeige mit -Name angeben, wie toffee-cli sources sie zeigt.'
+            throw (Get-Text 'The watcher streams a window instead of a display. Name the game display with -Name, as toffee-cli sources shows it.')
         }
     }
 
     $describe = { "$($args[0].Name) ($($args[0].GdiName))" }
     $at = { "($($args[0].X), $($args[0].Y))" }
-    $corner = { "an der Ecke $($args[0].Corner) von $(& $describe $args[0].Neighbor)" }
-    $byHand = 'Die Spielanzeige in den Windows-Anzeigeeinstellungen von Hand an eine Ecke ziehen.'
+    $corner = { Get-Text 'at the {0} corner of {1}' $($args[0].Corner) $(& $describe $args[0].Neighbor) }
+    $byHand = Get-Text 'Drag the game display to a corner by hand in the display settings of Windows.'
     # Each move makes the screens flicker and ends toffee-cli's stream: four corners, as one display has.
     $maxTries = 4
 
@@ -49,14 +49,14 @@
     $game = Select-GameDisplay -Display $layout -Name $Name
     $position = Get-GameDisplayPosition -Display $layout -GameDisplay $game
     if (-not $position) {
-        throw "Keine Anzeige hat eine freie Ecke für die Spielanzeige $(& $describe $game). $byHand"
+        throw (Get-Text 'No display has a free corner for the game display {0}. {1}' $(& $describe $game) $byHand)
     }
     if (-not $position.Moved) {
-        Write-Information -MessageData "Die Spielanzeige $(& $describe $game) liegt schon richtig: Sie berührt andere Anzeigen höchstens an einer Ecke." -InformationAction Continue
+        Write-Information -MessageData (Get-Text 'The game display {0} is in the right place already: it touches other displays at a corner at most.' $(& $describe $game)) -InformationAction Continue
         return
     }
 
-    $action = "Von $(& $at $game) nach $(& $at $position) legen, $(& $corner $position)"
+    $action = Get-Text 'Move from {0} to {1}, {2}' $(& $at $game) $(& $at $position) $(& $corner $position)
     if (-not $PSCmdlet.ShouldProcess((& $describe $game), $action)) { return }
 
     $tried = [System.Collections.Generic.List[object]]::new()
@@ -66,37 +66,37 @@
         $layout = @(Wait-DisplayPosition -GdiName $game.GdiName -X $position.X -Y $position.Y)
         $moved = @($layout | Where-Object { $_.GdiName -eq $game.GdiName })
         if ($moved.Count -ne 1) {
-            throw "Die Spielanzeige $(& $describe $game) ist nach dem Verschieben nicht mehr aktiv. Sie in den Windows-Anzeigeeinstellungen wieder erweitern."
+            throw (Get-Text 'The game display {0} is no longer active after moving it. Extend it again in the display settings of Windows.' $(& $describe $game))
         }
         $now = $moved[0]
         $next = Get-GameDisplayPosition -Display $layout -GameDisplay $now -Skip $tried
         if ($next -and -not $next.Moved) {
             $where = if ($now.X -eq $position.X -and $now.Y -eq $position.Y) { ", $(& $corner $position)" }
-            else { '. Dort berührt sie andere Anzeigen höchstens an einer Ecke' }
-            Write-Information -MessageData "Die Spielanzeige $(& $describe $game) liegt jetzt bei $(& $at $now)$where." -InformationAction Continue
+            else { Get-Text '. There it touches other displays at a corner at most' }
+            Write-Information -MessageData (Get-Text 'The game display {0} is now at {1}{2}.' $(& $describe $game) $(& $at $now) $where) -InformationAction Continue
             return
         }
         $edges = @($layout | Where-Object { $_.GdiName -ne $game.GdiName -and (Get-DisplayContact -Display $now -Other $_) -eq 'Edge' })
-        $pushed = "Windows hat die Spielanzeige nach $(& $at $now) gelegt, dort teilt sie eine Kante mit $(($edges | ForEach-Object { & $describe $_ }) -join ', ')."
+        $pushed = Get-Text 'Windows put the game display at {0}, where it shares an edge with {1}.' $(& $at $now) (($edges | ForEach-Object { & $describe $_ }) -join ', ')
         if (-not $next -or $tried.Count -ge $maxTries) { break }
-        Write-Information -MessageData "$pushed Nächster Versuch: $(& $at $next), $(& $corner $next)." -InformationAction Continue
+        Write-Information -MessageData (Get-Text '{0} Next try: {1}, {2}.' $pushed $(& $at $next) $(& $corner $next)) -InformationAction Continue
         $position = $next
     }
 
     # No corner held: put it back where Windows had it, rather than at the last edge.
-    $back = "Sie liegt wieder bei $(& $at $now)."
+    $back = Get-Text 'It is back at {0}.' $(& $at $now)
     if ($now.X -ne $game.X -or $now.Y -ne $game.Y) {
         try {
             Set-DisplayPosition -GdiName $game.GdiName -X $game.X -Y $game.Y
             $restored = @(@(Wait-DisplayPosition -GdiName $game.GdiName -X $game.X -Y $game.Y) | Where-Object { $_.GdiName -eq $game.GdiName })
             if ($restored.Count -eq 1 -and ($restored[0].X -ne $game.X -or $restored[0].Y -ne $game.Y)) {
-                $back = "Sie liegt jetzt bei $(& $at $restored[0])."
+                $back = Get-Text 'It is now at {0}.' $(& $at $restored[0])
             }
-            elseif ($restored.Count -eq 1) { $back = "Sie liegt wieder bei $(& $at $game)." }
+            elseif ($restored.Count -eq 1) { $back = Get-Text 'It is back at {0}.' $(& $at $game) }
         }
         catch {
-            $back = "Zurück nach $(& $at $game) ließ sie sich nicht legen: $($_.Exception.Message)"
+            $back = Get-Text 'It could not be put back to {0}: {1}' $(& $at $game) $_.Exception.Message
         }
     }
-    throw "$pushed Keine Ecke hielt, versucht: $(($tried | ForEach-Object { & $at $_ }) -join ', '). $back $byHand"
+    throw (Get-Text '{0} No corner held, tried: {1}. {2} {3}' $pushed (($tried | ForEach-Object { & $at $_ }) -join ', ') $back $byHand)
 }

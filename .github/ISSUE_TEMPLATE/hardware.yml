@@ -7,6 +7,8 @@ body:
       value: |
         Danke! Jeder Bericht hilft, gerade auch über Hardware, die **nicht** funktioniert.
         Bitte keine Seriennummern, MAC-Adressen, WLAN-Schlüssel oder Keys posten, vor allem nicht `prod.keys` oder `title.keys`.
+
+        Was du hier schreibst und anhängst, ist öffentlich, und auch ein KI-Werkzeug des Maintainers liest es. Mehr dazu: [Datenschutz](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/main/docs/privacy.de.md), [Privacy (English)](https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/main/docs/privacy.md).
   - type: input
     id: dongle
     attributes:
@@ -29,7 +31,6 @@ body:
         - WSL2 unter Windows (usbipd)
         - Raspberry Pi
         - Anderer Linux-Rechner
-        - Wii U als Relay (Plan B)
     validations:
       required: true
   - type: input
@@ -53,5 +54,4 @@ body:
     id: notes
     attributes:
       label: Details und Logs
-      description: Was hast du gemacht, was ist passiert? Latenz, Abbrüche, Reichweite.
-      render: text
+      description: Was hast du gemacht, was ist passiert? Latenz, Abbrüche, Reichweite. Mit dieser Einrichtung getestet? Dann hilft das Diagnosepaket, die ZIP-Datei lässt sich hier hineinziehen.

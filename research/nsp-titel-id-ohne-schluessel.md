@@ -251,27 +251,27 @@ Grundsatz für eine ADR (z. B. als Teil von ADR 0008, in Arbeit): „Das Host-Mo
 - Hinweis, keine Primärquelle: 4NXCI als Spiegel [tiliarou/4NXCI `8f0b076`](https://github.com/tiliarou/4NXCI/tree/8f0b076dd0cdeb386ca13f90022d7cd96a668f44), das Original `The-4n/4NXCI` ist nicht erreichbar
 - Recht und Bedingungen: [SignPath Foundation, Bedingungen][signpath], [§95a UrhG][urhg95a], [§69f UrhG][urhg69f], Nintendo-Meldungen in [github/dmca `f833e21`](https://github.com/github/dmca/tree/f833e217a743b0eb0315bc9a31b698286c146a0c)
 
-[m-find]: ../host/LichiiGamepad/Private/Find-LichiiGame.ps1#L49-L66
-[m-find-id]: ../host/LichiiGamepad/Private/Find-LichiiGame.ps1#L50-L61
-[m-find-name]: ../host/LichiiGamepad/Private/Find-LichiiGame.ps1#L64-L66
-[m-read-tik]: ../host/LichiiGamepad/Private/Read-NspTitleId.ps1#L25-L29
-[m-read-hdr]: ../host/LichiiGamepad/Private/Read-NspTitleId.ps1#L31-L38
-[m-key]: ../host/LichiiGamepad/Private/Read-LichiiHeaderKey.ps1#L15-L24
-[m-nca]: ../host/LichiiGamepad/Private/ConvertFrom-NcaHeader.ps1#L17-L25
-[m-xts]: ../host/LichiiGamepad/Private/Invoke-AesXtsTransform.ps1#L19-L59
-[m-pfs0]: ../host/LichiiGamepad/Private/Get-Pfs0Entry.ps1#L17-L35
-[m-new-keys]: ../host/LichiiGamepad/Public/New-LichiiGamepadGameProfile.ps1#L91-L98
-[m-new-cover]: ../host/LichiiGamepad/Public/New-LichiiGamepadGameProfile.ps1#L101-L131
-[m-cover]: ../host/LichiiGamepad/Private/Find-GameCover.ps1#L24-L28
-[m-token]: ../host/LichiiGamepad/Private/ConvertTo-GameSearchToken.ps1#L24
-[m-select]: ../host/LichiiGamepad/Private/Select-UnprofiledGame.ps1#L21-L29
-[m-gameconfig]: ../host/LichiiGamepad/Private/Read-LichiiGameConfig.ps1#L14-L21
-[m-audio]: ../host/LichiiGamepad/Private/Get-LichiiGameAudioOverride.ps1#L23-L29
-[m-gamedb]: ../host/LichiiGamepad/Private/Invoke-GameDbRequest.ps1#L16-L17
-[t-layout]: ../host/tests/GameProfile.Tests.ps1#L87-L90
-[t-keyspath]: ../host/tests/GameProfile.Tests.ps1#L115
-[t-noticket]: ../host/tests/GameProfile.Tests.ps1#L192-L221
-[t-xts]: ../host/tests/GameProfile.Tests.ps1#L575-L594
+[m-find]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Find-LichiiGame.ps1#L49-L66
+[m-find-id]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Find-LichiiGame.ps1#L50-L61
+[m-find-name]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Find-LichiiGame.ps1#L64-L66
+[m-read-tik]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Read-NspTitleId.ps1#L25-L29
+[m-read-hdr]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Read-NspTitleId.ps1#L31-L38
+[m-key]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Read-LichiiHeaderKey.ps1#L15-L24
+[m-nca]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/ConvertFrom-NcaHeader.ps1#L17-L25
+[m-xts]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Invoke-AesXtsTransform.ps1#L19-L59
+[m-pfs0]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Get-Pfs0Entry.ps1#L17-L35
+[m-new-keys]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Public/New-LichiiGamepadGameProfile.ps1#L91-L98
+[m-new-cover]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Public/New-LichiiGamepadGameProfile.ps1#L101-L131
+[m-cover]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Find-GameCover.ps1#L24-L28
+[m-token]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/ConvertTo-GameSearchToken.ps1#L24
+[m-select]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Select-UnprofiledGame.ps1#L21-L29
+[m-gameconfig]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Read-LichiiGameConfig.ps1#L14-L21
+[m-audio]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Get-LichiiGameAudioOverride.ps1#L23-L29
+[m-gamedb]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/LichiiGamepad/Private/Invoke-GameDbRequest.ps1#L16-L17
+[t-layout]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/tests/GameProfile.Tests.ps1#L87-L90
+[t-keyspath]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/tests/GameProfile.Tests.ps1#L115
+[t-noticket]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/tests/GameProfile.Tests.ps1#L192-L221
+[t-xts]: https://github.com/Mendeln00/lichii-wiiu-gamepad/blob/579baa5db33cdb4fc004a0a2a58322569e68f125/host/tests/GameProfile.Tests.ps1#L575-L594
 [setup]: ../docs/setup.md#spielprofile-anlegen
 
 [li-commit]: https://github.com/zortos293/Lichii/commit/585f9d8513e3a0df96a3c36d62815cb5d7c25582

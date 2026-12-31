@@ -8,7 +8,7 @@
     param([Parameter(Mandatory)][string]$Path)
 
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        throw "qt-config.ini wurde nicht gefunden: $Path. Lichii einmal starten und beenden, damit die Datei entsteht. Sonst -QtConfigPath angeben."
+        throw (Get-Text 'qt-config.ini was not found: {0}. Start Lichii once and close it, so that the file is created. Otherwise name -QtConfigPath.' $Path)
     }
     # .NET file APIs resolve relative paths against the process directory, not the PowerShell location.
     [System.IO.File]::ReadAllText((Resolve-Path -LiteralPath $Path).ProviderPath)

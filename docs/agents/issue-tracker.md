@@ -29,7 +29,6 @@ Die Tickets sind in Milestones gegliedert, Reihenfolge und Ziele stehen in der [
 - `M4 Eingabe an Lichii`
 - `M5 Isolation und Komfort`
 - `M6 Upstream`
-- `Plan B: Wii U als Relay`
 
 Ein neues Ticket bekommt den passenden Milestone: `gh issue create --milestone "<Titel>"` oder `gh issue edit <number> --milestone "<Titel>"`.
 

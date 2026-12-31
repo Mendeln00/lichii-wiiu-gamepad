@@ -23,17 +23,15 @@
 
     $readMs = 50
     $silenceLimitMs = 3000
-    $label = @{ Left = 'linke'; Right = 'rechte' }
+    $label = @{ Left = (Get-Text 'left-hand'); Right = (Get-Text 'right-hand') }
     $prompt = {
         param([int]$Step)
         $direction = $script:StickDirection[$Step % 8]
-        "  Runde $([Math]::Floor($Step / 8) + 1) von $Rounds, Pfeil $($Step % 8 + 1) von 8:   $($direction.Arrow)   " +
-        "beide Sticks nach $($direction.Name) bis zum Anschlag drücken, dann loslassen."
+        Get-Text '  Round {0} of {1}, arrow {2} of 8:   {3}   push both sticks {4} as far as they go, then let go.' ([Math]::Floor($Step / 8) + 1) $Rounds ($Step % 8 + 1) $direction.Arrow (Get-Text $direction.Name)
     }
 
-    Write-Information -MessageData ("Messung über den DSU-Server $DsuServer, Slot $Slot. " +
-        'Toffee muss mindestens v0.2.0 sein, ältere Versionen schneiden die Mitte der Sticks ab.') -InformationAction Continue
-    Write-Information -MessageData 'Schritt 1 von 3: GamePad hinlegen, Sticks nicht berühren (3 s).' -InformationAction Continue
+    Write-Information -MessageData (Get-Text 'Measuring through the DSU server {0}, slot {1}. Toffee must be v0.2.0 or later, older versions cut off the center of the sticks.' $DsuServer $Slot) -InformationAction Continue
+    Write-Information -MessageData (Get-Text 'Step 1 of 3: Lay the GamePad down, do not touch the sticks (3 s).') -InformationAction Continue
 
     $client = Open-DsuClient -DsuServer $DsuServer
     try {
@@ -45,14 +43,13 @@
             if ($samples.Count -eq 0) {
                 $silentMs += $readMs
                 if ($silentMs -ge $silenceLimitMs) {
-                    throw ("Vom DSU-Server $DsuServer kommen keine Daten für Slot $Slot. Läuft die Brücke, und ist das GamePad verbunden? " +
-                        'Bei Toffee: DSU-Server eingeschaltet und Port wie in udp_input_servers.')
+                    throw (Get-Text 'No data comes from the DSU server {0} for slot {1}. Is the bridge running, and is the GamePad connected? In Toffee: DSU server on and the port as in udp_input_servers.' $DsuServer $Slot)
                 }
                 continue
             }
             $silentMs = 0
             if (@($samples | Where-Object { -not $_.Connected }).Count -gt 0) {
-                throw 'Das GamePad ist nicht mit der Brücke verbunden. Erst koppeln und verbinden, dann erneut.'
+                throw (Get-Text 'The GamePad is not connected to the bridge. Pair and connect it first, then try again.')
             }
 
             $state = Step-StickCalibration -State $state -Sample $samples
@@ -62,32 +59,31 @@
                 switch ($runEvent.Kind) {
                     'StillRepeated' {
                         if (-not $stillNoticed) {
-                            Write-Information -MessageData '  Ein Stick hat sich bewegt. Schritt 1 beginnt neu, sobald beide Sticks ruhen.' -InformationAction Continue
+                            Write-Information -MessageData (Get-Text '  A stick moved. This step starts over as soon as both sticks are still.') -InformationAction Continue
                             $stillNoticed = $true
                         }
                     }
                     'StillDone' {
-                        Write-Information -MessageData ('Schritt 2 von 3: Rückstellung messen. Zu jedem Pfeil beide Sticks bis zum Anschlag drücken und loslassen. ' +
-                            'Der nächste Pfeil kommt, sobald die Sticks ruhen.') -InformationAction Continue
+                        Write-Information -MessageData (Get-Text 'Step 2 of 3: Measure how the sticks return. For each arrow, push both sticks as far as they go and let go. The next arrow comes as soon as the sticks are still.') -InformationAction Continue
                         $showPrompt = $true
                     }
                     'WrongDirection' {
                         $detected = $script:StickDirection[$runEvent.Detected]
-                        Write-Information -MessageData "  Am $($stick)n Stick kam $($detected.Arrow) ($($detected.Name)) an. Noch einmal:" -InformationAction Continue
+                        Write-Information -MessageData (Get-Text '  The {0} stick reported {1} ({2}). Once more:' $stick $detected.Arrow (Get-Text $detected.Name)) -InformationAction Continue
                         $showPrompt = $true
                     }
                     'WeakPress' {
                         $reach = [Math]::Round($runEvent.Reach * 100)
-                        Write-Information -MessageData "  Der $stick Stick kam nur auf $reach %, nötig sind 70 %. Noch einmal, bis zum Anschlag:" -InformationAction Continue
+                        Write-Information -MessageData (Get-Text '  The {0} stick only reached {1} %, it needs 70 %. Once more, as far as it goes:' $stick $reach) -InformationAction Continue
                         $showPrompt = $true
                     }
                     'Interrupted' {
-                        Write-Information -MessageData "  Der $stick Stick hat sich vor dem nächsten Pfeil wieder bewegt. Erst loslassen, wenn der nächste Pfeil erscheint. Noch einmal:" -InformationAction Continue
+                        Write-Information -MessageData (Get-Text '  The {0} stick moved again before the next arrow. Let go only when the next arrow appears. Once more:' $stick) -InformationAction Continue
                         $showPrompt = $true
                     }
                     'NotSettled' {
                         $direction = $script:StickDirection[$runEvent.Step % 8]
-                        Write-Warning "Der $stick Stick kam nach $($direction.Arrow) ($($direction.Name)) nicht innerhalb von 3 s zur Ruhe. Es zählen seine letzten 300 ms."
+                        Write-Warning (Get-Text 'After {1} ({2}) the {0} stick did not come to rest within 3 s. Its last 300 ms count.' $stick $direction.Arrow (Get-Text $direction.Name))
                     }
                     'DirectionDone' { $showPrompt = $true }
                 }
@@ -102,8 +98,7 @@
     }
 
     if ($state.Phase -eq 'Failed') {
-        throw ('Die Brücke schneidet die Mitte der Sticks ab: Kein Wert lag knapp neben der Mitte. Das macht eine eigene Deadzone der Brücke, ' +
-            'bei Toffee bis v0.1.2. Toffee auf v0.2.0 oder neuer bringen, dann erneut. Die Deadzone setzt danach Lichii.')
+        throw (Get-Text 'The bridge cuts off the center of the sticks: no value was just beside the center. A deadzone of the bridge itself does that, in Toffee up to v0.1.2. Update Toffee to v0.2.0 or later, then try again. Lichii sets the deadzone after that.')
     }
     $state
 }

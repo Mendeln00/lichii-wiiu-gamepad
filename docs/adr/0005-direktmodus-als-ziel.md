@@ -1,6 +1,6 @@
 # 0005: Direktmodus als Ziel, Relay nur als Plan B
 
-- Status: angenommen. Löst [ADR 0001](0001-konsole-als-relay.md) ab. Die Brücke legt [ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md) fest: Toffee, ohne Apollo.
+- Status: angenommen. Löst [ADR 0001](0001-konsole-als-relay.md) ab. Die Brücke legt [ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md) fest: Toffee, ohne Apollo. Plan B ist aufgegeben ([Nachtrag 2026‑12‑30](#nachtrag-2026-12-30-plan-b-aufgegeben)).
 - Datum: 2026-11-25
 
 Das GamePad soll ganz ohne Wii U laufen. Eine **Brücke** gibt sich ihm gegenüber als Konsole aus: Sie koppelt das GamePad selbst, betreibt den Access Point mit Zeitstempeln aus dem TSF und spricht das GamePad‑Protokoll für Bild, Ton und Eingabe. ADR 0001 hatte das Relay zum Standard gemacht, weil wir annahmen, die Kopplung brauche eine Konsole. Das stimmt 2026 nicht mehr: Barista, rtw88_TSF und Toffee koppeln GamePads ohne Konsole ([research/direct-mode.md](../../research/direct-mode.md)). Das Relay über moonlight‑wiiu ruht als Plan B.
@@ -23,3 +23,12 @@ Welcher Weg die Brücke wird, entscheidet ein eigenes ADR nach den Spikes.
 - ADR 0003 (DSU) und ADR 0004 (Isolation) gelten unverändert. Den DSU‑Server stellt die Brücke.
 - Code aus Projekten unter GPL‑2.0‑only oder GPL‑3.0‑only mischen wir nicht in dieses Repo. Wir nutzen sie als eigene Programme oder in eigenen Forks und geben Verbesserungen upstream zurück.
 - Eine Kopplung mit der Brücke ersetzt vermutlich die mit der Wii U. Für Plan B koppelt man dann an der Konsole neu.
+
+## Nachtrag 2026-12-30: Plan B aufgegeben
+
+Das Relay ist auch als Plan B vom Tisch. Der Direktmodus trägt am GamePad den ganzen Weg ohne Wii U ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md)), am Relay wurde nie gebaut.
+
+- Die acht Tickets im Milestone [„Plan B: Wii U als Relay“](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestone/8?closed=1) sind als „nicht geplant“ geschlossen.
+- Der Ordner `wiiu/` ist entfernt. Er enthielt nur die Beschreibung des geplanten Clients, eines Forks von moonlight‑wiiu.
+- [ADR 0002](0002-moonlight-protokoll-mit-apollo.md) ist hinfällig. Was in anderen ADRs zu Plan B, zum Client und zu Apollo steht, gilt nicht mehr.
+- Fällt Toffee aus, ist Barista der Rückfall, wie in ADR 0006 festgelegt.

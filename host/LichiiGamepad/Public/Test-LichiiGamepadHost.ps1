@@ -3,9 +3,10 @@
     .SYNOPSIS
         Checks whether this PC is ready to stream Lichii to the Wii U GamePad in isolation.
     .DESCRIPTION
-        Reads Apollo, SudoVDA, ViGEmBus, Lichii, the game profiles, the displays, Xbox controller and Game Bar settings
-        (read-only) and reports each check. Lichii's settings for the GamePad come from the GamePad config (ADR 0007),
-        which is also compared with qt-config.ini.
+        Reads ViGEmBus, Lichii, the game profiles, the displays, playback devices, the silent audio device (Tongerät),
+        Xbox controller and Game Bar settings (read-only) and reports each check. Apollo is not needed and not checked (ADR 0006). Lichii's settings for the GamePad come from the GamePad config (ADR 0007),
+        which is also compared with qt-config.ini. The build of Lichii, the version of toffee-cli and the driver of
+        the audio device are compared with the bill of materials (Stückliste) of the module.
         Use -Detailed to see the suggested fix for every warning or failure.
     .PARAMETER GameProfilePath
         Path to the list of game profiles. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\game-profiles.json".
@@ -16,6 +17,8 @@
     .PARAMETER WatcherConfigPath
         The watcher's settings, read for the name of the game display (Spielanzeige).
         Defaults to "$env:LOCALAPPDATA\LichiiGamepad\watcher.json".
+    .PARAMETER AudioDeviceStatePath
+        The note of the setup on the audio device. Defaults to "$env:LOCALAPPDATA\LichiiGamepad\audio-device.json".
     .EXAMPLE
         Test-LichiiGamepadHost
     .EXAMPLE
@@ -23,18 +26,18 @@
     #>
     [CmdletBinding()]
     param(
-        [string]$ApolloPath = (Join-Path $env:ProgramFiles 'Apollo'),
         [string]$LichiiPath,
         [string]$GameProfilePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\game-profiles.json'),
         [string]$LichiiConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\lichii-gamepad.ini'),
         [string]$QtConfigPath = (Join-Path $env:APPDATA 'lichii\config\qt-config.ini'),
         [string]$WatcherConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json'),
+        [string]$AudioDeviceStatePath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\audio-device.json'),
         [switch]$Detailed
     )
 
     $stateArgs = @{
-        ApolloPath = $ApolloPath; GameProfilePath = $GameProfilePath; LichiiConfigPath = $LichiiConfigPath
-        QtConfigPath = $QtConfigPath; WatcherConfigPath = $WatcherConfigPath
+        GameProfilePath = $GameProfilePath; LichiiConfigPath = $LichiiConfigPath
+        QtConfigPath = $QtConfigPath; WatcherConfigPath = $WatcherConfigPath; AudioDeviceStatePath = $AudioDeviceStatePath
     }
     if ($LichiiPath) { $stateArgs.LichiiPath = $LichiiPath }
     $checks = @(Get-LichiiGamepadHostState @stateArgs | Get-LichiiGamepadHostCheck)
@@ -48,5 +51,5 @@
 
     $failed = @($checks | Where-Object Status -eq 'Fail').Count
     $warned = @($checks | Where-Object Status -eq 'Warn').Count
-    Write-Information -MessageData "Ergebnis: $failed Fehler, $warned Warnungen, $($checks.Count - $failed - $warned) OK." -InformationAction Continue
+    Write-Information -MessageData (Get-Text 'Result: {0} errors, {1} warnings, {2} OK.' $failed $warned ($checks.Count - $failed - $warned)) -InformationAction Continue
 }

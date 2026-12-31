@@ -2,16 +2,66 @@
 
 Die Brücke gibt sich dem GamePad gegenüber als Konsole aus. Sie koppelt das GamePad ohne Wii U, zeigt Bild und Ton darauf und schickt die Eingaben per DSU an Lichii ([ADR 0005](../docs/adr/0005-direktmodus-als-ziel.md)).
 
-Die Brücke ist Toffee mit einem ESP32‑C5‑Board am USB‑Port des Hosts, ohne Apollo ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Geprüft ist das Waveshare ESP32‑C5‑Zero mit der Firmware aus Toffees Release. Spike B ruht als Rückfall:
+Sie besteht aus zwei Teilen: einem **Board** mit ESP32‑C5 am USB‑Port des Hosts und **Toffee**, der Software dazu auf dem Board und am PC ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Geprüft ist das Waveshare ESP32‑C5‑Zero.
 
-| Spike | Hardware | Software |
-| --- | --- | --- |
-| A, gewählt | ESP32‑C5‑Board am USB‑Port des Hosts, z. B. Waveshare ESP32‑C5‑Zero | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) |
-| B, Rückfall, ruht | USB‑WLAN‑Dongle mit RTL8811AU, z. B. der TP‑Link „Nano AC600“, mit dem Barista testet | [Barista](https://github.com/BetaZay/Barista) unter Linux (Live‑USB, dann WSL2 oder Mini‑PC) |
+Diese Seite erklärt, wie die Brücke arbeitet und warum sie so eingestellt ist. Einrichten lässt sie sich mit der [Anleitung für Tester](../docs/tester.de.md). Was am Board schon geprüft ist, steht in der [Prüfliste](board-checklist.md).
 
-Was am ESP32‑C5‑Board in welcher Reihenfolge zu prüfen ist, steht in der [Prüfliste](board-checklist.md).
+## Toffee
 
-Nur für den Rückfall: Bevor du einen Dongle kaufst: Hersteller wechseln den Chipsatz manchmal zwischen Revisionen. Prüfe die USB‑ID mit `lsusb`. Erfahrungen bitte als [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml).
+Die Einrichtung lädt immer den neuesten **Toffee‑Build** aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases) und vergleicht die Prüfsummen. Er ist das neueste [Release von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) mit den Korrekturen, die dort noch fehlen. Am GamePad geprüft ist zuletzt der aus der [Stückliste](../host/LichiiGamepad/bill-of-materials.json). Einen älteren [stellst du von Hand ein](../docs/setup.md#ein-älteres-toffee-einstellen).
+
+**App, `toffee-cli` und Firmware müssen zusammenpassen.** Mit verschiedenen Protokollen verbindet sich das GamePad nicht:
+
+| Toffee | Protokoll zwischen PC und Board |
+| --- | --- |
+| v0.2.0 bis v0.2.2 | 4 |
+| Toffee‑Build `v0.2.2-lichii.1` und `v0.2.2-lichii.2` | 5 |
+| v3.0.0 | 5 |
+| Toffee‑Build `v3.0.0-lichii.1` und `v3.0.0-lichii.2` | 5 |
+
+Diese Änderungen stecken noch in keinem Release von Toffee, nur im Toffee‑Build:
+
+| Änderung | Was sie bringt |
+| --- | --- |
+| [Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24) | die [Wahl der Antenne](../docs/setup.md#antenne-wählen) aus Toffee#18 wirkt, braucht die Firmware des Builds ([#185](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/185)). Von Toffee am 2026‑12‑30 übernommen, kommt mit dem nächsten Release |
+| [Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25) | keine Anfrage nach einem neuen Vollbild (IDR, Keyframe) geht verloren. Nach einem Bildfehler wartete das GamePad sonst ab und zu rund 0,3 s zu lange ([#189](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/189)) |
+| [Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26) | `toffee-cli` nimmt im laufenden Stream Befehle für Helligkeit und Vibration an und meldet beides in der Statuszeile, ab `v3.0.0-lichii.2`. Das braucht das Schnellmenü ([#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)). Von Toffee am 2026‑12‑30 übernommen, kommt mit dem nächsten Release |
+
+Diese kommen auch aus diesem Projekt und stecken seit v3.0.0 in Toffee:
+
+| Korrektur | Was sie bringt |
+| --- | --- |
+| [Toffee#15](https://github.com/Gavwalsh15/toffee_wiiu/pull/15) | keine Blockfehler, die sich im Bild ansammeln |
+| [Toffee#16](https://github.com/Gavwalsh15/toffee_wiiu/pull/16) | Tonblöcke kommen in der richtigen Reihenfolge an |
+| [Toffee#17](https://github.com/Gavwalsh15/toffee_wiiu/pull/17) | besseres Tonformat und mehr Vorrat auf dem Board, braucht die neue Firmware |
+| [Toffee#18](https://github.com/Gavwalsh15/toffee_wiiu/pull/18) | Antenne des C5‑Zero in der App oder mit `toffee-cli --antenna` wählen. **Wirkt in v3.0.0 noch nicht**, erst mit Toffee#24 |
+| [Toffee#19](https://github.com/Gavwalsh15/toffee_wiiu/pull/19) | Akkustand und Rumble über DSU |
+| [Toffee#20](https://github.com/Gavwalsh15/toffee_wiiu/pull/20) | Gyro und Beschleunigung stimmen in Lichii |
+| [Toffee#23](https://github.com/Gavwalsh15/toffee_wiiu/pull/23) | der Ton reißt bei Szenenwechseln seltener ab |
+
+**So entsteht der Toffee‑Build:** Im Fork steht auf dem Branch `lichii-build` in `stack.txt`, welche PRs von Toffee dazukommen. Der Ablauf `lichii-build.yml` baut sie jeden Tag auf das neueste Release, falls es ein neues gibt oder sich die Liste geändert hat, und veröffentlicht das Ergebnis als Vorabversion `<Version>-lichii.<N>`. Hat Toffee alle Korrekturen übernommen, zeigt die Stückliste wieder auf das offizielle Release ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-29-wieder-der-toffeebuild)). Alle Releases im Fork bleiben liegen, denn die Vorschau v0.3.0 lädt Toffee nur von dort.
+
+Neue Korrekturen gehen als Issue oder PR an Toffee. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo.
+
+### Einen neuen Build prüfen
+
+Ein neuer Build kommt bei allen an, die danach die Einrichtung starten, auch wenn ihn hier noch niemand am GamePad geprüft hat. Deshalb meldet der Sitzungsstart einen ungeprüften Build und einen gescheiterten Lauf im Fork (`tools/toffee-release`), und der Build sollte bald ans GamePad.
+
+**Der Build ist gut:** Nach der Prüfung am GamePad kommt er per PR in die Stückliste [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json), Abschnitt `bridge`. Von dort nimmt ihn die Einrichtung auch, wenn GitHub die Liste der Releases nicht hergibt.
+
+1. **`testedVersion`** auf den Build setzen, ohne `v`.
+2. **`sha256`:** Namen und Prüfsummen von App, `toffee-cli` und Firmware‑Paket aus `SHA256SUMS.txt` übernehmen und mit `Get-FileHash` an den geladenen Dateien nachrechnen.
+3. **`minVersion`** nur anheben, wenn ältere Versionen nicht mehr mit der Firmware sprechen, also bei einem neuen `BRIDGE_PROTOCOL_VERSION` in Toffee.
+4. **Doku:** „Getestet mit“ und „Tested with“ im [README](../README.md) nachziehen. Der Test `BillOfMaterials.Tests.ps1` vergleicht beides mit der Stückliste.
+5. **Anzeigetreiber:** Baut Toffee eine neuere Version ein (`cmake/DisplayDriver.cmake`), auch `displayDriver` anpassen.
+
+**Der Build ist schlecht:**
+
+1. **Liegt es an einer Korrektur aus dem Fork:** Sie aus `stack.txt` nehmen und den Ablauf von Hand starten. Der neue Build ersetzt den schlechten beim nächsten Lauf der Einrichtung. Gelöscht wird kein Release.
+2. **Liegt es an Toffee selbst:** Den Fehler dort melden.
+3. **Testern den Weg zurück nennen:** [Ein älteres Toffee einstellen](../docs/setup.md#ein-älteres-toffee-einstellen).
+
+## Tasten
 
 Welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und was HOME und TV auslösen, steht in [docs/input-mapping.md](../docs/input-mapping.md).
 
@@ -19,7 +69,7 @@ Welche DSU‑Taste die Brücke für jede Taste des GamePads sendet und was HOME 
 
 Die Brücke gibt die Eingaben allein per DSU an Lichii. In Toffee heißt das:
 
-- Toffee ist mindestens v0.2.0. Ältere Versionen senden die Sticks mit eigener Deadzone ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)), bis v0.1.1 vertauschen sie zudem acht Tasten ([input-mapping.md](../docs/input-mapping.md#fehler-in-toffee-bis-011)). App, `toffee-cli` und Firmware stammen aus demselben Release, denn v0.2.0 hebt das Protokoll zwischen PC und Brücke auf Version 4 ([bridge_record.h L6](https://github.com/Gavwalsh15/toffee_wiiu/blob/94de3c66377bdca49820197cb023615d4590716f/src/common/bridge_record.h#L6)).
+- Toffee ist mindestens v3.0.0 oder ein [Toffee‑Build](#toffee), sonst erreicht `toffee-cli` die Firmware der Einrichtung nicht. Versionen vor v0.2.0 senden zudem die Sticks mit eigener Deadzone ([#74](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/74)), bis v0.1.1 vertauschen sie acht Tasten ([input-mapping.md](../docs/input-mapping.md#fehler-in-toffee-bis-011)). App, `toffee-cli` und Firmware müssen [zusammenpassen](#toffee).
 - Unter „Settings“ → „Input sharing“ ist DSU **an** ([framework.md](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/docs/framework.md?plain=1#L69-L75)).
 - Auf der Seite „Inputs“ ist „Show the GamePad to Windows as an Xbox 360 controller“ **aus**, und `toffee-cli` läuft ohne `--virtual-pad`. Ab Werk ist die Option aus, Toffee merkt sie sich aber ([Main.qml](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/ui/qml/Main.qml#L30-L38), [main.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/85051f02a4537d860052f5e1985efebd688eac13/src/cli/main.cpp#L258)).
 
@@ -33,11 +83,11 @@ Warum die Xbox‑Option aus bleibt ([#53](https://github.com/Mendeln00/lichii-wi
 
 ## Ton im Direktmodus: nur der Spielton
 
-Lichii spielt am GamePad auf ein eigenes Gerät, etwa „CABLE Input (VB-Audio Virtual Cable)“ ([setup.md](../docs/setup.md#spielton-auf-ein-eigenes-gerät-legen)). Toffee nimmt seit v0.1.2 genau dieses Gerät auf ([Gavwalsh15/toffee_wiiu#1](https://github.com/Gavwalsh15/toffee_wiiu/issues/1)):
+Lichii spielt am GamePad auf ein eigenes Gerät, etwa „Lautsprecher (FxSound Audio Enhancer)“ ([setup.md](../docs/setup.md#spielton-auf-ein-eigenes-gerät-legen)). Toffee nimmt seit v0.1.2 genau dieses Gerät auf ([Gavwalsh15/toffee_wiiu#1](https://github.com/Gavwalsh15/toffee_wiiu/issues/1)):
 
 - In der App unter „Settings“ → „GamePad output“ → „Audio source“ das Gerät wählen ([SettingsPage.qml](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/ui/qml/SettingsPage.qml#L20-L35)). Ab Werk steht dort „Default device (follow Windows)“. Dann geht der ganze Ton des PCs zum GamePad.
 - `toffee-cli stream` bekommt `--audio-device` mit der ID oder einem Teil des Namens. Es nimmt das erste passende Gerät und bricht ab, wenn keins passt ([main.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/cli/main.cpp#L267-L290)). `toffee-cli sources` listet die Geräte mit ID. Am sichersten ist der volle Name oder die ID.
-- Fehlt das gewählte Gerät beim Start der Aufnahme, nimmt Toffee das Windows‑Standardgerät und meldet das ([audio_capture.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/audio/audio_capture.cpp#L124-L137)). Am GamePad ist dann wieder der ganze PC zu hören.
+- Fehlt das gewählte Gerät beim Start der Aufnahme, nimmt Toffee das Windows‑Standardgerät und meldet das ([audio_capture.cpp](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/audio/audio_capture.cpp#L124-L137)). Am GamePad ist dann wieder der ganze PC zu hören. Die Meldung steht nur in Toffees Sitzungslog unter `%LOCALAPPDATA%\Toffee\Toffee\logs`, nicht in der Ausgabe von `toffee-cli`. `toffee-cli` sucht das Gerät nur beim Start. Gibt Windows dem Gerät später eine neue ID, etwa wenn ein zweites Gerät desselben Treibers dazukommt, nimmt es ab dem nächsten Stream das Standardgerät auf. Abhilfe: `toffee-cli` neu starten, mit dem Wächter das GamePad aus‑ und wieder einschalten ([Gavwalsh15/toffee_wiiu#13](https://github.com/Gavwalsh15/toffee_wiiu/issues/13), [research/audio-isolation.md](../research/audio-isolation.md#toffee-weg)).
 - Die App liest die Liste der Geräte nur beim Start ([stream_controller.h](https://github.com/Gavwalsh15/toffee_wiiu/blob/26c483c2778201d7a8b50eb85a46291dea05092c/src/stream/stream_controller.h#L55)). Ein später eingerichtetes Gerät erscheint erst nach einem Neustart von Toffee.
 
 Am PC geprüft am 2026‑11‑30: `toffee-cli sources` zeigt „CABLE Input (VB-Audio Virtual Cable)“ mit ID. Am GamePad geprüft am 2026‑12‑05: Nur der Spielton kommt an, Musik am PC bleibt am PC ([Prüfliste, Schritt 4](board-checklist.md#4-spielanzeige-und-spielton), [ADR 0004](../docs/adr/0004-isolation-durch-eigene-kanaele.md#nachtrag-2026-12-05-direktmodus)).
@@ -52,6 +102,13 @@ Die 5‑s‑Grenze stört eine gehaltene Taste nicht: Toffee sendet bei jedem Be
 
 Lichii bis Build 410 ließ nichts los ([zortos293/Lichii#2753](https://github.com/zortos293/Lichii/issues/2753)). Dort hilft nur, die Brücke unter derselben Adresse neu zu starten oder Lichii neu zu starten.
 
-## Forks
+## Rückfall: Barista unter Linux
 
-Toffee nutzen wir unverändert aus dem Release. Was fehlt, geht als Issue oder PR an Toffee. Fremder Code unter GPL‑2.0‑only oder GPL‑3.0‑only kommt nicht in dieses Repo. Braucht es doch einmal einen Fork, bleibt er neben diesem Repo.
+Scheitert Toffee, gibt es einen zweiten Weg. Er ruht:
+
+| Spike | Hardware | Software |
+| --- | --- | --- |
+| A, gewählt | ESP32‑C5‑Board am USB‑Port des Hosts, z. B. Waveshare ESP32‑C5‑Zero | [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) |
+| B, Rückfall, ruht | USB‑WLAN‑Dongle mit RTL8811AU, z. B. der TP‑Link „Nano AC600“, mit dem Barista testet | [Barista](https://github.com/BetaZay/Barista) unter Linux (Live‑USB, dann WSL2 oder Mini‑PC) |
+
+Hersteller wechseln den Chipsatz eines Dongles manchmal zwischen Revisionen. Prüfe vor dem Kauf die USB‑ID mit `lsusb`. Erfahrungen bitte als [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml).
