@@ -426,7 +426,18 @@ Was der [Schaltplan](https://github.com/waveshareteam/ESP32-C5-MINI-KIT/blob/mai
 Vorher, ohne Mini:
 
 - [x] **Mini‑Firmware bauen**, mit `CONFIG_ZERO_BOARD` aus, auf der Toffee‑Version des C5‑Zero. Sonst vergleicht F zwei Versionen statt zwei Boards. Stand 2026‑12‑31: gebaut auf `v3.0.0-lichii.2`, das Paket liegt in `local\toffee-firmware-mini-v3.0.0-lichii.2` ([research/toffee-local-build.md](../research/toffee-local-build.md#firmware-fürs-mini)). App, `toffee-cli` und Wächter bleiben die installierten.
-- [ ] **C5‑Zero neu messen**, solange es noch gekoppelt ist: Latenz mit der Stoppuhr und Reichweite, mit der externen Antenne. Bildrate und Empfang stehen schon in der Tabelle unten, aus den Logs vom 2026‑12‑30.
+- [x] **C5‑Zero neu messen**, solange es noch gekoppelt ist, mit der externen Antenne. Stand 2026‑12‑31, `v3.0.0-lichii.2`: (beobachtet)
+  - **Latenz:** 90 ms, GamePad minus Monitor, aus zwei Handyvideos: 89,8 ± 2,1 ms (240 Bilder je Sekunde) und 89,7 ± 1,7 ms (60 Bilder je Sekunde). Am 2026‑12‑21 waren es 89 und 95 ms ([blockfehler-bild.md](../research/blockfehler-bild.md#latenz-stufe-1-gegen-d)). Mit den 194–205 ms der Stoppuhr ist das nicht vergleichbar.
+  - **Reichweite**, Anfragen des GamePads nach einem neuen Vollbild (Recovery Requests) je Halt aus dem Sitzungslog:
+
+    | Halt | Am GamePad | Recovery Requests | Bildrate am PC |
+    | --- | --- | --- | --- |
+    | 2 m, ohne Wand | gut | 0 in 60 s | 57–58 fps |
+    | 4 m, eine Wand | gut | 15 in 60 s | 57–58 fps |
+    | 6 m, eine Wand | gut, erste Ruckler beim Gehen | 44 in 60 s | 57–59 fps |
+    | 8 m, eine Wand | Verbindung weg | 72 in 15 s, dann Abriss | – |
+
+  - Die Bildrate am PC sagt nichts über den Funk, sie bleibt bis zum Abriss gleich. Die Recovery Requests steigen schon, bevor man etwas sieht.
 
 Flashen und koppeln:
 
@@ -452,8 +463,9 @@ Prüfen, am selben Platz wie das C5‑Zero:
 - [ ] Im `watcher.log` steht „This bridge cannot switch its antenna“. Das ist hier richtig, auch mit `antenna = external` in Toffees `config.ini`: Ohne `CONFIG_ZERO_BOARD` übergeht die Firmware die Wahl.
 - [ ] Helligkeit wie am C5‑Zero.
 - [ ] Nach Aus und An des GamePads verbindet es sich von selbst, ebenso nach Ab‑ und Anstecken des Boards.
-- [ ] Latenz mit der Stoppuhr. Reichweite: Ab wo stockt das Bild, im Vergleich zum C5‑Zero?
-- [ ] Bildrate, Recovery Requests und RSSI mit `research\tools\Measure-ToffeeSession.ps1`, dreimal aus und an, denn den RSSI schreibt die Brücke nur beim Verbinden.
+- [ ] Latenz wie am C5‑Zero mit [`Show-LatencyFlash.ps1`](../research/toffee-local-build.md#latenz-der-stufen-vergleichen) und einem Handyvideo, 60 Bilder je Sekunde, 30 s, hochkant, GamePad unter dem Monitor. Die Warnung der Auswertung zur Höhe gilt hochkant nicht, der Sensor liest dann quer zum Bild. (Schluss)
+- [ ] Reichweite: dasselbe Spiel, das Board an derselben Stelle, dieselben vier Halte, je 60 s mit Uhrzeit.
+- [ ] RSSI mit `research\tools\Measure-ToffeeSession.ps1`: GamePad 1 m vor dem Board, dreimal aus und an, denn die Brücke schreibt ihn nur beim Verbinden.
 - [ ] **Zweiter Lauf mit der Release‑Firmware:** wie Punkt 2 bis 4, aber mit dem Inhalt von `toffee-v3.0.0-lichii.2-firmware.zip` aus `%LOCALAPPDATA%\LichiiGamepad\Toffee\3.0.0-lichii.2`. Die Kopplung bleibt dabei vermutlich. Verbindet sich das GamePad, und sind Bildrate, RSSI und Reichweite gleich?
 - [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) fürs Mini, mit der Firmware, die am Ende drauf ist.
 - [ ] Danach das Mini abziehen, das C5‑Zero anstecken und neu koppeln, wenn es im Alltag bleibt.
@@ -466,9 +478,10 @@ Vergleich, beide Boards mit Toffee `v3.0.0-lichii.2` und externer Antenne:
 | Bild, Ton, Eingaben | da | offen | offen |
 | Nach Aus und An | verbindet sich von selbst | offen | offen |
 | Bildrate, Recovery Requests | 58,3–59,7 fps, 2–3 je Sitzung (drei Sitzungen, 79 s bis 16 min) | offen | offen |
-| RSSI beim Verbinden | −50, −54 und −63 dBm, Abstand nicht notiert | offen | offen |
-| Latenz, Stoppuhr | offen, mit v0.1.2 waren es 194–205 ms | offen | offen |
-| Reichweite | offen, mit v0.1.2 und Keramikantenne im Zimmer stabil bis etwa 5 m, durch die Steinwand Abriss bei etwa 6 m | offen | offen |
+| RSSI beim Verbinden, 1 m | −50, −52 und −51 dBm | offen | offen |
+| Latenz, Handyvideo | 90 ms | offen | offen |
+| Reichweite durch eine Wand | 6 m gut, bei 8 m Abriss | offen | offen |
+| Recovery Requests bei 2, 4 und 6 m | 0, 15 und 44 je 60 s | offen | offen |
 
 Ergebnis nach [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145), mit Urteil, welches Board in den Alltag geht. Ein Board kommt erst in die Stückliste, wenn es geprüft ist ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Kanal und Region sind entschieden ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)). Ruckelt das Mini trotz neuer Kopplung, gibt es dafür ein neues Ticket. Läuft das Mini, ist das für Toffee eine Rückmeldung zu einem ungetesteten Board. Gepostet wird sie erst nach Freigabe.
 
