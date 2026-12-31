@@ -141,5 +141,5 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 **Folgen:**
 
 - Es hat keine eigene Antenne. Die Anleitungen sagen, dass sie vor dem Strom aufgesteckt wird.
-- Die Einrichtung ist mit diesem Board noch nicht ausprobiert, geflasht wurde es mit `esptool`. Beide Boards melden sich mit derselben USB‑ID, darum sollte sie es genauso finden und flashen. (Schluss)
+- Die Einrichtung findet und flasht beide Boards gleich, denn sie melden sich mit derselben USB‑ID. Am Mini ausprobiert mit v0.5.0 und „Board neu flashen“. (beobachtet) Nie beide zugleich anstecken, sonst nimmt sie eins davon.
 - Mit der Release‑Firmware sind Latenz und Reichweite über 4 m nicht gemessen, nur mit dem eigenen Bau derselben Version.

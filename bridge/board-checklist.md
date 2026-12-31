@@ -421,7 +421,7 @@ Die Release‑Firmware ist für das C5‑Zero gebaut. Sie schaltet über GPIO26 
 Was der [Schaltplan](https://github.com/waveshareteam/ESP32-C5-MINI-KIT/blob/main/schematic/ESP32-C5-MINI-KIT.pdf) dazu sagt:
 
 - Der USB‑C‑Anschluss geht direkt an den Chip, ohne Seriell‑Wandler. Es gibt nur diesen einen. (belegt)
-- GPIO26 führt nur auf Stift 20 am Rand, nicht an eine Antenne. (belegt) **Die Release‑Firmware läuft darum auch auf dem Mini**, sie schaltet dort einen freien Stift. (beobachtet am 2026‑12‑31, zweiter Lauf) Das Mini braucht also keine eigene Firmware. Die Einrichtung könnte es flashen wie das C5‑Zero, das ist noch nicht ausprobiert. (Schluss)
+- GPIO26 führt nur auf Stift 20 am Rand, nicht an eine Antenne. (belegt) **Die Release‑Firmware läuft darum auch auf dem Mini**, sie schaltet dort einen freien Stift. (beobachtet am 2026‑12‑31, zweiter Lauf) Das Mini braucht also keine eigene Firmware. Die Einrichtung flasht es wie das C5‑Zero: am 2026‑12‑31 mit v0.5.0 und „Board neu flashen“ ausprobiert, das Board wurde erkannt, geflasht, und das GamePad verband sich ohne neues Koppeln. (beobachtet)
 
 Vorher, ohne Mini:
 

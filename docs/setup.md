@@ -19,7 +19,7 @@ Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows�
 | Windows | 10 oder 11, 64 Bit | |
 | Lichii | Build 596, geprüft mit 861 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
 | Toffee | v3.0.0, geprüft mit dem [Toffee‑Build](#toffee-aktuell-halten) der Stückliste | Ältere Releases haben Fehler bei Ton, Bild und Gyro und erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
-| Board | Waveshare ESP32‑C5‑Zero oder ESP32‑C5‑MINI‑KIT‑U | Andere sind nicht geprüft. Das MINI‑KIT‑U ([Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256)) braucht eine Antenne am IPEX‑Anschluss, bevor es Strom bekommt. Mit der Einrichtung ist es noch nicht ausprobiert, geflasht wurde es mit `esptool`. |
+| Board | Waveshare ESP32‑C5‑Zero oder ESP32‑C5‑MINI‑KIT‑U | Andere sind nicht geprüft. Das MINI‑KIT‑U ([Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256)) braucht eine Antenne am IPEX‑Anschluss, bevor es Strom bekommt. |
 
 Die geprüfte Kombination steht in der Stückliste [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json). Eine Wii U, Apollo und VB‑CABLE brauchst du nicht.
 
