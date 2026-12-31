@@ -2,7 +2,7 @@
 
 Die Brücke gibt sich dem GamePad gegenüber als Konsole aus. Sie koppelt das GamePad ohne Wii U, zeigt Bild und Ton darauf und schickt die Eingaben per DSU an Lichii ([ADR 0005](../docs/adr/0005-direktmodus-als-ziel.md)).
 
-Sie besteht aus zwei Teilen: einem **Board** mit ESP32‑C5 am USB‑Port des Hosts und **Toffee**, der Software dazu auf dem Board und am PC ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Geprüft ist das Waveshare ESP32‑C5‑Zero.
+Sie besteht aus zwei Teilen: einem **Board** mit ESP32‑C5 am USB‑Port des Hosts und **Toffee**, der Software dazu auf dem Board und am PC ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Geprüft sind das Waveshare ESP32‑C5‑Zero und das ESP32‑C5‑MINI‑KIT‑U, beide mit derselben Firmware ([Vergleich](board-checklist.md#7-zweites-board-mini-mit-eigener-firmware)).
 
 Diese Seite erklärt, wie die Brücke arbeitet und warum sie so eingestellt ist. Einrichten lässt sie sich mit der [Anleitung für Tester](../docs/tester.de.md). Was am Board schon geprüft ist, steht in der [Prüfliste](board-checklist.md).
 

@@ -131,3 +131,15 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 - Die Vorschau v0.3.0 lädt den neuesten Build aus dem Fork, also auch diesen.
 - Die Sicherheit der Tester hängt wieder am GitHub‑Konto des Forks.
 - Enthält ein Release von Toffee alle drei, zeigt die Stückliste per PR wieder auf das offizielle Toffee.
+
+## Nachtrag 2026-12-31: Zweites Board in der Stückliste
+
+**Anlass:** Das Waveshare ESP32‑C5‑MINI‑KIT‑U ist geprüft ([Prüfliste, Schritt 7](../../bridge/board-checklist.md#7-zweites-board-mini-mit-eigener-firmware), [#256](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256)). Anders als oben unter „Entscheidung“ steht, braucht es keine eigene Firmware: Der Antennenschalter des C5‑Zero liegt dort auf einem freien Stift.
+
+**Entscheidung:** Das ESP32‑C5‑MINI‑KIT‑U kommt neben dem ESP32‑C5‑Zero in die Stückliste, mit derselben Firmware.
+
+**Folgen:**
+
+- Es hat keine eigene Antenne. Die Anleitungen sagen, dass sie vor dem Strom aufgesteckt wird.
+- Die Einrichtung ist mit diesem Board noch nicht ausprobiert, geflasht wurde es mit `esptool`. Beide Boards melden sich mit derselben USB‑ID, darum sollte sie es genauso finden und flashen. (Schluss)
+- Mit der Release‑Firmware sind Latenz und Reichweite über 4 m nicht gemessen, nur mit dem eigenen Bau derselben Version.

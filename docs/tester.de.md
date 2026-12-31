@@ -16,7 +16,7 @@ Danach helfen [Wenn etwas nicht geht](#wenn-etwas-nicht-geht), [Rückmeldung](#r
 | Was | Hinweis |
 | --- | --- |
 | Wii U GamePad | geladen. Eine Wii U brauchst du nicht. |
-| Board Waveshare ESP32‑C5‑Zero | das einzige geprüfte Board. Andere ESP32‑C5‑Boards sind noch nicht geprüft ([#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145)). |
+| Board Waveshare ESP32‑C5‑Zero oder ESP32‑C5‑MINI‑KIT‑U | die beiden geprüften Boards, andere ESP32‑C5‑Boards sind nicht geprüft. Das MINI‑KIT‑U ([Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256)) hat keine eigene Antenne: Steck eine auf den Anschluss (IPEX), **bevor** du das Board ansteckst. Mit dem Programm der Einrichtung ist es noch nicht ausprobiert. |
 | USB‑**Daten**kabel für das Board | Manche Kabel laden nur und übertragen keine Daten. |
 | PC mit Windows 10 oder 11, 64 Bit | mit freiem USB‑Port und Internet. Du brauchst Adminrechte oder das Kennwort eines Admins. |
 | [Lichii](https://github.com/zortos293/Lichii) ab Build 596 | geprüft mit Build 861. Du installierst es selbst, aus seiner offiziellen Quelle. |

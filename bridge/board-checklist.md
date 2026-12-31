@@ -468,8 +468,8 @@ Prüfen, am selben Platz wie das C5‑Zero:
 - [x] Reichweite: dasselbe Spiel, das Board an derselben Stelle, dieselben vier Halte, je 60 s mit Uhrzeit.
 - [x] RSSI mit `research\tools\Measure-ToffeeSession.ps1`: GamePad 1 m vor dem Board, dreimal aus und an, denn die Brücke schreibt ihn nur beim Verbinden.
 - [x] **Zweiter Lauf mit der Release‑Firmware:** wie Punkt 2 bis 4, aber mit dem Inhalt von `toffee-v3.0.0-lichii.2-firmware.zip` aus `%LOCALAPPDATA%\LichiiGamepad\Toffee\3.0.0-lichii.2`. Die Kopplung bleibt dabei erhalten. Stand 2026‑12‑31: Das GamePad verbindet sich ohne neues Koppeln, Bildrate und RSSI sind in Ordnung. Latenz und Halte ab 6 m sind mit dieser Firmware nicht gemessen. (beobachtet)
-- [ ] [Hardware‑Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/new?template=hardware.yml) fürs Mini, mit der Firmware, die am Ende drauf ist.
-- [ ] Danach das Mini abziehen, das C5‑Zero anstecken und neu koppeln, wenn es im Alltag bleibt.
+- [x] Hardware‑Bericht fürs Mini: [#256](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256).
+- [ ] Nur wenn das C5‑Zero in den Alltag zurück soll: das Mini abziehen, das C5‑Zero anstecken und neu koppeln. Stand 2026‑12‑31 steckt das Mini am Test‑PC.
 
 Vergleich, beide Boards mit Toffee `v3.0.0-lichii.2` und externer Antenne:
 
@@ -505,7 +505,7 @@ Zum Lauf mit eigener Firmware, 2026‑12‑31:
   - Nach dem Koppeln hat die Firmware nur rund 34 statt 59 KB freien Speicher, bis das Board neu startet. Das steht genauso in Logs des C5‑Zero vom 2026‑12‑22, 12‑25 und 12‑26, liegt also nicht am Mini. (beobachtet) Dass der knappe Speicher den Stau verschlimmert hat, ist naheliegend, aber nicht geprüft. (Schluss)
   - **Darum nach dem Koppeln das GamePad einmal für eine Minute ausschalten.** Das Board startet dann von selbst neu.
 
-**Urteil:** Das Mini taugt mit der Release‑Firmware als Brücke und reichte in diesem Versuch durch eine Wand weiter als das C5‑Zero. Ob es in die Stückliste kommt und in den Alltag geht, entscheidet [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145).
+**Urteil:** Das Mini taugt mit der Release‑Firmware als Brücke und reichte in diesem Versuch durch eine Wand weiter als das C5‑Zero. Es steht seit 2026‑12‑31 neben dem C5‑Zero in der [Stückliste](../host/LichiiGamepad/bill-of-materials.json) ([ADR 0006, Nachtrag](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md#nachtrag-2026-12-31-zweites-board-in-der-stückliste)).
 
 Ergebnis nach [#145](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/145), mit Urteil, welches Board in den Alltag geht. Ein Board kommt erst in die Stückliste, wenn es geprüft ist ([ADR 0006](../docs/adr/0006-toffee-als-bruecke-ohne-apollo.md)). Kanal und Region sind entschieden ([#98](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/98)). Ruckelt das Mini trotz neuer Kopplung, gibt es dafür ein neues Ticket. Läuft das Mini, ist das für Toffee eine Rückmeldung zu einem ungetesteten Board. Gepostet wird sie erst nach Freigabe.
 

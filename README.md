@@ -50,7 +50,7 @@ The bridge is a board with an ESP32-C5 plus the software [Toffee](https://github
 **What you need:**
 
 - a Wii U GamePad, charged
-- the board Waveshare ESP32-C5-Zero with a USB **data** cable
+- the board Waveshare ESP32-C5-Zero or ESP32-C5-MINI-KIT-U (with an antenna attached) and a USB **data** cable
 - a PC with Windows 10 or 11, 64-bit
 - [Lichii](https://github.com/zortos293/Lichii) build 596 or later, launched at least once and with your games folder added
 
@@ -91,7 +91,7 @@ Install-LichiiGamepad
 
 **Which Toffee it runs:** The setup always loads the newest build of Toffee from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases): the newest official release plus three changes that are not in it yet. After a picture error, the GamePad no longer waits about 0.3 seconds too long for a clean picture now and then ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), the choice of the antenna works ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), and brightness and vibration can be changed while a game runs ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). The quick menu uses that. Once a release of Toffee has all three, the setup goes back to the official release.
 
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 861, Toffee v3.0.0-lichii.2, FxSound's driver 14.1.0.0 as the audio device, board Waveshare ESP32-C5-Zero. It needs at least Lichii build 596 and Toffee v3.0.0.
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 861, Toffee v3.0.0-lichii.2, FxSound's driver 14.1.0.0 as the audio device, boards Waveshare ESP32-C5-Zero and Waveshare ESP32-C5-MINI-KIT-U. It needs at least Lichii build 596 and Toffee v3.0.0.
 
 What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
@@ -167,7 +167,7 @@ Die Brücke besteht aus einem Board mit ESP32‑C5 und der Software [Toffee](htt
 **Das brauchst du:**
 
 - ein Wii U GamePad, geladen
-- das Board Waveshare ESP32‑C5‑Zero mit einem USB‑**Daten**kabel
+- das Board Waveshare ESP32‑C5‑Zero oder ESP32‑C5‑MINI‑KIT‑U (mit aufgesteckter Antenne) und ein USB‑**Daten**kabel
 - einen PC mit Windows 10 oder 11, 64 Bit
 - [Lichii](https://github.com/zortos293/Lichii) ab Build 596, das schon einmal lief und deinen Spieleordner kennt
 
@@ -206,7 +206,7 @@ Install-LichiiGamepad
 
 **Welches Toffee läuft:** Die Einrichtung lädt immer den neuesten Toffee‑Build aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases): das neueste offizielle Release mit drei Änderungen, die dort noch fehlen. Nach einem Bildfehler wartet das GamePad nicht mehr ab und zu rund 0,3 Sekunden zu lange auf ein sauberes Bild ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), die Wahl der Antenne wirkt ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), und Helligkeit und Vibration lassen sich ändern, während ein Spiel läuft ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). Das nutzt das Schnellmenü. Stecken alle drei in einem Release von Toffee, nimmt die Einrichtung wieder das offizielle Release.
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 861, Toffee v3.0.0-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Board Waveshare ESP32‑C5‑Zero. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 861, Toffee v3.0.0-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Boards Waveshare ESP32‑C5‑Zero und Waveshare ESP32‑C5‑MINI‑KIT‑U. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
 
 Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
