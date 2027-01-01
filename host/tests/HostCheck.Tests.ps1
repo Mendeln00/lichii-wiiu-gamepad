@@ -231,37 +231,41 @@ Describe 'Get-LichiiGamepadHostCheck' {
             $check.Message | Should -BeLike '*v0.10.0*neuer*v0.3.0*'
         }
 
-        # The preview v0.3.0 set up builds of the fork (ADR 0006), which speak the same protocol as Toffee v3.0.0.
-        It 'compares by number, and only warns for a build of the fork: <Version> is a <Status>' -ForEach @(
-            @{ Version = '0.2.2'; Status = 'Fail' }
-            @{ Version = '0.2.2-lichii.2'; Status = 'Warn' }
-            @{ Version = '3.0.0'; Status = 'Pass' }
-            @{ Version = '3.0.1'; Status = 'Pass' }
+        # The previews v0.3.0, v0.4.1 and v0.5.0 set up builds of the fork (ADR 0006). They speak an older protocol than the
+        # firmware of Toffee v3.1.0, so they no longer reach the board.
+        It 'compares by number, and fails for a build of the fork below the smallest version: <Version> is a <Status>' -ForEach @(
+            @{ Version = '3.0.0'; Status = 'Fail' }
+            @{ Version = '0.2.2-lichii.2'; Status = 'Fail' }
+            @{ Version = '3.0.0-lichii.2'; Status = 'Fail' }
+            @{ Version = '3.1.0'; Status = 'Pass' }
+            @{ Version = '3.1.1'; Status = 'Pass' }
             # Own builds: only their release tells their age.
-            @{ Version = '3.0.0-dev'; Status = 'Warn' }
-            @{ Version = '0.2.2-dev'; Status = 'Fail' }
+            @{ Version = '3.1.0-dev'; Status = 'Warn' }
+            @{ Version = '3.0.0-dev'; Status = 'Fail' }
         ) {
             $state = New-VersionState -Toffee $Version
             $state.BillOfMaterials = [pscustomobject]@{
                 Lichii = $script:TestBom.Lichii
-                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0' }
+                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Gavwalsh15/toffee_wiiu'; MinVersion = '3.1.0'; TestedVersion = '3.1.0' }
             }
             (Get-Check $state 'toffee-version').Status | Should -Be $Status
         }
 
         It 'knows the builds of the fork when the bill of materials names one: <Version> is a <Status>' -ForEach @(
-            @{ Version = '3.0.0-lichii.1'; Status = 'Pass' }
             @{ Version = '3.0.0-lichii.2'; Status = 'Pass' }
+            @{ Version = '3.0.0-lichii.3'; Status = 'Pass' }
             @{ Version = '3.0.1-lichii.1'; Status = 'Pass' }
+            # Older, but it still speaks the protocol of the firmware.
+            @{ Version = '3.0.0-lichii.1'; Status = 'Warn' }
             # The preview v0.4.0 took the official release, which lacks the fixes.
             @{ Version = '3.0.0'; Status = 'Warn' }
-            @{ Version = '0.2.2-lichii.2'; Status = 'Warn' }
+            @{ Version = '0.2.2-lichii.2'; Status = 'Fail' }
             @{ Version = '0.2.2'; Status = 'Fail' }
         ) {
             $state = New-VersionState -Toffee $Version
             $state.BillOfMaterials = [pscustomobject]@{
                 Lichii = $script:TestBom.Lichii
-                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Mendeln00/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0-lichii.1' }
+                Bridge = [pscustomobject]@{ Name = 'Toffee'; Repository = 'Mendeln00/toffee_wiiu'; MinVersion = '3.0.0'; TestedVersion = '3.0.0-lichii.2' }
             }
             (Get-Check $state 'toffee-version').Status | Should -Be $Status
         }

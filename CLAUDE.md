@@ -11,7 +11,7 @@ Lichii (Switch‑Emulator) auf dem Wii U GamePad spielen, isoliert vom restliche
 - Host‑Modul (`host/LichiiGamepad`) und Repo‑Werkzeuge (`tools/`): Windows PowerShell 5.1 kompatibel. Logik als reine Funktionen mit Pester‑5‑Tests (`host/tests`, `tools/tests`). Dateizugriffe in dünnen Wrappern.
 - Tests: Während der Arbeit nur die berührten Testdateien, `pwsh -NoProfile -File host/tests/Invoke-Tests.ps1 -Path <Datei>,<Datei>`. Zum Schluss einmal alle, ohne `-Path`, unter `pwsh`. Windows PowerShell 5.1 prüft die CI; lokal zusätzlich unter `powershell`, wenn die Änderung von der PowerShell‑Version abhängt (Encoding, `Add-Type`, Prozessstart). Lint: PSScriptAnalyzer mit `host/PSScriptAnalyzerSettings.psd1` über `host` und `tools`.
 - Keine Spiele, Keys, Firmware oder persönlichen Pfade ins Repo. Beispiele nutzen Platzhalter.
-- Lichii und Toffee werden nur konfiguriert, nicht gepatcht (ADR 0006). Patches gehen als PR upstream. Die Einrichtung lädt immer den neuesten Toffee‑Build aus unserem Fork; einen neuen am GamePad prüfen und in die Stückliste aufnehmen: `bridge/README.md`.
+- Lichii und Toffee werden nur konfiguriert, nicht gepatcht (ADR 0006). Patches gehen als PR upstream. Die Einrichtung lädt immer das neueste Release von Toffee; ein neues am GamePad prüfen und in die Stückliste aufnehmen: `bridge/README.md`.
 
 ## Sitzungen
 

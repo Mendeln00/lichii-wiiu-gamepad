@@ -123,7 +123,7 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 - **In `stack.txt` stehen nur Toffee#24 und Toffee#25.** Der erste Build ist `v3.0.0-lichii.1`. Seit `v3.0.0-lichii.2` steht dort auch [Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26): Das Schnellmenü ändert damit Helligkeit und Vibration im laufenden Spiel ([#220](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/220)).
 - **Geflasht wird weiter nach der Prüfsumme des Firmware‑Pakets,** wie seit dem Nachtrag 2026‑12‑28. Einen Firmware‑Schlüssel gibt es nicht wieder. Jeder neue Build flasht also einmal, das dauert eine halbe Minute.
 - **Die Diagnose** meldet einen älteren Build aus dem Fork nur als Hinweis, denn seit `v0.2.2-lichii.1` sprechen alle Protokoll 5.
-- **Releases im Fork werden nie gelöscht.** Einen schlechten Build ersetzt der nächste ([bridge/README.md](../../bridge/README.md#einen-neuen-build-prüfen)).
+- **Releases im Fork werden nie gelöscht.** Einen schlechten Build ersetzt der nächste ([bridge/README.md](../../bridge/README.md#ein-neues-release-prüfen)).
 
 **Folgen:**
 
@@ -143,3 +143,20 @@ Spike A lief am 2026‑12‑04 und 05 mit einem Waveshare ESP32‑C5‑Zero und 
 - Es hat keine eigene Antenne. Die Anleitungen sagen, dass sie vor dem Strom aufgesteckt wird.
 - Die Einrichtung findet und flasht beide Boards gleich, denn sie melden sich mit derselben USB‑ID. Am Mini ausprobiert mit v0.5.0 und „Board neu flashen“. (beobachtet) Nie beide zugleich anstecken, sonst nimmt sie eins davon.
 - Mit der Release‑Firmware sind Latenz und Reichweite über 4 m nicht gemessen, nur mit dem eigenen Bau derselben Version.
+
+## Nachtrag 2027-01-01: Wieder das offizielle Toffee
+
+**Anlass:** [Toffee v3.1.0](https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v3.1.0) enthält alle drei Änderungen aus `stack.txt`: Toffee#24, Toffee#25 und Toffee#26 ([#266](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/266)). Der tägliche Lauf im Fork hat nichts mehr zu bauen und bricht ab.
+
+**Entscheidung:** Wie im Nachtrag 2026‑12‑29 vorgesehen, zeigt die Stückliste wieder auf das offizielle Toffee. Es gilt der Nachtrag 2026‑12‑28, mit diesen Unterschieden:
+
+- **Mindestens v3.1.0.** Es spricht Protokoll 6, alle älteren Releases und alle Toffee‑Builds sprechen 5 oder 4. Die Diagnose meldet sie deshalb als Fehler, auch die aus dem Fork.
+- **Der Wächter schaltet Toffees neues Menü ab** ([ADR 0013, Nachtrag](0013-schnellmenue-im-spiel.md#nachtrag-2027-01-01-toffee-hat-ein-eigenes-menü)).
+- **Der tägliche Lauf im Fork wird abgeschaltet, Branch und `stack.txt` bleiben.** Braucht es wieder eine Korrektur, die Toffee noch nicht hat, kommt sie dort hinein, und die Stückliste zeigt auf den Fork. Der nächste Anwärter ist die kürzere Warteschlange aus [#259](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/259). Mit v3.0.0 kostete sie zu viele Bilder, mit v3.1.0 ist sie noch nicht gemessen.
+
+**Folgen:**
+
+- Die Einrichtung flasht das Board einmal neu. Kopplung, Einstellungen und die Wahl der Antenne bleiben.
+- **Ein älteres Toffee lässt sich mit `-ToffeePath` erst wieder einstellen, wenn es ein neueres als v3.1.0 gibt.** Bis dahin führt der Weg zurück über das Programm der Vorschau v0.5.0.
+- Die Vorschauen v0.3.0, v0.4.1 und v0.5.0 laden weiter `v3.0.0-lichii.2` aus dem Fork. Die Vorschau v0.4.0 lädt das neueste offizielle Release, also v3.1.0, und lässt Toffees Menü an.
+- Die Sicherheit der Tester hängt wieder am GitHub‑Konto von Toffee statt am Fork.

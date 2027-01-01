@@ -1802,6 +1802,54 @@ Describe 'Close-ToffeeCli' {
     }
 }
 
+# HOME belongs to the quick menu of the watcher (ADR 0013), and an older toffee-cli ends on --menu.
+Describe 'Get-ToffeeMenuArgument' {
+    It 'turns the menu of toffee-cli off from v3.1.0 on: <Version> with <Argument> gets "<Expected>"' -ForEach @(
+        @{ Version = '3.1.0'; Argument = @('--dsu'); Expected = '--menu off' }
+        @{ Version = '3.10.0'; Argument = @('--dsu'); Expected = '--menu off' }
+        @{ Version = '3.1.0-lichii.1'; Argument = @(); Expected = '--menu off' }
+        @{ Version = '3.1.0-dev'; Argument = @('--dsu'); Expected = '--menu off' }
+        @{ Version = '3.0.0-lichii.2'; Argument = @('--dsu'); Expected = '' }
+        @{ Version = '3.0.0'; Argument = @('--dsu'); Expected = '' }
+        @{ Version = '0.0.0.0'; Argument = @('--dsu'); Expected = '' }
+        @{ Version = $null; Argument = @('--dsu'); Expected = '' }
+        # Chosen by hand.
+        @{ Version = '3.1.0'; Argument = @('--dsu', '--menu', 'volume'); Expected = '' }
+        @{ Version = '3.1.0'; Argument = @('--menu=volume'); Expected = '' }
+    ) {
+        $result = InModuleScope LichiiGamepad -Parameters @{ Argument = $Argument; Version = $Version } {
+            param($Argument, $Version)
+            Get-ToffeeMenuArgument -Argument $Argument -Version $Version
+        }
+        $result -join ' ' | Should -Be $Expected
+    }
+}
+
+Describe 'Invoke-ToffeeCli' {
+    BeforeAll {
+        # Stands in for toffee-cli and prints its arguments: Windows runs a .cmd without a shell too.
+        $script:EchoToffee = Join-Path $TestDrive 'echo-toffee.cmd'
+        [System.IO.File]::WriteAllText($script:EchoToffee, "@echo off`r`necho %*`r`n")
+    }
+
+    It 'runs "<Command>" of toffee-cli <Version> as "<Expected>"' -ForEach @(
+        @{ Command = 'stream'; Version = '3.1.0'; Expected = 'stream --json --dsu --menu off' }
+        @{ Command = 'stream'; Version = '3.0.0-lichii.2'; Expected = 'stream --json --dsu' }
+        @{ Command = 'pair'; Version = '3.1.0'; Expected = 'pair --json --dsu' }
+    ) {
+        Mock Get-ProgramVersion -ModuleName LichiiGamepad { $Version }.GetNewClosure()
+        $toffee = InModuleScope LichiiGamepad -Parameters @{ Path = $script:EchoToffee; Command = $Command } {
+            param($Path, $Command)
+            Invoke-ToffeeCli -FilePath $Path -Argument '--dsu' -Command $Command
+        }
+        try { $toffee.Process.StandardOutput.ReadLine() | Should -Be $Expected }
+        finally {
+            $null = $toffee.Process.WaitForExit(5000)
+            $toffee.Process.Dispose()
+        }
+    }
+}
+
 Describe 'Join-CommandLineArgument' {
     # Expected strings after Microsoft's rules for parsing C++ command-line arguments, which
     # CommandLineToArgvW and the C runtime of toffee-cli and powershell.exe follow.

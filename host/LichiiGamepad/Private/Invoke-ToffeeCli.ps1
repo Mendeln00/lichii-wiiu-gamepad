@@ -6,7 +6,7 @@
     .DESCRIPTION
         Thin wrapper. stdout is read line by line by the caller. stderr is read to the end in the background
         (ErrorTask), so neither pipe can fill up and block toffee-cli (ProcessStartInfo.RedirectStandardOutput).
-        stdin stays open for Send-ToffeeCommand.
+        stdin stays open for Send-ToffeeCommand. A stream runs without the menu of toffee-cli (Get-ToffeeMenuArgument).
     .PARAMETER FilePath
         Path to toffee-cli.exe.
     .PARAMETER Argument
@@ -22,6 +22,7 @@
         [ValidateSet('stream', 'pair')][string]$Command = 'stream'
     )
 
+    if ($Command -eq 'stream') { $Argument += @(Get-ToffeeMenuArgument -Argument $Argument -Version (Get-ProgramVersion -Path $FilePath)) }
     $info = [System.Diagnostics.ProcessStartInfo]::new()
     $info.FileName = $FilePath
     $info.Arguments = Join-CommandLineArgument -Argument (@($Command, '--json') + $Argument)

@@ -23,7 +23,7 @@ Danach helfen [Wenn etwas nicht geht](#wenn-etwas-nicht-geht), [Rückmeldung](#r
 
 Vor der Einrichtung Lichii einmal starten und dort mindestens einen Spieleordner eintragen.
 
-Alles andere lädt die Einrichtung selbst: die Software der Brücke ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) und die Treiber für Ton und Anzeige. Von Toffee nimmt sie immer den [neuesten Build aus unserem Fork](setup.md#toffee-aktuell-halten). Welche Versionen zusammen geprüft sind, steht im Text des Releases unter „Getestet mit“. Lichii, Schlüssel, Firmware und Spiele liefert das Projekt nie mit und verlinkt auch keine inoffiziellen Quellen dafür.
+Alles andere lädt die Einrichtung selbst: die Software der Brücke ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) und die Treiber für Ton und Anzeige. Von Toffee nimmt sie immer das [neueste Release](setup.md#toffee-aktuell-halten). Welche Versionen zusammen geprüft sind, steht im Text des Releases unter „Getestet mit“. Lichii, Schlüssel, Firmware und Spiele liefert das Projekt nie mit und verlinkt auch keine inoffiziellen Quellen dafür.
 
 > **`prod.keys` und `title.keys` sind privat.** Sie stammen aus deiner eigenen Switch. Teile sie nie, auch nicht in Issues, Logs oder Screenshots. Die Einrichtung liest keine der beiden Dateien ([ADR 0009](adr/0009-host-modul-ohne-schluessel.md)).
 
