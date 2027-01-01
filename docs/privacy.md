@@ -9,7 +9,7 @@
 - **What you write on GitHub** is public. An AI tool of the maintainer reads it too.
 - **Your rights:** You can ask for access and erasure, and you can [object](#your-rights). The person responsible is [Mendeln00](#who-is-responsible-and-contact).
 
-This page is about the setup program, the watcher in the background, the commands in PowerShell and the project on GitHub with its mirror on GitLab.com. As of December 30, 2026. Both languages are complete and equally valid. Some links lead to pages in German, they are marked.
+This page is about the setup program, the watcher in the background, the commands in PowerShell and the project on GitHub with its mirror on GitLab.com. As of January 1, 2027. Both languages are complete and equally valid. Some links lead to pages in German, they are marked.
 
 1. [Who is responsible, and contact](#who-is-responsible-and-contact)
 2. [What goes over the internet](#what-goes-over-the-internet)
@@ -36,8 +36,8 @@ Only "Start setup" and "Repair" go online, and in PowerShell the commands behind
 
 | Address | What for | When |
 | --- | --- | --- |
-| `api.github.com` | the list of Toffee builds in [our fork](https://github.com/Mendeln00/toffee_wiiu/releases) | every time |
-| `github.com` | to see whether GitHub answers, then [Toffee](https://github.com/Mendeln00/toffee_wiiu) and the [display driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) | when something has to be downloaded |
+| `api.github.com` | the list of [releases of Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) | every time |
+| `github.com` | to see whether GitHub answers, then [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) and the [display driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) | when something has to be downloaded |
 | `release-assets.githubusercontent.com` | GitHub hands out the files of Toffee and the display driver from here | the same |
 | `raw.githubusercontent.com` | the driver of the audio device from [FxSound](https://github.com/fxsound2/fxsound-app), with its license | the same |
 
@@ -138,7 +138,7 @@ The right to take data with you (Art. 20 GDPR) only covers data from a consent o
 
 Both are programs of their own, by other people. We looked into their source code to see what they send, but did not record their network traffic.
 
-**Toffee** (v3.0.0, also the builds from our fork) does not go online. It only passes your input on to Lichii, inside your PC ([source](https://github.com/Gavwalsh15/toffee_wiiu/blob/v3.0.0/src/dsu/dsu_server.cpp#L122)). It writes a log for every connection to `%LOCALAPPDATA%\Toffee\Toffee\logs` and never deletes any.
+**Toffee** (v3.1.0) does not go online. It only passes your input on to Lichii, inside your PC ([source](https://github.com/Gavwalsh15/toffee_wiiu/blob/v3.1.0/src/dsu/dsu_server.cpp#L122)). It writes a log for every connection to `%LOCALAPPDATA%\Toffee\Toffee\logs` and never deletes any.
 
 **Lichii** (build 861) consists of two programs:
 

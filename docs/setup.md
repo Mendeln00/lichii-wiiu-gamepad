@@ -18,7 +18,7 @@ Das Nachschlagewerk zur Einrichtung: alle Befehle und Optionen für den Windows�
 | --- | --- | --- |
 | Windows | 10 oder 11, 64 Bit | |
 | Lichii | Build 596, geprüft mit 861 | Erst ab diesem Build startet ein Spiel gleich auf der Spielanzeige. |
-| Toffee | v3.0.0, geprüft mit dem [Toffee‑Build](#toffee-aktuell-halten) der Stückliste | Ältere Releases haben Fehler bei Ton, Bild und Gyro und erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
+| Toffee | [v3.1.0](#toffee-aktuell-halten) | Ältere Releases erreichen die Firmware nicht, die die Einrichtung flasht. App, `toffee-cli` und Firmware müssen aus demselben Release stammen. |
 | Board | Waveshare ESP32‑C5‑Zero oder ESP32‑C5‑MINI‑KIT‑U | Andere sind nicht geprüft. Das MINI‑KIT‑U ([Bericht](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/256)) braucht eine Antenne am IPEX‑Anschluss, bevor es Strom bekommt. |
 
 Die geprüfte Kombination steht in der Stückliste [`bill-of-materials.json`](../host/LichiiGamepad/bill-of-materials.json). Eine Wii U, Apollo und VB‑CABLE brauchst du nicht.
@@ -40,7 +40,7 @@ Vorher Lichii installieren, einmal starten und dort mindestens einen Spieleordne
 | Schritt | Was passiert | Befehl dahinter |
 | --- | --- | --- |
 | 1. PC prüfen | Sucht Lichii, prüft Windows, Lichiis Einstellungen, die Spieleordner und die Verbindung zu GitHub. Ändert nichts. | |
-| 2. Brücke laden | Lädt App, `toffee-cli` und Firmware des neuesten [Toffee‑Builds](#toffee-aktuell-halten) und prüft ihre Prüfsummen. Ablage: `%LOCALAPPDATA%\LichiiGamepad\Toffee\<Version>` | |
+| 2. Brücke laden | Lädt App, `toffee-cli` und Firmware des neuesten [Releases von Toffee](#toffee-aktuell-halten) und prüft ihre Prüfsummen. Ablage: `%LOCALAPPDATA%\LichiiGamepad\Toffee\<Version>` | |
 | 3. Board flashen | Wartet auf das Board und flasht die Firmware. Läuft die Toffee‑App, wartet sie, bis die App zu ist. | `esptool write_flash` |
 | 4. GamePad koppeln | Zeigt die vier Symbole. Zeitlimit 300 s, `-PairTimeoutSeconds` ändert es. | `toffee-cli pair --json` |
 | 5. Tongerät | Richtet das stille Gerät für den Spielton ein. Windows fragt über UAC nach (PowerShell). | `Install-LichiiGamepadAudioDevice` |
@@ -128,11 +128,11 @@ In Windows steht die Einrichtung nicht unter „Installierte Apps“. Heb das Pr
 
 ## Toffee aktuell halten
 
-**Die Einrichtung lädt immer den neuesten Toffee‑Build aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases).** Das ist das neueste Release von [Toffee](https://github.com/Gavwalsh15/toffee_wiiu) mit den Korrekturen, die dort noch fehlen ([welche](../bridge/README.md#toffee)). Der Fork baut ihn von selbst, sobald Toffee ein neues Release hat. Du musst nichts umstellen. Kommt später ein neues heraus, klick noch einmal auf „Einrichtung starten“: Sie lädt es, flasht das Board, falls ein anderes Firmware‑Paket dabei ist, und stellt den Wächter um. Die Kopplung bleibt.
+**Die Einrichtung lädt immer das neueste Release von [Toffee](https://github.com/Gavwalsh15/toffee_wiiu).** Du musst nichts umstellen. Kommt später ein neues heraus, klick noch einmal auf „Einrichtung starten“: Sie lädt es, flasht das Board, falls ein anderes Firmware‑Paket dabei ist, und stellt den Wächter um. Die Kopplung bleibt.
 
 Ein ganz neues Release ist vielleicht noch nicht am GamePad geprüft. Welches es zuletzt war, zeigt die Einrichtung an und steht in der [Stückliste](../host/LichiiGamepad/bill-of-materials.json). Dieses nimmt sie auch, wenn GitHub die Liste der Releases nicht hergibt und sie noch kein neueres geladen hat.
 
-**Die Vorschau v0.4.0** hat das offizielle Toffee geladen. Darin wirkt die [Wahl der Antenne](#antenne-wählen) noch nicht. Beim Umstieg flasht die Einrichtung das Board einmal, die Kopplung bleibt.
+**Die Vorschauen v0.3.0, v0.4.1 und v0.5.0** laden Toffee aus unserem [Fork](https://github.com/Mendeln00/toffee_wiiu/releases), mit denselben Korrekturen auf einem älteren Release. Beim Umstieg flasht die Einrichtung das Board einmal, die Kopplung bleibt.
 
 ### Antenne wählen
 
@@ -152,13 +152,13 @@ Das ESP32‑C5‑MINI‑KIT‑U funkt immer über die Antenne am Anschluss, dort
 
 In der Toffee‑App steht dieselbe Wahl unter „Settings“ → „Bridge antenna“.
 
-**Bevor du die Antenne abnimmst,** genauso mit `--antenna onboard` zurückstellen. Senden ohne Antenne kann das Funkteil beschädigen. Das Gleiche gilt vor dem Wechsel auf das offizielle Toffee v3.0.0: Seine Firmware kennt die Wahl noch nicht.
+**Bevor du die Antenne abnimmst,** genauso mit `--antenna onboard` zurückstellen. Senden ohne Antenne kann das Funkteil beschädigen.
 
 ### Ein älteres Toffee einstellen
 
-Das brauchst du nur, wenn das neueste Release Probleme macht. Es geht ab v3.0.0.
+Das brauchst du nur, wenn das neueste Release Probleme macht. Es geht ab v3.1.0, ältere sprechen ein anderes Protokoll mit dem Board. Weiter zurück kommst du mit dem Programm der [Vorschau v0.5.0](https://github.com/Mendeln00/lichii-wiiu-gamepad/releases/tag/v0.5.0): Seine Einrichtung lädt und flasht wieder den Toffee‑Build `v3.0.0-lichii.2`.
 
-1. Von der Seite [Releases des Forks](https://github.com/Mendeln00/toffee_wiiu/releases) oder den [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) diese drei Dateien in einen Ordner laden, der bleibt, denn der Wächter startet `toffee-cli` von dort:
+1. Von der Seite [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) diese drei Dateien in einen Ordner laden, der bleibt, denn der Wächter startet `toffee-cli` von dort:
    - `toffee-<Version>-windows-x64.exe`
    - `toffee-cli-<Version>-windows-x64.exe`
    - `toffee-<Version>-firmware.zip`
@@ -173,7 +173,7 @@ Das brauchst du nur, wenn das neueste Release Probleme macht. Es geht ab v3.0.0.
 
 **Gut zu wissen:**
 
-- **Ohne `-ToffeePath`** geht die Einrichtung beim nächsten Lauf zurück auf den neuesten Toffee‑Build, auch beim Reparieren.
+- **Ohne `-ToffeePath`** geht die Einrichtung beim nächsten Lauf zurück auf das neueste Release, auch beim Reparieren.
 - **Warnung in `Test-LichiiGamepadHost`:** Es meldet dann vielleicht eine andere Version von `toffee-cli` als die geprüfte. Das ist hier richtig.
 
 ## Zwischen Wii U und Lichii wechseln
@@ -249,7 +249,7 @@ Test-LichiiGamepadHost -Detailed
 
 `Install-LichiiGamepad` nimmt dir das alles ab. Wer es lieber selbst macht, geht in dieser Reihenfolge vor:
 
-1. **Brücke:** App und `toffee-cli` des neuesten [Toffee‑Builds](https://github.com/Mendeln00/toffee_wiiu/releases) in einen festen Ordner laden und mit `SHA256SUMS.txt` [prüfen](tester.de.md#herunterladen-und-prüfen). In der App:
+1. **Brücke:** App und `toffee-cli` des neuesten [Releases von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases) in einen festen Ordner laden und mit `SHA256SUMS.txt` [prüfen](tester.de.md#herunterladen-und-prüfen). In der App:
    - „Flash ESP“ → „Flash firmware“ flasht das Board.
    - „Connect“ → „Pair new GamePad“ koppelt das GamePad.
    - „Settings“ → „GamePad as a monitor“ → „Install the driver“ installiert den Anzeigetreiber.
@@ -599,7 +599,7 @@ Drück im Spiel kurz auf HOME. Das Spiel friert ein, auch der Ton, und das **Sch
 
 Schaltest du die Vibration ein, vibriert das GamePad kurz zur Bestätigung. Die Wahl gilt für alle Spiele und bleibt, auch wenn GamePad oder PC aus waren.
 
-Helligkeit und Vibration brauchen ein `toffee-cli`, das Befehle annimmt. Das kann der [Toffee‑Build](../bridge/README.md#toffee) der Einrichtung ab `v3.0.0-lichii.2`, das offizielle Toffee v3.0.0 noch nicht. Das Feld Helligkeit nennt dann die [Tasten dafür](#helligkeit-des-gamepads), und das Feld Vibration lässt das GamePad nur kurz vibrieren.
+Toffee hat seit v3.1.0 ein eigenes Menü, wenn man HOME hält. Der Wächter schaltet es ab, damit HOME nur dieses hier öffnet ([mehr](../bridge/README.md#tasten)).
 
 ### So arbeitet der Wächter
 
@@ -670,7 +670,7 @@ Register-LichiiGamepadWatcher -GameProfile '<Spielprofil>' -ToffeeArgument '--ds
 
 ### Helligkeit des GamePads
 
-**Am GamePad:** HOME halten und Plus oder Minus drücken. Das Spiel bekommt diese Tasten ebenfalls. Nimmt `toffee-cli` Befehle an, geht es auch im [Schnellmenü](#schnellmenü-im-spiel). `toffee-cli` merkt sich die Stufe nicht, beim nächsten Einschalten gilt wieder Stufe 3 von 5.
+**Am GamePad:** HOME halten und Plus oder Minus drücken. Das Spiel bekommt diese Tasten ebenfalls. Es geht auch im [Schnellmenü](#schnellmenü-im-spiel). `toffee-cli` merkt sich die Stufe nicht, beim nächsten Einschalten gilt wieder Stufe 3 von 5.
 
 **Dauerhaft:** in Toffees Konfigurationsdatei. Wo sie liegt, zeigt `toffee-cli profiles`:
 

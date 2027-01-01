@@ -34,10 +34,10 @@ Describe 'ConvertFrom-BillOfMaterials: Lichii, bridge and board' {
         $bom.Lichii.TestedBuild | Should -BeOfType [int]
         $bom.Lichii.MinBuild | Should -BeLessOrEqual $bom.Lichii.TestedBuild
         $bom.Bridge.Name | Should -Be 'Toffee'
-        # The builds of the fork while official Toffee lacks a fix the GamePad needs (ADR 0006).
-        $bom.Bridge.Repository | Should -Be 'Mendeln00/toffee_wiiu'
-        # The first release that speaks protocol 5 with the board, like the firmware the setup flashes.
-        $bom.Bridge.MinVersion | Should -Be '3.0.0'
+        # Official Toffee again, since v3.1.0 has every fix the GamePad needs (ADR 0006).
+        $bom.Bridge.Repository | Should -Be 'Gavwalsh15/toffee_wiiu'
+        # The first release that speaks protocol 6 with the board, like the firmware the setup flashes.
+        $bom.Bridge.MinVersion | Should -Be '3.1.0'
         # App, toffee-cli and firmware come from one release (bridge/README.md).
         @($bom.Bridge.Sha256.Keys) | Should -Contain "toffee-cli-v$($bom.Bridge.TestedVersion)-windows-x64.exe"
         @($bom.Bridge.Sha256.Values) | ForEach-Object { $_ | Should -Match '^[0-9a-f]{64}$' }

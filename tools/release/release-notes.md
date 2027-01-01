@@ -27,7 +27,7 @@ Host module `LichiiGamepad` {{version}}: play Lichii on the Wii U GamePad, witho
 | `bill-of-materials.json` | the bill of materials, the same file as in the module |
 | `SHA256SUMS.txt` | the SHA-256 of the three files above |
 
-The release only holds this project's code. The setup downloads FxSound's driver and the display driver from their official sources. The bill of materials has their versions and checksums. Of Toffee it always takes the newest build from [this project's fork](https://github.com/Mendeln00/toffee_wiiu/releases) and checks it against its checksums. Lichii you install yourself. The project never ships keys, firmware or games.
+The release only holds this project's code. The setup downloads FxSound's driver and the display driver from their official sources. The bill of materials has their versions and checksums. Of Toffee it always takes the newest [release](https://github.com/Gavwalsh15/toffee_wiiu/releases) and checks it against its checksums. Lichii you install yourself. The project never ships keys, firmware or games.
 
 **Check it:** Compare the checksum with `SHA256SUMS.txt`. GitHub's attestation proves where the file comes from:
 

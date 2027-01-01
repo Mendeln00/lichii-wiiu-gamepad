@@ -21,7 +21,7 @@ Die ESP32‑C5‑Platine der Brücke am USB des Hosts. Sie koppelt das GamePad u
 _Avoid_: Dongle (das ist der WLAN‑Stick im Linux‑Weg), Stick, ESP
 
 **Toffee‑Build**:
-Eine Vorabversion von Toffee aus unserem Fork, etwa `v3.0.0-lichii.1`: das neueste Release mit unseren Korrekturen, solange Toffee sie noch nicht hat. Die Einrichtung lädt immer den neuesten.
+Eine Vorabversion von Toffee aus unserem Fork, etwa `v3.0.0-lichii.2`: das neueste Release mit unseren Korrekturen, solange Toffee sie noch nicht hat. Seit Toffee v3.1.0 nicht nötig, die Einrichtung lädt das offizielle Release.
 _Avoid_: eigenes Toffee, Patch‑Version, Fork (das ist das Repo, aus dem er kommt)
 
 **Konsole**:

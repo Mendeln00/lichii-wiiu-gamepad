@@ -23,7 +23,7 @@ After that, [When something does not work](#when-something-does-not-work), [Feed
 
 Before the setup, start Lichii once and add at least one games folder there.
 
-The setup downloads everything else: the software of the bridge ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) and the drivers for audio and display. Of Toffee it always takes the newest build from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases). The text of the release lists under "Tested with" which versions were tested together. The project never ships Lichii, keys, firmware or games, and links no unofficial sources for them.
+The setup downloads everything else: the software of the bridge ([Toffee](https://github.com/Gavwalsh15/toffee_wiiu)) and the drivers for audio and display. Of Toffee it always takes the newest [release](https://github.com/Gavwalsh15/toffee_wiiu/releases). The text of the release lists under "Tested with" which versions were tested together. The project never ships Lichii, keys, firmware or games, and links no unofficial sources for them.
 
 > **`prod.keys` and `title.keys` are private.** They come from your own Switch. Never share them, not even in issues, logs or screenshots. The setup reads neither file.
 
