@@ -22,7 +22,7 @@ Entschieden vom Maintainer am 2026‑12‑29.
 - **Die Kalibrierung gilt erst ab dem nächsten Start des Spiels.** `eden-cli` liest seine Konfiguration nur beim Start und schreibt sie beim Beenden zurück. Der Wächter hebt die Werte in `stick-calibration.json` auf und trägt sie ein, wenn das Spiel beendet ist. „Speichern und Spiel neu starten“ macht das sofort, mit Rückfrage.
 - **Die Messung ist dieselbe wie am PC**, mit denselben Grenzen und derselben Rechnung.
 - **Der Screenshot entsteht vor dem Öffnen des Menüs**, als Kopie der Spielanzeige, und wird erst auf Wunsch gespeichert.
-- **Die Helligkeit geht über `toffee-cli`:** Der Wächter schreibt `brightness 4` in dessen Standardeingabe, `toffee-cli` meldet die Stufe in der Statuszeile. Das ist eine Ergänzung für Toffee, dort am 2026‑12‑30 als [Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26) übernommen. Bis zum nächsten Toffee‑Release steckt sie im Toffee‑Build ([ADR 0006](0006-toffee-als-bruecke-ohne-apollo.md)).
+- **Die Helligkeit geht über `toffee-cli`:** Der Wächter schreibt `brightness 4` in dessen Standardeingabe, `toffee-cli` meldet die Stufe in der Statuszeile. Das ist eine Ergänzung für Toffee, dort am 2026‑12‑30 als [Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26) übernommen und seit v3.1.0 in einem Release.
 - **Die Vibration schaltet derselbe Weg ein und aus**, mit `rumble on` und `rumble off`. `toffee-cli` hält dann den Motor still, egal was das Spiel verlangt. Beim Einschalten vibriert das GamePad kurz als Bestätigung, und zwar nur, wenn `toffee-cli` wirklich eingeschaltet hat. `toffee-cli` vergisst die Wahl bei jedem Start, deshalb merkt sie sich der Wächter in `quick-menu.json` und gibt sie wieder durch, sobald die Statuszeile etwas anderes meldet.
 
 ## Verworfene Wege
@@ -39,3 +39,19 @@ Entschieden vom Maintainer am 2026‑12‑29.
 - **Der Weg zur Spielauswahl ist einen Druck länger.**
 - **Ohne die Ergänzung in Toffee fehlen zwei Schalter:** Das Feld Helligkeit nennt dann HOME mit Plus oder Minus, das Feld Vibration lässt das GamePad nur kurz vibrieren. Alles andere geht mit Toffee v3.0.0.
 - **Die Lautstärke lässt sich nur ablesen.** Der Regler am GamePad ist ein Schieber.
+
+## Nachtrag 2027-01-01: Toffee hat ein eigenes Menü
+
+**Anlass:** Seit [v3.1.0](https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v3.1.0) öffnet Toffee ein Menü, wenn man HOME 0,8 s hält ([Toffee#22](https://github.com/Gavwalsh15/toffee_wiiu/issues/22)). Es stellt Helligkeit, Lautstärke und Vibration ein und schaltet den Ton stumm. Solange es an ist, gibt Toffee einen kurzen Druck auf HOME erst beim Loslassen weiter, als Puls von 120 ms.
+
+**Entscheidung:** Der Wächter startet `toffee-cli` ab v3.1.0 mit `--menu off` ([#266](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/266)).
+
+- **Zwei Menüs auf einer Taste verwirren.** Ob HOME das eine oder das andere öffnet, hinge nur davon ab, wie lange man drückt.
+- **Toffees Menü hält das Spiel nicht an** und führt weder zur Spielauswahl noch zu Kalibrierung, Screenshot oder Eingaben.
+- **HOME kommt sonst verfälscht an.** Der Wächter wertet selbst aus, wie lange HOME gedrückt ist und ob Plus oder Minus dabei war. Aus dem Puls liest er das nicht mehr.
+
+**Folgen:**
+
+- HOME mit Plus oder Minus stellt weiter die Helligkeit ein.
+- Die Lautstärke lässt sich im Schnellmenü weiter nur ablesen. Was Toffees Menü dort ändert, ist die Verstärkung (`--audio-gain`). Einen Befehl dafür im laufenden Stream hat `toffee-cli` nicht.
+- Wer Toffees Menü will, gibt `--menu` in `-ToffeeArgument` selbst an. Der Wächter lässt es dann stehen.

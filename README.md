@@ -89,9 +89,9 @@ Install-LichiiGamepad
 - **On-screen keyboard** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): when a game asks for text, no keyboard appears and names become "Eden". The cause is in Lichii.
 - **Updates and DLC** ([#226](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/226)): files kept next to the game do not count on the GamePad. [Install them in Lichii](docs/tester.md#known-issues), then they do.
 
-**Which Toffee it runs:** The setup always loads the newest build of Toffee from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases): the newest official release plus three changes that are not in it yet. After a picture error, the GamePad no longer waits about 0.3 seconds too long for a clean picture now and then ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), the choice of the antenna works ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), and brightness and vibration can be changed while a game runs ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). The quick menu uses that. Once a release of Toffee has all three, the setup goes back to the official release.
+**Which Toffee it runs:** The setup always loads the newest [release of Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases). Since v3.1.0 it has all the fixes this project needs. The previews v0.3.0, v0.4.1 and v0.5.0 load Toffee from [our fork](https://github.com/Mendeln00/toffee_wiiu/releases) instead, with the same fixes on top of an older release.
 
-**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 861, Toffee v3.0.0-lichii.2, FxSound's driver 14.1.0.0 as the audio device, boards Waveshare ESP32-C5-Zero and Waveshare ESP32-C5-MINI-KIT-U. It needs at least Lichii build 596 and Toffee v3.0.0.
+**Tested with** ([bill of materials](host/LichiiGamepad/bill-of-materials.json)): Lichii build 861, Toffee v3.1.0, FxSound's driver 14.1.0.0 as the audio device, boards Waveshare ESP32-C5-Zero and Waveshare ESP32-C5-MINI-KIT-U. It needs at least Lichii build 596 and Toffee v3.1.0.
 
 What comes next: [roadmap](docs/roadmap.md) (German) and [milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 
@@ -204,9 +204,9 @@ Install-LichiiGamepad
 - **Bildschirmtastatur** ([#179](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/179)): Verlangt ein Spiel Text, erscheint keine Tastatur, und Namen werden „Eden“. Das liegt an Lichii.
 - **Updates und DLC** ([#226](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/226)): Dateien, die nur neben dem Spiel liegen, wirken am GamePad nicht. [In Lichii installiert](docs/tester.de.md#bekannte-haken) wirken sie.
 
-**Welches Toffee läuft:** Die Einrichtung lädt immer den neuesten Toffee‑Build aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases): das neueste offizielle Release mit drei Änderungen, die dort noch fehlen. Nach einem Bildfehler wartet das GamePad nicht mehr ab und zu rund 0,3 Sekunden zu lange auf ein sauberes Bild ([Toffee#25](https://github.com/Gavwalsh15/toffee_wiiu/pull/25)), die Wahl der Antenne wirkt ([Toffee#24](https://github.com/Gavwalsh15/toffee_wiiu/pull/24)), und Helligkeit und Vibration lassen sich ändern, während ein Spiel läuft ([Toffee#26](https://github.com/Gavwalsh15/toffee_wiiu/pull/26)). Das nutzt das Schnellmenü. Stecken alle drei in einem Release von Toffee, nimmt die Einrichtung wieder das offizielle Release.
+**Welches Toffee läuft:** Die Einrichtung lädt immer das neueste [Release von Toffee](https://github.com/Gavwalsh15/toffee_wiiu/releases). Seit v3.1.0 stecken dort alle Korrekturen, die dieses Projekt braucht. Die Vorschauen v0.3.0, v0.4.1 und v0.5.0 laden Toffee aus [unserem Fork](https://github.com/Mendeln00/toffee_wiiu/releases), mit denselben Korrekturen auf einem älteren Release.
 
-**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 861, Toffee v3.0.0-lichii.2, Treiber von FxSound 14.1.0.0 als Tongerät, Boards Waveshare ESP32‑C5‑Zero und Waveshare ESP32‑C5‑MINI‑KIT‑U. Nötig sind mindestens Lichii Build 596 und Toffee v3.0.0.
+**Getestet mit** ([Stückliste](host/LichiiGamepad/bill-of-materials.json)): Lichii Build 861, Toffee v3.1.0, Treiber von FxSound 14.1.0.0 als Tongerät, Boards Waveshare ESP32‑C5‑Zero und Waveshare ESP32‑C5‑MINI‑KIT‑U. Nötig sind mindestens Lichii Build 596 und Toffee v3.1.0.
 
 Wie es weitergeht, zeigen die [Roadmap](docs/roadmap.md) und die [Milestones](https://github.com/Mendeln00/lichii-wiiu-gamepad/milestones).
 

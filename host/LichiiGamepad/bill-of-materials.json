@@ -5,13 +5,13 @@
   },
   "bridge": {
     "name": "Toffee",
-    "repository": "Mendeln00/toffee_wiiu",
-    "minVersion": "3.0.0",
-    "testedVersion": "3.0.0-lichii.2",
+    "repository": "Gavwalsh15/toffee_wiiu",
+    "minVersion": "3.1.0",
+    "testedVersion": "3.1.0",
     "sha256": {
-      "toffee-v3.0.0-lichii.2-windows-x64.exe": "10d564d8620820131ee34d45b0396133569d43322fa5119bf74247ff3c33ecd6",
-      "toffee-cli-v3.0.0-lichii.2-windows-x64.exe": "5b8a3e53df32362143738e39c3ac1c38a5f4ff4205b9cb4e38535600e456f3d3",
-      "toffee-v3.0.0-lichii.2-firmware.zip": "125f6c580e9cc4e0f5a7632533daf326d4d3be98f23b12779fb681d5cb9bec93"
+      "toffee-v3.1.0-windows-x64.exe": "a5f7ec8019fb178c2863fefa969674a0feb50f3aa7ea4fcb16f8175272d27b05",
+      "toffee-cli-v3.1.0-windows-x64.exe": "884a0e21b93885872e148bd0e4d5196ea0029f93d04bc65178ce043de51fe983",
+      "toffee-v3.1.0-firmware.zip": "e209d7b7e8bcf5d3213acd75a9756f24d910cff9dd0c1ddd738629426c46fc70"
     }
   },
   "audio": {

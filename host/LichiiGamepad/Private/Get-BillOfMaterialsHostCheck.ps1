@@ -9,10 +9,9 @@
           another than the tested build a Warn. Left out when Lichii was not found, which lichii-found reports.
         - toffee-version: the file version of toffee-cli ("3.0.0"). Below the smallest version a Fail, older than the
           tested version a Warn. A newer one passes, since the setup always takes the newest release
-          (Select-BridgeBuild). An older build of our fork ("0.2.2-lichii.2") is a Warn, also below the smallest
-          version: the preview v0.3.0 took it, and it still speaks the protocol of the firmware. A version with another suffix ("0.2.0-dev", "1.0.0-rc1") is an
-          own build or a pre-release: only its number is compared with the smallest version, and it never counts
-          as tested.
+          (Select-BridgeBuild). Both also go for the builds of our fork ("3.0.0-lichii.2"). A version with another
+          suffix ("0.2.0-dev", "1.0.0-rc1") is an own build or a pre-release: only its number is compared with the
+          smallest version, and it never counts as tested.
         The version of the driver of the audio device is compared by Get-AudioHostCheck.
     .PARAMETER State
         A host state from Get-LichiiGamepadHostState.
@@ -78,14 +77,14 @@
         $tested = ConvertFrom-ToffeeVersion -Version $bridge.TestedVersion
         $tooOld = if ($found.Own) { $found.Release -lt $minimum.Release } else { $found.Order -lt $minimum.Order }
         $version = $toffee.FileVersion -replace '^v', ''
-        if ($found.Build -gt 0 -and $found.Order -lt $tested.Order) {
-            New-HostCheck -Id 'toffee-version' -Area Basics -Status Warn `
-                -Message (Get-Text 'toffee-cli is v{0}, an earlier build from the project''s fork. Tested is v{1} (bill of materials).' $version $bridge.TestedVersion) -Fix $setup
-        }
-        elseif ($tooOld) {
+        if ($tooOld) {
             New-HostCheck -Id 'toffee-version' -Area Basics -Status Fail `
                 -Message (Get-Text 'toffee-cli is v{0} ({1}). It needs at least v{2}: older versions do not reach the firmware the setup flashes onto the board, and the GamePad does not connect.' $version $toffee.Path $bridge.MinVersion) `
                 -Fix $setup
+        }
+        elseif ($found.Build -gt 0 -and $found.Order -lt $tested.Order) {
+            New-HostCheck -Id 'toffee-version' -Area Basics -Status Warn `
+                -Message (Get-Text 'toffee-cli is v{0}, an earlier build from the project''s fork. Tested is v{1} (bill of materials).' $version $bridge.TestedVersion) -Fix $setup
         }
         elseif (-not $found.Own -and $found.Order -gt $tested.Order) {
             New-HostCheck -Id 'toffee-version' -Area Basics -Status Pass `

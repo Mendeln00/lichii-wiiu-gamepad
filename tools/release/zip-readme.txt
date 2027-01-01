@@ -22,8 +22,7 @@ NOTICE                                 notes on third-party software the setup d
 Not included are Lichii, Toffee and the drivers for audio device and game display.
 Lichii you install yourself. The setup downloads the drivers from their official
 source, in the version of the bill of materials. Of Toffee it always takes the newest
-build from this project's fork: the official release plus fixes it does not have yet.
-The project never ships keys, firmware or games.
+official release. The project never ships keys, firmware or games.
 
 Project: https://github.com/{{repository}}
 
@@ -46,6 +45,5 @@ Set-LichiiGamepadLanguage -Language de
 Nicht enthalten sind Lichii, Toffee und die Treiber für Tongerät und Spielanzeige.
 Lichii installierst du selbst. Die Treiber lädt die Einrichtung aus ihrer
 offiziellen Quelle, in der Version aus der Stückliste
-(LichiiGamepad\bill-of-materials.json). Von Toffee nimmt sie immer den neuesten
-Build aus dem Fork des Projekts: das offizielle Release mit Korrekturen, die dort
-noch fehlen. Schlüssel, Firmware und Spiele liefert das Projekt nie mit.
+(LichiiGamepad\bill-of-materials.json). Von Toffee nimmt sie immer das neueste
+offizielle Release. Schlüssel, Firmware und Spiele liefert das Projekt nie mit.
