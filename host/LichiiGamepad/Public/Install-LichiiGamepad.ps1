@@ -485,7 +485,7 @@
         $watcherState = Get-WatcherSetupState -Setting $watcherSetting -TaskArgument (Get-WatcherTaskArgument) -ModulePath (Get-WatcherModulePath) -ToffeeCliPath $cli `
             -ProfileName $names -AudioDevice $audioDevice
         if ($watcherState.Current -and $Redo -notcontains 'Watcher' -and (-not $GameProfile -or $GameProfile -ceq $watcherState.GameProfile)) {
-            & $say (Get-Text 'Done: the watcher is registered. Preselected is "{0}" until you play something else.' $watcherState.GameProfile)
+            & $say (Get-Text 'Done: the watcher is registered. You choose on the GamePad which game starts.')
             if (-not (Test-WatcherRunning)) {
                 Start-WatcherTask -Confirm:$false
                 & $say (Get-Text 'The watcher is running again.')
@@ -501,7 +501,7 @@
             }
             elseif ($watcherState.GameProfile -and $Redo -notcontains 'Watcher') {
                 $choice = $watcherState.GameProfile
-                & $say (Get-Text 'Preselected stays "{0}". You choose on the GamePad which game starts.' $choice)
+                & $say (Get-Text 'You choose on the GamePad which game starts.')
             }
             elseif ($names.Count -eq 1) {
                 $choice = $names[0]

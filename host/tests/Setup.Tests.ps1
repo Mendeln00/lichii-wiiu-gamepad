@@ -652,7 +652,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         @($plan | Where-Object { $_.Status -eq 'Done' }).Id | Should -Be @('Bridge', 'Flash', 'Pair', 'AudioDevice', 'Watcher')
         (Get-PlanStep $plan 'Bridge').Note | Should -BeLike '*geprüft*'
         (Get-PlanStep $plan 'Pair').Note | Should -BeLike '*-Redo Pair*'
-        (Get-PlanStep $plan 'Watcher').Note | Should -BeLike '*Spiel A*'
+        (Get-PlanStep $plan 'Watcher').Note | Should -BeExactly 'Der Wächter ist angemeldet. Welches Spiel startet, wählst du am GamePad.'
         (Get-PlanStep $plan 'LichiiConfig').Change[0] | Should -BeLike '*abgleichen*'
         (Get-PlanStep $plan 'GameDisplay').Change | Should -BeLike '*an eine Ecke*falls*'
     }
@@ -692,6 +692,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         (Get-PlanStep $plan 'Flash').Change[1] | Should -BeLike '*von Hand*D:\Toffee neu\toffee-cli.exe*Firmware*'
         (Get-PlanStep $plan 'Pair').Status | Should -Be 'Done'
         (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*toffee-cli aus Toffee 3.0.0*'
+        (Get-PlanStep $plan 'Watcher').Change | Should -Not -BeLike '*Spiel A*'
     }
 
     It 'does not flash for a toffee-cli it knows, in any case of the path' {
@@ -707,7 +708,7 @@ Describe 'Get-SetupPlan and Format-SetupPlan' {
         (Get-PlanStep $plan 'Bridge').Status | Should -Be 'Done'
         (Get-PlanStep $plan 'Bridge').Note | Should -BeLike '*D:\Downloads\Toffee*'
         (Get-PlanStep $plan 'Watcher').Status | Should -Be 'Pending'
-        (Get-PlanStep $plan 'Watcher').Change | Should -BeLike '*starten*Spiel A*'
+        (Get-PlanStep $plan 'Watcher').Change | Should -BeExactly 'Den angemeldeten Wächter starten. Welches Spiel startet, wählst du am GamePad.'
     }
 
     It 'only turns the game display on when the driver is there' {
@@ -1282,7 +1283,8 @@ Describe 'Install-LichiiGamepad' {
         }
         $text = Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord])
         $text | Should -BeLike '*Schon erledigt*Brücke laden*Board flashen*GamePad koppeln*Tongerät*Wächter*'
-        $text | Should -BeLike '*Erledigt: Der Wächter ist angemeldet. Vorgewählt ist "Spiel A"*'
+        $text | Should -BeLike '*Erledigt: Der Wächter ist angemeldet. Welches Spiel startet, wählst du am GamePad.*'
+        $text | Should -Not -BeLike '*Vorgewählt ist*' -Because 'the game picker preselects the game played last, not the one in watcher.json'
         # The audio device is there; the command only reads its name.
         Should -Invoke Install-LichiiGamepadAudioDevice -ModuleName LichiiGamepad -Times 1 -Exactly
     }
@@ -1462,7 +1464,9 @@ Describe 'Install-LichiiGamepad' {
         Set-DoneState
         $script:TaskArgument = New-TaskArgument -Module 'D:\Alt\lichii-wiiu-gamepad\LichiiGamepad\LichiiGamepad.psd1'
         $output = Invoke-Setup 6>&1
-        Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord]) | Should -BeLike '*Diese Änderungen*Wächter anmelden*Vorgewählt bleibt "Spiel A"*'
+        $text = Get-RecordText -Output $output -Type ([System.Management.Automation.InformationRecord])
+        $text | Should -BeLike '*Diese Änderungen*Wächter anmelden*Welches Spiel startet, wählst du am GamePad.*'
+        $text | Should -Not -BeLike '*Vorgewählt bleibt*'
         Should -Invoke Read-SetupAnswer -ModuleName LichiiGamepad -Times 0 -Exactly
         Should -Invoke Register-LichiiGamepadWatcher -ModuleName LichiiGamepad -Times 1 -Exactly -ParameterFilter { $GameProfile -eq 'Spiel A' -and $Start }
     }
