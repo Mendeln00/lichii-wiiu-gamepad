@@ -6,6 +6,8 @@ Bezug: [reichweite.md](reichweite.md) (Reichweite, [#251][i251] bis [#255][i255]
 
 Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(beobachtet)** heißt, an unserem Aufbau gesehen. **(Schluss)** heißt, das ist unsere Ableitung oder Rechnung, nicht getestet. **offen** heißt, dazu fand sich nichts. Toffee ist im Stand `v3.0.0-lichii.2` gelesen, Lichii im Stand `build-861`. Am GamePad ist für diese Notiz nichts neu gemessen worden.
 
+Nachtrag 2027‑01‑01: [Toffee v3.1.0](https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v3.1.0) zielt auf kleinere Bilder (8 statt 11 KiB) und gibt je Bild nur noch einen Auftrag an USB, damit der Ton dazwischen passt. Das Fenster von drei Bildern ist dort [unverändert](https://github.com/Gavwalsh15/toffee_wiiu/blob/v3.1.0/src/stream/protocol.h#L93-L96). (belegt)
+
 Drei Begriffe:
 
 - **Slot**: Das Board schickt dem GamePad alle 16,683 ms genau ein Bild. Dieser feste Zeitpunkt heißt hier Slot.

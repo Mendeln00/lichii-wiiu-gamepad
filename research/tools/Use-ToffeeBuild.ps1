@@ -6,9 +6,12 @@
     settings from before the first switch are kept next to it as watcher.json.release; -Restore puts them
     back. The installation, the scheduled task and the game profiles stay as they are.
 
-    Research tool for issue #190. Needs no admin rights.
+    Research tool for issues #190 and #259. Needs no admin rights.
 .PARAMETER ToffeeCliPath
-    The toffee-cli.exe to use.
+    The toffee-cli.exe to use. Without it, -Trace keeps the one the watcher uses.
+.PARAMETER Trace
+    Lets toffee-cli write the times of every picture (TOFFEE_PACING_PROFILE), until the watcher starts the
+    next time without -Trace. toffee_pacing_stages.py reads them. Some 3 MB per minute of streaming.
 .PARAMETER Restore
     Go back to the toffee-cli from before the first switch.
 .PARAMETER ConfigPath
@@ -18,11 +21,14 @@
 .EXAMPLE
     .\Use-ToffeeBuild.ps1 -ToffeeCliPath ..\..\local\toffee-190\D-deblocking\toffee-cli.exe
 .EXAMPLE
+    .\Use-ToffeeBuild.ps1 -Trace
+.EXAMPLE
     .\Use-ToffeeBuild.ps1 -Restore
 #>
 [CmdletBinding(SupportsShouldProcess, DefaultParameterSetName = 'Use')]
 param(
-    [Parameter(Mandatory, ParameterSetName = 'Use')][string]$ToffeeCliPath,
+    [Parameter(ParameterSetName = 'Use')][string]$ToffeeCliPath,
+    [Parameter(ParameterSetName = 'Use')][switch]$Trace,
     [Parameter(Mandatory, ParameterSetName = 'Restore')][switch]$Restore,
     [string]$ConfigPath = (Join-Path $env:LOCALAPPDATA 'LichiiGamepad\watcher.json'),
     [switch]$NoRestart
@@ -33,9 +39,12 @@ $ConfigPath = (Resolve-Path -LiteralPath $ConfigPath).Path
 $backup = "$ConfigPath.release"
 if ($Restore) {
     if (-not (Test-Path -LiteralPath $backup)) { throw "Nothing to restore, $backup does not exist." }
-} else {
+} elseif ($ToffeeCliPath) {
     $ToffeeCliPath = (Resolve-Path -LiteralPath $ToffeeCliPath).Path
+} elseif (-not $Trace) {
+    throw 'Name a toffee-cli with -ToffeeCliPath, or use -Trace or -Restore.'
 }
+if ($Trace -and $NoRestart) { throw '-Trace only reaches toffee-cli when this script starts the watcher.' }
 
 if (-not $NoRestart) {
     $folder = Join-Path (Split-Path -Parent $ConfigPath) 'Modul'
@@ -48,7 +57,7 @@ if (-not $NoRestart) {
 
 if ($Restore) {
     if ($PSCmdlet.ShouldProcess($ConfigPath, 'Restore')) { Move-Item -LiteralPath $backup -Destination $ConfigPath -Force }
-} elseif ($PSCmdlet.ShouldProcess($ConfigPath, "Use $ToffeeCliPath")) {
+} elseif ($ToffeeCliPath -and $PSCmdlet.ShouldProcess($ConfigPath, "Use $ToffeeCliPath")) {
     if (-not (Test-Path -LiteralPath $backup)) { Copy-Item -LiteralPath $ConfigPath -Destination $backup }
     $setting = [IO.File]::ReadAllText($ConfigPath) | ConvertFrom-Json
     $setting.ToffeeCliPath = $ToffeeCliPath
@@ -57,6 +66,22 @@ if ($Restore) {
 
 if (-not $NoRestart) {
     $task = 'LichiiGamepadWatcher-' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-    if ($PSCmdlet.ShouldProcess($task, 'Start')) { Start-ScheduledTask -TaskName $task -TaskPath '\' }
+    if ($PSCmdlet.ShouldProcess($task, 'Start')) {
+        # The task hands the user's variables to the watcher as they are at its start, the watcher to
+        # toffee-cli. So the variable only has to exist until toffee-cli has opened its first trace.
+        $logs = Join-Path $env:LOCALAPPDATA 'Toffee\Toffee\logs'
+        $before = @(Get-ChildItem -Path $logs -Filter 'pacing-host-*.log' -ErrorAction SilentlyContinue).Count
+        try {
+            if ($Trace) { [Environment]::SetEnvironmentVariable('TOFFEE_PACING_PROFILE', '1', 'User') }
+            Start-ScheduledTask -TaskName $task -TaskPath '\'
+            $deadline = [DateTime]::UtcNow.AddSeconds(90)
+            while ($Trace -and @(Get-ChildItem -Path $logs -Filter 'pacing-host-*.log' -ErrorAction SilentlyContinue).Count -le $before) {
+                if ([DateTime]::UtcNow -gt $deadline) { throw 'The watcher runs, but toffee-cli writes no trace.' }
+                Start-Sleep -Milliseconds 500
+            }
+        } finally {
+            if ($Trace) { [Environment]::SetEnvironmentVariable('TOFFEE_PACING_PROFILE', $null, 'User') }
+        }
+    }
 }
-"The watcher uses $(([IO.File]::ReadAllText($ConfigPath) | ConvertFrom-Json).ToffeeCliPath)"
+"The watcher uses $(([IO.File]::ReadAllText($ConfigPath) | ConvertFrom-Json).ToffeeCliPath)$(if ($Trace) { ', with trace' })"
