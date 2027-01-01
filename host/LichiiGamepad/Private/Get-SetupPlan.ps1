@@ -138,13 +138,14 @@
     # 9: the watcher. A step that stopped it makes step 9 start it again.
     $stops = $flashPending -or $pairPending -or ($audioAgain -and $State.AudioCreated) -or $driverAgain
     if ($State.WatcherCurrent -and $redo -notcontains 'Watcher' -and ($State.WatcherRunning -or $stops)) {
-        $watcher = & $step 9 'Watcher' (Get-Text 'Watcher') 'Done' -Note (Get-Text 'The watcher is registered. Preselected is "{0}" until you play something else.' $State.WatcherGameProfile)
+        $watcher = & $step 9 'Watcher' (Get-Text 'Watcher') 'Done' -Note (Get-Text 'The watcher is registered. You choose on the GamePad which game starts.')
     }
     elseif ($State.WatcherCurrent -and $redo -notcontains 'Watcher') {
-        $watcher = & $step 9 'Watcher' (Get-Text 'Watcher') 'Pending' -Change @(Get-Text 'Start the registered watcher. Preselected is "{0}" until you play something else.' $State.WatcherGameProfile)
+        $watcher = & $step 9 'Watcher' (Get-Text 'Watcher') 'Pending' -Change @(Get-Text 'Start the registered watcher. You choose on the GamePad which game starts.')
     }
     else {
-        $which = if ($State.WatcherGameProfile -and $redo -notcontains 'Watcher') { Get-Text ' Preselected stays "{0}".' $State.WatcherGameProfile } else { Get-Text ' The setup asks which game is preselected first.' }
+        # The game of an earlier setup stays as it is. Naming it would mislead: the game picker preselects the game played last.
+        $which = if ($State.WatcherGameProfile -and $redo -notcontains 'Watcher') { '' } else { Get-Text ' The setup asks which game is preselected first.' }
         if ($byHand) { $which += Get-Text ' It then uses toffee-cli of Toffee {0} again.' $version }
         $watcher = & $step 9 'Watcher' (Get-Text 'Watcher') 'Pending' -Change @(
             Get-Text 'Register the watcher: settings {0}, build the starter LichiiGamepadWatcher.exe next to them, create the task {1} for your logon (without admin rights) and start the watcher.{2}' $State.WatcherConfigPath $State.WatcherTaskName $which
