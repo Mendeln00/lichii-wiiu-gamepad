@@ -216,7 +216,7 @@ Für [#259](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/259). Vergli
    powershell -NoProfile -ExecutionPolicy Bypass -File research\tools\Use-ToffeeBuild.ps1 -Trace
    ```
 
-2. Drei Durchgänge, jeder mit frisch eingeschaltetem GamePad und an derselben Stelle im Spiel: 30 s filmen wie [oben](#latenz-der-stufen-vergleichen), das Feld schließen, zwei Minuten normal spielen, GamePad aus. Drei, weil die Takte bei jedem Start anders zueinander liegen.
+2. Drei Durchgänge, jeder mit frisch eingeschaltetem GamePad, **im selben Spiel** und an derselben Stelle: 30 s filmen wie [oben](#latenz-der-stufen-vergleichen), das Feld schließen, zwei Minuten normal spielen, GamePad aus. Drei, weil die Takte bei jedem Start anders zueinander liegen. Welches Spiel lief, steht in `watcher.log`, das Profil in `watcher.json` sagt es nicht.
 3. Auf den Testbuild umstellen und Schritt 2 wiederholen:
 
    ```powershell
@@ -236,7 +236,7 @@ Für [#259](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/259). Vergli
    ```
 
 - Die Auswertung ist am 2027‑01‑01 an künstlichen Logs mit bekannten Zeiten geprüft, sie gab alle genau zurück. (beobachtet)
-- Die Ergebnisse stehen in [latenz.md](latenz.md#messung-vom-20270101-fenster-3-gegen-2). Für v3.1.0 den Testbuild aus `pictures-in-flight` bauen, das Board braucht dann die Firmware von v3.1.0.
+- Die Ergebnisse stehen in [latenz.md](latenz.md#messung-vom-20270101-fenster-3-gegen-2). Dort steht auch die Messung mit v3.1.0, mit einem Testbuild aus `pictures-in-flight`.
 - `toffee_pacing_replay.py` rechnet mit denselben Aufzeichnungen andere Regeln durch.
 
 ## Prüfen ohne Board

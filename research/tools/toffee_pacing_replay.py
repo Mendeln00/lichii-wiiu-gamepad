@@ -1,20 +1,26 @@
 """What would another pacing rule have done with the pictures of a traced stream? (issue #259)
 
-  python toffee_pacing_replay.py [--since "2027-01-01 10:00"] [--dir <folder>]
+  python toffee_pacing_replay.py [--since "2027-01-01 10:00"] [--until ...] [--dir <folder>]
 
 Takes the size and encoding time of every picture from the traces of Use-ToffeeBuild.ps1 -Trace and sends
 them through a model of Toffee's host, USB and the board's slots, under other rules:
 
   window N         the host starts a picture when fewer than N are on their way (Toffee: 3)
   lead N ms        it starts N ms before the next slot that no other picture will take, at most 3 on their way
-  sizes as traced  Toffee v3.0.0 steers towards 11 KB per picture
-  v3.1.0, N KB     the sizes v3.1.0's PictureSizeControl would have asked for; its own target is 8 KB
+  sizes as traced  what the traced Toffee sent
+  v3.1.0           the sizes its PictureSizeControl would have asked for: 8 KB per picture on average
+  limit N KB       a control that looks at the single picture: coarser at once above N KB, finer again in
+                   single steps while the largest of the last 12 pictures stays well below
 
 Unlike "model" in toffee_queue_latency.py and toffee_pipeline_model.py it makes up no picture sizes.
 Measured on 2027-01-01 is only USB's 670 KB/s (8 KB in 12.3 ms). Assumed are the sending time of the board
 (1 ms + 0.3 ms per KB), 1.2 ms for its report and 10 to 45 ms of delay in 0.4 of 100 pictures, chosen so
-that window 3 repeats as many pictures as measured. For window 2 it is too kind: it expects some 360 repeated
-pictures per minute and 54 fps, measured were 519 and 51.3.
+that window 3 repeats as many pictures as measured.
+
+How far to trust it: with the traced sizes it is right about window 3 and gets window 2 to within a third
+(v3.0.0: 360 repeated pictures per minute, measured 519; v3.1.0: 499 and 307, measured 417). Other sizes
+are a guess, because a picture is only scaled by its quantizer. How much a rule helps depends on the game:
+one with 30 new pictures per second sends larger ones than one with 60, as every other picture is empty.
 """
 
 import argparse
@@ -31,17 +37,20 @@ from toffee_queue_latency import PERIOD, percentile
 
 USB = 670 * 1.024 - 52  # bytes per ms, without the sound
 SHARPEST = 8
-RULES = (("window", 3), ("window", 2), ("lead", 24), ("lead", 28), ("lead", 32))
+RULES = (("window", 3), ("window", 2), ("lead", 28), ("lead", 32))
+AS_TRACED, AVERAGE = "as traced", "v3.1.0"
+SIZES = (AS_TRACED, AVERAGE, 12, 10, 9, 8)  # a number is the limit per picture in KB
 
 
 def load(path):
-    """(bytes, encoding time in ms, IDR) of each picture, without the first five seconds."""
-    return [(row["bytes"], row["pipe_us"] / 1000, row["idr"]) for name, row in events(path)
-            if name == "encoded" and row["seq"] > 300]
+    """(bytes, encoding time in ms, IDR) and the quantizer of each picture, without the first five seconds."""
+    rows = [row for name, row in events(path) if name == "encoded" and row["seq"] > 300]
+    pictures = [(row["bytes"], row["pipe_us"] / 1000, row["idr"]) for row in rows]
+    return pictures, [row["qp"] for row in rows] if rows and "qp" in rows[0] else traced_qps(pictures)
 
 
 def traced_qps(pictures):
-    """The quantizer of each picture, which v3.0.0 does not trace: its size control, played again."""
+    """The quantizer of each picture for v3.0.0, which does not trace it: its size control, played again."""
     target, limit = 11 * 1024, 8 * 1024
     credit, qp, calm, result = limit, SHARPEST, 0, []
     for size, _, idr in pictures:
@@ -60,9 +69,9 @@ def traced_qps(pictures):
 
 
 class SizeControl:
-    """PictureSizeControl of Toffee v3.1.0."""
+    """PictureSizeControl of Toffee v3.1.0. It keeps the average, a single picture may be far larger."""
 
-    def __init__(self, target):
+    def __init__(self, target=8 * 1024):
         self.target, self.limit = target, 2 * target
         self.credit, self.qp, self.calm = self.limit, SHARPEST, 0
 
@@ -82,11 +91,30 @@ class SizeControl:
                 self.calm, self.qp = 0, max(SHARPEST, self.qp - 1)
 
 
+class PictureLimit:
+    """Keeps every single picture below a limit, as far as the last ones tell."""
+
+    def __init__(self, limit):
+        self.limit, self.qp, self.last = limit, SHARPEST, []
+
+    def encoded(self, size, idr, qp):
+        if idr:
+            return
+        self.last = (self.last + [size])[-12:]
+        if size > self.limit:
+            self.qp = min(40, self.qp + max(1, math.ceil(6 * math.log2(size / (0.8 * self.limit)))))
+            self.last = []
+        elif len(self.last) == 12 and max(self.last) < 0.75 * self.limit:
+            self.qp = max(SHARPEST, self.qp - 1)
+            self.last = self.last[4:]
+
+
 def play(job):
-    """p50 and p90 from the encoder's start to the board's report in ms, holds per minute, fps, KB, QP."""
-    pictures, qps, rule, value, target, seed = job
+    """p50 and p90 from the encoder's start to the board's report in ms, holds per minute, fps, KB, QP, and
+    how many of 100 pictures are above 10 KB."""
+    pictures, qps, rule, value, sizing, seed = job
     rng = random.Random(seed)
-    control = SizeControl(target) if target else None
+    control = None if sizing == AS_TRACED else SizeControl() if sizing == AVERAGE else PictureLimit(sizing * 1024)
     slot = rng.random() * PERIOD
     now = encoder_free = usb_free = radio_free = next_frame = 0.0
     arriving, reports, delays, sizes, used = [], [], [], [], []
@@ -139,32 +167,38 @@ def play(job):
         sizes.append(size)
         used.append(qp)
     return (percentile(delays, 0.5), percentile(delays, 0.9), holds * 60000 / now, len(sizes) * 1000 / now,
-            sum(sizes) / len(sizes) / 1024, percentile(used, 0.5))
+            sum(sizes) / len(sizes) / 1024, percentile(used, 0.5),
+            100 * sum(size > 10 * 1024 for size in sizes) / len(sizes))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dir", default=os.path.join(os.environ.get("LOCALAPPDATA", ""), "Toffee", "Toffee", "logs"))
     parser.add_argument("--since", type=datetime.fromisoformat, help="only streams of this local time or later")
+    parser.add_argument("--until", type=datetime.fromisoformat, help="only streams that began before this local time")
     args = parser.parse_args()
-    streams = [pictures for path in sorted(glob.glob(os.path.join(args.dir, "pacing-host-*.log")))
-               if os.path.getsize(path) and (not args.since or started(path)[0] >= args.since.astimezone())
-               and len(pictures := load(path)) > 1000]
+    streams = []
+    for path in sorted(glob.glob(os.path.join(args.dir, "pacing-host-*.log"))):
+        begun = started(path)[0]
+        if os.path.getsize(path) and (not args.since or begun >= args.since.astimezone()) \
+                and (not args.until or begun < args.until.astimezone()):
+            pictures, qps = load(path)
+            if len(pictures) > 1000:
+                streams.append((pictures, qps))
     if not streams:
         print(f"No traced stream in {args.dir}.")
         return 1
-    streams = [(pictures, traced_qps(pictures)) for pictures in streams]
-    cases = [(rule, value, target) for target in (0, 8 * 1024, 6 * 1024) for rule, value in RULES]
+    cases = [(rule, value, sizing) for sizing in SIZES for rule, value in RULES]
     jobs = [(*stream, *case, seed) for case in cases for stream in streams for seed in range(2)]
     with ProcessPoolExecutor(6) as pool:
         results = list(pool.map(play, jobs, chunksize=2))
-    print(f"{len(streams)} streams\n\nsubmit->done, ms               p50    p90  holds/min   fps   KB   QP")
-    for index, (rule, value, target) in enumerate(cases):
+    print(f"{len(streams)} streams\n\nsubmit->done, ms              p50    p90  holds/min   fps   KB   QP  >10 KB")
+    for index, (rule, value, sizing) in enumerate(cases):
         runs = results[index * 2 * len(streams):(index + 1) * 2 * len(streams)]
-        p50, p90, holds, fps, size, qp = (sum(column) / len(runs) for column in zip(*runs))
-        sizes = f"v3.1.0, {target // 1024} KB" if target else "sizes as traced"
+        p50, p90, holds, fps, size, qp, large = (sum(column) / len(runs) for column in zip(*runs))
+        name = sizing if isinstance(sizing, str) else f"limit {sizing} KB"
         unit = " ms" if rule == "lead" else ""
-        print(f"{sizes:16} {f'{rule} {value}{unit}':10} {p50:6.1f} {p90:6.1f} {holds:10.0f} {fps:5.1f} {size:4.1f} {qp:4.0f}")
+        print(f"{name:14} {f'{rule} {value}{unit}':10} {p50:6.1f} {p90:6.1f} {holds:10.0f} {fps:5.1f} {size:4.1f} {qp:4.0f} {large:6.0f}%")
     return 0
 
 
