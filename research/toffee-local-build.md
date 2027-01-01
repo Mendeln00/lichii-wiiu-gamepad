@@ -204,6 +204,40 @@ Ein Handyvideo reicht. [`tools/Show-LatencyFlash.ps1`](tools/Show-LatencyFlash.p
 - Die Zahl ist GamePad minus Monitor. Die eigene Verzögerung des Monitors fehlt darin, beim Vergleich zweier Stufen hebt sie sich auf.
 - Der Wächter legt das Spiel mehrmals je Sekunde wieder über alle Fenster (`Test-WindowPinned`). Das Werkzeug legt sein Feld deshalb vor jedem Bild wieder nach oben. Gegen ein Testfenster, das sich wie das Spiel anheftet, blieb es in 380 von 385 Bildern sichtbar (beobachtet), mit dem echten Spiel ist das noch nicht geprüft. In den ersten beiden Videos vom 2026‑12‑21 war das Feld noch meist verdeckt. Dort sind die Uhren von Hand abgelesen.
 - Am 2026‑12‑21 am PC geprüft (beobachtet): Beide Felder schalten in einer Aufnahme des Desktops im selben Bild um. Künstliche Videos mit bekannter Verzögerung, mit 30, 60 und 240 Bildern je Sekunde, traf die Auswertung auf 5 ms genau. Kleinere Unterschiede zwischen zwei Stufen sagen also nichts.
+- Seit dem 2027‑01‑01 sucht die Auswertung die Felder über den Blinkplan. Sie verträgt Bilder, die das Handy auslässt, und nachgeregelte Helligkeit, und traf künstliche Videos mit beidem auf 1,5 ms genau. (beobachtet) Zwischen zwei Starts desselben Builds liegen trotzdem bis zu 11 ms, darum drei Videos je Stufe.
+
+### Warteschlange messen: Fenster 3 gegen 2
+
+Für [#259](https://github.com/Mendeln00/lichii-wiiu-gamepad/issues/259). Verglichen werden das Toffee der Einrichtung (drei Bilder unterwegs) und ein Testbuild, der nur `canSend` auf zwei begrenzt. Der Testbuild steht auf demselben Stand, `v3.0.0-lichii.2`, das Board behält seine Firmware. Quelle: Branch `window-2-test` in `local\toffee`, für den PR `pictures-in-flight` auf v3.1.0.
+
+1. Aufzeichnung einschalten. Der Wächter startet neu, `toffee-cli` schreibt ab jetzt die Zeiten jedes Bildes mit:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File research\tools\Use-ToffeeBuild.ps1 -Trace
+   ```
+
+2. Drei Durchgänge, jeder mit frisch eingeschaltetem GamePad und an derselben Stelle im Spiel: 30 s filmen wie [oben](#latenz-der-stufen-vergleichen), das Feld schließen, zwei Minuten normal spielen, GamePad aus. Drei, weil die Takte bei jedem Start anders zueinander liegen.
+3. Auf den Testbuild umstellen und Schritt 2 wiederholen:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File research\tools\Use-ToffeeBuild.ps1 -ToffeeCliPath local\latenz-259\fenster-2\toffee-cli.exe -Trace
+   ```
+
+4. Auswerten, mit der Uhrzeit des ersten Durchgangs. Die Zeile `window` zeigt, welcher Build lief:
+
+   ```powershell
+   python research\tools\toffee_pacing_stages.py --since "2027-01-01 10:00"
+   ```
+
+5. Zurück zum Toffee der Einrichtung, ohne Aufzeichnung:
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File research\tools\Use-ToffeeBuild.ps1 -Restore
+   ```
+
+- Die Auswertung ist am 2027‑01‑01 an künstlichen Logs mit bekannten Zeiten geprüft, sie gab alle genau zurück. (beobachtet)
+- Die Ergebnisse stehen in [latenz.md](latenz.md#messung-vom-20270101-fenster-3-gegen-2). Für v3.1.0 den Testbuild aus `pictures-in-flight` bauen, das Board braucht dann die Firmware von v3.1.0.
+- `toffee_pacing_replay.py` rechnet mit denselben Aufzeichnungen andere Regeln durch.
 
 ## Prüfen ohne Board
 

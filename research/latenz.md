@@ -4,7 +4,9 @@ Stand: 2026‑12‑31. Frage: Wo bleibt die Zeit zwischen Tastendruck und Bild a
 
 Bezug: [reichweite.md](reichweite.md) (Reichweite, [#251][i251] bis [#255][i255]), [blockfehler-bild.md](blockfehler-bild.md#latenz-stufe-1-gegen-d) und die [Prüfliste der Boards](../bridge/board-checklist.md) (Messungen der Latenz), [toffee-local-build.md](toffee-local-build.md#latenz-der-stufen-vergleichen) (Messverfahren), [direct-mode.md](direct-mode.md) (Alternativen zur Brücke).
 
-Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(beobachtet)** heißt, an unserem Aufbau gesehen. **(Schluss)** heißt, das ist unsere Ableitung oder Rechnung, nicht getestet. **offen** heißt, dazu fand sich nichts. Toffee ist im Stand `v3.0.0-lichii.2` gelesen, Lichii im Stand `build-861`. Am GamePad ist für diese Notiz nichts neu gemessen worden.
+Kennzeichnung: **(belegt)** heißt, die verlinkte Quelle sagt das so. **(beobachtet)** heißt, an unserem Aufbau gesehen. **(Schluss)** heißt, das ist unsere Ableitung oder Rechnung, nicht getestet. **offen** heißt, dazu fand sich nichts. Toffee ist im Stand `v3.0.0-lichii.2` gelesen, Lichii im Stand `build-861`. Am GamePad gemessen ist seit dem 2027‑01‑01 Rang 1, das Ergebnis steht unter [Messung](#messung-vom-20270101-fenster-3-gegen-2). Alles andere ist gerechnet.
+
+Nachtrag 2027‑01‑01: [Toffee v3.1.0](https://github.com/Gavwalsh15/toffee_wiiu/releases/tag/v3.1.0) zielt auf kleinere Bilder (8 statt 11 KiB) und gibt je Bild nur noch einen Auftrag an USB, damit der Ton dazwischen passt. Das Fenster von drei Bildern ist dort [unverändert](https://github.com/Gavwalsh15/toffee_wiiu/blob/v3.1.0/src/stream/protocol.h#L93-L96). (belegt)
 
 Drei Begriffe:
 
@@ -14,6 +16,8 @@ Drei Begriffe:
 
 ## Kurzantwort
 
+**Stand 2027‑01‑01:** Die Messung bestätigt die Warteschlange. Fenster 2 bringt das Bild 12,5 ms früher aufs GamePad, kostet mit Toffee v3.0.0 aber rund 8 Bilder je Sekunde und ist so nicht brauchbar. Mit den kleineren Bildern von v3.1.0 könnte es gehen, das ist noch zu messen.
+
 **Der größte Block ist eine Warteschlange, die Toffee selbst aufbaut.** Zwischen Encoder und Funk liegen im Median 47,6 ms, davon arbeiten Encoder und USB nur etwa 14 bis 17. Den Rest wartet das Bild hinter zwei anderen. Dazu kommen am PC zwei Uhren, die frei nebeneinander laufen und je bis zu einem Bild kosten. Beides ist Software am PC und braucht weder ein neues Board noch einen Ersatz für Toffee.
 
 Erreichbar sind nach unserer Rechnung **22 bis 30 ms weniger**, bei Spielen mit 60 fps bis 39, am Handyvideo also rund 55 bis 65 statt 73 bis 95 ms. Bei der Eingabe lassen sich im Mittel weitere 8 ms sparen. (Schluss)
@@ -22,7 +26,7 @@ Erreichbar sind nach unserer Rechnung **22 bis 30 ms weniger**, bei Spielen mit 
 
 | Rang | Ticket | Weg | Spart etwa | Aufwand | Größter Nachteil | Lösung |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | [#259][i259] | [Fenster von 3 auf 2](#fenster-von-3-auf-2) (Toffee, PC) | 15 bis 16 ms | sehr klein, eine Zahl | mehr Haltebilder bei USB‑Aussetzern | zählen, bei Häufung zurück auf 3 |
+| 1 | [#259][i259] | [Fenster von 3 auf 2](#fenster-von-3-auf-2) (Toffee, PC) | 15 bis 16 ms | sehr klein, eine Zahl | mit v3.0.0 nur 51 statt 59 fps (gemessen) | mit den kleineren Bildern von v3.1.0 neu messen |
 | 2 | [#260][i260] | [Jede Eingabe sofort weiterleiten](#jede-eingabe-sofort-weiterleiten) (Firmware) | 8 ms im Mittel, bis 16, nur Eingabe | klein | mehr Last auf USB, rund 27 KB/s | nur weiterleiten, wenn USB frei ist |
 | 3 | [#261][i261] | [Takt an die Slots koppeln](#takt-an-die-slots-koppeln) (Toffee, PC) | statt Rang 1: 20 bis 27 ms | mittel | kaum Reserve, ein Aussetzer kostet sofort ein Bild, 1 bis 4 fps weniger | Reserve wächst nach jedem Fehltreffer |
 | 4 | [#262][i262] | [Aufnehmen, umrechnen, encodieren ohne Wartezeit](#ohne-wartezeit-durch-die-stufen) (Toffee, PC) | 2 bis 11 ms zusätzlich | mittel, zusammen mit Rang 3 | Umbau an drei Stellen | Vorlage gibt es als Patch |
@@ -179,6 +183,46 @@ Modell A trifft die Messung in beiden Fällen auf 2 ms genau, zeigt aber ebenfal
 | Fenster 1 | Geht nicht. Encoder, USB, Slot und Rückmeldung passen nicht in 16,7 ms, die Bildrate bricht ein. (Schluss) |
 | Firmware und Protokoll | Bleiben, wenn der PC eine eigene Grenze bekommt. Die [Konstante][t-limit] teilen sich heute beide Seiten, das Board darf seine drei Plätze behalten. (Schluss) |
 
+### Messung vom 2027‑01‑01: Fenster 3 gegen 2
+
+Je drei Streams von 2 bis 4 Minuten mit frisch eingeschaltetem GamePad, gleiche Stelle, dasselbe Spiel, Toffee `v3.0.0-lichii.2`, ESP32‑C5‑MINI‑KIT‑U. Der Testbuild ändert nur die Grenze in `canSend`. Zeiten aus [`toffee_pacing_stages.py`](tools/toffee_pacing_stages.py), Mittel der drei Mediane, Videos aus [`toffee_latency_video.py`](tools/toffee_latency_video.py). Ablauf: [toffee-local-build.md](toffee-local-build.md#warteschlange-messen-fenster-3-gegen-2). (beobachtet)
+
+| Größe | Fenster 3 | Fenster 2 | Ziel aus [#259][i259] |
+| --- | --- | --- | --- |
+| Encoder‑Auftrag bis Meldung des Boards | 47,5 ms | 31,9 ms | höchstens 32, **erreicht** |
+| davon Warten und Senden am Board | 28,3 ms | 19,0 ms | – |
+| Aufnahme bis Meldung des Boards | 59,6 ms | 46,8 ms | – |
+| Video, GamePad minus Monitor | 86,8 · 76,1 · 83,1, Mittel **82,0 ms** | 73,1 · 69,3 · 66,0, Mittel **69,5 ms** | mindestens 10 ms weniger, **erreicht** (12,5) |
+| Haltebilder je Minute | 59 · 69 · 78 | **611 · 495 · 451** | unter 120, **verfehlt** |
+| Bilder je Sekunde zum Board | 58,8 | **51,3** | – |
+| davon mit neuem Inhalt | 54,6 | 48,0 | – |
+| Recovery Requests je Stream | 3 · 2 · 2 | 3 · 2 · 2 | nicht mehr, **erreicht** |
+| Lücken im Ton je Stream | 0 · 1 · 5 | 3 · 7 · 8 | gleich, **unklar**, zu wenige Werte |
+
+Am GamePad sind dabei keine Nachteile im Bild aufgefallen. Rund 7 neue Bilder je Sekunde gehen aber verloren.
+
+**Das Modell der Schlange stimmt:** 47,5 ms gemessen, 47,6 aus den alten Logs, und rund 28 ms davon liegen am Board. Die Reihenfolge der Tickets bleibt also.
+
+**Falsch war eine Annahme über die Bilder.** Die Modelle rechnen mit 6 KB je Bild und Inhalt, der meist mit 30 fps läuft. Dieses Spiel liefert 53 bis 56 neue Bilder je Sekunde, die Hälfte davon größer als 7 KB, jedes zehnte größer als 12. USB schafft 8 KB in 12,3 ms, also rund 670 KB/s. (beobachtet) Mit Fenster 2 bleiben nach Encoder, Versand und Rückmeldung rund 22 ms für USB. Zwei große Bilder hintereinander passen da nicht hinein, und jeder Fehltreffer kostet einen Slot. (Schluss)
+
+**Was v3.1.0 daran ändert:** Dort zielt die Regelung auf 8 statt 11 KB je Bild. [`toffee_pacing_replay.py`](tools/toffee_pacing_replay.py) spielt die gemessenen Bildgrößen noch einmal mit anderen Regeln ab. Fenster 3 trifft es genau, bei Fenster 2 ist es zu freundlich (360 statt 519 Haltebilder). Alles (Schluss):
+
+| Regel | Auftrag bis Meldung, Median / p90 | Haltebilder je Minute | fps |
+| --- | --- | --- | --- |
+| v3.0.0, Fenster 3 | 47,8 / 50,7 ms | 69 | 58,8 |
+| v3.0.0, Fenster 2 | 31,4 / 48,1 ms | 355 | 54,0 |
+| v3.1.0, Fenster 3 | 47,6 / 49,6 ms | 26 | 59,5 |
+| **v3.1.0, Fenster 2** | **31,2 / 33,3 ms** | **108** | **58,2** |
+| v3.1.0, Auftrag 28 ms vor dem freien Slot | 29,8 / 31,5 ms | 102 | 58,3 |
+| v3.1.0, Auftrag 32 ms vor dem freien Slot | 33,8 / 35,4 ms | 75 | 58,7 |
+| v3.1.0 mit 6 statt 8 KB, Fenster 2 | 31,1 / 32,6 ms | 52 | 59,1 |
+
+- Fenster 2 lohnt also erst mit v3.1.0, und dort nur knapp unter der Grenze von 120. Deshalb geht es nicht an Toffee, bevor es mit v3.1.0 am GamePad gemessen ist.
+- Den Takt zu koppeln ([#261][i261]) bringt bei solchen Spielen kaum mehr als Fenster 2, denn der Auftrag muss rund 28 ms vor dem Slot liegen, nicht 20. Die 20 bis 27 ms aus Rang 3 gelten nur für kleine Bilder.
+- Kleinere Bilder (Rang 9) helfen früher als gedacht. Sie machen das kleine Fenster erst möglich.
+
+**Gemessene Stufen am PC, gegen die Schätzung oben:** Die Kopie von der Grafikkarte dauert 3,1 ms (geschätzt 1 bis 2). Das Warten auf die Umrechnung liegt je Stream fest zwischen 4 und 13 ms (geschätzt 8), das Warten vor dem Encoder bei nur 1 bis 4 ms (geschätzt 8). Die Streuung der Videos von 11 ms bei gleichem Build bestätigt: Ein einzelnes Video misst auch Glück beim Start. (beobachtet)
+
 ### Takt an die Slots koppeln
 
 Der PC beginnt jedes Bild so, dass es kurz vor dem nächsten freien Slot am Board ankommt. Dann steht keine Schlange mehr, und das Fenster darf bei 3 bleiben. Genau das macht [wiiu-gamepad-pi-bridge][pi-notes], ein Umbau von Toffee für einen Raspberry Pi 4:
@@ -306,19 +350,19 @@ Alles (Schluss). Der gemeinsame Nenner heißt: **weniger Daten je Bild.** Das ve
 | Stufe | Was | Wo | Fertig, wenn |
 | --- | --- | --- | --- |
 | 0 | **Messen.** Ein Stream mit der Umgebungsvariable [`TOFFEE_PACING_PROFILE`][t-trace], das zeigt jede Stufe am PC. Dazu das Handyvideo, dreimal mit neu gestartetem Stream. Einmal Daumen, GamePad und Monitor mit 240 Bildern je Sekunde filmen | nur Messung | Stufen 2 bis 7 haben gemessene Werte, die Streuung zwischen den Starts ist bekannt, die Eingabe hat zum ersten Mal eine Zahl |
-| 1 | **Fenster 2** und **jede Eingabe sofort**, als Testbuild | PR an Toffee, PC und Firmware getrennt | Auftrag bis Funk im Median höchstens 32 ms (`toffee_queue_latency.py logs`), Video im Mittel über drei Starts mindestens 10 ms besser, unter 120 Haltebilder je Minute, Recovery Requests und Ton unverändert |
+| 1 | **Fenster 2** und **jede Eingabe sofort**, als Testbuild auf v3.1.0 | PR an Toffee, PC und Firmware getrennt | Auftrag bis Funk im Median höchstens 32 ms (`toffee_queue_latency.py logs`), Video im Mittel über drei Starts mindestens 10 ms besser, unter 120 Haltebilder je Minute, Recovery Requests und Ton unverändert |
 | 2 | **Mailbox** und **120 Hz** für die Spielanzeige | Host‑Modul | mit einem 60‑fps‑Spiel gefilmt, keine neuen Ruckler, abschaltbar |
 | 3 | **Takt koppeln** und **Stufen ohne Wartezeit**, Schätzung nur am PC | PR an Toffee | Auftrag bis Funk im Median höchstens 28 ms, mindestens 56 fps über 30 min, Video im Mittel höchstens 70 ms |
 | 4 | **Nachfrist** von 1 bis 5 ms, **Vorrang im Funk**, `veryfast` | PR an Toffee, Firmware und PC | weniger Haltebilder als in Stufe 3, keine zusätzlichen Recovery Requests, Bild am GamePad gleich gut |
 | 5 | **Bild an den Empfang anpassen** | [#253][i253], PR an Toffee | dort beschrieben; Latenz zusätzlich mitmessen |
 | 6 | Nur wenn es dann noch stört: Durchreichen am Board, Bild direkt aus Lichii, schnellere Hardware | Toffee, Lichii | eigene Entscheidung nach Stufe 5 |
 
-An Lichii geht bis Stufe 5 kein PR. Stufe 0 entscheidet den Rest: Zeigt die Aufzeichnung keine 25 bis 30 ms Warten vor dem Funk, stimmt das Modell nicht, und die Reihenfolge ist neu zu prüfen. [#251][i251] und [#252][i252] sind davon unabhängig. Die Messung aus Stufe 0 gehört zu [#259][i259], die Aufnahme der Eingabe zu [#260][i260].
+Stufe 0 ist für das Bild am 2027‑01‑01 erledigt, die Eingabe steht noch aus. An Lichii geht bis Stufe 5 kein PR. Stufe 0 entscheidet den Rest: Zeigt die Aufzeichnung keine 25 bis 30 ms Warten vor dem Funk, stimmt das Modell nicht, und die Reihenfolge ist neu zu prüfen. [#251][i251] und [#252][i252] sind davon unabhängig. Die Messung aus Stufe 0 gehört zu [#259][i259], die Aufnahme der Eingabe zu [#260][i260].
 
 ## Offene Punkte
 
 - Zeigt das GamePad ein laufendes Bild 16 oder 31 ms nach dem Zeitstempel? Davon hängen 16 ms ab, die niemand verkürzen kann.
-- Wie lange dauern Kopie und Skalierung auf der Grafikkarte, wenn das Spiel sie auslastet? Stufe 0 misst es.
+- Wie lange dauern Kopie und Skalierung auf der Grafikkarte, wenn das Spiel sie auslastet? Gemessen sind 3,1 ms im Median und höchstens 6 in 90 von 100 Fällen, gemessen nur mit einem Spiel.
 - Füllt sich die FIFO‑Reihe bei 60‑fps‑Spielen wirklich? Nur gerechnet.
 - Ab wann verwirft das GamePad ein spätes Bild? Bestimmt die mögliche Nachfrist.
 - Wie viel schafft USB am Board höchstens? Und hält der Windows‑Treiber Empfangenes zurück? Eine Antwort in Microsofts [Forum][ms-usbser] nennt 16 ms, ohne Beleg. Träfe das zu, kämen Eingaben im Mittel weitere 8 ms später an. Unsere Logs widerlegen es nicht, Stufe 0 kann es.

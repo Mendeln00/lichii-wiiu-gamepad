@@ -61,7 +61,9 @@ Alles in [`tools/`](tools/). Die PowerShell‑Skripte erklären sich mit `Get-He
 | `toffee_audio_analysis.py` | Erzeugt Testsignale und wertet die Aufnahmen aus | #129 |
 | **Bild und Sitzung** | | |
 | `Measure-ToffeeSession.ps1` | Fasst Toffees Sitzungslog je Stream zusammen: Datenrate, Bildfehler, Funk | #110, #190 |
-| `Use-ToffeeBuild.ps1` | Stellt den Wächter auf ein anderes `toffee-cli` um und wieder zurück | #190 |
+| `Use-ToffeeBuild.ps1` | Stellt den Wächter auf ein anderes `toffee-cli` um und wieder zurück, mit `-Trace` schreibt es die Zeiten jedes Bildes mit | #190, #259 |
+| `toffee_pacing_stages.py` | Zeigt aus dieser Aufzeichnung, wie lange ein Bild in jeder Stufe am PC, auf USB und am Board bleibt | #259 |
+| `toffee_pacing_replay.py` | Spielt die aufgezeichneten Bildgrößen mit anderen Regeln ab: Fenster, Takt, kleinere Bilder | #259 |
 | `Show-LatencyFlash.ps1` | Schaltet auf Monitor und Spielanzeige gleichzeitig ein Feld um, um die Latenz zu filmen | #190 |
 | `toffee_latency_video.py` | Misst die Latenz aus so einem Handyvideo | #190 |
 | `toffee_refresh_probe.py` | Lässt Toffees Encoder ein Funkpaket verlieren und zeigt, ob das Bild heilt | #190 |
